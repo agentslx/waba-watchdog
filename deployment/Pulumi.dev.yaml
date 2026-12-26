@@ -6,6 +6,9 @@ config:
   # Own auth (docs/runbooks/auth.md). Keys: `make auth-keygen`, set with --secret.
   # waba-watchdog:authIssuer: https://api-dev.<domain>
   # waba-watchdog:sesFromAddress: WABA Watchdog <login@<domain>>
+  # Continue with Google (docs/runbooks/auth.md "Google sign-in"); unset = email code only:
+  # waba-watchdog:googleClientId: <id>.apps.googleusercontent.com
+  # waba-watchdog:oidcGoogleClientSecret: <--secret>
   # Different sites (pages.dev app, workers.dev API) until a custom domain exists.
   waba-watchdog:authCookieSameSite: None
   # waba-watchdog:authSigningKey / authVerificationKeys / authCodeKey: <--secret>

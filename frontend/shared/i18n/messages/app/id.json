@@ -94,7 +94,9 @@
     "verifying": "Memverifikasi…",
     "resend": "Kirim kode baru",
     "resendIn": "Kirim kode baru dalam {seconds, plural, other {# detik}}",
-    "resent": "Kami telah mengirim kode baru. Gunakan email yang terbaru."
+    "resent": "Kami telah mengirim kode baru. Gunakan email yang terbaru.",
+    "continueWithGoogle": "Lanjutkan dengan Google",
+    "orDivider": "atau"
   },
   "errors": {
     "unauthorized": "Sesi Anda telah berakhir. Silakan masuk kembali.",
@@ -124,7 +126,10 @@
     "already_on_plan": "Ruang kerja Anda sudah menggunakan paket ini.",
     "payments_unavailable": "Penyedia pembayaran kami tidak merespons. Silakan coba lagi dalam beberapa menit.",
     "billing_unavailable": "Detail paket Anda sedang tidak tersedia. Silakan coba lagi dalam beberapa menit.",
-    "checkout_unavailable": "Pembayaran sedang tidak tersedia. Silakan coba lagi nanti atau hubungi dukungan."
+    "checkout_unavailable": "Pembayaran sedang tidak tersedia. Silakan coba lagi nanti atau hubungi dukungan.",
+    "oidc_cancelled": "Masuk dengan Google dibatalkan. Coba lagi atau gunakan email Anda.",
+    "oidc_unverified_email": "Alamat email akun Google ini belum diverifikasi. Verifikasi di Google, atau masuk dengan kode melalui email.",
+    "oidc_failed": "Kami tidak dapat memproses masuk dengan Google. Coba lagi atau gunakan email Anda."
   },
   "onboarding": {
     "title": "Siapkan ruang kerja Anda",

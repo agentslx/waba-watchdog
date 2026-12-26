@@ -94,7 +94,9 @@
     "verifying": "正在验证…",
     "resend": "重新发送验证码",
     "resendIn": "{seconds, plural, other {# 秒}}后可重新发送验证码",
-    "resent": "新的验证码已发送，请使用最新一封邮件中的验证码。"
+    "resent": "新的验证码已发送，请使用最新一封邮件中的验证码。",
+    "continueWithGoogle": "使用 Google 账号继续",
+    "orDivider": "或"
   },
   "errors": {
     "unauthorized": "您的会话已过期，请重新登录。",
@@ -124,7 +126,10 @@
     "already_on_plan": "您的工作区已在使用该方案。",
     "payments_unavailable": "支付服务商暂无响应，请几分钟后重试。",
     "billing_unavailable": "暂时无法获取方案信息，请几分钟后重试。",
-    "checkout_unavailable": "支付功能暂不可用。请稍后重试或联系客服。"
+    "checkout_unavailable": "支付功能暂不可用。请稍后重试或联系客服。",
+    "oidc_cancelled": "已取消 Google 登录。您可以重试，或改用邮箱登录。",
+    "oidc_unverified_email": "该 Google 账号的邮箱尚未验证。请先在 Google 完成验证，或使用邮箱验证码登录。",
+    "oidc_failed": "无法通过 Google 登录。请重试，或改用邮箱登录。"
   },
   "onboarding": {
     "title": "设置您的工作区",

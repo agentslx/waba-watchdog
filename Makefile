@@ -127,6 +127,9 @@ fe-e2e: export PUBLIC_CLARITY_PROJECT_ID ?= $(E2E_ANALYTICS_CLARITY)
 fe-e2e: export PUBLIC_GOOGLE_SITE_VERIFICATION ?= e2e-site-verification
 # Fake Paddle.js client token: e2e replaces the Paddle.js CDN script with a stub.
 fe-e2e: export NEXT_PUBLIC_PADDLE_CLIENT_TOKEN ?= test_e2e_fake_token
+# "Continue with Google" against the MSW fake (MockAuthApi.googleOutcome).
+fe-e2e: export NEXT_PUBLIC_AUTH_PROVIDERS ?= google
+fe-e2e: export VITE_AUTH_PROVIDERS ?= google
 
 fe-install:
 	$(PNPM) install --frozen-lockfile

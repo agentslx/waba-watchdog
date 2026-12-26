@@ -158,3 +158,41 @@ test("settings page updates the Workspace", async ({ page, signIn, api }) => {
   await expect(page.getByRole("status").filter({ hasText: m.workspaceSettings.saved })).toBeVisible();
   expect(api.account("set@acme.example")!.workspace.currency).toBe("IDR");
 });
+
+for (const locale of APP_LOCALES) {
+  const m = APP_MESSAGES[locale];
+
+  test(`Continue with Google signs in, or explains why not (${locale})`, async ({ page, api }) => {
+    // Cancelled at Google: back on sign-in with a translated message.
+    api.auth.googleOutcome = { error: "oidc_cancelled" };
+    await page.goto(`/${locale}/sign-in/`);
+    await page.getByRole("link", { name: m.auth.continueWithGoogle }).click();
+    await expect(page.getByRole("alert").filter({ hasText: m.errors.oidc_cancelled })).toBeVisible();
+    await expect(page).toHaveURL(`/${locale}/sign-in/`);
+
+    api.auth.googleOutcome = { error: "oidc_unverified_email" };
+    await page.getByRole("link", { name: m.auth.continueWithGoogle }).click();
+    await expect(page.getByRole("alert").filter({ hasText: m.errors.oidc_unverified_email })).toBeVisible();
+
+    api.auth.googleOutcome = { error: "oidc_failed" };
+    await page.getByRole("link", { name: m.auth.continueWithGoogle }).click();
+    await expect(page.getByRole("alert").filter({ hasText: m.errors.oidc_failed })).toBeVisible();
+
+    // Success: the existing account (same verified email) is signed in.
+    api.seed(`g-${locale}@acme.example`, { language: locale });
+    api.auth.googleOutcome = { email: `g-${locale}@acme.example` };
+    await page.getByRole("link", { name: m.auth.continueWithGoogle }).click();
+    await expect(page).toHaveURL(`/${locale}/`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.dashboard.title);
+    expect(api.auth.calls.googleStart).toBe(4);
+  });
+}
+
+test("a new Google account goes to onboarding", async ({ page, api }) => {
+  const m = APP_MESSAGES.en;
+  api.auth.googleOutcome = { email: "new.google@acme.example" };
+  await page.goto("/en/sign-up/");
+  await page.getByRole("link", { name: m.auth.continueWithGoogle }).click();
+  await expect(page).toHaveURL("/en/onboarding/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.onboarding.title);
+});

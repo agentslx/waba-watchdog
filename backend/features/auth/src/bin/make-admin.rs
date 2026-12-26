@@ -36,7 +36,13 @@ async fn main() -> Result<(), String> {
         "unused",
         1,
     );
-    let ports = auth::ports(db, signer, vec![0; 32], Arc::new(NoMail));
+    let ports = auth::ports(
+        db,
+        signer,
+        vec![0; 32],
+        Arc::new(NoMail),
+        Default::default(),
+    );
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(|e| e.to_string())?

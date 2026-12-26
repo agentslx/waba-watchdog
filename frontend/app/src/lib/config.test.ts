@@ -36,6 +36,11 @@ describe("resolveConfig", () => {
     expect(resolveConfig({ NEXT_PUBLIC_AUTH_API_URL: "https://auth.example.com/" }).authApiUrl).toBe("https://auth.example.com");
   });
 
+  it("offers Google sign-in only when configured", () => {
+    expect(resolveConfig({}).authProviders).toEqual([]);
+    expect(resolveConfig({ NEXT_PUBLIC_AUTH_PROVIDERS: "google, okta" }).authProviders).toEqual(["google"]);
+  });
+
   it("links to the landing site, by default its Pages subdomain", () => {
     expect(resolveConfig({}).siteUrl).toBe("https://waba-watchdog.pages.dev");
     expect(resolveConfig({ NEXT_PUBLIC_SITE_URL: "https://wabawatchdog.com/" }).siteUrl).toBe("https://wabawatchdog.com");

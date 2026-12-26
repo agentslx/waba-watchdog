@@ -87,6 +87,15 @@ if (!(PADDLE_ENVIRONMENTS as readonly string[]).includes(paddleEnvironment)) {
   throw new Error(`paddleEnvironment must be one of ${PADDLE_ENVIRONMENTS.join(", ")}`);
 }
 
+// Continue with Google (ticket 44): client id + secret + public API URL together.
+const googleClientId = config.get("googleClientId");
+if (googleClientId && !secretValues.oidc_google_client_secret) {
+  throw new Error("googleClientId is set: pulumi config set --secret oidcGoogleClientSecret <value>");
+}
+if (googleClientId && !apiUrl) {
+  throw new Error("googleClientId needs the public API URL (edge) for the redirect URI: set apiUrl");
+}
+
 const backend = createBackend({
   prefix,
   ssmPrefix: `/waba-watchdog/${stack}`,
@@ -97,6 +106,7 @@ const backend = createBackend({
     authAudience: config.get("authAudience") ?? "waba-watchdog",
     authCookieSameSite: config.get("authCookieSameSite") ?? "Strict",
     sesFromAddress: config.require("sesFromAddress"),
+    googleClientId,
     corsAllowedOrigins: config.require("corsAllowedOrigins"),
     apiUrl,
     appUrl: config.get("appUrl") ?? pagesOutputs?.urls.app,
@@ -180,6 +190,7 @@ const buildEnv = pagesOutputs
       appEnv,
       release,
       apiUrl,
+      authProviders: googleClientId ? "google" : undefined,
       urls: pagesOutputs.urls,
       sentryDsn: {
         app: config.get("sentryDsnApp"),

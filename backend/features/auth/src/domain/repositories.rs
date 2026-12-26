@@ -1,12 +1,14 @@
 //! Ports of the auth domain. Impls live in `data/`.
 
 use std::any::Any;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use shared_entities::User;
 
 use crate::domain::entities::login_code::LoginCode;
+use crate::domain::entities::oidc::{AuthorizationRequest, PendingLogin, ProviderIdentity};
 use crate::domain::entities::session::{RefreshToken, SessionFamily};
 use crate::domain::entities::user::{LoginIdentity, UserRecord};
 
@@ -40,12 +42,15 @@ pub trait UserRepository: Send + Sync {
         subject: &str,
     ) -> Result<Option<UserRecord>, StorageError>;
     async fn get(&self, user_id: &str) -> Result<Option<UserRecord>, StorageError>;
-    /// User and its first Login Identity, all or nothing.
+    /// User and its first Login Identities, all or nothing.
     async fn create(
         &self,
         user: &UserRecord,
-        identity: &LoginIdentity,
+        identities: &[LoginIdentity],
     ) -> Result<CreateOutcome, StorageError>;
+    /// Adds a Login Identity to an existing user (`AlreadyExists` if the
+    /// identity is taken).
+    async fn link(&self, identity: &LoginIdentity) -> Result<CreateOutcome, StorageError>;
     async fn save(&self, user: &UserRecord) -> Result<(), StorageError>;
 }
 
@@ -125,6 +130,43 @@ pub trait CodeMailer: Send + Sync {
     async fn send_code(&self, email: &str, locale: &str, code: &str) -> Result<(), String>;
 }
 
+/// Provider sign-ins between start and callback.
+#[async_trait]
+pub trait PendingLoginRepository: Send + Sync {
+    async fn put(&self, login: &PendingLogin) -> Result<(), StorageError>;
+    /// Reads and deletes (single use). Expired = `None`.
+    async fn take(&self, state_hash: &str, now: i64) -> Result<Option<PendingLogin>, StorageError>;
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ProviderError {
+    /// Discovery, JWKS or token endpoint unreachable or malformed.
+    #[error("provider unavailable: {0}")]
+    Unavailable(String),
+    /// Code exchange refused or ID token invalid (signature, iss, aud, exp, nonce).
+    #[error("provider answer rejected: {0}")]
+    Rejected(String),
+}
+
+/// One OIDC provider (discovery + JWKS cached in `data/`).
+#[async_trait]
+pub trait IdentityProvider: Send + Sync {
+    /// Authorization URL with fresh `state`, `nonce` and PKCE challenge.
+    async fn authorization_request(&self, now: i64) -> Result<AuthorizationRequest, ProviderError>;
+    /// Exchanges `code` (with the PKCE verifier) and validates the ID token
+    /// against `nonce` and `now`.
+    async fn identify(
+        &self,
+        code: &str,
+        pkce_verifier: &str,
+        nonce: &str,
+        now: i64,
+    ) -> Result<ProviderIdentity, ProviderError>;
+}
+
+/// Configured providers by name (`google`).
+pub type Providers = Arc<BTreeMap<String, Arc<dyn IdentityProvider>>>;
+
 /// Everything the use cases need.
 #[derive(Clone)]
 pub struct Ports {
@@ -135,4 +177,6 @@ pub struct Ports {
     pub crypto: Arc<dyn Crypto>,
     pub tokens: Arc<dyn AccessTokens>,
     pub mailer: Arc<dyn CodeMailer>,
+    pub pending_logins: Arc<dyn PendingLoginRepository>,
+    pub providers: Providers,
 }

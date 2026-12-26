@@ -6,6 +6,9 @@ config:
   # Own auth (docs/runbooks/auth.md); needs a real domain (SES production access).
   # waba-watchdog:authIssuer: https://api.<domain>
   # waba-watchdog:sesFromAddress: WABA Watchdog <login@<domain>>
+  # Continue with Google (docs/runbooks/auth.md "Google sign-in"); unset = email code only:
+  # waba-watchdog:googleClientId: <id>.apps.googleusercontent.com
+  # waba-watchdog:oidcGoogleClientSecret: <--secret>
   # waba-watchdog:authSigningKey / authVerificationKeys / authCodeKey: <--secret, not the dev keys>
   # waba-watchdog:corsAllowedOrigins: https://app.<domain>,https://admin.<domain>
   # The dev stack owns the account-wide $1 budget.

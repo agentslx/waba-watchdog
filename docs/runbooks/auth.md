@@ -28,6 +28,9 @@ All `/auth/*` calls need header `X-Requested-With` and an `Origin` from `AUTH_AL
 | `AUTH_ALLOWED_ORIGINS` | `auth` | App + admin origins (from Pulumi `corsAllowedOrigins`). |
 | `AUTH_COOKIE_SAME_SITE` | `auth` | `Strict` (default, app and API on the same site, e.g. `app.<domain>` + `api.<domain>`). Before a custom domain the app (`*.pages.dev`) and API (`*.workers.dev`) are different sites: set Pulumi `authCookieSameSite: None` (works in Chrome/Firefox; Safari may block third-party cookies, so get the domain before launch). |
 | `SES_FROM_ADDRESS` | `auth` | Verified SES identity, e.g. `WABA Watchdog <login@<domain>>`. Pulumi `sesFromAddress`. IAM allows `ses:SendEmail` only from this address. |
+| `AUTH_OIDC_PROVIDERS`, `AUTH_OIDC_GOOGLE_CLIENT_ID` | `auth` | `google` + the OAuth client id (Pulumi `googleClientId`); unset = no Google. See "Google sign-in". |
+| `oidc_google_client_secret` (secret) | `auth` only | Google OAuth client secret. Pulumi `oidcGoogleClientSecret`. |
+| `AUTH_PUBLIC_URL` | `auth` | Public API origin (edge), for the OIDC redirect URI. From Pulumi `apiUrl`. |
 | `AUTH_MODE` | verifiers | `jwt` (default) or `dev` (refused when `APP_ENV=prod` and on Lambda). |
 | Frontend | build time | App: `NEXT_PUBLIC_AUTH_MODE` (`email` default, `dev`), `NEXT_PUBLIC_AUTH_API_URL` (else `NEXT_PUBLIC_API_URL`). Admin: `VITE_AUTH_MODE`, `VITE_AUTH_API_URL`. |
 
@@ -66,6 +69,51 @@ New SES accounts are in the sandbox: mail only to verified addresses, 200/day.
 4. Set `sesFromAddress` to an address on the verified domain, `make deploy`.
 5. Test: `make smoke STACK=dev` (`auth` answers 403 to the unsigned-CSRF smoke call), then sign in through the app.
 
+## Google sign-in (OIDC)
+
+"Continue with Google" in the app and the admin portal (ticket 44). Code: `features/auth/src/domain/usecases/oidc_login.rs` (rules), `src/data/oidc.rs` (`openidconnect` crate: discovery + JWKS cached 1 h, PKCE S256, `state`, `nonce`, ID token signature/`iss`/`aud`/`exp`/`iat`/`at_hash`).
+
+Flow: app -> `GET /auth/oidc/google/start?return_to=<app or admin URL>` -> Google -> `GET /auth/oidc/google/callback` -> 302 back to `return_to` with the refresh cookie (the app restores the session on load), or with `?auth_error=oidc_cancelled | oidc_unverified_email | disposable_email | rate_limited | oidc_failed`. `return_to` must be on an origin in `AUTH_ALLOWED_ORIGINS` (else 400 `invalid_return_url`, no redirect). `state` is single use, 10 min, stored hashed (`oidc_pending_login`) and bound to the browser by the cookie `waba_oidc` (HttpOnly, SameSite=Lax, `Path=/auth/oidc`).
+
+Linking rules (Login Identity):
+1. Login Identity (`google`, `sub`) exists -> that user (also when the Google email changed later).
+2. Else a user with the same email (an `email` Login Identity) -> the Google Login Identity is added to that user.
+3. Else a new user with two Login Identities: (`google`, `sub`) and (`email`, address). A later email-code sign-in finds the same user.
+Only `email_verified: true` is accepted (missing = not verified). The disposable-email blocklist applies. Our user's email never changes on a Google sign-in.
+
+### Create the Google OAuth credentials (once per stack)
+
+Use one Google Cloud project per stack (`waba-watchdog-dev`, `waba-watchdog-prod`), so a dev leak never touches prod.
+
+1. [console.cloud.google.com](https://console.cloud.google.com) -> new project.
+2. **Google Auth Platform -> Branding** (OAuth consent screen): app name `WABA Watchdog`, support email, logo (optional, needs Google review), app home page = landing URL, privacy policy + terms = the landing legal pages, authorized domain = `<domain>` (the domain of the redirect URI and the legal pages; publishing for prod needs our own domain, `*.workers.dev` / `*.pages.dev` are fine for a dev client in "Testing").
+3. **Audience**: User type **External**. While "Testing", only listed test users can sign in (max 100); press **Publish app** for production. Only the scopes `openid` and `email` are used (non-sensitive), so no Google verification is needed unless a logo is added.
+4. **Data access**: add scopes `openid`, `.../auth/userinfo.email`.
+5. **Clients -> Create client** -> type **Web application**, name `waba-watchdog-<stack>`.
+   - Authorized JavaScript origins: none needed (the browser never calls Google from JS).
+   - Authorized redirect URIs (exact, per stack, = `<apiUrl>/auth/oidc/google/callback`):
+     - local: `http://localhost:8085/auth/oidc/google/callback`
+     - dev: `https://waba-watchdog-dev-edge.<subdomain>.workers.dev/auth/oidc/google/callback` (or `https://api-dev.<domain>/...`)
+     - prod: `https://api.<domain>/auth/oidc/google/callback`
+6. Copy the client id and secret, then:
+
+```sh
+cd deployment
+pulumi config set googleClientId '<id>.apps.googleusercontent.com' -s dev
+pulumi config set --secret oidcGoogleClientSecret '<secret>' -s dev
+make deploy STACK=dev
+```
+
+Pulumi then sets on `auth`: `AUTH_OIDC_PROVIDERS=google`, `AUTH_OIDC_GOOGLE_CLIENT_ID`, `AUTH_PUBLIC_URL=<apiUrl>` (needs `apiUrl` / the edge; the deploy refuses otherwise) and SSM `oidc_google_client_secret`; and on the app/admin builds `NEXT_PUBLIC_AUTH_PROVIDERS=google` / `VITE_AUTH_PROVIDERS=google` (the button appears). Without `googleClientId` nothing changes (email code only).
+
+Check: open the app sign-in page -> "Continue with Google" -> pick an account -> back in the app signed in. `redirect_uri_mismatch` from Google = the redirect URI in step 5 differs from `<apiUrl>/auth/oidc/google/callback` (scheme, host, trailing slash).
+
+Rotate the client secret: Google console -> client -> "Add secret", `pulumi config set --secret oidcGoogleClientSecret ...`, `make deploy`, then disable the old secret in the console.
+
+Local: `AUTH_OIDC_PROVIDERS=google AUTH_OIDC_GOOGLE_CLIENT_ID=<id> OIDC_GOOGLE_CLIENT_SECRET=<secret> make dev-auth`, app with `NEXT_PUBLIC_AUTH_MODE=email NEXT_PUBLIC_AUTH_PROVIDERS=google make fe-dev` (cookies are `Secure`: Chrome accepts them on `localhost`).
+
+More providers later: add the name to `AUTH_OIDC_PROVIDERS` with `AUTH_OIDC_<NAME>_ISSUER`, `AUTH_OIDC_<NAME>_CLIENT_ID`, secret `oidc_<name>_client_secret`; the frontend needs a button for it (`OIDC_PROVIDERS` in `@waba/auth`).
+
 ## Make someone an admin
 
 ```sh
@@ -82,3 +130,4 @@ The user is created if they never signed in. The role is in the access token fro
 - 401 `session_expired` right after sign-in in production: cookie blocked. Check `AUTH_COOKIE_SAME_SITE` vs. app/API sites (see table).
 - `email_unavailable` (503): SES refused (sandbox recipient not verified, wrong From identity, throttling). Logs: `aws logs tail /aws/lambda/waba-watchdog-<stack>-auth`.
 - Login codes and tokens are never logged.
+- Google: `auth_error=oidc_failed` after the callback -> logs `OIDC sign-in rejected` (bad/expired state, nonce, aud, signature: usually a stale tab or a replayed link) or `OIDC sign-in failed` (Google unreachable, storage). 404 `unknown_provider` on start = `googleClientId` not set for the stack.

@@ -3,11 +3,13 @@
 
 pub mod entities {
     pub mod login_code;
+    pub mod oidc;
     pub mod session;
     pub mod user;
 }
 pub mod repositories;
 pub mod usecases {
+    pub mod oidc_login;
     pub mod request_code;
     pub mod sessions;
     pub mod set_admin;

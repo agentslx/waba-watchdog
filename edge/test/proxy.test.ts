@@ -88,6 +88,35 @@ describe("routing", () => {
     expect(sent.get("x-requested-with")).toBe("fetch");
   });
 
+  it("passes the Google sign-in redirect (302, Location, both cookies) to the browser", async () => {
+    // GET /auth/oidc/google/callback: a top-level navigation (no Origin, no CSRF header).
+    const env = testEnv({
+      ROUTES: [{ prefix: "/auth/", domain: "auth", origin: WORKSPACE_URL, rateLimit: true }],
+    });
+    const cookies = [
+      "waba_refresh=abc; Path=/auth; Max-Age=60; HttpOnly; Secure; SameSite=Strict",
+      "waba_oidc=; Path=/auth/oidc; Max-Age=0; HttpOnly; Secure; SameSite=Lax",
+    ];
+    const deps = recordingDeps(() => {
+      const headers = new Headers({ location: `${APP_ORIGIN}/en/sign-in` });
+      for (const c of cookies) headers.append("set-cookie", c);
+      return new Response(null, { status: 302, headers });
+    });
+    const query = "?code=c&state=s";
+    const req = new Request(`${API}/auth/oidc/google/callback${query}`, {
+      headers: { cookie: "waba_oidc=s" },
+    });
+    const res = await handle(req, env, deps);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe(`${APP_ORIGIN}/en/sign-in`);
+    expect(res.headers.getSetCookie()).toEqual(cookies);
+    const sent = deps.calls[0].request;
+    expect(new URL(sent.url).search).toBe(query);
+    expect(sent.method).toBe("GET");
+    expect(sent.headers.get("cookie")).toBe("waba_oidc=s");
+    expect(sent.redirect).toBe("manual");
+  });
+
   it("does not follow upstream redirects", async () => {
     const deps = recordingDeps();
     await handle(new Request(`${API}/workspace`), testEnv(), deps);

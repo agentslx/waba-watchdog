@@ -123,7 +123,7 @@ pub async fn find_or_create_user(
         user_id: user.id.clone(),
         created_at: now,
     };
-    match ports.users.create(&user, &identity).await? {
+    match ports.users.create(&user, &[identity]).await? {
         CreateOutcome::Created => {
             tracing::info!(user_id = %user.id, "user created");
             Ok((user, true))

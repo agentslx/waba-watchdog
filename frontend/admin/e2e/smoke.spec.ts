@@ -109,3 +109,21 @@ test("language switcher changes the language", async ({ page, signIn }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(ADMIN_MESSAGES.vi.workspaces.title);
   await expect(page.locator("html")).toHaveAttribute("lang", "vi");
 });
+
+for (const locale of ADMIN_LOCALES) {
+  test(`an operator signs in with Google, or sees why not (${locale})`, async ({ page, api, context }) => {
+    const m = ADMIN_MESSAGES[locale];
+    api.seed("ann@acme.example");
+    api.auth.seedUser("op@watchdog.example", ["admin"]);
+    await context.addInitScript(([key, lang]) => window.localStorage.setItem(key, lang), [LOCALE_STORAGE_KEY, locale] as const);
+    api.auth.googleOutcome = { error: "oidc_cancelled" };
+    await page.goto("/users");
+    await page.getByRole("link", { name: m.auth.continueWithGoogle }).click();
+    await expect(page.getByRole("alert").filter({ hasText: m.errors.oidc_cancelled })).toBeVisible();
+
+    api.auth.googleOutcome = { email: "op@watchdog.example" };
+    await page.getByRole("link", { name: m.auth.continueWithGoogle }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.users.title);
+    await expect(page).toHaveURL(/\/users$/);
+  });
+}

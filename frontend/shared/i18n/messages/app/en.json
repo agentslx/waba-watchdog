@@ -94,7 +94,9 @@
     "verifying": "Verifying…",
     "resend": "Send a new code",
     "resendIn": "Send a new code in {seconds, plural, one {# second} other {# seconds}}",
-    "resent": "We sent a new code. Use the most recent email."
+    "resent": "We sent a new code. Use the most recent email.",
+    "continueWithGoogle": "Continue with Google",
+    "orDivider": "or"
   },
   "errors": {
     "unauthorized": "Your session has ended. Please sign in again.",
@@ -124,7 +126,10 @@
     "already_on_plan": "Your Workspace is already on this Plan.",
     "payments_unavailable": "Our payment provider is not responding. Please try again in a few minutes.",
     "billing_unavailable": "Your Plan details are temporarily unavailable. Please try again in a few minutes.",
-    "checkout_unavailable": "Checkout is not available right now. Please try again later or contact support."
+    "checkout_unavailable": "Checkout is not available right now. Please try again later or contact support.",
+    "oidc_cancelled": "Google sign-in was cancelled. You can try again or use your email instead.",
+    "oidc_unverified_email": "The email address of this Google account is not verified. Verify it with Google, or sign in with an email code.",
+    "oidc_failed": "We couldn't sign you in with Google. Please try again or use your email instead."
   },
   "onboarding": {
     "title": "Set up your Workspace",

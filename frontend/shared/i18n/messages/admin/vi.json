@@ -49,7 +49,9 @@
     "resend": "Gửi mã mới",
     "resendIn": "Gửi mã mới sau {seconds, plural, other {# giây}}",
     "resent": "Chúng tôi đã gửi mã mới. Vui lòng dùng email gần nhất.",
-    "changeEmail": "Dùng email khác"
+    "changeEmail": "Dùng email khác",
+    "continueWithGoogle": "Tiếp tục với Google",
+    "orDivider": "hoặc"
   },
   "search": {
     "clear": "Xóa tìm kiếm"
@@ -156,7 +158,10 @@
     "invalid_override": "Ghi đè này không hợp lệ. Hãy kiểm tra giá trị của mục đã chọn.",
     "reason_required": "Nhập lý do cho thay đổi này.",
     "reason_too_long": "Lý do cần ngắn hơn 500 ký tự.",
-    "invalid_expiry": "Chọn ngày hết hạn trong tương lai."
+    "invalid_expiry": "Chọn ngày hết hạn trong tương lai.",
+    "oidc_cancelled": "Bạn đã hủy đăng nhập bằng Google. Bạn có thể thử lại hoặc dùng email.",
+    "oidc_unverified_email": "Email của tài khoản Google này chưa được xác minh. Hãy xác minh với Google hoặc đăng nhập bằng mã gửi qua email.",
+    "oidc_failed": "Không thể đăng nhập bằng Google. Vui lòng thử lại hoặc dùng email."
   },
   "flags": {
     "title": "Cờ tính năng",

@@ -17,6 +17,12 @@ export interface DomainContext {
   authCookieSameSite: string;
   /** Verified SES identity for login code emails. */
   sesFromAddress: string;
+  /**
+   * Google OAuth client id ("Continue with Google", ticket 44). Unset = email
+   * code only. Needs secret `oidc_google_client_secret` and `apiUrl` (the
+   * redirect URI is `<apiUrl>/auth/oidc/google/callback`).
+   */
+  googleClientId?: string;
   /** Comma separated app + admin origins (edge CORS, auth CSRF origin check). */
   corsAllowedOrigins: string;
   /**
@@ -140,6 +146,12 @@ export const secrets = {
     required: true,
     description: "Paddle notification destination secret, pdl_ntfset_... (billing only)",
   },
+  // Optional: only read when `googleClientId` is set (index.ts checks both).
+  oidc_google_client_secret: {
+    config: "oidcGoogleClientSecret",
+    required: false,
+    description: "Google OAuth client secret (auth only, Continue with Google)",
+  },
 } as const satisfies Record<string, { config: string; required: boolean; description: string }>;
 
 /**
@@ -225,16 +237,21 @@ export const domains: DomainSpec[] = [
     smoke: { method: "GET", path: "/admin/me", expectStatus: 401 },
   },
   {
-    // Own auth (ADR-0009): email code login, access tokens, refresh cookies.
+    // Own auth (ADR-0009): email code login, Google (OIDC), access tokens, refresh cookies.
     name: "auth",
-    secrets: ["auth_signing_key", "auth_code_key"],
+    secrets: ["auth_signing_key", "auth_code_key", "oidc_google_client_secret"],
     sendsEmail: true,
     env: (ctx) => ({
       AUTH_ISSUER: ctx.authIssuer,
       AUTH_AUDIENCE: ctx.authAudience,
       AUTH_ALLOWED_ORIGINS: ctx.corsAllowedOrigins,
       AUTH_COOKIE_SAME_SITE: ctx.authCookieSameSite,
+      ...(ctx.apiUrl ? { AUTH_PUBLIC_URL: ctx.apiUrl } : {}),
+      ...(ctx.googleClientId
+        ? { AUTH_OIDC_PROVIDERS: "google", AUTH_OIDC_GOOGLE_CLIENT_ID: ctx.googleClientId }
+        : {}),
     }),
+    // Also the browser navigations GET /auth/oidc/{provider}/{start,callback} (302 + cookies).
     routes: [{ prefix: "/auth/", rateLimit: true }],
     // No CSRF header: the Lambda answers 403 csrf_rejected (cold start read SSM keys).
     smoke: { method: "POST", path: "/auth/refresh", expectStatus: 403 },

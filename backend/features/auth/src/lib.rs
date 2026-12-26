@@ -22,8 +22,9 @@ use tower_http::cors::{AllowOrigin, CorsLayer};
 use crate::config::Config;
 use crate::data::crypto::RealCrypto;
 use crate::data::mailer::{EmailCodeMailer, SignedAccessTokens};
-use crate::data::repository_impl::{DbCodes, DbRateLimiter, DbSessions, DbUsers};
-use crate::domain::repositories::{CodeMailer, Ports};
+use crate::data::oidc::{OidcHttp, OidcProvider};
+use crate::data::repository_impl::{DbCodes, DbPendingLogins, DbRateLimiter, DbSessions, DbUsers};
+use crate::domain::repositories::{CodeMailer, IdentityProvider, Ports, Providers};
 use crate::presentation::lambda_handler::{self, AppState, CSRF_HEADER};
 
 /// Ports over `db` with the real crypto and token signer.
@@ -32,12 +33,15 @@ pub fn ports(
     signer: infra_auth::jwt::AccessTokenSigner,
     code_key: Vec<u8>,
     mailer: Arc<dyn CodeMailer>,
+    providers: Providers,
 ) -> Ports {
     Ports {
         users: Arc::new(DbUsers::new(db.clone())),
         codes: Arc::new(DbCodes::new(db.clone())),
         sessions: Arc::new(DbSessions::new(db.clone())),
-        limiter: Arc::new(DbRateLimiter::new(db)),
+        limiter: Arc::new(DbRateLimiter::new(db.clone())),
+        pending_logins: Arc::new(DbPendingLogins::new(db)),
+        providers,
         crypto: Arc::new(RealCrypto::new(code_key).expect("auth_code_key too short")),
         tokens: Arc::new(SignedAccessTokens(signer)),
         mailer,
@@ -48,8 +52,21 @@ pub fn ports(
 pub fn app(config: Config) -> Router {
     let catalog = Arc::new(Catalog::embedded().expect("embedded i18n catalog parses"));
     let mailer = Arc::new(EmailCodeMailer::new(catalog, config.notifier));
+    let http = OidcHttp::new();
+    let providers: Providers = Arc::new(
+        config
+            .oidc_providers
+            .into_iter()
+            .map(|p| {
+                let name = p.name.clone();
+                let provider = OidcProvider::new(p, &config.public_url, http.clone())
+                    .expect("OIDC provider config");
+                (name, Arc::new(provider) as Arc<dyn IdentityProvider>)
+            })
+            .collect(),
+    );
     let state = AppState {
-        ports: ports(config.db, config.signer, config.code_key, mailer),
+        ports: ports(config.db, config.signer, config.code_key, mailer, providers),
         clock: config.clock,
         allowed_origins: Arc::new(config.allowed_origins.clone()),
         cookie_same_site: Arc::from(config.cookie_same_site.as_str()),

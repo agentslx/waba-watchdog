@@ -49,7 +49,9 @@
     "resend": "Send a new code",
     "resendIn": "Send a new code in {seconds, plural, one {# second} other {# seconds}}",
     "resent": "We sent a new code. Use the most recent email.",
-    "changeEmail": "Use a different email"
+    "changeEmail": "Use a different email",
+    "continueWithGoogle": "Continue with Google",
+    "orDivider": "or"
   },
   "search": {
     "clear": "Clear search"
@@ -156,7 +158,10 @@
     "invalid_override": "This override is not valid. Check the value for the selected target.",
     "reason_required": "Enter a reason for this change.",
     "reason_too_long": "Keep the reason under 500 characters.",
-    "invalid_expiry": "Choose an expiry date in the future."
+    "invalid_expiry": "Choose an expiry date in the future.",
+    "oidc_cancelled": "Google sign-in was cancelled. You can try again or use your email instead.",
+    "oidc_unverified_email": "The email address of this Google account is not verified. Verify it with Google, or sign in with an email code.",
+    "oidc_failed": "We couldn't sign you in with Google. Please try again or use your email instead."
   },
   "flags": {
     "title": "Feature flags",

@@ -8,8 +8,18 @@
 //! | `POST /auth/refresh`     | -, cookie       | 200 session, rotated cookie                    |
 //! | `POST /auth/logout`      | -, cookie       | 204, ends this session, clears cookie          |
 //! | `POST /auth/logout-all`  | -, cookie       | 204, ends every session of the user            |
+//! | `GET /auth/oidc/{p}/start?return_to=` | - | 302 to the provider + state cookie   |
+//! | `GET /auth/oidc/{p}/callback` | provider query | 302 to `return_to` + refresh cookie  |
 //!
-//! CSRF: every route needs `X-Requested-With` (any value; forces a CORS
+//! OIDC routes are top-level browser navigations: no CSRF header. The
+//! callback is protected by `state` + the `waba_oidc` cookie (HttpOnly,
+//! SameSite=Lax, `Path=/auth/oidc`, 10 min) set by start. Errors after a
+//! valid start go back to `return_to` with `auth_error=<code>`
+//! (`oidc_cancelled`, `oidc_unverified_email`, `disposable_email`,
+//! `rate_limited`, `oidc_failed`). A `return_to` outside the app/admin
+//! origins is refused (400 `invalid_return_url`, no redirect).
+//!
+//! CSRF: every POST route needs `X-Requested-With` (any value; forces a CORS
 //! preflight cross-origin) and an `Origin` from the allow-list, else 403
 //! `csrf_rejected`. The cookie is HttpOnly, Secure, SameSite (config),
 //! `Path=/auth`.
@@ -17,24 +27,31 @@
 use std::sync::Arc;
 
 use axum::extract::rejection::JsonRejection;
-use axum::extract::{Request, State};
+use axum::extract::{Path, Query, Request, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::post;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use infra_clock::SharedClock;
 
-use crate::domain::repositories::Ports;
+use crate::domain::entities::oidc::{PENDING_LOGIN_TTL_SECS, with_error};
+use crate::domain::repositories::{Ports, ProviderError};
+use crate::domain::usecases::oidc_login::{self, Callback, FailReason, StartError};
 use crate::domain::usecases::request_code::{RequestCodeError, request_code};
 use crate::domain::usecases::sessions::{self, Session, SessionError};
 use crate::domain::usecases::verify_code::{VerifyError, verify_code};
-use crate::presentation::schemas::{CodeSent, ErrorBody, RequestCode, SessionResponse, VerifyCode};
+use crate::presentation::schemas::{
+    CodeSent, ErrorBody, OidcCallback, OidcStart, RequestCode, SessionResponse, VerifyCode,
+};
 
 /// Header the app sends on every auth call (CSRF).
 pub const CSRF_HEADER: &str = "x-requested-with";
 pub const REFRESH_COOKIE: &str = "waba_refresh";
 const COOKIE_PATH: &str = "/auth";
+/// Binds a provider sign-in to the browser that started it.
+pub const OIDC_STATE_COOKIE: &str = "waba_oidc";
+const OIDC_COOKIE_PATH: &str = "/auth/oidc";
 
 #[derive(Clone)]
 pub struct AppState {
@@ -52,6 +69,9 @@ pub fn router(state: AppState) -> Router {
         .route("/auth/logout", post(post_logout))
         .route("/auth/logout-all", post(post_logout_all))
         .route_layer(middleware::from_fn_with_state(state.clone(), csrf_guard))
+        // Browser navigations (after the CSRF layer, which they skip).
+        .route("/auth/oidc/{provider}/start", get(get_oidc_start))
+        .route("/auth/oidc/{provider}/callback", get(get_oidc_callback))
         .with_state(state)
 }
 
@@ -101,13 +121,17 @@ fn client_ip(headers: &HeaderMap) -> String {
 }
 
 fn refresh_cookie(headers: &HeaderMap) -> Option<String> {
+    read_cookie(headers, REFRESH_COOKIE)
+}
+
+fn read_cookie(headers: &HeaderMap, cookie: &str) -> Option<String> {
     headers
         .get_all(header::COOKIE)
         .iter()
         .filter_map(|v| v.to_str().ok())
         .flat_map(|v| v.split(';'))
         .filter_map(|pair| pair.trim().split_once('='))
-        .find(|(name, _)| *name == REFRESH_COOKIE)
+        .find(|(name, _)| *name == cookie)
         .map(|(_, value)| value.trim().to_owned())
         .filter(|v| !v.is_empty())
 }
@@ -245,5 +269,115 @@ async fn post_logout_all(State(state): State<AppState>, headers: HeaderMap) -> R
     match sessions::logout_all(&state.ports, &token, state.clock.now()).await {
         Ok(()) => cleared(&state, StatusCode::NO_CONTENT.into_response()),
         Err(e) => session_error(&state, e),
+    }
+}
+
+fn oidc_cookie(value: &str, max_age: i64) -> HeaderValue {
+    // Lax: the callback is a cross-site top-level GET from the provider.
+    let cookie = format!(
+        "{OIDC_STATE_COOKIE}={value}; Path={OIDC_COOKIE_PATH}; Max-Age={max_age}; HttpOnly; Secure; SameSite=Lax"
+    );
+    HeaderValue::from_str(&cookie).expect("cookie is ASCII")
+}
+
+/// 302 to `location` with these cookies; never cached, no referrer leak.
+fn redirect(location: &str, cookies: Vec<HeaderValue>) -> Response {
+    let Ok(location) = HeaderValue::from_str(location) else {
+        return error(StatusCode::BAD_REQUEST, "invalid_return_url");
+    };
+    let mut res = StatusCode::FOUND.into_response();
+    let h = res.headers_mut();
+    h.insert(header::LOCATION, location);
+    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    h.insert(
+        header::REFERRER_POLICY,
+        HeaderValue::from_static("no-referrer"),
+    );
+    for c in cookies {
+        h.append(header::SET_COOKIE, c);
+    }
+    res
+}
+
+async fn get_oidc_start(
+    State(state): State<AppState>,
+    Path(provider): Path<String>,
+    headers: HeaderMap,
+    Query(q): Query<OidcStart>,
+) -> Response {
+    let return_to = q.return_to.unwrap_or_default();
+    let now = state.clock.now();
+    let started = oidc_login::start(
+        &state.ports,
+        &provider,
+        &return_to,
+        &state.allowed_origins,
+        &client_ip(&headers),
+        now,
+    )
+    .await;
+    match started {
+        Ok(s) => redirect(&s.url, vec![oidc_cookie(&s.state, PENDING_LOGIN_TTL_SECS)]),
+        Err(StartError::UnknownProvider) => error(StatusCode::NOT_FOUND, "unknown_provider"),
+        Err(StartError::InvalidReturnUrl) => error(StatusCode::BAD_REQUEST, "invalid_return_url"),
+        Err(StartError::RateLimited { .. }) => {
+            redirect(&with_error(&return_to, "rate_limited"), vec![])
+        }
+        Err(e) => {
+            tracing::error!(error = %e, provider, "OIDC start failed");
+            redirect(&with_error(&return_to, "oidc_failed"), vec![])
+        }
+    }
+}
+
+fn fail_code(provider: &str, reason: &FailReason) -> &'static str {
+    match reason {
+        FailReason::Cancelled => "oidc_cancelled",
+        FailReason::UnverifiedEmail => "oidc_unverified_email",
+        FailReason::DisposableEmail => "disposable_email",
+        FailReason::InvalidState | FailReason::Provider(ProviderError::Rejected(_)) => {
+            tracing::warn!(error = %reason, provider, "OIDC sign-in rejected");
+            "oidc_failed"
+        }
+        FailReason::Provider(ProviderError::Unavailable(_))
+        | FailReason::Signing(_)
+        | FailReason::Storage(_) => {
+            tracing::error!(error = %reason, provider, "OIDC sign-in failed");
+            "oidc_failed"
+        }
+    }
+}
+
+async fn get_oidc_callback(
+    State(state): State<AppState>,
+    Path(provider): Path<String>,
+    headers: HeaderMap,
+    Query(q): Query<OidcCallback>,
+) -> Response {
+    let cookie_state = read_cookie(&headers, OIDC_STATE_COOKIE);
+    let callback = Callback {
+        state: q.state.as_deref(),
+        code: q.code.as_deref(),
+        error: q.error.as_deref(),
+        cookie_state: cookie_state.as_deref(),
+    };
+    let clear = oidc_cookie("", 0);
+    match oidc_login::finish(&state.ports, &provider, callback, state.clock.now()).await {
+        Ok(f) => {
+            let session = cookie_header(
+                &state,
+                &f.session.refresh_token,
+                f.session.refresh_expires_in,
+            );
+            redirect(&f.return_to, vec![session, clear])
+        }
+        Err(failed) => {
+            let code = fail_code(&provider, &failed.reason);
+            let back = failed.return_to.unwrap_or_else(|| {
+                let origin = state.allowed_origins.first().map(String::as_str);
+                format!("{}/", origin.unwrap_or(""))
+            });
+            redirect(&with_error(&back, code), vec![clear])
+        }
     }
 }
