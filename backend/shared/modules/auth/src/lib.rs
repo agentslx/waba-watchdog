@@ -86,9 +86,20 @@ impl IntoResponse for AuthRejection {
     }
 }
 
-/// `Authorization: Bearer <token>` value, if well formed.
+/// Header the edge Worker (`edge/`) moves the client's `Authorization` to,
+/// because SigV4 for the Function URL takes `Authorization`. The Worker
+/// drops a client-sent copy, and Function URLs only accept signed calls.
+pub const CLIENT_AUTHORIZATION: &str = "x-client-authorization";
+
+/// Bearer token from `X-Client-Authorization` (behind the edge) or else
+/// `Authorization` (direct, local), if well formed.
 fn bearer(parts: &Parts) -> Option<&str> {
-    let value = parts.headers.get(header::AUTHORIZATION)?.to_str().ok()?;
+    let value = parts
+        .headers
+        .get(CLIENT_AUTHORIZATION)
+        .or_else(|| parts.headers.get(header::AUTHORIZATION))?
+        .to_str()
+        .ok()?;
     let (scheme, token) = value.split_once(' ')?;
     let token = token.trim();
     (scheme.eq_ignore_ascii_case("bearer") && !token.is_empty()).then_some(token)

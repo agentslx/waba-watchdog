@@ -40,6 +40,7 @@ export interface BackendOutputs {
   tableName: pulumi.Output<string>;
   topicArn: pulumi.Output<string>;
   functionNames: Record<string, pulumi.Output<string>>;
+  functionArns: Record<string, pulumi.Output<string>>;
   functionUrls: Record<string, pulumi.Output<string>>;
   dlqUrls: Record<string, pulumi.Output<string>>;
   schedulerGroup: pulumi.Output<string>;
@@ -120,6 +121,7 @@ export function createBackend(args: BackendArgs): BackendOutputs {
   const schedulerGrants: { fn: pulumi.Output<string>; dlq: pulumi.Output<string> }[] = [];
 
   const functionNames: Record<string, pulumi.Output<string>> = {};
+  const functionArns: Record<string, pulumi.Output<string>> = {};
   const functionUrls: Record<string, pulumi.Output<string>> = {};
   const dlqUrls: Record<string, pulumi.Output<string>> = {};
 
@@ -289,6 +291,7 @@ export function createBackend(args: BackendArgs): BackendOutputs {
     }
 
     functionNames[d.name] = fn.name;
+    functionArns[d.name] = fn.arn;
     functionUrls[d.name] = url.functionUrl;
   }
 
@@ -332,6 +335,7 @@ export function createBackend(args: BackendArgs): BackendOutputs {
     tableName: table.name,
     topicArn: topic.arn,
     functionNames,
+    functionArns,
     functionUrls,
     dlqUrls,
     schedulerGroup: schedulerGroup.name,

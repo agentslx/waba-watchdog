@@ -37,6 +37,17 @@ export interface SmokeCheck {
   expectStatus: number;
 }
 
+/**
+ * A path prefix the edge Worker (edge/) sends to this domain's Function URL,
+ * path unchanged. Longest prefix wins; `/workspace` matches `/workspace` and
+ * `/workspace/...`, a prefix ending in `/` matches everything below it.
+ */
+export interface EdgeRoute {
+  prefix: string;
+  /** Per-IP rate limit at the edge (auth-like public routes). */
+  rateLimit?: boolean;
+}
+
 /** Secret names known to `infra-secrets` (SSM `<SSM_PREFIX>/<name>`). */
 export type SecretName = keyof typeof secrets;
 
@@ -56,6 +67,8 @@ export interface DomainSpec {
   schedules?: ScheduleSpec[];
   /** Extra env vars (besides the ones derived above). */
   env?: (ctx: DomainContext) => Record<string, pulumi.Input<string>>;
+  /** Public paths behind the edge Worker. None = not reachable from the internet. */
+  routes?: EdgeRoute[];
   smoke: SmokeCheck;
 }
 
@@ -78,6 +91,7 @@ export const domains: DomainSpec[] = [
     timeoutSeconds: 15,
     publishes: true,
     secrets: ["cipher_master_keys"],
+    routes: [{ prefix: "/webhooks/meta/" }],
     // Unknown connection: 404 from the Lambda (cold start read SSM keys).
     smoke: { method: "GET", path: "/webhooks/meta/smoke-test-unknown", expectStatus: 404 },
   },
@@ -87,8 +101,10 @@ export const domains: DomainSpec[] = [
       AUTH_MODE: "clerk",
       CLERK_ISSUER: ctx.clerkIssuer,
       CLERK_AUTHORIZED_PARTIES: ctx.clerkAuthorizedParties,
+      // Unused behind the edge (it owns CORS); drop with the backend CorsLayer.
       CORS_ALLOWED_ORIGINS: ctx.corsAllowedOrigins,
     }),
+    routes: [{ prefix: "/workspace" }, { prefix: "/workspace/email-check", rateLimit: true }],
     // Public route, no Clerk token needed.
     smoke: {
       method: "POST",

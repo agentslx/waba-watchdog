@@ -6,3 +6,6 @@ deployment/.pulumi-state/
 .claude/worktrees/
 deployment/dist/
 deployment/bin/
+edge/dist/
+edge/.wrangler/
+edge/.dev.vars

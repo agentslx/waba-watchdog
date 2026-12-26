@@ -1,5 +1,5 @@
 name: waba-watchdog
-description: WABA Watchdog backend (Lambdas, DynamoDB, SNS, Scheduler, SSM, budget)
+description: WABA Watchdog backend (Lambdas, DynamoDB, SNS, Scheduler, SSM, budget) and edge Worker
 runtime:
   name: nodejs
   options:

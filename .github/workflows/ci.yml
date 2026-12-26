@@ -66,6 +66,28 @@ jobs:
       - name: Build + Playwright smoke per locale
         run: make fe-e2e
 
+  # Edge Worker: typecheck + tests in workerd (Miniflare) + bundle.
+  edge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: edge/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: edge/pnpm-lock.yaml
+      - name: Install
+        run: make edge-install
+      - name: Typecheck
+        run: make edge-lint
+      - name: Tests (routing, SigV4, raw body, CORS)
+        run: make edge-test
+      - name: Bundle
+        run: make edge-build
+
   # Pulumi program: typecheck + mock tests. No AWS credentials, no deploy.
   deployment:
     runs-on: ubuntu-latest

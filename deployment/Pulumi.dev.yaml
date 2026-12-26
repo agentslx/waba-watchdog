@@ -14,3 +14,11 @@ config:
   # waba-watchdog:cipherMasterKeys: <set with `pulumi config set --secret cipherMasterKeys ...`>
   waba-watchdog:tableDeletionProtection: false
   waba-watchdog:tablePointInTimeRecovery: false
+  # Edge Worker (edge/, ADR-0004). Not created until cloudflareAccountId is
+  # set. API token: env CLOUDFLARE_API_TOKEN (or `--secret cloudflare:apiToken`).
+  # waba-watchdog:cloudflareAccountId: <Cloudflare account id>
+  # Rate Limiting namespace id, unique per Cloudflare account.
+  waba-watchdog:edgeRateLimitNamespaceId: "1001"
+  # api.<domain> once a zone exists (else workers.dev only):
+  # waba-watchdog:edgeHostname: api-dev.<domain>
+  # waba-watchdog:cloudflareZoneId: <zone id>
