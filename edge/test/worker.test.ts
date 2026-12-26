@@ -26,6 +26,16 @@ describe("worker entry (wrangler.jsonc bindings)", () => {
     expect(sent.headers.has("authorization")).toBe(false);
   });
 
+  it("routes billing admin overrides and the Paddle webhook to the local billing server", async () => {
+    const upstream = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("{}"));
+    await call(new Request(`${API}/billing/admin/workspaces/ws_1`));
+    await call(new Request(`${API}/billing/webhooks/paddle`, { method: "POST", body: "{}" }));
+    expect(upstream.mock.calls.map((c) => (c[0] as Request).url)).toEqual([
+      "http://localhost:8083/billing/admin/workspaces/ws_1",
+      "http://localhost:8083/billing/webhooks/paddle",
+    ]);
+  });
+
   it("answers preflights without calling a backend", async () => {
     const upstream = vi.spyOn(globalThis, "fetch");
     const res = await call(

@@ -12,7 +12,7 @@ import { artifactPath } from "./src/artifacts.js";
 import { createBackend } from "./src/backend.js";
 import { edgeBundlePath, readWranglerConfig } from "./src/edge-bundle.js";
 import { createEdge, EDGE_BINDINGS, edgeApiUrl, mergeOrigins } from "./src/edge.js";
-import { domains, secrets, type SecretName } from "./src/domains.js";
+import { domains, PADDLE_ENVIRONMENTS, type PaddleEnvironment, secrets, type SecretName } from "./src/domains.js";
 import {
   createPages,
   defaultProjectNames,
@@ -63,6 +63,30 @@ const release = process.env.SENTRY_RELEASE ?? gitRelease();
 
 const sentryDsnBackend = config.get("sentryDsnBackend");
 
+// ---- Pages projects + Cloudflare Access (admin). Created once
+// `cloudflareAccountId` is set; the Cloudflare provider reads
+// CLOUDFLARE_API_TOKEN (or `cloudflare:apiToken`). Content: `make deploy-pages`.
+let pagesOutputs: ReturnType<typeof createPages> | undefined;
+if (cloudflareAccountId) {
+  pagesOutputs = createPages({
+    stack,
+    cloudflareAccountId,
+    projectNames: {
+      ...defaultProjectNames(stack),
+      ...(config.getObject<Partial<Record<SiteName, string>>>("pagesProjectNames") ?? {}),
+    },
+    access: {
+      adminEmails: config.require("adminEmails").split(","),
+      createOtpLogin: config.getBoolean("accessCreateOtpLogin") ?? false,
+    },
+  });
+}
+
+const paddleEnvironment = config.get("paddleEnvironment") ?? "sandbox";
+if (!(PADDLE_ENVIRONMENTS as readonly string[]).includes(paddleEnvironment)) {
+  throw new Error(`paddleEnvironment must be one of ${PADDLE_ENVIRONMENTS.join(", ")}`);
+}
+
 const backend = createBackend({
   prefix,
   ssmPrefix: `/waba-watchdog/${stack}`,
@@ -75,6 +99,11 @@ const backend = createBackend({
     sesFromAddress: config.require("sesFromAddress"),
     corsAllowedOrigins: config.require("corsAllowedOrigins"),
     apiUrl,
+    appUrl: config.get("appUrl") ?? pagesOutputs?.urls.app,
+    paddle: {
+      environment: paddleEnvironment as PaddleEnvironment,
+      priceIds: config.require("paddlePriceIds"),
+    },
   },
   domains,
   artifact: (domain) => new pulumi.asset.FileArchive(artifactPath(domain)),
@@ -100,25 +129,6 @@ export const functionUrls = backend.functionUrls;
 export const dlqUrls = backend.dlqUrls;
 export const schedulerGroup = backend.schedulerGroup;
 export const schedulerRoleArn = backend.schedulerRoleArn;
-
-// ---- Pages projects + Cloudflare Access (admin). Created once
-// `cloudflareAccountId` is set; the Cloudflare provider reads
-// CLOUDFLARE_API_TOKEN (or `cloudflare:apiToken`). Content: `make deploy-pages`.
-let pagesOutputs: ReturnType<typeof createPages> | undefined;
-if (cloudflareAccountId) {
-  pagesOutputs = createPages({
-    stack,
-    cloudflareAccountId,
-    projectNames: {
-      ...defaultProjectNames(stack),
-      ...(config.getObject<Partial<Record<SiteName, string>>>("pagesProjectNames") ?? {}),
-    },
-    access: {
-      adminEmails: config.require("adminEmails").split(","),
-      createOtpLogin: config.getBoolean("accessCreateOtpLogin") ?? false,
-    },
-  });
-}
 
 // ---- Edge Worker (ADR-0004), same Cloudflare account.
 let edgeOutputs: ReturnType<typeof createEdge> | undefined;
@@ -183,6 +193,7 @@ const buildEnv = pagesOutputs
         clarityProjectId: config.get("clarityProjectId"),
         googleSiteVerification: config.get("googleSiteVerification"),
       },
+      paddle: { clientToken: config.get("paddleClientToken"), environment: paddleEnvironment },
       extra: { app: extraEnv("app"), admin: extraEnv("admin"), landing: extraEnv("landing") },
     })
   : undefined;

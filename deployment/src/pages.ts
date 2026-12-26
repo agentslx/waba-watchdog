@@ -136,6 +136,8 @@ export interface BuildEnvInput {
     clarityProjectId?: string;
     googleSiteVerification?: string;
   };
+  /** Paddle.js in the app: client-side token (public, `test_...` / `live_...`) and environment. */
+  paddle: { clientToken?: string; environment: string };
   /** Extra public env per site (e.g. the auth client key), applied last. */
   extra: Partial<Record<SiteName, Record<string, string>>>;
 }
@@ -171,6 +173,8 @@ export function pagesBuildEnv(input: BuildEnvInput): Record<SiteName, pulumi.Out
         NEXT_PUBLIC_POSTHOG_KEY: a.posthogKey,
         NEXT_PUBLIC_POSTHOG_HOST: a.posthogHost,
         NEXT_PUBLIC_CLARITY_PROJECT_ID: a.clarityProjectId,
+        NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: input.paddle.clientToken,
+        NEXT_PUBLIC_PADDLE_ENV: input.paddle.environment,
         ...sentry("NEXT_PUBLIC_", "app"),
       },
       input.extra.app,
@@ -179,6 +183,8 @@ export function pagesBuildEnv(input: BuildEnvInput): Record<SiteName, pulumi.Out
       {
         VITE_APP_ENV: input.appEnv,
         VITE_API_URL: input.apiUrl,
+        // Plan overrides are `billing` admin routes, same edge origin.
+        VITE_BILLING_API_URL: input.apiUrl,
         ...sentry("VITE_", "admin"),
       },
       input.extra.admin,

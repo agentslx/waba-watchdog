@@ -94,6 +94,11 @@ make auth-keygen    # then set authSigningKey / authVerificationKeys / authCodeK
 pulumi config set budgetEmail <you@your-domain> -s dev
 pulumi config set --secret cipherMasterKeys "1:$(openssl rand -base64 32)" -s dev
 pulumi config set --secret internalApiToken "$(openssl rand -hex 32)" -s dev
+# Paddle sandbox (docs/runbooks/paddle-setup.md):
+pulumi config set paddlePriceIds 'starter_monthly=pri_...,...' -s dev
+pulumi config set --secret paddleApiKey pdl_sdbx_apikey_... -s dev
+pulumi config set --secret paddleWebhookSecret pdl_ntfset_... -s dev
+pulumi config set paddleClientToken test_... -s dev
 # Cloudflare (edge + Pages + Access):
 pulumi config set cloudflareAccountId <account id> -s dev
 pulumi config set cloudflareWorkersSubdomain <name from <name>.workers.dev> -s dev
@@ -115,6 +120,11 @@ Config keys (see `Pulumi.dev.yaml` / `Pulumi.prod.yaml`):
 | `authSigningKey`, `authCodeKey` (secrets) | yes | SSM `auth_signing_key`, `auth_code_key` (`auth` only). `make auth-keygen`. |
 | `authVerificationKeys` (secret) | yes | SSM `auth_verification_keys` (every verifier). Rotation: `docs/runbooks/auth.md`. |
 | `internalApiToken` (secret) | yes | SSM `internal_api_token`: `x-internal-token` of `GET /billing/internal/...`. Required, since a placeholder would be a valid token. |
+| `paddlePriceIds` | yes | `billing` `PADDLE_PRICE_IDS` (all ten `<plan>_<cycle>=pri_...`, `docs/runbooks/paddle-setup.md`). Deployed `billing` always uses Paddle (`PAYMENTS_PROVIDER=paddle`). |
+| `paddleApiKey`, `paddleWebhookSecret` (secrets) | yes | SSM `paddle_api_key`, `paddle_webhook_secret` (`billing` only). The webhook secret is required, since a placeholder would let anyone sign a webhook. |
+| `paddleEnvironment` | no | `sandbox` (default) or `production`: `billing` `PADDLE_ENV` and app build `NEXT_PUBLIC_PADDLE_ENV`. |
+| `paddleClientToken` | no | Paddle.js client-side token (public, `test_...` / `live_...`): app build `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN`. Unset = checkout unavailable. |
+| `appUrl` | no | `billing` `APP_URL` (checkout success URL); default the app Pages URL. |
 | `corsAllowedOrigins` | yes | Extra edge Worker CORS origins (e.g. `http://localhost:3000`); the app and admin Pages origins are added automatically. Also `auth` `AUTH_ALLOWED_ORIGINS` (CSRF origin check) and the Lambdas' `CORS_ALLOWED_ORIGINS` until their CorsLayer is removed. |
 | `cipherMasterKeys` (secret) | yes | SSM `/waba-watchdog/<stack>/cipher_master_keys`, keyring `"<v>:<base64 32 B>"`. Rotation: prepend `2:<new>,` and `pulumi up`. Different per stack. |
 | `budgetEnabled`, `budgetEmail`, `budgetLimitUsd` | email if enabled | Monthly cost budget (default $1), alerts on actual and forecast > 100%. Account-wide, so only `dev` creates it. AWS Budgets: first 2 budgets free. Confirm the subscription email. |

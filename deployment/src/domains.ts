@@ -25,7 +25,19 @@ export interface DomainContext {
    * domain's public route. Unset until the edge exists.
    */
   apiUrl?: string;
+  /** App origin (Pages URL or custom domain): Paddle checkout success URL. */
+  appUrl?: pulumi.Input<string>;
+  /**
+   * Paddle (ticket 10, docs/runbooks/paddle-setup.md). `priceIds` =
+   * `PADDLE_PRICE_IDS` (all ten `<plan>_<cycle>=pri_...`). API key and
+   * webhook secret are SSM secrets.
+   */
+  paddle: { environment: PaddleEnvironment; priceIds: string };
 }
+
+export type PaddleEnvironment = "sandbox" | "production";
+
+export const PADDLE_ENVIRONMENTS: readonly PaddleEnvironment[] = ["sandbox", "production"];
 
 /** An EventBridge Scheduler schedule that invokes the domain's Lambda. */
 export interface ScheduleSpec {
@@ -117,6 +129,17 @@ export const secrets = {
     required: true,
     description: "HMAC key for login codes, base64 of 32 random bytes (auth only)",
   },
+  paddle_api_key: {
+    config: "paddleApiKey",
+    required: true,
+    description: "Paddle API key, pdl_sdbx_apikey_... / pdl_live_apikey_... (billing only)",
+  },
+  // Required: a placeholder would let anyone sign a webhook.
+  paddle_webhook_secret: {
+    config: "paddleWebhookSecret",
+    required: true,
+    description: "Paddle notification destination secret, pdl_ntfset_... (billing only)",
+  },
 } as const satisfies Record<string, { config: string; required: boolean; description: string }>;
 
 /**
@@ -157,29 +180,45 @@ export const domains: DomainSpec[] = [
     },
   },
   {
-    // Plans, trial, Entitlements (ticket 09).
+    // Plans, trial, Entitlements (ticket 09), Paddle payments (ticket 10),
+    // admin Plan/Entitlement overrides (ticket 12).
     name: "billing",
     // `entitlements.changed`.
     publishes: true,
-    secrets: ["internal_api_token", "auth_verification_keys"],
+    secrets: ["internal_api_token", "auth_verification_keys", "paddle_api_key", "paddle_webhook_secret"],
     subscribes: ["workspace.created"],
-    schedules: [{ name: "end-expired-trials", expression: "rate(1 hour)" }],
+    schedules: [
+      { name: "end-expired-trials", expression: "rate(1 hour)" },
+      { name: "end-expired-overrides", expression: "rate(1 hour)" },
+    ],
     env: (ctx) => ({
       ...authEnv(ctx),
       // `GET /billing` resolves the caller's Workspace via the public
       // `GET /workspace` (through the edge, so it is signed for the URL).
       ...(ctx.apiUrl ? { WORKSPACE_API_URL: ctx.apiUrl } : {}),
+      ...(ctx.appUrl ? { APP_URL: ctx.appUrl } : {}),
+      // The in-memory fake is refused with APP_ENV=prod; deployed stacks use Paddle.
+      PAYMENTS_PROVIDER: "paddle",
+      PADDLE_ENV: ctx.paddle.environment,
+      PADDLE_PRICE_IDS: ctx.paddle.priceIds,
     }),
-    // Also exposes `/billing/internal/...`, which refuses calls without the
-    // internal token (always 401 while the secret is unset).
-    routes: [{ prefix: "/billing" }],
-    // No token: 401 from the Lambda.
+    routes: [
+      // Also exposes `/billing/internal/...`, which refuses calls without the
+      // internal token.
+      { prefix: "/billing" },
+      // Admin overrides (`AdminUser`, our access token with role admin).
+      { prefix: "/billing/admin/" },
+      // Paddle notifications: no token, the `Paddle-Signature` HMAC over the
+      // raw body is the auth (the edge forwards body and headers unchanged).
+      { prefix: "/billing/webhooks/paddle" },
+    ],
+    // No token: 401 from the Lambda (cold start read the Paddle secrets).
     smoke: { method: "GET", path: "/billing", expectStatus: 401 },
   },
   {
-    // Operator portal API (ticket 08). Reads `workspace` tables only.
+    // Operator portal API (ticket 08): reads `workspace` tables; writes
+    // feature flags and the audit log (ticket 12).
     name: "admin",
-    table: "read",
     secrets: ["auth_verification_keys"],
     env: authEnv,
     routes: [{ prefix: "/admin" }],

@@ -70,7 +70,7 @@ The endpoint answers 200 for processed, duplicate and ignored events, 401 for a 
 
 ## 6. Configuration
 
-Backend (`billing` Lambda; Pulumi entry in ticket 16):
+Backend (`billing` Lambda; Pulumi sets these from stack config `paddleEnvironment`, `paddlePriceIds`, `paddleApiKey`, `paddleWebhookSecret`, `paddleClientToken`, see `deployment/README.md`):
 
 | Name | Kind | Value |
 |---|---|---|

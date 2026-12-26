@@ -49,3 +49,8 @@ config:
   # waba-watchdog:landingBuildEnv: {}
   # billing internal read token (secret, required):
   # waba-watchdog:internalApiToken: <pulumi config set --secret internalApiToken "$(openssl rand -hex 32)">
+  # ---- Paddle (docs/runbooks/paddle-setup.md; live account).
+  waba-watchdog:paddleEnvironment: production
+  # waba-watchdog:paddlePriceIds: starter_monthly=pri_...,starter_annual=pri_...,... (all ten)
+  # waba-watchdog:paddleApiKey / paddleWebhookSecret: <--secret>
+  # waba-watchdog:paddleClientToken: live_... (public, app build)

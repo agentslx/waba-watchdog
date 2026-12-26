@@ -85,6 +85,7 @@ function baseArgs(): BackendArgs {
       authCookieSameSite: "Strict",
       sesFromAddress: "WABA Watchdog <login@example.invalid>",
       corsAllowedOrigins: "http://localhost:3000",
+      paddle: { environment: "sandbox", priceIds: "starter_monthly=pri_1" },
     },
     domains: testDomains,
     artifact: () => new pulumi.asset.AssetArchive({}),
@@ -270,7 +271,7 @@ describe("domain list", () => {
     for (const d of domains) expect(d.smoke.path.startsWith("/")).toBe(true);
   });
 
-  it("wires billing (09) and admin (08) as their crates expect", async () => {
+  it("wires billing (09, 10, 12) and admin (08, 12) as their crates expect", async () => {
     const { domains } = await import("../src/domains.js");
     const ctx = {
       stack: "dev",
@@ -281,6 +282,8 @@ describe("domain list", () => {
       sesFromAddress: "login@example.invalid",
       corsAllowedOrigins: "https://c",
       apiUrl: "https://api.example",
+      appUrl: "https://app.example",
+      paddle: { environment: "sandbox" as const, priceIds: "starter_monthly=pri_1" },
     };
     const by = (n: string) => domains.find((d) => d.name === n)!;
     // workspace announces `workspace.created`, billing starts the trial from it.
@@ -288,13 +291,39 @@ describe("domain list", () => {
     const billing = by("billing");
     expect(billing.publishes).toBe(true);
     expect(billing.subscribes).toEqual(["workspace.created"]);
-    expect(billing.secrets).toEqual(["internal_api_token", "auth_verification_keys"]);
-    expect(billing.schedules).toEqual([{ name: "end-expired-trials", expression: "rate(1 hour)" }]);
-    expect(billing.env!(ctx)).toMatchObject({ WORKSPACE_API_URL: "https://api.example", AUTH_ISSUER: "https://i" });
+    expect(billing.secrets).toEqual([
+      "internal_api_token",
+      "auth_verification_keys",
+      "paddle_api_key",
+      "paddle_webhook_secret",
+    ]);
+    // Trial expiry (09) and override expiry (12).
+    expect(billing.schedules).toEqual([
+      { name: "end-expired-trials", expression: "rate(1 hour)" },
+      { name: "end-expired-overrides", expression: "rate(1 hour)" },
+    ]);
+    expect(billing.env!(ctx)).toMatchObject({
+      WORKSPACE_API_URL: "https://api.example",
+      AUTH_ISSUER: "https://i",
+      APP_URL: "https://app.example",
+      PAYMENTS_PROVIDER: "paddle",
+      PADDLE_ENV: "sandbox",
+      PADDLE_PRICE_IDS: "starter_monthly=pri_1",
+    });
+    expect(billing.env!({ ...ctx, paddle: { ...ctx.paddle, environment: "production" } }).PADDLE_ENV).toBe(
+      "production",
+    );
     expect(billing.env!({ ...ctx, apiUrl: undefined }).WORKSPACE_API_URL).toBeUndefined();
-    expect(billing.routes).toEqual([{ prefix: "/billing" }]);
+    expect(billing.env!({ ...ctx, appUrl: undefined }).APP_URL).toBeUndefined();
+    // Webhook (no token, signature = auth) and admin overrides go to billing.
+    expect(billing.routes).toEqual([
+      { prefix: "/billing" },
+      { prefix: "/billing/admin/" },
+      { prefix: "/billing/webhooks/paddle" },
+    ]);
     const admin = by("admin");
-    expect(admin.table).toBe("read");
+    // Writes feature flags and the audit log (12).
+    expect(admin.table ?? "readwrite").toBe("readwrite");
     expect(admin.publishes).toBeFalsy();
     expect(admin.routes).toEqual([{ prefix: "/admin" }]);
     expect(admin.secrets).toEqual(["auth_verification_keys"]);
@@ -307,6 +336,12 @@ describe("domain list", () => {
   it("requires the internal token (a placeholder would be a valid token)", async () => {
     const { secrets } = await import("../src/domains.js");
     expect(secrets.internal_api_token.required).toBe(true);
+  });
+
+  it("requires the Paddle secrets (a placeholder webhook secret could sign webhooks)", async () => {
+    const { secrets } = await import("../src/domains.js");
+    expect(secrets.paddle_webhook_secret).toMatchObject({ config: "paddleWebhookSecret", required: true });
+    expect(secrets.paddle_api_key).toMatchObject({ config: "paddleApiKey", required: true });
   });
 
   it("rejects a missing required secret", async () => {

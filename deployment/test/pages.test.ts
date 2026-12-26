@@ -167,6 +167,7 @@ describe("build env", () => {
       urls: { app: "https://a.pages.dev", admin: "https://ad.pages.dev", landing: "https://l.pages.dev" },
       sentryDsn: { app: "https://k@o1.ingest.sentry.io/2" },
       analytics: { ga4MeasurementId: "G-ABC1234", googleSiteVerification: "tok" },
+      paddle: { clientToken: "live_abc", environment: "production" },
       extra: { admin: { VITE_EXTRA: "x" } },
     });
     expect(await output(env.app)).toEqual({
@@ -174,6 +175,8 @@ describe("build env", () => {
       NEXT_PUBLIC_API_URL: "https://waba-watchdog-prod-edge.acme.workers.dev",
       NEXT_PUBLIC_SITE_URL: "https://l.pages.dev",
       NEXT_PUBLIC_GA4_MEASUREMENT_ID: "G-ABC1234",
+      NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: "live_abc",
+      NEXT_PUBLIC_PADDLE_ENV: "production",
       NEXT_PUBLIC_SENTRY_DSN: "https://k@o1.ingest.sentry.io/2",
       NEXT_PUBLIC_SENTRY_ENVIRONMENT: "prod",
       NEXT_PUBLIC_SENTRY_RELEASE: "waba-watchdog@abc",
@@ -181,6 +184,7 @@ describe("build env", () => {
     expect(await output(env.admin)).toEqual({
       VITE_APP_ENV: "prod",
       VITE_API_URL: "https://waba-watchdog-prod-edge.acme.workers.dev",
+      VITE_BILLING_API_URL: "https://waba-watchdog-prod-edge.acme.workers.dev",
       VITE_EXTRA: "x",
     });
     expect(await output(env.landing)).toEqual({

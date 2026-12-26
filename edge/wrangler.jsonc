@@ -16,6 +16,8 @@
       { "prefix": "/workspace", "domain": "workspace", "origin": "http://localhost:8082" },
       { "prefix": "/workspace/email-check", "domain": "workspace", "origin": "http://localhost:8082", "rateLimit": true },
       { "prefix": "/billing", "domain": "billing", "origin": "http://localhost:8083" },
+      { "prefix": "/billing/admin/", "domain": "billing", "origin": "http://localhost:8083" },
+      { "prefix": "/billing/webhooks/paddle", "domain": "billing", "origin": "http://localhost:8083" },
       { "prefix": "/admin", "domain": "admin", "origin": "http://localhost:8084" },
       { "prefix": "/auth/", "domain": "auth", "origin": "http://localhost:8085", "rateLimit": true }
     ],

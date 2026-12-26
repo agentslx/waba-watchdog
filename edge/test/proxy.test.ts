@@ -4,13 +4,16 @@
 import { describe, expect, it } from "vitest";
 
 import fixture from "../../backend/features/ingest/tests/fixtures/meta_webhooks/messages_status_sent_with_pricing.json?raw";
+import paddleFixture from "../../backend/features/billing/tests/fixtures/paddle_webhooks/subscription_created_pro_monthly.json?raw";
 import { handle } from "../src/proxy.js";
 import {
   APP_ORIGIN,
+  BILLING_URL,
   FAKE_CREDENTIALS,
   INGEST_URL,
   WORKSPACE_URL,
   metaSignature,
+  paddleSignature,
   recordingDeps,
   sha256,
   sigV4Signature,
@@ -19,6 +22,8 @@ import {
 
 /** Test App Secret of the ingest Seam-1 tests (backend/features/ingest/tests/common). */
 const APP_SECRET = "fake-app-secret-for-tests";
+/** Test webhook secret of the billing Seam-1 tests (backend/features/billing/tests/common). */
+const PADDLE_SECRET = "pdl_ntfset_fake_secret";
 const API = "https://api.example.test";
 
 describe("routing", () => {
@@ -28,6 +33,10 @@ describe("routing", () => {
     ["/workspace/me", `${WORKSPACE_URL}/workspace/me`],
     ["/workspace/email-check", `${WORKSPACE_URL}/workspace/email-check`],
     ["/workspace//me?x=1&y=%20", `${WORKSPACE_URL}/workspace/me?x=1&y=%20`],
+    ["/billing", `${BILLING_URL}/billing`],
+    ["/billing/checkout", `${BILLING_URL}/billing/checkout`],
+    ["/billing/admin/workspaces/ws_1/overrides", `${BILLING_URL}/billing/admin/workspaces/ws_1/overrides`],
+    ["/billing/webhooks/paddle", `${BILLING_URL}/billing/webhooks/paddle`],
   ])("%s -> %s", async (path, target) => {
     const deps = recordingDeps();
     const res = await handle(new Request(`${API}${path}`), testEnv(), deps);
@@ -264,6 +273,31 @@ describe("raw body passthrough", () => {
     expect(request.headers.get("x-amz-content-sha256")).toBe(__FIXTURE_SHA256__);
     expect(request.headers.get("content-type")).toBe("application/json");
     expect(request.headers.get("user-agent")).toBe("facebookexternalua");
+  });
+
+  it("forwards a signed Paddle webhook byte-for-byte with its Paddle-Signature, so it still verifies", async () => {
+    const bytes = new TextEncoder().encode(paddleFixture);
+    const signature = await paddleSignature(PADDLE_SECRET, 1_798_761_600, bytes);
+    const deps = recordingDeps(() => new Response('{"status":"processed"}', { status: 200 }));
+    const res = await handle(
+      new Request(`${API}/billing/webhooks/paddle`, {
+        method: "POST",
+        // Server to server: no Origin, no Authorization.
+        headers: { "content-type": "application/json", "paddle-signature": signature },
+        body: bytes,
+      }),
+      testEnv(),
+      deps,
+    );
+    expect(res.status).toBe(200);
+    const { request, body } = deps.calls[0];
+    expect(request.url).toBe(`${BILLING_URL}/billing/webhooks/paddle`);
+    expect(body).toEqual(bytes);
+    // What billing does: HMAC over `ts:` + the received bytes with the webhook secret.
+    expect(request.headers.get("paddle-signature")).toBe(signature);
+    expect(await paddleSignature(PADDLE_SECRET, 1_798_761_600, body)).toBe(signature);
+    expect(request.headers.get("x-amz-content-sha256")).toBe(await sha256(bytes));
+    expect(request.headers.has("x-client-authorization")).toBe(false);
   });
 
   it("keeps non-UTF-8 bytes, CRLF and trailing whitespace intact", async () => {

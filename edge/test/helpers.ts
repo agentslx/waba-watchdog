@@ -11,6 +11,7 @@ export const FAKE_CREDENTIALS = {
 
 export const INGEST_URL = "https://ingest0fake0id.lambda-url.us-east-1.on.aws";
 export const WORKSPACE_URL = "https://workspace0fake0id.lambda-url.us-east-1.on.aws";
+export const BILLING_URL = "https://billing0fake0id.lambda-url.us-east-1.on.aws";
 
 export const APP_ORIGIN = "https://app.example.test";
 
@@ -20,6 +21,9 @@ export function testEnv(overrides: Partial<Env> = {}): Env {
       { prefix: "/webhooks/meta/", domain: "ingest", origin: INGEST_URL },
       { prefix: "/workspace", domain: "workspace", origin: `${WORKSPACE_URL}/` },
       { prefix: "/workspace/email-check", domain: "workspace", origin: WORKSPACE_URL, rateLimit: true },
+      { prefix: "/billing", domain: "billing", origin: BILLING_URL },
+      { prefix: "/billing/admin/", domain: "billing", origin: BILLING_URL },
+      { prefix: "/billing/webhooks/paddle", domain: "billing", origin: BILLING_URL },
     ],
     CORS_ALLOWED_ORIGINS: `${APP_ORIGIN}, http://localhost:3000/`,
     AWS_ACCESS_KEY_ID: FAKE_CREDENTIALS.accessKeyId,
@@ -74,6 +78,12 @@ async function hmacRaw(key: string | ArrayBuffer, data: string | Uint8Array): Pr
 /** Meta's `X-Hub-Signature-256` value for a body. */
 export async function metaSignature(appSecret: string, body: Uint8Array): Promise<string> {
   return `sha256=${hex(await hmacRaw(appSecret, body))}`;
+}
+
+/** Paddle's `Paddle-Signature` value: `ts=<ts>;h1=<HMAC-SHA256(secret, "<ts>:<body>")>`. */
+export async function paddleSignature(secret: string, ts: number, body: Uint8Array): Promise<string> {
+  const signed = new Uint8Array([...enc.encode(`${ts}:`), ...body]);
+  return `ts=${ts};h1=${hex(await hmacRaw(secret, signed))}`;
 }
 
 /** SigV4 signature of a hand-written canonical request (AWS docs algorithm). */
