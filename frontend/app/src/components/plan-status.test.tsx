@@ -28,7 +28,7 @@ const EMAIL = "owner@acme.example";
 function renderSignedIn(locale: AppLocale, ui: ReactElement) {
   const account = api.seed(EMAIL);
   const token = devToken(devIdentity(EMAIL, false));
-  const auth = { status: "signedIn" as const, email: EMAIL, getToken: async () => token, signOut: async () => {} };
+  const auth = { status: "signedIn" as const, email: EMAIL, getToken: async () => token, signOut: async () => {}, signOutEverywhere: async () => {} };
   renderIn(
     locale,
     <AuthContext.Provider value={auth}>

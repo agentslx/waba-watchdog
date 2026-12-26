@@ -1,9 +1,9 @@
 // Playwright fixtures: the API is mocked with MSW (@msw/playwright) over a
-// fresh MockApi per test; `signIn` stores a dev-auth identity before the page
-// loads (the static build under test uses NEXT_PUBLIC_AUTH_MODE=dev).
+// fresh MockApi per test. The static build under test uses the email-code auth
+// mode; `signIn` gives the browser a live session (the mock's refresh cookie),
+// so the page restores it through POST /auth/refresh on load.
 import { defineNetworkFixture, type NetworkFixture } from "@msw/playwright";
 import { test as base } from "@playwright/test";
-import { DEV_AUTH_STORAGE_KEY, devIdentity } from "../src/lib/auth/dev-token";
 import { MockApi } from "../test/mock-api";
 
 interface Fixtures {
@@ -28,14 +28,10 @@ export const test = base.extend<Fixtures>({
     },
     { auto: true },
   ],
-  signIn: async ({ context, api }, use) => {
+  signIn: async ({ api }, use) => {
     await use(async (email, options) => {
       api.seed(email, options);
-      const identity = devIdentity(email, false);
-      await context.addInitScript(
-        ([key, value]) => window.localStorage.setItem(key, value),
-        [DEV_AUTH_STORAGE_KEY, JSON.stringify(identity)] as const,
-      );
+      api.auth.startSession(email);
     });
   },
 });

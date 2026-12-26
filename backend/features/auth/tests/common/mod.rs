@@ -1,0 +1,210 @@
+//! Seam-1 harness: the `auth` router over an in-memory db, a fake clock and a
+//! recording notifier. Codes are read from the sent email, like a user does.
+#![allow(dead_code)]
+
+use std::sync::Arc;
+
+use auth::config::Config;
+use axum::Router;
+use axum::body::Body;
+use axum::http::{Request, header};
+use http_body_util::BodyExt;
+use infra_auth::jwt::{AccessTokenSigner, JwtConfig, JwtVerifier, SigningKey, VerificationKeys};
+use infra_auth::{TokenVerifier, User};
+use infra_clock::FakeClock;
+use infra_db::Db;
+use infra_notifier::{Destination, RecordingNotifier};
+use serde_json::{Value, json};
+use tower::ServiceExt;
+
+/// Far in the future, so the in-memory db's wall-clock TTL never hides rows.
+pub const T0: i64 = 4_000_000_000;
+pub const ORIGIN: &str = "http://localhost:3000";
+pub const ISSUER: &str = "https://api.example.test";
+pub const AUDIENCE: &str = "waba-watchdog";
+// Fake keys, test only.
+const SIGNING_KEY: &str = "t1:MC4CAQAwBQYDK2VwBCIEIAKYrS8PZcUm0+9qTkENj4sjWOGlbN7GpS2QJKVN7K6C";
+const VERIFICATION_KEYS: &str = "t1:ThmABKUueHfBfBT5luHMUQ1JdnzI9Qf4DzZtAi8xsg4=";
+const CODE_KEY: &[u8] = b"fake-code-key-for-tests-only-32b";
+
+pub struct TestApp {
+    pub db: Db,
+    pub clock: FakeClock,
+    pub mail: Arc<RecordingNotifier>,
+    router: Router,
+}
+
+pub fn app() -> TestApp {
+    let db = Db::memory();
+    let clock = FakeClock::at(T0);
+    let mail = Arc::new(RecordingNotifier::new());
+    let router = auth::app(Config {
+        db: db.clone(),
+        clock: Arc::new(clock.clone()),
+        notifier: mail.clone(),
+        signer: AccessTokenSigner::new(
+            SigningKey::parse(SIGNING_KEY).unwrap(),
+            ISSUER,
+            AUDIENCE,
+            900,
+        ),
+        code_key: CODE_KEY.to_vec(),
+        allowed_origins: vec![ORIGIN.to_owned(), "http://localhost:5173".to_owned()],
+        cookie_same_site: "Strict".to_owned(),
+    });
+    TestApp {
+        db,
+        clock,
+        mail,
+        router,
+    }
+}
+
+#[derive(Debug)]
+pub struct Res {
+    pub status: u16,
+    pub body: Value,
+    /// Raw `Set-Cookie` header, if any.
+    pub set_cookie: Option<String>,
+    pub retry_after: Option<String>,
+}
+
+impl Res {
+    /// `waba_refresh` value from `Set-Cookie` (empty when cleared).
+    pub fn refresh_cookie(&self) -> Option<String> {
+        let c = self.set_cookie.as_deref()?;
+        let first = c.split(';').next()?;
+        first.strip_prefix("waba_refresh=").map(str::to_owned)
+    }
+}
+
+/// Request options; defaults = what the app sends.
+#[derive(Clone)]
+pub struct Opts {
+    pub origin: Option<&'static str>,
+    pub requested_with: bool,
+    pub ip: &'static str,
+    pub cookie: Option<String>,
+}
+
+impl Default for Opts {
+    fn default() -> Self {
+        Opts {
+            origin: Some(ORIGIN),
+            requested_with: true,
+            ip: "203.0.113.7",
+            cookie: None,
+        }
+    }
+}
+
+impl TestApp {
+    pub async fn post_with(&self, path: &str, body: Option<Value>, opts: Opts) -> Res {
+        let mut req = Request::builder()
+            .method("POST")
+            .uri(path)
+            .header("x-forwarded-for", format!("{}, 10.0.0.1", opts.ip));
+        if let Some(o) = opts.origin {
+            req = req.header(header::ORIGIN, o);
+        }
+        if opts.requested_with {
+            req = req.header("x-requested-with", "fetch");
+        }
+        if let Some(c) = &opts.cookie {
+            req = req.header(header::COOKIE, format!("theme=dark; waba_refresh={c}"));
+        }
+        let req = match body {
+            Some(b) => req
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(b.to_string())),
+            None => req.body(Body::empty()),
+        }
+        .unwrap();
+        let res = self.router.clone().oneshot(req).await.unwrap();
+        let status = res.status().as_u16();
+        let h = |name| {
+            res.headers()
+                .get(name)
+                .map(|v: &axum::http::HeaderValue| v.to_str().unwrap().to_owned())
+        };
+        let set_cookie = h(header::SET_COOKIE);
+        let retry_after = h(header::RETRY_AFTER);
+        let bytes = res.into_body().collect().await.unwrap().to_bytes();
+        let text = String::from_utf8(bytes.to_vec()).unwrap();
+        Res {
+            status,
+            body: serde_json::from_str(&text).unwrap_or(Value::String(text)),
+            set_cookie,
+            retry_after,
+        }
+    }
+
+    pub async fn post(&self, path: &str, body: Value) -> Res {
+        self.post_with(path, Some(body), Opts::default()).await
+    }
+
+    pub async fn request_code(&self, email: &str) -> Res {
+        self.post(
+            "/auth/request-code",
+            json!({"email": email, "locale": "en"}),
+        )
+        .await
+    }
+
+    pub async fn verify(&self, email: &str, code: &str) -> Res {
+        self.post("/auth/verify-code", json!({"email": email, "code": code}))
+            .await
+    }
+
+    /// Session call with the refresh cookie (refresh, logout, logout-all).
+    pub async fn with_cookie(&self, path: &str, cookie: &str) -> Res {
+        let opts = Opts {
+            cookie: Some(cookie.to_owned()),
+            ..Opts::default()
+        };
+        self.post_with(path, None, opts).await
+    }
+
+    /// Emails sent to `to`, oldest first: (subject, body).
+    pub fn mails_to(&self, to: &str) -> Vec<(String, String)> {
+        self.mail
+            .sent()
+            .into_iter()
+            .filter(|(d, _)| matches!(d, Destination::Email { to: t } if t == to))
+            .map(|(_, n)| (n.title, n.body))
+            .collect()
+    }
+
+    /// The 6-digit code in the last email to `to`.
+    pub fn last_code(&self, to: &str) -> String {
+        let (_, body) = self.mails_to(to).pop().expect("no email sent");
+        body.split(|c: char| !c.is_ascii_digit())
+            .find(|w| w.len() == 6)
+            .expect("no 6-digit code in the email")
+            .to_owned()
+    }
+
+    /// Full sign-in; returns (verify response, refresh cookie).
+    pub async fn sign_in(&self, email: &str) -> (Res, String) {
+        assert_eq!(self.request_code(email).await.status, 202);
+        let code = self.last_code(&email.trim().to_lowercase());
+        let res = self.verify(email, &code).await;
+        assert_eq!(res.status, 200, "{:?}", res.body);
+        let cookie = res.refresh_cookie().unwrap();
+        (res, cookie)
+    }
+
+    /// Verifies an access token the way every other feature does.
+    pub async fn verify_access_token(&self, token: &str) -> Result<User, infra_auth::AuthError> {
+        JwtVerifier::new(
+            JwtConfig {
+                issuer: ISSUER.to_owned(),
+                audience: AUDIENCE.to_owned(),
+                keys: VerificationKeys::parse(VERIFICATION_KEYS).unwrap(),
+            },
+            Arc::new(self.clock.clone()),
+        )
+        .verify(token)
+        .await
+    }
+}

@@ -27,7 +27,7 @@ const EMAIL = "owner@acme.example";
 function renderForm(locale: "en" | "vi") {
   const account = api.seed(EMAIL, { onboarded: false });
   const token = devToken(devIdentity(EMAIL, false));
-  const auth = { status: "signedIn" as const, email: EMAIL, getToken: async () => token, signOut: async () => {} };
+  const auth = { status: "signedIn" as const, email: EMAIL, getToken: async () => token, signOut: async () => {}, signOutEverywhere: async () => {} };
   renderIn(
     locale,
     <AuthContext.Provider value={auth}>

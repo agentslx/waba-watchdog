@@ -71,8 +71,9 @@ make deploy-init STACK=dev            # adds encryptionsalt to Pulumi.dev.yaml (
 cd deployment
 export PULUMI_BACKEND_URL=file://$PWD/.pulumi-state
 export PULUMI_CONFIG_PASSPHRASE_FILE=~/.config/waba-watchdog/pulumi-dev.passphrase
-pulumi config set clerkIssuer https://<instance>.clerk.accounts.dev -s dev
-pulumi config set clerkAuthorizedParties http://localhost:3000 -s dev
+pulumi config set authIssuer https://api-dev.<domain> -s dev          # or the workers.dev URL
+pulumi config set sesFromAddress 'WABA Watchdog <login@<domain>>' -s dev
+make auth-keygen    # then set authSigningKey / authVerificationKeys / authCodeKey (docs/runbooks/auth.md)
 pulumi config set budgetEmail <you@your-domain> -s dev
 pulumi config set --secret cipherMasterKeys "1:$(openssl rand -base64 32)" -s dev
 cd ..
@@ -85,8 +86,12 @@ Config keys (see `Pulumi.dev.yaml` / `Pulumi.prod.yaml`):
 | Key | Required | Meaning |
 |---|---|---|
 | `aws:region` | yes | Region (`us-east-1`). |
-| `clerkIssuer`, `clerkAuthorizedParties` | yes | `workspace` Lambda `CLERK_ISSUER`, `CLERK_AUTHORIZED_PARTIES`. |
-| `corsAllowedOrigins` | yes | Edge Worker CORS origins (app + admin), and `workspace` `CORS_ALLOWED_ORIGINS` until its CorsLayer is removed. |
+| `authIssuer` | yes | `AUTH_ISSUER` (`iss` of access tokens) for `auth` and every verifier. |
+| `authAudience`, `authCookieSameSite` | no | `AUTH_AUDIENCE` (default `waba-watchdog`); refresh cookie SameSite (default `Strict`; `None` while app and API are on different sites). |
+| `sesFromAddress` | yes | `auth` Lambda `SES_FROM_ADDRESS`; IAM `ses:SendEmail` only from this address. SES sandbox/production: `docs/runbooks/auth.md`. |
+| `authSigningKey`, `authCodeKey` (secrets) | yes | SSM `auth_signing_key`, `auth_code_key` (`auth` only). `make auth-keygen`. |
+| `authVerificationKeys` (secret) | yes | SSM `auth_verification_keys` (every verifier). Rotation: `docs/runbooks/auth.md`. |
+| `corsAllowedOrigins` | yes | Edge Worker CORS origins (app + admin), `auth` `AUTH_ALLOWED_ORIGINS` (CSRF origin check), and `workspace` `CORS_ALLOWED_ORIGINS` until its CorsLayer is removed. |
 | `cipherMasterKeys` (secret) | yes | SSM `/waba-watchdog/<stack>/cipher_master_keys`, keyring `"<v>:<base64 32 B>"`. Rotation: prepend `2:<new>,` and `pulumi up`. Different per stack. |
 | `budgetEnabled`, `budgetEmail`, `budgetLimitUsd` | email if enabled | Monthly cost budget (default $1), alerts on actual and forecast > 100%. Account-wide, so only `dev` creates it. AWS Budgets: first 2 budgets free. Confirm the subscription email. |
 | `appEnv` | no | `APP_ENV` (default = stack name). |
@@ -98,7 +103,7 @@ The budget has a few hours of delay; it is an alarm, not a cap.
 
 ## Smoke test
 
-`make smoke STACK=dev` reads `functionUrls` from the stack outputs and sends each domain's `smoke` request signed SigV4 (service `lambda`) with your credentials. `ok` = the Lambda answered with the expected status (ingest: 404 for an unknown connection, after reading the keyring from SSM; workspace: 200 from the public `POST /workspace/email-check`). A `403` means IAM/SigV4 rejected the call before the Lambda. Logs: `aws logs tail /aws/lambda/waba-watchdog-dev-<domain> --follow`.
+`make smoke STACK=dev` reads `functionUrls` from the stack outputs and sends each domain's `smoke` request signed SigV4 (service `lambda`) with your credentials. `ok` = the Lambda answered with the expected status (ingest: 404 for an unknown connection, after reading the keyring from SSM; workspace: 200 from the public `POST /workspace/email-check`; auth: 403 `csrf_rejected` from `POST /auth/refresh` without the CSRF header, after reading its keys from SSM). A `403` means IAM/SigV4 rejected the call before the Lambda. Logs: `aws logs tail /aws/lambda/waba-watchdog-dev-<domain> --follow`.
 
 The edge Worker calls the Function URLs as IAM user `waba-watchdog-<stack>-edge-invoker`: `lambda:InvokeFunctionUrl` (condition `lambda:FunctionUrlAuthType=AWS_IAM`) and `lambda:InvokeFunction` (condition `lambda:InvokedViaFunctionUrl=true`, needed for URLs created since Oct 2025) on the routed functions only. The deployer's admin identity already has both. Worker docs: `edge/README.md`.
 

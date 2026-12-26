@@ -36,8 +36,10 @@ const backend = createBackend({
   ctx: {
     stack,
     appEnv: config.get("appEnv") ?? stack,
-    clerkIssuer: config.require("clerkIssuer"),
-    clerkAuthorizedParties: config.require("clerkAuthorizedParties"),
+    authIssuer: config.require("authIssuer"),
+    authAudience: config.get("authAudience") ?? "waba-watchdog",
+    authCookieSameSite: config.get("authCookieSameSite") ?? "Strict",
+    sesFromAddress: config.require("sesFromAddress"),
     corsAllowedOrigins: config.require("corsAllowedOrigins"),
   },
   domains,

@@ -8,7 +8,7 @@ const config: NextConfig = {
   output: "export",
   trailingSlash: true,
   images: { unoptimized: true },
-  transpilePackages: ["@waba/ui", "@waba/i18n", "@waba/analytics", "@waba/plans"],
+  transpilePackages: ["@waba/ui", "@waba/i18n", "@waba/analytics", "@waba/plans", "@waba/auth"],
 };
 
 export default withNextIntl(config);

@@ -1,8 +1,8 @@
 //! Dev-only auth (`AUTH_MODE=dev`) so the app and backend run locally without
-//! Clerk keys. NOT a security boundary: anyone can mint a token.
+//! signing keys or the `auth` Lambda. NOT a security boundary: anyone can mint a token.
 //!
 //! Token = `dev.` + base64url (no padding) of a JSON object:
-//! `{"sub":"dev_user_1","email":"you@example.com","email_verified":true,"role":"admin"}`
+//! `{"sub":"dev_you_example_com","email":"you@example.com","email_verified":true,"role":"admin"}`
 //! (`role` optional). The app's dev auth mode builds the same token.
 //! [`crate::from_env`] refuses this mode when `APP_ENV=prod` or on AWS Lambda.
 

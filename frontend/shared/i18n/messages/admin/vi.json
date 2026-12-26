@@ -28,17 +28,25 @@
     "signInDescription": "Dành cho đội vận hành WABA Watchdog. Tài khoản của bạn cần có vai trò quản trị.",
     "signOut": "Đăng xuất",
     "checking": "Đang kiểm tra quyền truy cập…",
-    "notConfiguredTitle": "Chưa cấu hình đăng nhập",
-    "notConfiguredBody": "Hãy đặt VITE_CLERK_PUBLISHABLE_KEY cho bản build này, hoặc dùng chế độ đăng nhập phát triển khi chạy cục bộ.",
     "devBannerTitle": "Đăng nhập chế độ phát triển",
     "devBannerBody": "Không gửi email và không xác minh gì cả. Chế độ này chỉ hoạt động với backend chạy cục bộ.",
     "emailLabel": "Email",
     "adminLabel": "Đăng nhập với vai trò quản trị",
     "submit": "Đăng nhập",
     "forbiddenTitle": "Tài khoản này không có quyền quản trị",
-    "forbiddenBody": "Bạn đang đăng nhập bằng {email}, tài khoản này chưa có vai trò quản trị. Hãy nhờ một quản trị viên cấp quyền, sau đó đăng nhập lại.",
+    "forbiddenBody": "Bạn đang đăng nhập bằng {email}, tài khoản này chưa có vai trò quản trị. Hãy nhờ đội vận hành cấp quyền, sau đó đăng nhập lại.",
     "signInAsOther": "Đăng nhập bằng tài khoản khác",
-    "loadFailedTitle": "Không thể kiểm tra quyền truy cập"
+    "loadFailedTitle": "Không thể kiểm tra quyền truy cập",
+    "emailPlaceholder": "ten@congty.com",
+    "sendCode": "Gửi mã đăng nhập qua email",
+    "sending": "Đang gửi…",
+    "codeLabel": "Mã gồm 6 chữ số",
+    "codeSentTo": "Chúng tôi đã gửi mã tới {email}. Mã có hiệu lực trong 10 phút.",
+    "verifying": "Đang xác minh…",
+    "resend": "Gửi mã mới",
+    "resendIn": "Gửi mã mới sau {seconds, plural, other {# giây}}",
+    "resent": "Chúng tôi đã gửi mã mới. Vui lòng dùng email gần nhất.",
+    "changeEmail": "Dùng email khác"
   },
   "search": {
     "clear": "Xóa tìm kiếm"
@@ -92,7 +100,7 @@
     "description": "Tất cả người đã đăng ký, sắp xếp theo email.",
     "searchLabel": "Tìm người dùng",
     "searchPlaceholder": "ID người dùng hoặc email",
-    "searchHint": "Nhập đầy đủ ID người dùng (user_…) hoặc phần đầu email.",
+    "searchHint": "Nhập đầy đủ ID người dùng hoặc phần đầu email.",
     "tableLabel": "Người dùng",
     "columns": {
       "email": "Email",
@@ -131,6 +139,15 @@
     "invalid_query": "Tìm kiếm hoặc trang này không còn hợp lệ. Hãy tìm lại từ đầu.",
     "auth_unavailable": "Hiện không thể kiểm tra đăng nhập. Vui lòng thử lại sau ít phút.",
     "network": "Không kết nối được máy chủ. Hãy kiểm tra kết nối mạng và thử lại.",
-    "generic": "Đã xảy ra lỗi. Vui lòng thử lại."
+    "generic": "Đã xảy ra lỗi. Vui lòng thử lại.",
+    "invalid_body": "Không thể xử lý yêu cầu. Hãy tải lại trang và thử lại.",
+    "invalid_email": "Hãy nhập địa chỉ email hợp lệ, ví dụ ten@congty.com.",
+    "disposable_email": "Không thể dùng địa chỉ email tạm thời.",
+    "invalid_code": "Mã không đúng. Hãy kiểm tra email mới nhất và thử lại.",
+    "code_expired": "Mã này đã hết hạn hoặc đã được sử dụng. Hãy yêu cầu mã mới.",
+    "too_many_attempts": "Bạn đã nhập sai quá nhiều lần. Hãy yêu cầu mã mới.",
+    "rate_limited": "Bạn đã gửi quá nhiều yêu cầu. Vui lòng đợi một lát rồi thử lại.",
+    "session_expired": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+    "csrf_rejected": "Yêu cầu đã bị chặn để bảo vệ bạn. Hãy tải lại trang và thử lại."
   }
 }

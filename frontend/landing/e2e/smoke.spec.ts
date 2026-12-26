@@ -132,11 +132,11 @@ for (const locale of LOCALES) {
 test("subprocessor and cookie tables list the stack", async ({ page }) => {
   await page.goto("/subprocessors/");
   const table = page.getByTestId("subprocessor-table");
-  for (const name of ["Amazon Web Services", "Amazon SES", "Cloudflare", "Clerk", "Paddle", "Sentry", "Google Analytics", "PostHog", "Clarity"]) {
+  for (const name of ["Amazon Web Services", "Amazon SES", "Cloudflare", "Paddle", "Sentry", "Google Analytics", "PostHog", "Clarity"]) {
     await expect(table).toContainText(name);
   }
   await page.goto("/cookies/");
-  for (const name of ["_ga", "ph_", "_clck"]) await expect(page.getByTestId("cookie-table")).toContainText(name);
+  for (const name of ["waba_refresh", "_ga", "ph_", "_clck"]) await expect(page.getByTestId("cookie-table")).toContainText(name);
 });
 
 test("language switcher keeps the current info page", async ({ page }) => {

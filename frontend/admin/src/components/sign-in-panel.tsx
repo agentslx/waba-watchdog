@@ -1,13 +1,15 @@
+import type { AuthErrorCode, SessionStore } from "@waba/auth";
+import { EmailCodeForm, type EmailCodeLabels } from "@waba/auth/react";
 import { Button, Callout, Field, Input } from "@waba/ui";
 import { FlaskConical, Info } from "lucide-react";
-import { type FormEvent, lazy, Suspense, useState } from "react";
+import { type FormEvent, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { API_ERROR_CODES, type ApiErrorCode } from "@/lib/api";
+import { useAuth } from "@/lib/auth/context";
 import { useOptionalDevSignIn } from "@/lib/auth/dev-auth";
 import { devIdentity } from "@/lib/auth/dev-token";
-import { config } from "@/lib/config";
+import { useLocale } from "@/lib/locale";
 import { CenteredCard } from "./centered-card";
-
-const ClerkSignIn = lazy(() => import("@/lib/auth/clerk-auth").then((m) => ({ default: m.ClerkSignIn })));
 
 function DevSignInForm() {
   const { t } = useTranslation();
@@ -50,9 +52,36 @@ function DevSignInForm() {
   );
 }
 
+function CodeSignIn({ store }: { store: SessionStore }) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const labels = useMemo<EmailCodeLabels>(
+    () => ({
+      emailLabel: t("auth.emailLabel"),
+      emailPlaceholder: t("auth.emailPlaceholder"),
+      sendCode: t("auth.sendCode"),
+      sending: t("auth.sending"),
+      codeLabel: t("auth.codeLabel"),
+      codeSentTo: (email: string) => t("auth.codeSentTo", { email }),
+      verify: t("auth.submit"),
+      verifying: t("auth.verifying"),
+      resend: t("auth.resend"),
+      resendIn: (seconds: number) => t("auth.resendIn", { seconds }),
+      resent: t("auth.resent"),
+      changeEmail: t("auth.changeEmail"),
+    }),
+    [t],
+  );
+  const errorMessage = (code: AuthErrorCode) =>
+    t(`errors.${(API_ERROR_CODES as readonly string[]).includes(code) ? (code as ApiErrorCode) : "generic"}`);
+  // Signed in -> AdminGate asks the backend for the admin role; nothing to navigate.
+  return <EmailCodeForm store={store} locale={locale} labels={labels} errorMessage={errorMessage} onSignedIn={() => {}} />;
+}
+
 /** Sign-in screen for the build's auth mode. `notice`: why the user is here again. */
 export function SignInPanel({ notice }: { notice?: string }) {
   const { t } = useTranslation();
+  const { store } = useAuth();
   return (
     <CenteredCard>
       <div className="space-y-5">
@@ -65,17 +94,7 @@ export function SignInPanel({ notice }: { notice?: string }) {
             {notice}
           </Callout>
         ) : null}
-        {config.authMode === "clerk" ? (
-          <Suspense fallback={null}>
-            <ClerkSignIn />
-          </Suspense>
-        ) : null}
-        {config.authMode === "dev" ? <DevSignInForm /> : null}
-        {config.authMode === "unconfigured" ? (
-          <Callout tone="warning" title={t("auth.notConfiguredTitle")} icon={<Info className="size-4" />}>
-            {t("auth.notConfiguredBody")}
-          </Callout>
-        ) : null}
+        {store ? <CodeSignIn store={store} /> : <DevSignInForm />}
       </div>
     </CenteredCard>
   );

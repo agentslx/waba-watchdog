@@ -2,7 +2,7 @@
 
 import type { AppLocale } from "@waba/i18n";
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
-import { type Account, ApiError, updateLanguage, updateWorkspace, type WorkspacePatch } from "./api";
+import { type Account, authorized, updateLanguage, updateWorkspace, type WorkspacePatch } from "./api";
 import { useAuth } from "./auth/context";
 
 export interface AccountState {
@@ -29,9 +29,7 @@ export function AccountProvider({ initial, children }: { initial: Account; child
 
   const withToken = useCallback(
     async (call: (token: string) => Promise<Account>) => {
-      const token = await auth.getToken();
-      if (!token) throw new ApiError(401, "unauthorized");
-      const next = await call(token);
+      const next = await authorized(auth, call);
       setAccount(next);
       return next;
     },

@@ -10,3 +10,10 @@ open-alert-count =
         [one] { $count } open Alert
        *[other] { $count } open Alerts
     }
+login-code-subject = { $code } is your WABA Watchdog sign-in code
+login-code-body =
+    Your sign-in code for WABA Watchdog is { $code }.
+
+    Enter it on the sign-in page within { $minutes } minutes. The code works once.
+
+    If you did not ask for this code, you can ignore this email. Nobody can sign in without it. We will never ask you to share it.

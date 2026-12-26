@@ -1,6 +1,4 @@
-//! User claims in a session token. Clerk adds `email`, `email_verified` and
-//! `role` through the session token customization in the runbook
-//! (`docs/runbooks/clerk-setup.md`); dev tokens carry the same fields.
+//! User claims in an access token (`jwt.rs`); dev tokens carry the same fields.
 
 use serde::Deserialize;
 use serde_json::Value;

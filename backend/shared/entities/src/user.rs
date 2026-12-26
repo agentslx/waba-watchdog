@@ -1,4 +1,4 @@
-//! A signed-in person, as the identity provider (Clerk) knows them.
+//! A signed-in person, as our own auth (the `auth` feature) knows them.
 //!
 //! Built by `infra-auth` from a verified session token and handed to
 //! features. Workspace membership is not part of it (see the `workspace`
@@ -6,7 +6,8 @@
 
 use std::fmt;
 
-/// Identity provider user id (e.g. Clerk `user_...`). Opaque string.
+/// Internal user id (issued by the `auth` feature on first sign-in, a UUID
+/// today). Opaque string: never parse it or assume a format.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct UserId(String);
 
@@ -34,9 +35,9 @@ pub struct User {
     pub id: UserId,
     /// Primary email, trimmed and lowercased.
     pub email: String,
-    /// The identity provider verified the email (code sent to the inbox).
+    /// The email was verified (a code sent to the inbox was entered).
     pub email_verified: bool,
-    /// Platform roles from the identity provider (e.g. `admin`). Not
+    /// Platform roles stored on our user record (e.g. `admin`). Not
     /// Workspace roles: those live on the Member.
     pub roles: Vec<String>,
 }

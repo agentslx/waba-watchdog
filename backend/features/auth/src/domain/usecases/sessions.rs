@@ -1,0 +1,161 @@
+//! Sessions: start (after a verified code), refresh with rotation and reuse
+//! detection, logout (this session), logout-all (every session of the user).
+//!
+//! Access tokens stay valid until they expire (15 min); revocation stops the
+//! next refresh.
+
+use crate::domain::entities::session::{
+    REFRESH_TTL_SECS, RefreshToken, SESSION_MAX_SECS, SessionFamily,
+};
+use crate::domain::entities::user::UserRecord;
+use crate::domain::repositories::{Ports, StorageError, Stored};
+
+/// What the client gets: an access token for `Authorization: Bearer` and a
+/// refresh token for the HttpOnly cookie.
+#[derive(Debug, Clone)]
+pub struct Session {
+    pub access_token: String,
+    pub expires_in: i64,
+    pub refresh_token: String,
+    /// Cookie lifetime (seconds from now).
+    pub refresh_expires_in: i64,
+    pub user: UserRecord,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum SessionError {
+    /// No, unknown, expired, revoked or reused refresh token.
+    #[error("session expired")]
+    Expired,
+    #[error("token signing failed: {0}")]
+    Signing(String),
+    #[error(transparent)]
+    Storage(#[from] StorageError),
+}
+
+/// New session family for `user` (sign-in).
+pub async fn issue_session(
+    ports: &Ports,
+    user: &UserRecord,
+    now: i64,
+) -> Result<Session, SessionError> {
+    let family = SessionFamily {
+        id: ports.crypto.new_id(),
+        user_id: user.id.clone(),
+        created_at: now,
+        expires_at: now + SESSION_MAX_SECS,
+        revoked: false,
+    };
+    ports.sessions.put_family(&family).await?;
+    rotate_into(ports, &family, user, now).await
+}
+
+async fn rotate_into(
+    ports: &Ports,
+    family: &SessionFamily,
+    user: &UserRecord,
+    now: i64,
+) -> Result<Session, SessionError> {
+    let access_token = ports
+        .tokens
+        .issue(&user.to_user(), now)
+        .map_err(SessionError::Signing)?;
+    let refresh_token = ports.crypto.new_refresh_token();
+    let expires_at = (now + REFRESH_TTL_SECS).min(family.expires_at);
+    ports
+        .sessions
+        .put_token(&RefreshToken {
+            hash: ports.crypto.hash_token(&refresh_token),
+            family_id: family.id.clone(),
+            user_id: user.id.clone(),
+            created_at: now,
+            expires_at,
+            used: false,
+        })
+        .await?;
+    Ok(Session {
+        access_token,
+        expires_in: ports.tokens.ttl_secs(),
+        refresh_token,
+        refresh_expires_in: expires_at - now,
+        user: user.clone(),
+    })
+}
+
+async fn revoke(ports: &Ports, mut family: SessionFamily) -> Result<(), StorageError> {
+    if !family.revoked {
+        family.revoked = true;
+        ports.sessions.put_family(&family).await?;
+    }
+    Ok(())
+}
+
+/// A presented refresh token that is current: unused, unexpired, in an
+/// active family. A used one means reuse: its family is revoked.
+async fn current(
+    ports: &Ports,
+    refresh_token: &str,
+    now: i64,
+) -> Result<(Stored<RefreshToken>, SessionFamily), SessionError> {
+    let hash = ports.crypto.hash_token(refresh_token);
+    let Some(stored) = ports.sessions.token(&hash).await? else {
+        return Err(SessionError::Expired);
+    };
+    let token = &stored.value;
+    let Some(family) = ports
+        .sessions
+        .family(&token.user_id, &token.family_id)
+        .await?
+    else {
+        return Err(SessionError::Expired);
+    };
+    if token.used {
+        tracing::warn!(user_id = %token.user_id, family_id = %family.id, "refresh token reuse: session revoked");
+        revoke(ports, family).await?;
+        return Err(SessionError::Expired);
+    }
+    if !family.is_active(now) || now >= token.expires_at {
+        return Err(SessionError::Expired);
+    }
+    Ok((stored, family))
+}
+
+/// Rotates the refresh token and issues a fresh access token. Roles and
+/// email are re-read from the user record, so a role change applies here.
+pub async fn refresh(
+    ports: &Ports,
+    refresh_token: &str,
+    now: i64,
+) -> Result<Session, SessionError> {
+    let (stored, family) = current(ports, refresh_token, now).await?;
+    let mut used = stored.value.clone();
+    used.used = true;
+    // Lost race = a parallel refresh with the same token won: no new token
+    // here, but no revocation either (the winner's token stays valid).
+    if !ports.sessions.update_token(&used, &stored.revision).await? {
+        return Err(SessionError::Expired);
+    }
+    let Some(user) = ports.users.get(&family.user_id).await? else {
+        return Err(SessionError::Expired);
+    };
+    rotate_into(ports, &family, &user, now).await
+}
+
+/// Ends the session of this refresh token. Unknown token: nothing to do.
+pub async fn logout(ports: &Ports, refresh_token: &str, now: i64) -> Result<(), SessionError> {
+    match current(ports, refresh_token, now).await {
+        Ok((_, family)) => Ok(revoke(ports, family).await?),
+        Err(SessionError::Expired) => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+
+/// Ends every session of the user who holds this refresh token.
+pub async fn logout_all(ports: &Ports, refresh_token: &str, now: i64) -> Result<(), SessionError> {
+    let (_, family) = current(ports, refresh_token, now).await?;
+    for f in ports.sessions.families(&family.user_id).await? {
+        revoke(ports, f).await?;
+    }
+    tracing::info!(user_id = %family.user_id, "all sessions revoked");
+    Ok(())
+}

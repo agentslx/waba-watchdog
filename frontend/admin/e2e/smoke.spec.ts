@@ -1,5 +1,7 @@
+import { MOCK_CODE } from "@waba/auth/testing";
 import { ADMIN_LOCALES, ADMIN_MESSAGES } from "@waba/i18n";
 import type { Page } from "@playwright/test";
+import { LOCALE_STORAGE_KEY } from "../src/i18n";
 import { expect, test } from "./fixtures";
 
 async function expectNoHorizontalScroll(page: Page) {
@@ -74,16 +76,31 @@ test("a signed-in user without the admin role is refused", async ({ page, signIn
   await expect(page.getByRole("table")).toHaveCount(0);
 });
 
-test("a signed-out visitor signs in with the dev sign-in", async ({ page, api }) => {
-  api.seed("ann@acme.example");
-  const m = ADMIN_MESSAGES.en;
-  await page.goto("/users");
-  await expect(page.getByRole("heading", { name: m.auth.signInTitle })).toBeVisible();
-  await page.getByLabel(m.auth.emailLabel).fill("op@watchdog.example");
-  await page.getByLabel(m.auth.adminLabel).check();
-  await page.getByRole("button", { name: m.auth.submit }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.users.title);
-});
+for (const locale of ADMIN_LOCALES) {
+  test(`a signed-out operator signs in with an emailed code (${locale})`, async ({ page, api, context }) => {
+    const m = ADMIN_MESSAGES[locale];
+    api.seed("ann@acme.example");
+    api.auth.seedUser("op@watchdog.example", ["admin"]);
+    await context.addInitScript(([key, lang]) => window.localStorage.setItem(key, lang), [LOCALE_STORAGE_KEY, locale] as const);
+    await page.goto("/users");
+    await expect(page.getByRole("heading", { name: m.auth.signInTitle })).toBeVisible();
+    await page.getByLabel(m.auth.emailLabel).fill("op@watchdog.example");
+    await page.getByRole("button", { name: m.auth.sendCode }).click();
+    const code = page.getByLabel(m.auth.codeLabel, { exact: true });
+    await code.fill("000000");
+    await expect(page.getByRole("alert").filter({ hasText: m.errors.invalid_code })).toBeVisible();
+    await code.fill(MOCK_CODE);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.users.title);
+    expect(api.auth.sent).toEqual([{ email: "op@watchdog.example", locale }]);
+
+    // The session survives a reload (refresh cookie); sign-out ends it.
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.users.title);
+    await page.getByRole("button", { name: m.auth.signOut }).click();
+    await expect(page.getByRole("heading", { name: m.auth.signInTitle })).toBeVisible();
+    expect(api.auth.signedInEmail).toBeNull();
+  });
+}
 
 test("language switcher changes the language", async ({ page, signIn }) => {
   await signIn("op@watchdog.example");

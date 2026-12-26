@@ -2,8 +2,8 @@
 //! (`Db::memory()`, `FakeTokenVerifier`).
 //!
 //! Env:
-//! - `AUTH_MODE` (`clerk` default | `dev`), `CLERK_ISSUER`,
-//!   `CLERK_AUTHORIZED_PARTIES`, `APP_ENV`: see `infra_auth::from_env`.
+//! - `AUTH_MODE` (`jwt` default | `dev`), `AUTH_ISSUER`, `AUTH_AUDIENCE`,
+//!   secret `auth_verification_keys`, `APP_ENV`: see `infra_auth::from_env`.
 //! - `DYNAMODB_TABLE`: physical table (AWS). `DYNAMODB_ENDPOINT`: DynamoDB
 //!   Local (creates the table). Neither set: in-memory store (data is lost
 //!   on restart; local dev only, refused when `APP_ENV=prod`).
@@ -27,7 +27,7 @@ pub struct Config {
 
 impl Config {
     pub async fn from_env() -> Result<Self, String> {
-        let verifier = infra_auth::from_env()?;
+        let verifier = infra_auth::from_env().await?;
         let table = std::env::var("DYNAMODB_TABLE").unwrap_or_else(|_| "waba-watchdog".to_owned());
         let db = if let Ok(endpoint) = std::env::var("DYNAMODB_ENDPOINT") {
             infra_db::dynamodb::local(&endpoint, &table)

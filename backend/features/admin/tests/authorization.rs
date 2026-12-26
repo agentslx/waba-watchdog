@@ -12,7 +12,7 @@ const ROUTES: &[&str] = &[
     "/admin/workspaces/ws_missing",
     "/admin/users",
     "/admin/users?q=ann",
-    "/admin/users/user_missing",
+    "/admin/users/00000000-0000-4000-8000-000000000000",
 ];
 
 #[tokio::test]
@@ -37,7 +37,8 @@ async fn invalid_tokens_are_unauthorized() {
 #[tokio::test]
 async fn signed_in_non_admins_are_forbidden() {
     let app = app();
-    app.sign_up("user_ann", "ann@acme.example").await;
+    app.sign_up("8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0a01", "ann@acme.example")
+        .await;
     for route in ROUTES {
         let res = app.get(route, Some(CUSTOMER)).await;
         assert_eq!(res.status, 403, "{route}");
@@ -66,6 +67,6 @@ async fn admin_sees_who_they_are() {
     let app = app();
     let res = app.get("/admin/me", Some(ADMIN)).await;
     assert_eq!(res.status, 200);
-    assert_eq!(res.body["id"], "user_op");
+    assert_eq!(res.body["id"], "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0f01");
     assert_eq!(res.body["email"], "op@watchdog.example");
 }

@@ -376,7 +376,7 @@
         "location": "{AWS_REGION}"
       },
       "ses": {
-        "purpose": "Gửi email của sản phẩm, bao gồm cảnh báo",
+        "purpose": "Gửi email của sản phẩm, bao gồm mã đăng nhập và cảnh báo",
         "data": "Địa chỉ email, nội dung email",
         "location": "{AWS_REGION}"
       },
@@ -384,11 +384,6 @@
         "purpose": "Lưu trữ trang web và ứng dụng, bảo mật mạng, proxy API",
         "data": "Địa chỉ IP, siêu dữ liệu yêu cầu",
         "location": "Mạng biên toàn cầu"
-      },
-      "clerk": {
-        "purpose": "Đăng nhập và quản lý tài khoản người dùng",
-        "data": "Họ tên, địa chỉ email, dữ liệu đăng nhập",
-        "location": "Hoa Kỳ"
       },
       "paddle": {
         "purpose": "Merchant of Record (bên bán hàng chính thức): thanh toán, xử lý giao dịch, hóa đơn, thuế",
@@ -427,13 +422,9 @@
       "purpose": "Ghi nhớ lựa chọn đồng ý của bạn (bộ nhớ cục bộ, không phải cookie)",
       "duration": "12 tháng"
     },
-    "clerkSession": {
-      "purpose": "Duy trì trạng thái đăng nhập ứng dụng",
-      "duration": "Theo phiên đến 7 ngày"
-    },
-    "clerkClient": {
-      "purpose": "Xác thực trình duyệt của bạn với nhà cung cấp dịch vụ đăng nhập",
-      "duration": "Tối đa 1 năm"
+    "session": {
+      "purpose": "Duy trì trạng thái đăng nhập ứng dụng (HttpOnly, chỉ gửi tới dịch vụ đăng nhập của chúng tôi)",
+      "duration": "Tối đa 30 ngày"
     },
     "paddle": {
       "purpose": "Vận hành trang thanh toán an toàn và ngăn chặn gian lận",

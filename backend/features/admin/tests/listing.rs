@@ -11,7 +11,7 @@ use workspace::data::datasources::db_datasource::{MemberRow, UserProfileRow, Wor
 /// Stores one signed-up account with a chosen `created_at`, the same rows
 /// `GET /workspace` writes (so ordering can be checked).
 async fn seed(db: &Db, n: i64, email: &str, onboarded: bool) -> (String, String) {
-    let user_id = format!("user_{n:03}");
+    let user_id = format!("00000000-0000-4000-8000-{n:012}");
     let workspace_id = format!("ws_{n:03}");
     let created_at = 1_798_000_000 + n;
     db.table::<UserProfileRow>()
@@ -81,9 +81,13 @@ async fn all_pages(app: &TestApp, path: &str, limit: usize) -> Vec<String> {
 #[tokio::test]
 async fn signed_up_workspaces_are_listed_with_owner_and_onboarding_state() {
     let app = app();
-    let ann_ws = app.sign_up("user_ann", "ann@acme.example").await;
-    let ben_ws = app.sign_up("user_ben", "Ben@Agency.example").await;
-    app.complete_onboarding("user_ben", "ben@agency.example")
+    let ann_ws = app
+        .sign_up("8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0a01", "ann@acme.example")
+        .await;
+    let ben_ws = app
+        .sign_up("8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0b02", "Ben@Agency.example")
+        .await;
+    app.complete_onboarding("8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0b02", "ben@agency.example")
         .await;
 
     let res = app.get("/admin/workspaces", Some(ADMIN)).await;
@@ -91,7 +95,7 @@ async fn signed_up_workspaces_are_listed_with_owner_and_onboarding_state() {
     let items = res.body["items"].as_array().unwrap();
     assert_eq!(items.len(), 2);
     let ann = items.iter().find(|i| i["id"] == ann_ws.as_str()).unwrap();
-    assert_eq!(ann["owner"]["id"], "user_ann");
+    assert_eq!(ann["owner"]["id"], "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0a01");
     assert_eq!(ann["owner"]["email"], "ann@acme.example");
     assert_eq!(ann["onboarding"], "pending");
     assert_eq!(ann["timezone"], "UTC");
@@ -150,7 +154,9 @@ async fn a_workspace_is_found_by_its_id() {
 #[tokio::test]
 async fn workspace_detail_lists_its_members() {
     let app = app();
-    let ws = app.sign_up("user_ann", "ann@acme.example").await;
+    let ws = app
+        .sign_up("8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0a01", "ann@acme.example")
+        .await;
 
     let res = app
         .get(&format!("/admin/workspaces/{ws}"), Some(ADMIN))
@@ -160,7 +166,10 @@ async fn workspace_detail_lists_its_members() {
     assert_eq!(res.body["workspace"]["owner"]["email"], "ann@acme.example");
     let members = res.body["members"].as_array().unwrap();
     assert_eq!(members.len(), 1);
-    assert_eq!(members[0]["user_id"], "user_ann");
+    assert_eq!(
+        members[0]["user_id"],
+        "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0a01"
+    );
     assert_eq!(members[0]["email"], "ann@acme.example");
     assert_eq!(members[0]["role"], "owner");
 
@@ -172,13 +181,23 @@ async fn workspace_detail_lists_its_members() {
 #[tokio::test]
 async fn users_are_listed_by_email_and_searched_by_prefix() {
     let app = app();
-    app.sign_up("user_ben", "ben@agency.example").await;
-    app.sign_up("user_ann", "Ann@Acme.example").await;
-    app.sign_up("user_cat", "cat@acme.example").await;
+    app.sign_up("8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0b02", "ben@agency.example")
+        .await;
+    app.sign_up("8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0a01", "Ann@Acme.example")
+        .await;
+    app.sign_up("8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0c03", "cat@acme.example")
+        .await;
 
     let res = app.get("/admin/users", Some(ADMIN)).await;
     assert_eq!(res.status, 200, "{}", res.body);
-    assert_eq!(ids(&res.body), vec!["user_ann", "user_ben", "user_cat"]);
+    assert_eq!(
+        ids(&res.body),
+        vec![
+            "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0a01",
+            "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0b02",
+            "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0c03"
+        ]
+    );
     let ann = &res.body["items"][0];
     assert_eq!(ann["email"], "ann@acme.example");
     assert_eq!(ann["language"], Value::Null);
@@ -186,22 +205,38 @@ async fn users_are_listed_by_email_and_searched_by_prefix() {
     assert!(ann["created_at"].as_i64().is_some());
 
     let res = app.get("/admin/users?q=B", Some(ADMIN)).await;
-    assert_eq!(ids(&res.body), vec!["user_ben"]);
-    let res = app.get("/admin/users?q=user_cat", Some(ADMIN)).await;
-    assert_eq!(ids(&res.body), vec!["user_cat"]);
+    assert_eq!(ids(&res.body), vec!["8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0b02"]);
+    let res = app
+        .get(
+            "/admin/users?q=8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0c03",
+            Some(ADMIN),
+        )
+        .await;
+    assert_eq!(ids(&res.body), vec!["8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0c03"]);
 
     assert_eq!(
         all_pages(&app, "/admin/users", 2).await,
-        vec!["user_ann", "user_ben", "user_cat"]
+        vec![
+            "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0a01",
+            "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0b02",
+            "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0c03"
+        ]
     );
 }
 
 #[tokio::test]
 async fn user_detail_shows_their_workspaces() {
     let app = app();
-    let ws = app.sign_up("user_ann", "ann@acme.example").await;
+    let ws = app
+        .sign_up("8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0a01", "ann@acme.example")
+        .await;
 
-    let res = app.get("/admin/users/user_ann", Some(ADMIN)).await;
+    let res = app
+        .get(
+            "/admin/users/8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0a01",
+            Some(ADMIN),
+        )
+        .await;
     assert_eq!(res.status, 200, "{}", res.body);
     assert_eq!(res.body["user"]["email"], "ann@acme.example");
     let memberships = res.body["memberships"].as_array().unwrap();
@@ -209,7 +244,12 @@ async fn user_detail_shows_their_workspaces() {
     assert_eq!(memberships[0]["workspace_id"], ws.as_str());
     assert_eq!(memberships[0]["role"], "owner");
 
-    let res = app.get("/admin/users/user_missing", Some(ADMIN)).await;
+    let res = app
+        .get(
+            "/admin/users/00000000-0000-4000-8000-000000000000",
+            Some(ADMIN),
+        )
+        .await;
     assert_eq!(res.status, 404);
     assert_eq!(res.body["code"], "not_found");
 }

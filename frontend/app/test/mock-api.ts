@@ -1,11 +1,14 @@
-// In-memory fake of the `workspace` API as MSW handlers, shared by Vitest
-// (msw/node) and Playwright (@msw/playwright). Mirrors the backend contract:
-// GET /workspace provisions, PATCH /workspace, PATCH /workspace/me,
-// POST /workspace/email-check, error bodies {"code": ...}.
+// In-memory fake of the `auth`, `workspace` and `billing` APIs as MSW handlers,
+// shared by Vitest (msw/node) and Playwright (@msw/playwright). Mirrors the
+// backend contract: /auth/* (email code, refresh cookie as mock state, see
+// @waba/auth/testing), GET /workspace provisions, PATCH /workspace,
+// PATCH /workspace/me, error bodies {"code": ...}. Bearer tokens are the
+// mock's access tokens (email-code mode) or dev tokens (dev mode).
 //
 // Billing: GET /billing returns a running 14-day Pro trial unless a test sets
 // another state with `setBilling` (see `trialBilling`, `endedTrialBilling`) or
 // makes the call fail with `failBilling`.
+import { isDisposable, MockAuthApi, type TokenClaims } from "@waba/auth/testing";
 import { APP_LOCALES } from "@waba/i18n";
 import { getPlan, type PlanId, TRIAL_DAYS, TRIAL_PLAN } from "@waba/plans";
 import { http, HttpResponse } from "msw";
@@ -73,14 +76,9 @@ export function planBilling(workspaceId: string, plan: PlanId): Billing {
   return { ...trialBilling(workspaceId), plan, base_plan: plan, trial: null, entitlements: entitlements(plan) };
 }
 
-/** A few disposable domains (the backend embeds the full list). */
-const DISPOSABLE = ["mailinator.com", "10minutemail.com", "guerrillamail.com"];
-
-const isDisposable = (email: string) => DISPOSABLE.some((d) => email.toLowerCase().endsWith(`@${d}`));
-
 const error = (status: number, code: string) => HttpResponse.json({ code }, { status });
 
-function decodeDevToken(header: string | null): { sub: string; email: string; role?: string } | null {
+function decodeDevToken(header: string | null): TokenClaims | null {
   const token = header?.replace(/^Bearer /, "");
   if (!token?.startsWith("dev.")) return null;
   try {
@@ -92,6 +90,8 @@ function decodeDevToken(header: string | null): { sub: string; email: string; ro
 }
 
 export class MockApi {
+  /** The `auth` API: codes, users, the refresh-cookie session. */
+  readonly auth = new MockAuthApi();
   readonly accounts = new Map<string, Account>();
   private readonly billings = new Map<string, Billing>();
   private billingFailure: { status: number; code: string } | null = null;
@@ -108,9 +108,10 @@ export class MockApi {
     this.billingFailure = status === null ? null : { status, code };
   }
 
-  /** Pre-creates an account (e.g. an already onboarded user). */
+  /** Pre-creates an account (e.g. an already onboarded user) with its login user. */
   seed(email: string, overrides: { onboarded?: boolean; language?: Account["user"]["language"] } = {}): Account {
-    const account = this.provision(`dev_${email}`, email, false);
+    const user = this.auth.seedUser(email);
+    const account = this.provision(user.id, email, false);
     account.workspace.onboarding_completed = overrides.onboarded ?? true;
     account.user.language = overrides.language ?? null;
     return account;
@@ -141,14 +142,16 @@ export class MockApi {
   }
 
   private authed(request: Request): Account | Response {
-    const claims = decodeDevToken(request.headers.get("authorization"));
-    if (!claims?.email) return error(401, "unauthorized");
+    const header = request.headers.get("authorization");
+    const claims = this.auth.claims(header) ?? decodeDevToken(header);
+    if (claims === "invalid" || !claims?.email) return error(401, "unauthorized");
     if (isDisposable(claims.email)) return error(403, "disposable_email");
     return this.provision(claims.sub, claims.email, claims.role === "admin");
   }
 
   handlers() {
     return [
+      ...this.auth.handlers(),
       http.get("*/workspace", ({ request }) => {
         const account = this.authed(request);
         return account instanceof Response ? account : HttpResponse.json(account);
@@ -185,12 +188,6 @@ export class MockApi {
         }
         const id = account.workspace.id;
         return HttpResponse.json(this.billings.get(id) ?? trialBilling(id));
-      }),
-      http.post("*/workspace/email-check", async ({ request }) => {
-        const { email } = (await request.json()) as { email: string };
-        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return error(422, "invalid_email");
-        if (isDisposable(email.trim())) return error(403, "disposable_email");
-        return HttpResponse.json({ allowed: true });
       }),
     ];
   }

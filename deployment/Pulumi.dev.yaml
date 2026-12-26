@@ -3,9 +3,12 @@
 # encrypted with the passphrase.
 config:
   aws:region: us-east-1
-  # Clerk development instance (docs/runbooks/clerk-setup.md). Not secret.
-  # waba-watchdog:clerkIssuer: https://<your-instance>.clerk.accounts.dev
-  # waba-watchdog:clerkAuthorizedParties: http://localhost:3000
+  # Own auth (docs/runbooks/auth.md). Keys: `make auth-keygen`, set with --secret.
+  # waba-watchdog:authIssuer: https://api-dev.<domain>
+  # waba-watchdog:sesFromAddress: WABA Watchdog <login@<domain>>
+  # Different sites (pages.dev app, workers.dev API) until a custom domain exists.
+  waba-watchdog:authCookieSameSite: None
+  # waba-watchdog:authSigningKey / authVerificationKeys / authCodeKey: <--secret>
   waba-watchdog:corsAllowedOrigins: http://localhost:3000
   # The budget is account-wide (one AWS account for dev and prod); dev owns it.
   waba-watchdog:budgetEnabled: true

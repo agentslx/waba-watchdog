@@ -1,6 +1,8 @@
 // Client for the `admin` API (backend/features/admin; contract in
 // .scratch/waba-watchdog-mvp/issues/08-admin-portal-shell.md, Comments).
 // Errors carry a stable `code` that the UI translates under `errors.*`.
+import { AuthError, withToken } from "@waba/auth";
+import type { Auth } from "./auth/context";
 import { config } from "./config";
 
 export type Onboarding = "pending" | "completed";
@@ -62,6 +64,16 @@ export const API_ERROR_CODES = [
   "not_found",
   "invalid_query",
   "auth_unavailable",
+  // Login (`auth` Lambda, @waba/auth).
+  "invalid_body",
+  "invalid_email",
+  "disposable_email",
+  "invalid_code",
+  "code_expired",
+  "too_many_attempts",
+  "rate_limited",
+  "session_expired",
+  "csrf_rejected",
   "network",
   "generic",
 ] as const;
@@ -94,6 +106,25 @@ async function get<T>(path: string, token: string | null): Promise<T> {
     throw new ApiError(res.status, isKnownCode(code) ? code : "generic");
   }
   return data as T;
+}
+
+/**
+ * Runs an API call with the session's access token. On a 401 it refreshes the
+ * session once and retries once; a second 401 (or no session) throws
+ * `unauthorized`. A failed refresh request throws `network`.
+ */
+export async function authorized<T>(auth: Pick<Auth, "getToken">, call: (token: string) => Promise<T>): Promise<T> {
+  try {
+    return await withToken(
+      (options) => auth.getToken(options),
+      call,
+      (e) => e instanceof ApiError && e.status === 401,
+      () => new ApiError(401, "unauthorized"),
+    );
+  } catch (e) {
+    if (e instanceof AuthError) throw new ApiError(e.status, e.code === "network" ? "network" : "generic");
+    throw e;
+  }
 }
 
 function query({ q, cursor, limit }: ListParams): string {

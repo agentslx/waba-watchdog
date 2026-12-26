@@ -11,7 +11,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { AccountProvider } from "@/lib/account";
 import { analytics, trackSignUpCompleted } from "@/lib/analytics";
-import { type Account, ApiError, type ApiErrorCode, getAccount } from "@/lib/api";
+import { type Account, ApiError, type ApiErrorCode, authorized, getAccount } from "@/lib/api";
 import { useAuth } from "@/lib/auth/context";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { CenteredLayout } from "./centered-layout";
@@ -46,9 +46,7 @@ export function WorkspaceGate({ mode, children }: { mode: "app" | "onboarding"; 
     let cancelled = false;
     (async () => {
       try {
-        const token = await auth.getToken();
-        if (!token) throw new ApiError(401, "unauthorized");
-        const next = await getAccount(token);
+        const next = await authorized(auth, getAccount);
         if (!cancelled) setAccount(next);
       } catch (e) {
         if (cancelled) return;

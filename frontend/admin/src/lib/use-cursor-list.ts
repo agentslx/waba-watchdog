@@ -2,7 +2,7 @@
 // Previous goes back through the cursors already seen. Stale responses (an
 // older query answering late) are dropped.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ApiError, type ApiErrorCode, type List } from "./api";
+import { ApiError, type ApiErrorCode, authorized, type List } from "./api";
 import { useAuth } from "./auth/context";
 
 export interface CursorList<T> {
@@ -43,7 +43,7 @@ export function useCursorList<T>(
     setError(null);
     void (async () => {
       try {
-        const result = await load(await auth.getToken(), cursor);
+        const result = await authorized(auth, (token) => load(token, cursor));
         if (id !== request.current) return;
         setData(result);
       } catch (e) {

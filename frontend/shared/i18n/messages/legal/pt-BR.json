@@ -376,7 +376,7 @@
         "location": "{AWS_REGION}"
       },
       "ses": {
-        "purpose": "Envio de e-mails do produto, incluindo alertas",
+        "purpose": "Envio de e-mails do produto, incluindo códigos de login e alertas",
         "data": "Endereços de e-mail, conteúdo dos e-mails",
         "location": "{AWS_REGION}"
       },
@@ -384,11 +384,6 @@
         "purpose": "Hospedagem do site e do aplicativo, segurança de rede, proxy de API",
         "data": "Endereços IP, metadados de requisições",
         "location": "Rede global de borda"
-      },
-      "clerk": {
-        "purpose": "Login e gerenciamento de contas de usuário",
-        "data": "Nomes, endereços de e-mail, dados de login",
-        "location": "Estados Unidos"
       },
       "paddle": {
         "purpose": "Comerciante registrada (Merchant of Record): checkout, pagamentos, faturas, impostos",
@@ -427,13 +422,9 @@
       "purpose": "Guarda a sua escolha de consentimento (armazenamento local, não é um cookie)",
       "duration": "12 meses"
     },
-    "clerkSession": {
-      "purpose": "Mantém você conectado ao aplicativo",
-      "duration": "Da sessão até 7 dias"
-    },
-    "clerkClient": {
-      "purpose": "Autentica o seu navegador junto ao provedor de login",
-      "duration": "Até 1 ano"
+    "session": {
+      "purpose": "Mantém você conectado ao aplicativo (HttpOnly, enviado apenas aos nossos serviços de login)",
+      "duration": "Até 30 dias"
     },
     "paddle": {
       "purpose": "Executa o checkout seguro e previne fraudes",

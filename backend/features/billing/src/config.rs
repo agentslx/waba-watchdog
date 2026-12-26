@@ -3,8 +3,8 @@
 //! for the workspace API).
 //!
 //! Env:
-//! - `AUTH_MODE`, `CLERK_ISSUER`, `CLERK_AUTHORIZED_PARTIES`, `APP_ENV`: see
-//!   `infra_auth::from_env`.
+//! - `AUTH_MODE`, `AUTH_ISSUER`, `AUTH_AUDIENCE`, secret
+//!   `auth_verification_keys`, `APP_ENV`: see `infra_auth::from_env`.
 //! - `DYNAMODB_TABLE` / `DYNAMODB_ENDPOINT`: as in `workspace` (neither:
 //!   in-memory, refused when `APP_ENV=prod`).
 //! - `EVENT_BUS_TOPIC_ARN`: SNS topic for `entitlements.changed`; unset:
@@ -43,7 +43,7 @@ fn prod() -> bool {
 
 impl Config {
     pub async fn from_env() -> Result<Self, String> {
-        let verifier = infra_auth::from_env()?;
+        let verifier = infra_auth::from_env().await?;
         let table = std::env::var("DYNAMODB_TABLE").unwrap_or_else(|_| "waba-watchdog".to_owned());
         let db = if let Ok(endpoint) = std::env::var("DYNAMODB_ENDPOINT") {
             infra_db::dynamodb::local(&endpoint, &table)

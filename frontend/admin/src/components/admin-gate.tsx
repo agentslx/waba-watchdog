@@ -5,7 +5,7 @@ import { Button, Callout, Spinner } from "@waba/ui";
 import { ShieldAlert, TriangleAlert } from "lucide-react";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ApiError, type ApiErrorCode, getMe, type Me } from "@/lib/api";
+import { ApiError, type ApiErrorCode, authorized, getMe, type Me } from "@/lib/api";
 import { useAuth } from "@/lib/auth/context";
 import { CenteredCard } from "./centered-card";
 import { SignInPanel } from "./sign-in-panel";
@@ -29,7 +29,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
   const check = useCallback(async () => {
     setState({ kind: "checking" });
     try {
-      const me = await getMe(await auth.getToken());
+      const me = await authorized(auth, getMe);
       setState({ kind: "ok", me });
     } catch (e) {
       const code = e instanceof ApiError ? e.code : "generic";

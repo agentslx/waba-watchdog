@@ -376,7 +376,7 @@
         "location": "{AWS_REGION}"
       },
       "ses": {
-        "purpose": "Delivery of product emails, including Alerts",
+        "purpose": "Delivery of product emails, including sign-in codes and Alerts",
         "data": "Email addresses, email content",
         "location": "{AWS_REGION}"
       },
@@ -384,11 +384,6 @@
         "purpose": "Website and app hosting, network security, API proxy",
         "data": "IP addresses, request metadata",
         "location": "Global edge network"
-      },
-      "clerk": {
-        "purpose": "Sign-in and user account management",
-        "data": "Names, email addresses, sign-in data",
-        "location": "United States"
       },
       "paddle": {
         "purpose": "Merchant of Record: checkout, payments, invoices, tax",
@@ -427,13 +422,9 @@
       "purpose": "Remembers your consent choice (local storage, not a cookie)",
       "duration": "12 months"
     },
-    "clerkSession": {
-      "purpose": "Keeps you signed in to the app",
-      "duration": "Session to 7 days"
-    },
-    "clerkClient": {
-      "purpose": "Authenticates your browser with the sign-in provider",
-      "duration": "Up to 1 year"
+    "session": {
+      "purpose": "Keeps you signed in to the app (HttpOnly, sent only to our sign-in endpoints)",
+      "duration": "Up to 30 days"
     },
     "paddle": {
       "purpose": "Runs the secure checkout and prevents fraud",

@@ -3,7 +3,7 @@
 
 pub mod entities {
     pub mod account;
-    pub mod email_policy;
+    pub use shared_entities::email_policy;
     pub mod member;
     pub mod workspace;
 }
