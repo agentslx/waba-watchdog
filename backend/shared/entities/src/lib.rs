@@ -4,3 +4,6 @@
 //! `features/<domain>/src/domain/entities/`.
 
 pub mod observation;
+pub mod user;
+
+pub use user::{User, UserId};

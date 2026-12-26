@@ -6,8 +6,8 @@ import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
-import { AppShell } from "@/components/app-shell";
 import { routing } from "@/i18n/routing";
+import { AuthProvider } from "@/lib/auth/auth-provider";
 
 export const dynamicParams = false;
 
@@ -33,7 +33,7 @@ export default async function LocaleLayout({ children, params }: Props) {
     <html lang={locale} dir={LOCALE_INFO[locale].dir}>
       <body>
         <NextIntlClientProvider>
-          <AppShell>{children}</AppShell>
+          <AuthProvider locale={locale}>{children}</AuthProvider>
         </NextIntlClientProvider>
       </body>
     </html>

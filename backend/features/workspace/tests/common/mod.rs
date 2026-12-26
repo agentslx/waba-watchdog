@@ -1,0 +1,85 @@
+//! Seam-1 harness: the `workspace` router over an in-memory db and a fake
+//! token verifier. Tokens below map to fixed users.
+#![allow(dead_code)]
+
+use std::sync::Arc;
+
+use axum::body::Body;
+use axum::http::Request;
+use infra_auth::testing::FakeTokenVerifier;
+use infra_auth::{User, UserId};
+use infra_db::Db;
+use infra_runtime::testing::send;
+use serde_json::Value;
+use workspace::config::Config;
+
+pub const ANN: &str = "token-ann";
+pub const BEN: &str = "token-ben";
+pub const UNVERIFIED: &str = "token-unverified";
+pub const DISPOSABLE: &str = "token-disposable";
+
+pub struct TestApp {
+    pub db: Db,
+    router: axum::Router,
+}
+
+pub fn app() -> TestApp {
+    let user =
+        |id: &str, email: &str, verified: bool| User::new(UserId::new(id), email, verified, vec![]);
+    let verifier = FakeTokenVerifier::new()
+        .with(ANN, user("user_ann", "ann@acme.example", true))
+        .with(BEN, user("user_ben", "Ben@Agency.example", true))
+        .with(UNVERIFIED, user("user_unv", "unv@acme.example", false))
+        .with(DISPOSABLE, user("user_tmp", "x@mailinator.com", true));
+    let db = Db::memory();
+    let router = workspace::app(Config {
+        db: db.clone(),
+        verifier: Arc::new(verifier),
+        cors_origins: vec!["http://localhost:3000".to_owned()],
+    });
+    TestApp { db, router }
+}
+
+pub struct Res {
+    pub status: u16,
+    pub body: Value,
+}
+
+impl TestApp {
+    pub async fn call(
+        &self,
+        method: &str,
+        path: &str,
+        token: Option<&str>,
+        body: Option<Value>,
+    ) -> Res {
+        let mut req = Request::builder().method(method).uri(path);
+        if let Some(t) = token {
+            req = req.header("authorization", format!("Bearer {t}"));
+        }
+        let req = match body {
+            Some(b) => req
+                .header("content-type", "application/json")
+                .body(Body::from(b.to_string())),
+            None => req.body(Body::empty()),
+        }
+        .unwrap();
+        let res = send(self.router.clone(), req).await;
+        Res {
+            status: res.status.as_u16(),
+            body: serde_json::from_str(&res.body).unwrap_or(Value::String(res.body)),
+        }
+    }
+
+    pub async fn get(&self, path: &str, token: Option<&str>) -> Res {
+        self.call("GET", path, token, None).await
+    }
+
+    pub async fn patch(&self, path: &str, token: Option<&str>, body: Value) -> Res {
+        self.call("PATCH", path, token, Some(body)).await
+    }
+
+    pub async fn post(&self, path: &str, token: Option<&str>, body: Value) -> Res {
+        self.call("POST", path, token, Some(body)).await
+    }
+}
