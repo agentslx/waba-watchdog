@@ -206,7 +206,7 @@ The generic foundation (shared modules, workspace, billing, admin, frontend shel
 - Credentials: AES-256-GCM envelope encryption in the app. The master key is in SSM SecureString (standard tier). AAD = Workspace id + connection id. `key_version` for rotation. Never returned to clients except the last 4 characters.
 - Webhook POST: verify `X-Hub-Signature-256` on the raw body with the connection's App Secret before parsing. GET: per-connection verify token, stored hashed.
 - Lambdas exposed only via Function URLs with IAM auth. A TypeScript Cloudflare Worker routes `api.<domain>` paths to each Lambda and signs with SigV4; it also carries the Meta webhook with the raw body intact (ADR-0004).
-- Auth via Clerk behind the auth module: email verified before account creation, disposable-domain blocklist, social logins by config, admin role claim. Admin APIs additionally require Cloudflare Access on the portal.
+- Own auth built in Rust (ADR-0009), part of the template: passwordless email code verified before account creation, Google login via OIDC, own access token + rotating refresh cookie (revocable), internal user ids mapped from Login Identities, disposable-domain blocklist, admin role on our own user. Admin APIs additionally require Cloudflare Access on the portal. No hosted auth vendor.
 - A WABA belongs to at most one Workspace globally.
 
 ### Cross-domain events
@@ -320,6 +320,7 @@ The generic foundation (shared modules, workspace, billing, admin, frontend shel
 - Lifetime deals and a public deals page.
 - Team invites and roles beyond owner (the model supports them later).
 - Enterprise SAML SSO.
+- Password login (email code + Google only for now).
 - UI locales beyond the 6 launch ones (`ar`, `tr`, `de`, `fr` come later); admin beyond en/vi.
 - Users bringing their own LLM API key.
 - Custom domain purchase (decided later; free subdomains until then).
@@ -327,7 +328,7 @@ The generic foundation (shared modules, workspace, billing, admin, frontend shel
 
 ## Further Notes
 
-- Build order: F0 skeleton/rules/docs/CI/local dev → F1 shared modules → P1 `ingest` webhook (early validation) → F2 workspace + Clerk + shells → F3 billing → F4 landing + legal + analytics → F5 deployment → extract template → P2 Meta Graph + polling → P3 spend → P4 templates (Reclassification, Lint, Appeal Pack) → P5 alerts → P6 Tech Provider → P7 hardening + launch.
+- Build order: F0 skeleton/rules/docs/CI/local dev → F1 shared modules → P1 `ingest` webhook (early validation) → F2 workspace + own auth + shells → F3 billing → F4 landing + legal + analytics → F5 deployment → extract template → P2 Meta Graph + polling → P3 spend → P4 templates (Reclassification, Lint, Appeal Pack) → P5 alerts → P6 Tech Provider → P7 hardening + launch.
 - Live tests still needed:
   - whether BSP-sent message statuses reach a second subscribed app
   - who owns the BSP Messaging Account under Meta's 2026 model

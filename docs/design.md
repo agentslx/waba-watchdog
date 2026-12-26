@@ -23,17 +23,17 @@ Scope note: the MVP includes **all** features in `IDEA_VI.md` (BRIEF.md was a su
 | Schedules | EventBridge Scheduler → each domain Lambda (same binary handles HTTP, SNS, schedule events) |
 | Secrets | SSM Parameter Store SecureString (standard tier, AWS-managed key), read at cold start, cached. No customer-managed KMS (costs $1/mo). |
 | Credential encryption | AES-256-GCM envelope in app; AAD = `workspace_id|connection_id`; `key_version` for rotation. Tokens never returned to frontend (last 4 chars only). |
-| Auth | Clerk behind `auth` module. Email code verified **before** account creation; disposable-email blocklist; Google etc. by config toggle. Admin = `role=admin` claim. |
+| Auth | Own auth, built in Rust (ADR-0009), part of the template: passwordless email code (SES, hashed, 10-min expiry, attempt limits) verified **before** account creation; Google via OIDC (more providers later); own signed access token (key in SSM) + rotating refresh cookie, revocable; internal user ids with a Login Identity mapping; disposable-email blocklist. Admin = `role=admin` on our user. |
 | Payments | Paddle only, MoR (ADR-0006) |
 | LLM | Rig used directly, OpenAI-compatible providers via config, cheap models by default (ADR-0007). Long agent runs = async job + stream/poll. Agent tools read-only, tenant-scoped. |
-| Product email | AWS SES (auth emails are sent by Clerk) |
+| Email | AWS SES for login codes and product emails |
 | Frontend hosting | Cloudflare Pages (app, admin, landing). Vercel Hobby rejected: no commercial use. |
-| Admin protection | Cloudflare Access (free ≤50 users) + Clerk admin claim + `admin` Lambda |
+| Admin protection | Cloudflare Access (free ≤50 users) + our `role=admin` check + `admin` Lambda |
 | IaC | Pulumi (TypeScript), local file state in `deployment/.pulumi-state/` (git-ignored, Dropbox-synced, no concurrent `up`), `passphrase` secrets provider (not `awskms`). Stacks: `dev`, `prod`, one AWS account. |
 | Observability | `tracing` JSON logs → CloudWatch (14-day retention set by Pulumi), Sentry free tier (FE + BE), AWS Budgets alert at $1, free-tier usage view in admin |
 | Analytics | GA4, PostHog Cloud, Microsoft Clarity, Google Search Console; consent banner with Google Consent Mode v2 (nothing runs before consent); all behind a frontend `analytics` package |
 | CI | GitHub Actions |
-| Domain | Decided later. Use `*.pages.dev` / `*.workers.dev` until then (Paddle approval and Clerk production need a real domain). |
+| Domain | Decided later. Use `*.pages.dev` / `*.workers.dev` until then (Paddle approval, SES production access and Google OAuth need a real domain). |
 
 ## 3. Repository layout
 
@@ -152,7 +152,7 @@ Plans v1 (see `research/pricing-strategy.md`):
 
 Tasks will be produced later by to-spec / to-tickets. Agreed order:
 
-F0 skeleton, rules, docs, CI, local dev → F1 shared modules → **P1 `ingest` webhook** (early validation; stays out of template) → F2 `workspace` + Clerk + app/admin shells + frontend shared → F3 `billing` + Paddle + discounts + entitlements → F4 landing + legal + analytics + consent → F5 deployment (Pulumi, Worker, Pages, budgets) → **extract `saas-template`** (ADR-0008) → P2 Meta Graph + polling + watermark + safety poll → P3 spend engine → P4 templates (reclassification, Lint, Appeal Pack) → P5 alerts + Playbooks + Channels → P6 Tech Provider mode → P7 hardening + launch.
+F0 skeleton, rules, docs, CI, local dev → F1 shared modules → **P1 `ingest` webhook** (early validation; stays out of template) → F2 `workspace` + own auth + app/admin shells + frontend shared → F3 `billing` + Paddle + discounts + entitlements → F4 landing + legal + analytics + consent → F5 deployment (Pulumi, Worker, Pages, budgets) → **extract `saas-template`** (ADR-0008) → P2 Meta Graph + polling + watermark + safety poll → P3 spend engine → P4 templates (reclassification, Lint, Appeal Pack) → P5 alerts + Playbooks + Channels → P6 Tech Provider mode → P7 hardening + launch.
 
 ## 13. Open items to verify (spikes / live tests)
 

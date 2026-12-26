@@ -4,7 +4,7 @@ Spec: `.scratch/waba-watchdog-mvp/spec.md`
 
 **What to build:** The product is safe and cheap to launch: free-tier load check, security review, and the human-only checks done.
 
-**Blocked by:** All tickets 01–41
+**Blocked by:** All tickets 01–41, 43, 44
 
 **Status:** ready-for-human
 
