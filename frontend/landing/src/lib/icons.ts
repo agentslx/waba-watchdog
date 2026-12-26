@@ -6,10 +6,13 @@ import binoculars from "@phosphor-icons/core/assets/regular/binoculars.svg?raw";
 import caretDown from "@phosphor-icons/core/assets/regular/caret-down.svg?raw";
 import chartLineUp from "@phosphor-icons/core/assets/regular/chart-line-up.svg?raw";
 import check from "@phosphor-icons/core/assets/regular/check.svg?raw";
+import envelopeSimple from "@phosphor-icons/core/assets/regular/envelope-simple.svg?raw";
 import files from "@phosphor-icons/core/assets/regular/files.svg?raw";
 import gauge from "@phosphor-icons/core/assets/regular/gauge.svg?raw";
 import globeSimple from "@phosphor-icons/core/assets/regular/globe-simple.svg?raw";
 import info from "@phosphor-icons/core/assets/regular/info.svg?raw";
+import lifebuoy from "@phosphor-icons/core/assets/regular/lifebuoy.svg?raw";
+import lockKey from "@phosphor-icons/core/assets/regular/lock-key.svg?raw";
 import pencilSimpleLine from "@phosphor-icons/core/assets/regular/pencil-simple-line.svg?raw";
 import plugsConnected from "@phosphor-icons/core/assets/regular/plugs-connected.svg?raw";
 import prohibit from "@phosphor-icons/core/assets/regular/prohibit.svg?raw";
@@ -27,10 +30,13 @@ export const ICONS = {
   caretDown,
   chartLineUp,
   check,
+  envelopeSimple,
   files,
   gauge,
   globeSimple,
   info,
+  lifebuoy,
+  lockKey,
   pencilSimpleLine,
   plugsConnected,
   prohibit,

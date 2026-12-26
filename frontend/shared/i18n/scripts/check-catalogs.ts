@@ -13,6 +13,8 @@ const SETS: Record<string, readonly string[]> = {
   app: APP_LOCALES,
   // Public landing site: same launch locales as the app.
   landing: APP_LOCALES,
+  // Landing legal documents (ticket 14), kept apart from the landing copy.
+  legal: APP_LOCALES,
 };
 
 const messagesDir = join(import.meta.dirname, "..", "messages");

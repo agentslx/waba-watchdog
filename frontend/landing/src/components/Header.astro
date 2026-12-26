@@ -7,8 +7,10 @@ import Logo from "./Logo.astro";
 
 interface Props {
   locale: LandingLocale;
+  /** Current page path without locale prefix ("" for home), kept by the language switcher. */
+  path?: string;
 }
-const { locale } = Astro.props;
+const { locale, path = "" } = Astro.props;
 const t = getTranslator(locale);
 const home = homePath(locale);
 const sections = [
@@ -32,7 +34,7 @@ const sections = [
           sections.map((s) => (
             <li>
               <a
-                href={`#${s.id}`}
+                href={path ? `${home}#${s.id}` : `#${s.id}`}
                 class="rounded-md px-3 py-2 title-4 text-muted-foreground transition-colors duration-300 hover:bg-surface-muted hover:text-foreground"
               >
                 {s.label}
@@ -58,7 +60,7 @@ const sections = [
           LANDING_LOCALES.map((l) => (
             <li>
               <a
-                href={homePath(l)}
+                href={`${homePath(l)}${path}`}
                 lang={l}
                 hreflang={l}
                 aria-current={l === locale ? "true" : undefined}

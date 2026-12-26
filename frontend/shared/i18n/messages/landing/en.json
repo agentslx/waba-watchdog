@@ -2,7 +2,8 @@
   "meta": {
     "title": "WABA Watchdog: catch WhatsApp Template reclassifications before the bill",
     "description": "Get alerted when Meta moves a WhatsApp Template from Utility to Marketing, when spend jumps or delivery drops. Works with any BSP. Free plan and 14 days of Pro.",
-    "ogImageAlt": "WABA Watchdog alert showing a Template reclassified from Utility to Marketing"
+    "ogImageAlt": "WABA Watchdog alert showing a Template reclassified from Utility to Marketing",
+    "pageTitle": "{page} | WABA Watchdog"
   },
   "nav": {
     "skipToContent": "Skip to content",
@@ -218,5 +219,68 @@
     "title": "Page not found",
     "body": "The page you are looking for does not exist or has moved.",
     "back": "Back to the home page"
+  },
+  "legalPage": {
+    "lastUpdated": "Last updated: {date}",
+    "governingVersion": "This translation is provided for convenience. The English version is the legally binding version and prevails in case of any difference.",
+    "readEnglish": "Read the English version",
+    "onThisPage": "On this page",
+    "related": "Related documents",
+    "subprocessorTable": {
+      "caption": "Subprocessors of WABA Watchdog",
+      "provider": "Provider",
+      "purpose": "Purpose",
+      "data": "Data processed",
+      "location": "Location"
+    },
+    "cookieTable": {
+      "caption": "Cookies used by WABA Watchdog",
+      "name": "Cookie",
+      "provider": "Provider",
+      "purpose": "Purpose",
+      "duration": "Duration",
+      "category": "Type",
+      "necessary": "Strictly necessary",
+      "analytics": "Analytics"
+    }
+  },
+  "about": {
+    "title": "About WABA Watchdog",
+    "description": "Why we built WABA Watchdog, what it does for teams that send on WhatsApp, and the principles behind it.",
+    "lead": "We help businesses that send on WhatsApp see costly changes before they reach the invoice.",
+    "storyTitle": "Why we built it",
+    "storyBody1": "Meta can move a Template from Utility to Marketing at any time, and the new price applies to every message from then on. Spend can jump, delivery can drop and Quality Ratings can slip, and most teams only find out weeks later, when the bill arrives.",
+    "storyBody2": "WABA Watchdog watches your WABAs around the clock and tells you, in plain language, what changed, what it costs and what to do next. It works with any BSP and alongside the tools you already use.",
+    "principlesTitle": "What we stand for",
+    "advisoryTitle": "Advisory only",
+    "advisoryBody": "We analyze, alert and suggest. We never send messages, edit Templates or change anything in your accounts. Every decision stays with you.",
+    "privacyTitle": "Privacy by design",
+    "privacyBody": "We never store the content of your messages. Meta access tokens are encrypted, and raw data expires automatically.",
+    "independentTitle": "Independent",
+    "independentBody": "We are not affiliated with Meta or any BSP, so our numbers and Alerts answer to you alone.",
+    "clearTitle": "Clear numbers",
+    "clearBody": "Every estimate shows how it was calculated, and we always label estimates as estimates.",
+    "companyTitle": "The company",
+    "companyBody": "WABA Watchdog is built and operated by {COMPANY_NAME}, {COMPANY_ADDRESS}.",
+    "ctaTitle": "See what your WABAs are telling you",
+    "ctaBody": "Start on the Free Plan or try Pro free for {days} days. No card needed.",
+    "cta": "Start free",
+    "contactCta": "Contact us"
+  },
+  "contact": {
+    "title": "Contact",
+    "description": "How to reach the WABA Watchdog team for sales, support, privacy and legal questions.",
+    "lead": "We read every message and reply by email. Pick the topic that fits best so your message reaches the right person.",
+    "salesTitle": "Sales and Plans",
+    "salesBody": "Questions about Plans, Scale and Enterprise pricing, agencies or invoices.",
+    "salesSubject": "Sales question",
+    "supportTitle": "Product support",
+    "supportBody": "Help with connecting a WABA, Alerts, Estimated Spend or your Workspace. Include your Workspace name if you have one.",
+    "supportSubject": "Support request",
+    "privacyTitle": "Privacy and legal",
+    "privacyBody": "Data protection requests, the Data Processing Agreement, security reports and legal notices.",
+    "privacySubject": "Privacy or legal request",
+    "billingNote": "For payment receipts, refunds and invoices you can also contact Paddle, our Merchant of Record, through the link in your receipt email.",
+    "companyTitle": "Company details"
   }
 }

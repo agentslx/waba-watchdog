@@ -1,0 +1,24 @@
+---
+// Routes an info or legal page slug to its component (shared by en and prefixed locales).
+import type { LandingLocale } from "../lib/i18n.ts";
+import type { InfoPage as Slug } from "../lib/links.ts";
+import AboutPage from "./AboutPage.astro";
+import ContactPage from "./ContactPage.astro";
+import LegalPage from "./LegalPage.astro";
+
+interface Props {
+  locale: LandingLocale;
+  page: Slug;
+}
+const { locale, page } = Astro.props;
+---
+
+{
+  page === "about" ? (
+    <AboutPage locale={locale} />
+  ) : page === "contact" ? (
+    <ContactPage locale={locale} />
+  ) : (
+    <LegalPage locale={locale} slug={page} />
+  )
+}

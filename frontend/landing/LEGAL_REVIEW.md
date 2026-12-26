@@ -1,0 +1,58 @@
+# Legal review (internal, not rendered)
+
+> **STATUS: DRAFT, PENDING LAWYER REVIEW.** Every legal page on the landing site
+> (Terms, Privacy, Refund, Cookies, DPA, Acceptable Use, Subprocessors) was drafted
+> by an AI agent from the product design, not by a lawyer. Do not rely on it, and do
+> not apply for Paddle domain approval, before a qualified lawyer has reviewed the
+> points below and the founder has filled the placeholders.
+
+Where things live:
+- English source (governing version): `frontend/shared/i18n/messages/legal/en.json`; About/Contact and page chrome: `messages/landing/en.json` (`about`, `contact`, `legalPage`).
+- Translations: same folders, `es-419`, `pt-BR`, `id`, `zh-CN`, `vi`. Each translated page says the English version governs and links to it.
+- Placeholders and "Last updated": `frontend/landing/src/lib/legal-config.ts` (fill once, used by all locales).
+- Subprocessor and cookie rows (names, links): `frontend/landing/src/lib/legal-tables.ts`.
+
+## 1. Founder fills (legal-config.ts)
+
+- [ ] `COMPANY_NAME`: legal seller name (Paddle requires the business or legal name in the Terms).
+- [ ] `COMPANY_ADDRESS`
+- [ ] `CONTACT_EMAIL`, `PRIVACY_EMAIL` (domain inbox, not a personal address).
+- [ ] `GOVERNING_LAW`, `VENUE` (values are inserted into every locale as written; zh-CN/vi read best with a place name, e.g. "Singapore").
+- [ ] `EU_REPRESENTATIVE` (GDPR Art. 27) or remove the sentence if not needed.
+- [ ] `AWS_REGION`, `POSTHOG_REGION`, `LLM_PROVIDER`, `LLM_PROVIDER_LOCATION` (from the deployment, ticket 16/18 and ADR-0007).
+- [ ] `REFUND_DAYS`: **confirm 14** (Paddle expects at least 14 days).
+- [ ] Bump `LEGAL_LAST_UPDATED` on every text change.
+
+## 2. Founder confirms (business terms, then lawyer checks wording)
+
+- [ ] Refund Policy: full refund within 14 days of a new subscription or an annual renewal; no refund for started monthly renewals; downgrades not refunded outside the window; refunds move the Workspace to Free and keep data; "confirm within 2 business days"; 5 to 10 business days for the money to arrive.
+- [ ] Terms 5: 30 days notice for price changes; trial needs no payment method.
+- [ ] Terms 10: pro rata refund if a material paid feature is removed.
+- [ ] Terms 12: liability cap = fees paid in the last 12 months, or USD 100.
+- [ ] Terms 13/15: 30-day informal resolution before proceedings.
+- [ ] Privacy 5: Workspace data deleted within 30 days after deletion; Sentry retention up to 90 days (check the Sentry plan).
+- [ ] DPA 5: 30 days notice for new subprocessors; DPA 7: breach notice within 48 hours; DPA 9: one audit per year, 30 days notice.
+- [ ] Contact page: response promise ("we read every message and reply by email").
+
+## 3. Lawyer must review
+
+- [ ] **Advisory-only clause** (Terms 3) and the matching liability exclusion (Terms 12, second paragraph): enforceable as written, strong enough for Action Webhook use.
+- [ ] **Paddle clauses** (Terms 5, Refund Policy, Privacy billing data) against Paddle's current seller requirements and Buyer Terms; the reseller sentence follows Paddle's suggested wording.
+- [ ] Limitation of liability, disclaimer, indemnity: enforceability for B2B customers in the launch markets (Latin America, Brazil, Indonesia, China, Vietnam, EU).
+- [ ] Governing law and venue choice; whether arbitration is preferable.
+- [ ] Consumer rules: the product is B2B only (Terms 1); check whether EU/UK consumer withdrawal rights or Brazil's CDC still apply to some buyers through Paddle.
+- [ ] Privacy Policy: legal bases, controller/processor split, international transfers (SCCs), GDPR, UK GDPR, LGPD, Indonesia UU PDP, Vietnam Decree 13/2023, China PIPL (zh-CN users) notices; children age (16).
+- [ ] DPA: Art. 28 GDPR completeness, SCC module choice and fallback law (Ireland), UK Addendum, Annex 1 and 2 accuracy.
+- [ ] Cookie Policy: consent wording against ePrivacy/GDPR and Google Consent Mode v2 (ticket 15 builds the banner and the footer "Cookie settings" link that the policy promises).
+- [ ] Acceptable Use: references to Meta's WhatsApp Business Terms, Business Messaging Policy and Commerce Policy are current.
+- [ ] Translations: a native legal reviewer per locale (es-419, pt-BR, id, zh-CN, vi). Agents flagged: Merchant of Record term, controller/processor terms, "handles returns" (vi adds "refunds"), Meta policy names in es-419.
+
+## 4. Engineering facts the texts promise (keep true)
+
+- [ ] **No message content stored**: Privacy 2 says message content in Meta webhooks is removed before storage. Raw payloads (kept 30 days) must be stripped of message text/media in `ingest`, or the text must change.
+- [ ] Recipient phone numbers live only in raw payloads (30 days); long term only the derived country.
+- [ ] Retention: raw payloads 30d, dedupe keys 7d, per-`wamid` billing state 35d, logs 14d (docs/design.md section 5).
+- [ ] Meta tokens AES-256-GCM, never returned to the browser, last 4 characters only.
+- [ ] LLM provider: only Template text and Category data sent, under no-training terms.
+- [ ] Analytics load only after consent (ticket 15); cookie names in `legal-tables.ts` match what the banner and SDKs set (consent cookie name `waba_consent` is a guess until ticket 15).
+- [ ] Subprocessor list matches the stack; update it and notify customers 30 days before adding one.

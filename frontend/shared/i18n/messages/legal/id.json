@@ -1,0 +1,465 @@
+{
+  "terms": {
+    "title": "Syarat dan Ketentuan",
+    "description": "Ketentuan yang berlaku saat Anda menggunakan WABA Watchdog, termasuk sifat produk yang hanya memberi saran, pembayaran melalui Paddle, dan batasan tanggung jawab.",
+    "intro": "Syarat dan Ketentuan ini (\"Ketentuan\") mengatur akses dan penggunaan Anda atas WABA Watchdog, termasuk situs web, aplikasi web, peringatan, dan setiap fitur terkait (secara bersama-sama disebut \"produk\"). Produk ini disediakan oleh {COMPANY_NAME} (\"kami\"). Dengan membuat akun atau menggunakan produk, Anda menyetujui Ketentuan ini.",
+    "sections": {
+      "acceptance": {
+        "heading": "1. Pihak yang dapat menggunakan produk",
+        "p1": "Produk ini ditujukan untuk pelaku usaha. Anda hanya boleh menggunakannya untuk keperluan yang berkaitan dengan perdagangan, usaha, atau profesi Anda. Jika Anda menyetujui Ketentuan ini atas nama perusahaan atau organisasi lain, Anda menyatakan bahwa Anda berwenang untuk mengikat organisasi tersebut, dan \"Anda\" merujuk pada organisasi tersebut.",
+        "p2": "Anda harus berusia minimal 18 tahun dan cakap membuat perjanjian yang mengikat menurut hukum yang berlaku bagi Anda."
+      },
+      "accounts": {
+        "heading": "2. Akun dan ruang kerja",
+        "p1": "Anda memerlukan akun untuk menggunakan aplikasi. Anda setuju untuk memberikan informasi yang akurat, menjaga keamanan detail login Anda, dan segera memberi tahu kami di {CONTACT_EMAIL} jika Anda menduga ada akses tanpa izin. Anda bertanggung jawab atas aktivitas di ruang kerja Anda.",
+        "p2": "Anda hanya boleh menghubungkan WABA dan aset Meta Business yang Anda miliki atau yang berwenang Anda kelola. Anda bertanggung jawab untuk memperoleh setiap izin yang diperlukan agar kami dapat membaca data dari aset tersebut."
+      },
+      "advisory": {
+        "heading": "3. Produk hanya bersifat memberi saran",
+        "p1": "WABA Watchdog menganalisis data, mengirim peringatan, dan menyarankan langkah berikutnya. Produk ini tidak pernah mengambil tindakan pada sistem Anda. Secara khusus, produk tidak mengirim pesan WhatsApp, menjeda kampanye, mengedit, mengajukan, atau menghapus template, mengubah pengaturan di WhatsApp Manager atau akun BSP Anda, maupun memindahkan dana atas nama Anda.",
+        "p2": "Kami meminta akses baca saja (read-only) di mana pun Meta menyediakannya. Setiap tindakan yang Anda ambil, termasuk tindakan yang dipicu oleh sistem Anda sendiri sebagai respons atas webhook aksi, merupakan keputusan dan tanggung jawab Anda.",
+        "p3": "Estimasi pengeluaran, prakiraan reklasifikasi, hasil Lint, panduan tindakan, draf Paket Banding, dan keluaran lainnya merupakan estimasi dan saran berdasarkan data yang tersedia bagi kami serta tarif daftar Meta. Keluaran tersebut dapat tidak lengkap atau tidak akurat dan bukan merupakan nasihat hukum, keuangan, atau perpajakan. Tagihan dari Meta atau BSP Anda merupakan catatan resmi atas jumlah yang harus Anda bayar."
+      },
+      "meta": {
+        "heading": "4. Meta, WhatsApp, dan pihak ketiga lainnya",
+        "p1": "WABA Watchdog adalah produk independen. Produk ini tidak berafiliasi dengan, tidak didukung oleh, dan tidak disponsori oleh Meta. WhatsApp adalah merek dagang Meta Platforms, Inc.",
+        "p2": "Produk ini bergantung pada antarmuka dan data yang disediakan oleh Meta dan pihak ketiga lainnya, yang dapat berubah, dibatasi, atau berhenti berfungsi tanpa pemberitahuan. Kami tidak bertanggung jawab atas ketersediaan, keakuratan, atau keputusan Meta, BSP Anda, maupun pihak ketiga lainnya. Penggunaan WhatsApp oleh Anda tetap tunduk pada ketentuan dan kebijakan Meta sendiri."
+      },
+      "payments": {
+        "heading": "5. Paket, uji coba, dan pembayaran",
+        "p1": "Beberapa fitur memerlukan paket berbayar. Isi paket, batas paket, dan harga ditampilkan di halaman harga kami dan di aplikasi pada saat pembelian. Uji coba gratis berlaku selama periode yang ditampilkan saat pendaftaran dan tidak memerlukan metode pembayaran.",
+        "p2": "Proses pemesanan kami dilaksanakan oleh reseller online kami, Paddle.com. Paddle.com adalah Merchant of Record (penjual resmi yang tercatat) untuk semua pesanan kami. Paddle menangani semua pertanyaan layanan pelanggan terkait pembayaran serta menangani pengembalian. Saat Anda membeli paket berbayar, Anda membelinya dari Paddle, dan Ketentuan Pembeli (Buyer Terms) Paddle berlaku atas pembelian tersebut sebagai tambahan atas Ketentuan ini.",
+        "p3": "Paket berbayar diperpanjang secara otomatis pada akhir setiap periode penagihan (bulanan atau tahunan) hingga dibatalkan. Harga dapat sudah atau belum termasuk pajak sebagaimana ditampilkan saat checkout; Paddle menghitung dan memungut pajak penjualan dan PPN yang berlaku. Kami dapat mengubah harga untuk periode penagihan berikutnya dengan pemberitahuan paling lambat 30 hari sebelumnya; perubahan berlaku mulai perpanjangan Anda berikutnya.",
+        "p4": "Melewati batas paket tidak pernah menghentikan pemantauan. Kami dapat meminta Anda pindah ke paket yang sesuai jika penggunaan Anda secara konsisten melebihi paket Anda saat ini."
+      },
+      "cancellation": {
+        "heading": "6. Pembatalan dan pengembalian dana",
+        "p1": "Anda dapat membatalkan paket berbayar kapan saja di aplikasi atau melalui Paddle. Pembatalan berlaku pada akhir periode penagihan yang sedang berjalan, dan Anda tetap dapat mengakses fitur berbayar hingga saat itu. Pengembalian dana diatur dalam Kebijakan Pengembalian Dana kami, yang merupakan bagian dari Ketentuan ini."
+      },
+      "acceptableUse": {
+        "heading": "7. Penggunaan yang wajar",
+        "p1": "Anda wajib menggunakan produk sesuai dengan Kebijakan Penggunaan yang Wajar kami, yang merupakan bagian dari Ketentuan ini, serta sesuai dengan semua peraturan perundang-undangan dan kebijakan Meta yang berlaku bagi Anda. Kami dapat menangguhkan akses yang melanggarnya, sebagaimana dijelaskan dalam bagian 13."
+      },
+      "data": {
+        "heading": "8. Data dan privasi Anda",
+        "p1": "Anda tetap memegang semua hak atas data yang Anda atau Meta berikan kepada produk (\"Data Pelanggan\"). Anda memberikan kepada kami hak terbatas untuk menyimpan (hosting), memproses, dan menampilkan Data Pelanggan semata-mata untuk menyediakan, mengamankan, dan mendukung produk.",
+        "p2": "Kebijakan Privasi kami menjelaskan cara kami menangani data pribadi. Dalam hal kami memproses data pribadi atas nama Anda, Perjanjian Pemrosesan Data kami berlaku dan merupakan bagian dari Ketentuan ini. Kami tidak menyimpan isi pesan WhatsApp Anda. Token akses Meta dienkripsi dan tidak pernah ditampilkan lagi setelah Anda menyimpannya."
+      },
+      "ip": {
+        "heading": "9. Hak kekayaan intelektual",
+        "p1": "Kami dan pemberi lisensi kami memiliki produk, termasuk perangkat lunak, desain, panduan tindakan, dan dokumentasinya. Dengan tunduk pada Ketentuan ini, kami memberikan kepada Anda hak noneksklusif dan tidak dapat dialihkan untuk menggunakan produk bagi keperluan internal usaha Anda selama masa langganan.",
+        "p2": "Jika Anda mengirimkan masukan atau saran kepada kami, kami dapat menggunakannya tanpa kewajiban apa pun kepada Anda."
+      },
+      "availability": {
+        "heading": "10. Ketersediaan dan perubahan",
+        "p1": "Kami berupaya menjaga produk tetap tersedia dan akurat, tetapi kami tidak menjamin bahwa produk akan berjalan tanpa gangguan, bebas dari kesalahan, atau bahwa setiap peristiwa akan terdeteksi. Kami dapat menyempurnakan, mengubah, atau menghapus fitur. Jika kami menghapus fitur berbayar yang material, kami akan memberi tahu Anda sebelumnya dan Anda dapat membatalkan langganan serta menerima pengembalian dana secara proporsional atas biaya yang telah dibayar di muka untuk periode yang belum digunakan."
+      },
+      "disclaimer": {
+        "heading": "11. Penafian",
+        "p1": "Sejauh diizinkan oleh hukum, produk disediakan \"sebagaimana adanya\" dan \"sebagaimana tersedia\", tanpa jaminan dalam bentuk apa pun, baik tersurat maupun tersirat, termasuk jaminan kelayakan untuk diperdagangkan, kesesuaian untuk tujuan tertentu, keakuratan, dan tidak adanya pelanggaran hak. Tidak ada ketentuan dalam Ketentuan ini yang mengecualikan hak yang menurut hukum tidak dapat dikecualikan."
+      },
+      "liability": {
+        "heading": "12. Batasan tanggung jawab",
+        "p1": "Sejauh diizinkan oleh hukum, tidak ada pihak yang bertanggung jawab atas kerugian tidak langsung, insidental, khusus, konsekuensial, atau yang bersifat hukuman, maupun atas hilangnya laba, pendapatan, usaha, reputasi (goodwill), atau data, meskipun telah diberi tahu mengenai kemungkinan terjadinya kerugian tersebut.",
+        "p2": "Karena produk hanya bersifat memberi saran, kami tidak bertanggung jawab atas biaya pesan, biaya lain, atau sanksi dari Meta atau BSP Anda, atas penolakan template atau reklasifikasi, atas pembatasan akun, maupun atas keputusan yang Anda ambil berdasarkan peringatan, estimasi, atau saran.",
+        "p3": "Sejauh diizinkan oleh hukum, total tanggung jawab kami yang timbul dari atau berkaitan dengan Ketentuan ini atau produk dibatasi sebesar jumlah yang Anda bayarkan untuk produk dalam 12 bulan sebelum peristiwa yang menimbulkan klaim, atau USD 100 jika Anda belum membayar apa pun.",
+        "p4": "Batasan ini tidak berlaku atas tanggung jawab yang menurut hukum tidak dapat dibatasi, seperti tanggung jawab atas penipuan, kelalaian berat, atau kesengajaan melakukan pelanggaran."
+      },
+      "termination": {
+        "heading": "13. Penangguhan dan pengakhiran",
+        "p1": "Anda dapat berhenti menggunakan produk dan menutup akun Anda kapan saja. Kami dapat menangguhkan atau mengakhiri akses Anda jika Anda melakukan pelanggaran material atas Ketentuan ini atau Kebijakan Penggunaan yang Wajar, jika diwajibkan oleh hukum, atau jika penggunaan Anda menimbulkan risiko keamanan. Jika memungkinkan secara wajar, kami akan memberi pemberitahuan terlebih dahulu dan kesempatan untuk memperbaiki masalahnya.",
+        "p2": "Setelah pengakhiran, kami menghapus Data Pelanggan sebagaimana dijelaskan dalam Kebijakan Privasi dan Perjanjian Pemrosesan Data kami. Bagian-bagian yang menurut sifatnya harus tetap berlaku setelah pengakhiran, termasuk bagian 3, 9, 11, 12, dan 15, akan tetap berlaku."
+      },
+      "indemnity": {
+        "heading": "14. Ganti rugi",
+        "p1": "Anda setuju untuk membela dan membebaskan kami dari klaim pihak ketiga yang timbul dari Data Pelanggan Anda, dari pelanggaran Anda atas Ketentuan ini atau Kebijakan Penggunaan yang Wajar, atau dari praktik pengiriman pesan Anda di WhatsApp, serta mengganti kerugian yang timbul karenanya."
+      },
+      "law": {
+        "heading": "15. Hukum yang berlaku dan penyelesaian sengketa",
+        "p1": "Ketentuan ini diatur oleh hukum {GOVERNING_LAW}, tanpa memperhatikan kaidah hukum perdata internasional (pilihan hukum). Pengadilan {VENUE} memiliki yurisdiksi eksklusif atas setiap sengketa yang timbul dari atau berkaitan dengan Ketentuan ini atau produk, kecuali hukum yang bersifat memaksa memberi Anda hak untuk mengajukan klaim di tempat lain.",
+        "p2": "Sebelum memulai proses hukum formal, harap hubungi kami di {CONTACT_EMAIL} agar kami dapat mencoba menyelesaikan masalah secara informal dalam waktu 30 hari."
+      },
+      "changes": {
+        "heading": "16. Perubahan atas Ketentuan ini",
+        "p1": "Kami dapat memperbarui Ketentuan ini dari waktu ke waktu. Kami akan menampilkan tanggal versi terbaru di bagian atas halaman ini dan, untuk perubahan yang material, memberi tahu Anda melalui email atau di aplikasi paling lambat 30 hari sebelum perubahan berlaku. Jika Anda tetap menggunakan produk setelah tanggal tersebut, Ketentuan yang diperbarui berlaku."
+      },
+      "general": {
+        "heading": "17. Ketentuan umum",
+        "p1": "Ketentuan ini, bersama dengan dokumen-dokumen yang dirujuknya, merupakan keseluruhan perjanjian antara Anda dan kami mengenai produk. Jika suatu ketentuan dinyatakan tidak dapat dilaksanakan, ketentuan lainnya tetap berlaku. Tidak dilaksanakannya suatu hak oleh kami tidak berarti pengesampingan hak tersebut. Anda tidak boleh mengalihkan Ketentuan ini tanpa persetujuan kami; kami dapat mengalihkannya sehubungan dengan penggabungan, akuisisi, atau penjualan aset.",
+        "p2": "Ketentuan ini dapat diterjemahkan ke dalam bahasa lain. Versi bahasa Inggris adalah versi yang mengikat secara hukum dan berlaku di atas terjemahan mana pun."
+      },
+      "contact": {
+        "heading": "18. Kontak",
+        "p1": "{COMPANY_NAME}, {COMPANY_ADDRESS}. Email: {CONTACT_EMAIL}."
+      }
+    }
+  },
+  "privacy": {
+    "title": "Kebijakan Privasi",
+    "description": "Data pribadi apa yang dikumpulkan WABA Watchdog, untuk apa, berapa lama kami menyimpannya, siapa yang memprosesnya untuk kami, dan hak-hak Anda.",
+    "intro": "Kebijakan Privasi ini menjelaskan cara {COMPANY_NAME} (\"kami\") mengumpulkan dan menggunakan data pribadi saat Anda mengunjungi situs web kami atau menggunakan WABA Watchdog. Kami mengumpulkan data seminimal mungkin: kami tidak menyimpan isi pesan WhatsApp Anda.",
+    "sections": {
+      "roles": {
+        "heading": "1. Pihak yang bertanggung jawab",
+        "p1": "{COMPANY_NAME}, {COMPANY_ADDRESS}, adalah pengendali data atas data pribadi pengunjung situs web dan pengguna akun. Untuk data tentang aktivitas WhatsApp Anda yang Anda atau Meta kirimkan ke produk, kami bertindak sebagai prosesor data atas nama Anda, sebagaimana diatur dalam Perjanjian Pemrosesan Data kami.",
+        "p2": "Untuk pertanyaan atau permintaan terkait privasi, hubungi kami di {PRIVACY_EMAIL}. Perwakilan kami di Uni Eropa adalah: {EU_REPRESENTATIVE}."
+      },
+      "collect": {
+        "heading": "2. Data yang kami kumpulkan",
+        "p1": "Data akun: nama, alamat email, metode login, nama ruang kerja, bahasa, zona waktu, dan mata uang ruang kerja Anda, serta pengaturan yang Anda pilih.",
+        "p2": "Data koneksi Meta: pengenal WABA, nomor telepon, dan aset Meta Business Anda, serta token akses yang Anda berikan. Token dienkripsi dengan AES-256-GCM sebelum disimpan, tidak pernah dikirim kembali ke browser Anda, dan hanya ditampilkan berupa empat karakter terakhirnya.",
+        "p3": "Metadata pesan: untuk setiap pesan, kami menerima pengenal pesan, status pengiriman, stempel waktu, kategori, informasi harga, dan kode error dari Meta. Kami menggunakan nomor telepon penerima hanya untuk menentukan negara penerima, yang menjadi dasar estimasi pengeluaran.",
+        "p4": "Tanpa isi pesan: kami tidak menyimpan teks atau media pesan WhatsApp Anda. Jika webhook dari Meta memuat isi pesan, kami menghapusnya sebelum disimpan.",
+        "p5": "Data template: nama, bahasa, kategori, rating kualitas, dan teks template Anda, termasuk versi sebelumnya, agar kami dapat mendeteksi reklasifikasi, menjalankan Lint, dan menyusun Paket Banding.",
+        "p6": "Data penagihan: Paddle, Merchant of Record kami, menangani detail pembayaran. Kami menerima informasi paket, status langganan, negara, dan referensi tagihan Anda, tetapi tidak pernah menerima nomor kartu Anda secara lengkap.",
+        "p7": "Data penggunaan dan perangkat: halaman yang dilihat, fitur yang digunakan, perkiraan lokasi berdasarkan alamat IP, jenis browser dan perangkat, serta laporan error. Analitik hanya berjalan setelah Anda memberikan persetujuan, sebagaimana dijelaskan dalam Kebijakan Cookie kami."
+      },
+      "use": {
+        "heading": "3. Cara kami menggunakan data dan dasar pemrosesannya",
+        "ul": {
+          "contract": "Untuk menyediakan produk: pemantauan, peringatan, estimasi pengeluaran, Lint, Paket Banding, dan dukungan (pelaksanaan perjanjian).",
+          "billing": "Untuk mengelola paket, uji coba, dan pembayaran bersama Paddle (pelaksanaan perjanjian dan kewajiban hukum, seperti pencatatan pajak).",
+          "security": "Untuk menjaga keamanan produk, mencegah penyalahgunaan, dan memperbaiki error (kepentingan sah kami).",
+          "email": "Untuk mengirim email layanan, seperti peringatan, pemberitahuan keamanan, dan perubahan atas kebijakan ini (pelaksanaan perjanjian).",
+          "analytics": "Untuk memahami cara situs web dan aplikasi digunakan serta menyempurnakannya (persetujuan Anda, yang dapat Anda tarik kapan saja).",
+          "law": "Untuk mematuhi kewajiban hukum dan menanggapi permintaan yang sah menurut hukum."
+        },
+        "p1": "Kami tidak menjual data pribadi dan tidak menggunakan Data Pelanggan Anda untuk melatih model AI."
+      },
+      "ai": {
+        "heading": "4. Fitur AI",
+        "p1": "Tinjauan Lint dan draf Paket Banding menggunakan model bahasa besar (LLM) dari {LLM_PROVIDER}. Untuk fitur ini, kami mengirimkan teks template dan informasi kategori yang relevan, tidak pernah isi pesan atau token akses. Kami menggunakan penyedia tersebut berdasarkan ketentuan yang tidak mengizinkannya melatih model dengan data yang kami kirimkan."
+      },
+      "retention": {
+        "heading": "5. Berapa lama kami menyimpan data",
+        "ul": {
+          "raw": "Payload webhook mentah dari Meta: 30 hari.",
+          "dedupe": "Kunci deteksi duplikat: 7 hari.",
+          "billing": "Status penagihan per pesan: 35 hari.",
+          "history": "Riwayat kategori, snapshot template, peringatan, dan total pengeluaran harian: selama ruang kerja Anda ada.",
+          "logs": "Log aplikasi: 14 hari. Laporan error: sesuai masa retensi Sentry, hingga 90 hari.",
+          "account": "Data akun dan ruang kerja: selama akun Anda aktif. Saat Anda menghapus ruang kerja, kami menghapus datanya dalam waktu 30 hari, kecuali catatan yang wajib kami simpan menurut hukum (misalnya tagihan)."
+        }
+      },
+      "sharing": {
+        "heading": "6. Pihak yang menerima data",
+        "p1": "Kami menggunakan penyedia layanan tepercaya (subprosesor) untuk menyimpan dan menjalankan produk, misalnya untuk cloud hosting, login, pembayaran, pengiriman email, pelacakan error, dan analitik. Mereka hanya memproses data berdasarkan instruksi kami dan berdasarkan perjanjian yang melindungi data tersebut. Daftar terkini, beserta tujuan dan lokasinya, tersedia di halaman Subprosesor kami.",
+        "p2": "Kami juga dapat mengungkapkan data jika diwajibkan oleh hukum, untuk melindungi hak kami atau pengguna, atau sebagai bagian dari penggabungan atau akuisisi, dalam hal ini kebijakan ini tetap berlaku."
+      },
+      "transfers": {
+        "heading": "7. Transfer internasional",
+        "p1": "Penyedia layanan kami dapat memproses data di luar negara Anda, termasuk di Amerika Serikat. Jika data dari Kawasan Ekonomi Eropa, Inggris, atau Swiss ditransfer ke negara yang belum memiliki keputusan kecukupan (adequacy decision), kami menggunakan Klausul Kontrak Standar (Standard Contractual Clauses) dari Komisi Eropa atau mekanisme transfer sah lainnya."
+      },
+      "security": {
+        "heading": "8. Keamanan",
+        "p1": "Kami melindungi data dengan enkripsi saat transit dan saat disimpan, enkripsi tingkat aplikasi untuk token Meta, pemisahan ketat antar-ruang kerja, akses berdasarkan hak minimum (least privilege), dan pemantauan. Tidak ada sistem yang sepenuhnya aman; jika terjadi kegagalan pelindungan data yang memengaruhi data pribadi Anda, kami akan memberi tahu Anda dan otoritas yang berwenang sebagaimana diwajibkan oleh hukum."
+      },
+      "rights": {
+        "heading": "9. Hak-hak Anda",
+        "p1": "Bergantung pada tempat tinggal Anda, termasuk berdasarkan GDPR Uni Eropa dan Inggris, LGPD Brasil, dan peraturan serupa, Anda mungkin memiliki hak untuk:",
+        "ul": {
+          "access": "mengakses data pribadi Anda yang kami simpan dan menerima salinannya;",
+          "rectify": "memperbaiki data yang tidak akurat;",
+          "erase": "meminta kami menghapus data Anda;",
+          "restrict": "membatasi atau menolak pemrosesan tertentu, termasuk pemrosesan berdasarkan kepentingan sah;",
+          "port": "menerima data Anda dalam format yang dapat dipindahkan;",
+          "withdraw": "menarik persetujuan kapan saja, tanpa memengaruhi pemrosesan yang telah dilakukan sebelumnya;",
+          "complain": "mengajukan pengaduan kepada otoritas pelindungan data di wilayah Anda."
+        },
+        "p2": "Untuk menggunakan hak-hak ini, kirim email ke {PRIVACY_EMAIL}. Kami akan menanggapi dalam waktu satu bulan. Jika permintaan Anda menyangkut data yang dikendalikan oleh salah satu pelanggan kami, kami akan meneruskannya kepada pelanggan tersebut."
+      },
+      "children": {
+        "heading": "10. Anak-anak",
+        "p1": "Produk ini ditujukan untuk pelaku usaha dan tidak ditujukan untuk anak-anak. Kami tidak dengan sengaja mengumpulkan data dari siapa pun yang berusia di bawah 16 tahun."
+      },
+      "changes": {
+        "heading": "11. Perubahan",
+        "p1": "Kami akan memublikasikan setiap pembaruan di halaman ini dengan tanggal \"Terakhir diperbarui\" yang baru dan memberi tahu pengguna akun tentang perubahan yang material melalui email atau di aplikasi."
+      }
+    }
+  },
+  "refund": {
+    "title": "Kebijakan Pengembalian Dana",
+    "description": "Kapan Anda dapat memperoleh pengembalian dana untuk langganan WABA Watchdog dan cara mengajukannya melalui Paddle.",
+    "intro": "Kami ingin Anda yakin sebelum membayar. Setiap akun dapat mencoba fitur berbayar melalui uji coba gratis, tanpa metode pembayaran. Jika paket berbayar ternyata tetap tidak sesuai bagi Anda, kebijakan ini menjelaskan kapan Anda dapat memperoleh kembali uang Anda.",
+    "sections": {
+      "window": {
+        "heading": "1. Jaminan uang kembali {REFUND_DAYS} hari",
+        "p1": "Anda dapat mengajukan pengembalian dana penuh dalam waktu {REFUND_DAYS} hari sejak tanggal Anda ditagih untuk langganan baru atau perpanjangan tahunan. Tanpa pertanyaan, dan Anda tidak perlu memberikan alasan.",
+        "p2": "Ketentuan ini berlaku untuk paket bulanan dan tahunan, untuk upgrade, dan untuk setiap WABA tambahan pada paket Agency."
+      },
+      "renewals": {
+        "heading": "2. Perpanjangan bulanan dan periode parsial",
+        "p1": "Perpanjangan bulanan setelah pembayaran pertama tidak dapat dikembalikan untuk periode yang sudah berjalan, tetapi Anda dapat membatalkan langganan kapan saja untuk menghentikan tagihan berikutnya. Saat Anda membatalkan, paket Anda tetap aktif hingga akhir periode yang telah Anda bayar.",
+        "p2": "Saat Anda melakukan upgrade, selisih harga ditagih secara proporsional. Saat Anda melakukan downgrade, harga baru berlaku mulai perpanjangan berikutnya dan tidak ada pengembalian dana sebagian, kecuali dalam jangka waktu {REFUND_DAYS} hari di atas."
+      },
+      "exceptions": {
+        "heading": "3. Pengembalian dana lainnya",
+        "p1": "Kami juga mengembalikan bagian yang belum digunakan dari periode yang telah dibayar di muka jika kami menghapus fitur berbayar yang material, jika produk tidak tersedia dalam waktu yang lama karena kesalahan kami, atau jika diwajibkan oleh hukum. Hak Anda menurut undang-undang sebagai konsumen, jika ada, tidak terpengaruh."
+      },
+      "abuse": {
+        "heading": "4. Kapan kami dapat menolak pengembalian dana",
+        "p1": "Kami dapat menolak pengembalian dana dalam hal penipuan, penyalahgunaan pengembalian dana (misalnya berulang kali membeli lalu meminta pengembalian dana), atau jika akun Anda diakhiri karena pelanggaran atas Ketentuan atau Kebijakan Penggunaan yang Wajar kami."
+      },
+      "how": {
+        "heading": "5. Cara mengajukan pengembalian dana",
+        "p1": "Paddle adalah Merchant of Record kami dan memproses semua pengembalian dana. Untuk mengajukannya, balas email tanda terima dari Paddle, kunjungi paddle.net untuk menemukan pesanan Anda, atau kirim email kepada kami di {CONTACT_EMAIL} dengan menyertakan alamat email yang digunakan untuk pembelian. Kami akan memberikan konfirmasi dalam 2 hari kerja.",
+        "p2": "Pengembalian dana yang disetujui dikembalikan oleh Paddle ke metode pembayaran semula, biasanya dalam 5 hingga 10 hari kerja tergantung bank Anda. Pajak yang telah dipungut dikembalikan bersama harganya. Saat pengembalian dana diproses, paket berbayar terkait berakhir dan ruang kerja pindah ke paket Gratis; data Anda tetap disimpan."
+      },
+      "chargebacks": {
+        "heading": "6. Chargeback",
+        "p1": "Harap hubungi kami sebelum mengajukan sengketa ke bank Anda. Kami biasanya dapat menyelesaikan masalah lebih cepat, dan chargeback dapat menyebabkan akun ditangguhkan selama sengketa ditinjau."
+      }
+    }
+  },
+  "cookies": {
+    "title": "Kebijakan Cookie",
+    "description": "Cookie dan teknologi serupa apa yang digunakan WABA Watchdog, untuk apa, dan cara mengendalikannya.",
+    "intro": "Kebijakan Cookie ini menjelaskan cara {COMPANY_NAME} menggunakan cookie dan teknologi serupa, seperti local storage, di situs web dan aplikasi kami. Kebijakan ini perlu dibaca bersama dengan Kebijakan Privasi kami.",
+    "sections": {
+      "what": {
+        "heading": "1. Apa itu cookie",
+        "p1": "Cookie adalah file teks kecil yang disimpan situs web di browser Anda. Teknologi serupa, seperti local storage dan piksel, bekerja dengan cara yang sebanding. Sebagian dipasang oleh kami (pihak pertama) dan sebagian oleh penyedia layanan yang kami gunakan (pihak ketiga)."
+      },
+      "consent": {
+        "heading": "2. Persetujuan Anda",
+        "p1": "Cookie yang benar-benar diperlukan selalu aktif karena situs dan aplikasi tidak dapat berfungsi tanpanya. Cookie analitik hanya digunakan setelah Anda menyetujuinya melalui banner persetujuan kami. Sebelum Anda menyetujuinya, tidak ada skrip analitik yang dimuat, dan Google Analytics berjalan dalam Consent Mode dengan penyimpanan ditolak.",
+        "p2": "Anda dapat mengubah atau menarik pilihan Anda kapan saja melalui tautan \"Pengaturan cookie\" di footer setiap halaman. Penarikan persetujuan tidak memengaruhi pemrosesan yang telah dilakukan sebelumnya."
+      },
+      "cookieTable": {
+        "heading": "3. Cookie yang kami gunakan",
+        "p1": "Tabel berikut mencantumkan cookie utama berdasarkan penyedia. Penyedia dapat mengubah nama atau durasi cookie; kebijakan mereka sendiri, yang tautannya tersedia di halaman Subprosesor kami, memuat detail terbaru."
+      },
+      "control": {
+        "heading": "4. Mengendalikan cookie di browser Anda",
+        "p1": "Sebagian besar browser memungkinkan Anda memblokir atau menghapus cookie melalui pengaturannya. Jika Anda memblokir cookie yang benar-benar diperlukan, login ke aplikasi dan checkout tidak akan berfungsi. Google juga menyediakan add-on browser untuk menolak (opt out) Google Analytics."
+      },
+      "changes": {
+        "heading": "5. Perubahan dan kontak",
+        "p1": "Kami memperbarui kebijakan ini saat menambahkan atau menghapus penyedia. Pertanyaan: {PRIVACY_EMAIL}."
+      }
+    }
+  },
+  "dpa": {
+    "title": "Perjanjian Pemrosesan Data",
+    "description": "Ketentuan yang mengatur pemrosesan data pribadi oleh WABA Watchdog atas nama pelanggan bisnis, sesuai dengan Pasal 28 GDPR.",
+    "intro": "Perjanjian Pemrosesan Data ini (\"DPA\") merupakan bagian dari Syarat dan Ketentuan antara {COMPANY_NAME} (\"Prosesor Data\", \"kami\") dan pelanggan yang menggunakan WABA Watchdog (\"Pengendali Data\", \"Anda\"). DPA ini berlaku dalam hal kami memproses data pribadi atas nama Anda yang tunduk pada General Data Protection Regulation Uni Eropa atau Inggris (\"GDPR\") atau peraturan pelindungan data serupa. DPA ini berlaku secara otomatis saat Anda menyetujui Ketentuan; tidak diperlukan tanda tangan terpisah. Jika Anda memerlukan salinan yang ditandatangani oleh kedua pihak, kirim email ke {PRIVACY_EMAIL}.",
+    "sections": {
+      "scope": {
+        "heading": "1. Pokok perjanjian dan jangka waktu",
+        "p1": "Kami memproses data pribadi hanya untuk menyediakan produk sebagaimana dijelaskan dalam Ketentuan dan dokumentasi, selama Anda menggunakan produk dan hingga data dihapus berdasarkan bagian 10. Lampiran 1 menjelaskan pemrosesan; Lampiran 2 menjelaskan langkah-langkah keamanan kami."
+      },
+      "instructions": {
+        "heading": "2. Instruksi",
+        "p1": "Kami memproses data pribadi hanya berdasarkan instruksi terdokumentasi dari Anda, yaitu Ketentuan, DPA ini, dan konfigurasi produk Anda, kecuali hukum menentukan lain. Dalam hal demikian, kami akan memberi tahu Anda sebelum melakukan pemrosesan, kecuali hukum melarangnya. Kami akan memberi tahu Anda jika kami menilai suatu instruksi melanggar peraturan pelindungan data.",
+        "p2": "Anda bertanggung jawab untuk memiliki dasar hukum atas pemrosesan, termasuk untuk data yang dikirim Meta kepada kami tentang pesan dan penerima Anda, serta untuk memberikan setiap pemberitahuan yang diperlukan kepada penerima Anda."
+      },
+      "confidentiality": {
+        "heading": "3. Kerahasiaan",
+        "p1": "Setiap orang yang kami beri wewenang untuk memproses data pribadi terikat kewajiban kerahasiaan dan hanya memiliki akses sejauh yang diperlukan untuk perannya."
+      },
+      "security": {
+        "heading": "4. Keamanan",
+        "p1": "Kami menerapkan langkah-langkah teknis dan organisasional yang memadai untuk melindungi data pribadi, dengan mempertimbangkan perkembangan teknologi terkini, biaya penerapan, dan risiko yang terkait. Langkah-langkah dalam Lampiran 2 merupakan standar minimum; kami dapat memperbaruinya selama tingkat pelindungan secara keseluruhan tidak berkurang."
+      },
+      "subprocessors": {
+        "heading": "5. Subprosesor",
+        "p1": "Anda memberikan otorisasi umum kepada kami untuk menggunakan subprosesor yang tercantum di halaman Subprosesor kami. Kami mewajibkan setiap subprosesor memenuhi kewajiban pelindungan data yang tidak kurang ketat daripada yang diatur dalam DPA ini, dan kami tetap bertanggung jawab atas kinerja mereka.",
+        "p2": "Kami akan memberi tahu Anda tentang setiap subprosesor baru atau pengganti paling lambat 30 hari sebelumnya melalui email atau di aplikasi. Anda dapat mengajukan keberatan atas dasar pelindungan data yang wajar dalam jangka waktu tersebut. Jika kami tidak dapat menyelesaikan keberatan tersebut, Anda dapat mengakhiri bagian produk yang terdampak dan menerima pengembalian dana secara proporsional atas biaya yang telah dibayar di muka."
+      },
+      "rights": {
+        "heading": "6. Permintaan subjek data",
+        "p1": "Dengan mempertimbangkan sifat pemrosesan, kami akan membantu Anda, melalui fitur produk atau dengan cara lain, dalam menanggapi permintaan individu untuk menggunakan hak-hak mereka. Jika kami menerima permintaan tersebut secara langsung, kami akan meneruskannya kepada Anda tanpa penundaan yang tidak semestinya dan tidak akan menanggapinya sendiri kecuali Anda memberi kami wewenang untuk melakukannya."
+      },
+      "breach": {
+        "heading": "7. Kegagalan pelindungan data pribadi",
+        "p1": "Kami akan memberi tahu Anda tanpa penundaan yang tidak semestinya, dan dalam hal apa pun paling lambat 48 jam, setelah kami mengetahui adanya kegagalan pelindungan data pribadi yang memengaruhi data Anda. Pemberitahuan tersebut akan memuat informasi yang secara wajar Anda perlukan untuk memenuhi kewajiban Anda sendiri, dan kami akan mengambil langkah yang wajar untuk menanggulangi dan memulihkan kegagalan tersebut."
+      },
+      "assistance": {
+        "heading": "8. Bantuan dan catatan",
+        "p1": "Kami akan memberikan bantuan yang wajar terkait penilaian dampak pelindungan data dan konsultasi sebelumnya dengan otoritas pengawas yang berkaitan dengan produk, serta menyimpan catatan pemrosesan sebagaimana diwajibkan oleh hukum."
+      },
+      "audits": {
+        "heading": "9. Audit",
+        "p1": "Kami akan menyediakan informasi yang diperlukan untuk menunjukkan kepatuhan terhadap DPA ini. Anda dapat mengaudit kepatuhan kami, satu kali per tahun dan dengan pemberitahuan tertulis paling lambat 30 hari sebelumnya, dengan terlebih dahulu meninjau dokumentasi kami dan jawaban atas kuesioner keamanan yang wajar. Jika hal tersebut tidak memadai, atau jika diwajibkan oleh otoritas pengawas, audit di lokasi dapat dilakukan pada jam kerja, atas biaya Anda, dan dengan tunduk pada kewajiban kerahasiaan."
+      },
+      "deletion": {
+        "heading": "10. Penghapusan dan pengembalian",
+        "p1": "Saat Anda menghapus ruang kerja atau langganan Anda berakhir, Anda dapat mengekspor data Anda dari produk. Setelah itu, kami menghapus data pribadi dalam waktu 30 hari, kecuali hukum mewajibkan kami untuk menyimpannya. Data yang disimpan dengan masa kedaluwarsa otomatis dihapus lebih awal, sebagaimana diatur dalam Lampiran 1."
+      },
+      "transfers": {
+        "heading": "11. Transfer internasional",
+        "p1": "Jika data pribadi yang tunduk pada GDPR ditransfer ke negara yang belum memiliki keputusan kecukupan, Klausul Kontrak Standar yang ditetapkan oleh Komisi Eropa (Modul 2 dari pengendali data ke prosesor data, dan Modul 3 dari prosesor data ke prosesor data jika berlaku) dimasukkan ke dalam DPA ini melalui rujukan, bersama dengan UK International Data Transfer Addendum untuk data dari Inggris. Untuk klausul tersebut, hukum yang berlaku dan pengadilan yang berwenang adalah hukum dan pengadilan negara anggota Uni Eropa yang dipilih dalam Ketentuan atau, jika tidak ada yang dipilih, Irlandia."
+      },
+      "liability": {
+        "heading": "12. Tanggung jawab dan urutan keberlakuan",
+        "p1": "Tanggung jawab masing-masing pihak berdasarkan DPA ini tunduk pada batasan dalam Ketentuan, sejauh diizinkan oleh hukum. Jika DPA ini bertentangan dengan Ketentuan, DPA ini yang berlaku untuk pemrosesan data pribadi. Jika DPA ini bertentangan dengan Klausul Kontrak Standar, klausul tersebut yang berlaku."
+      },
+      "annex1": {
+        "heading": "Lampiran 1: Uraian pemrosesan",
+        "ul": {
+          "subjects": "Subjek data: pengguna produk Anda; penerima pesan WhatsApp Anda; kontak Anda yang disebutkan dalam template, jika ada.",
+          "categories": "Kategori data: nama dan alamat email pengguna; pengenal WABA, nomor telepon, dan aset Meta Business; nomor telepon penerima (disimpan dalam payload mentah hingga 30 hari, setelah itu hanya negara turunannya); pengenal pesan, status, stempel waktu, data harga, dan data error; teks dan riwayat template. Tidak ada isi pesan maupun data pribadi yang bersifat spesifik yang dimaksudkan untuk diproses.",
+          "nature": "Sifat dan tujuan: mengumpulkan data dari Meta melalui polling API dan webhook, mendeteksi reklasifikasi dan anomali, menghitung estimasi pengeluaran, mengirim peringatan, menjalankan Lint, dan menyiapkan Paket Banding.",
+          "retention": "Retensi: payload mentah 30 hari; kunci deteksi duplikat 7 hari; status penagihan per pesan 35 hari; riwayat kategori, snapshot template, peringatan, dan total pengeluaran harian selama ruang kerja ada; penghapusan dalam waktu 30 hari setelah ruang kerja dihapus."
+        }
+      },
+      "annex2": {
+        "heading": "Lampiran 2: Langkah-langkah teknis dan organisasional",
+        "ul": {
+          "encryption": "Enkripsi data saat transit (TLS) dan saat disimpan; token akses Meta juga dienkripsi dengan AES-256-GCM, terikat pada ruang kerja dan koneksinya, dengan rotasi kunci.",
+          "isolation": "Pemisahan logis data setiap ruang kerja, yang diterapkan di lapisan akses data.",
+          "access": "Akses berdasarkan hak minimum (least privilege) untuk staf dan sistem, autentikasi multifaktor untuk akses administratif, serta alat admin yang terlindungi.",
+          "secrets": "Rahasia (secrets) disimpan di parameter store terkelola, tidak pernah di kode sumber atau log.",
+          "minimization": "Minimisasi data: tidak ada isi pesan yang disimpan, masa retensi otomatis yang singkat untuk data mentah, dan izin Meta baca saja (read-only) jika tersedia.",
+          "monitoring": "Pencatatan (logging) dan pemantauan error serta peristiwa keamanan, pembaruan dependensi secara berkala, dan pencadangan data penting.",
+          "vendors": "Uji tuntas (due diligence) terhadap subprosesor dan ketentuan pelindungan data tertulis dengan masing-masing subprosesor."
+        }
+      }
+    }
+  },
+  "acceptableUse": {
+    "title": "Kebijakan Penggunaan yang Wajar",
+    "description": "Hal-hal yang boleh dan tidak boleh Anda lakukan dengan WABA Watchdog.",
+    "intro": "Kebijakan Penggunaan yang Wajar ini merupakan bagian dari Syarat dan Ketentuan kami. Kebijakan ini bertujuan menjaga produk tetap aman dan andal bagi setiap pelanggan. Jika Anda ragu apakah suatu hal diperbolehkan, tanyakan kepada kami di {CONTACT_EMAIL}.",
+    "sections": {
+      "lawful": {
+        "heading": "1. Gunakan produk sesuai hukum",
+        "p1": "Anda wajib menggunakan produk sesuai dengan semua peraturan perundang-undangan yang berlaku, termasuk peraturan tentang pelindungan data, perlindungan konsumen, dan antispam, serta sesuai dengan WhatsApp Business Terms, WhatsApp Business Messaging Policy, dan Commerce Policy dari Meta."
+      },
+      "prohibited": {
+        "heading": "2. Penggunaan yang dilarang",
+        "p1": "Anda dilarang:",
+        "ul": {
+          "unauthorized": "menghubungkan WABA, nomor telepon, atau aset Meta Business yang tidak berwenang Anda kelola;",
+          "spam": "menggunakan produk untuk mendukung spam, pesan yang tidak diminta, atau pengiriman pesan kepada orang yang belum memberikan persetujuan (opt-in);",
+          "evasion": "menggunakan Lint, panduan tindakan, atau fitur lain untuk menyamarkan konten Marketing sebagai Utility atau dengan cara lain menghindari aturan kategori atau penegakan aturan oleh Meta;",
+          "illegal": "memproses data yang melanggar hukum, atau menggunakan produk sehubungan dengan barang, jasa, atau konten ilegal;",
+          "security": "menyelidiki, memindai, atau menguji kerentanan produk, atau membobol maupun mengakali keamanan atau autentikasinya, kecuali melalui pengungkapan terkoordinasi yang telah disepakati dengan kami;",
+          "load": "membebani secara berlebihan atau mengganggu produk, atau mengaksesnya melalui sarana otomatis selain antarmuka yang kami sediakan;",
+          "reverse": "menyalin, menjual kembali, mensublisensikan, atau melakukan rekayasa balik atas produk, atau menggunakannya untuk membangun produk pesaing;",
+          "entitlements": "mengakali batas paket, misalnya dengan membuat beberapa ruang kerja atau akun untuk memperpanjang uji coba gratis;",
+          "share": "membagikan kredensial akun atau token Meta Anda kepada orang yang tidak berwenang;",
+          "sensitive": "mengunggah data pribadi yang bersifat spesifik, seperti data kesehatan, ke kolom teks bebas."
+        }
+      },
+      "reporting": {
+        "heading": "3. Pelaporan penyalahgunaan",
+        "p1": "Jika Anda mengetahui adanya penyalahgunaan produk atau kerentanan keamanan, harap laporkan ke {CONTACT_EMAIL}. Kami menghargai pengungkapan yang bertanggung jawab."
+      },
+      "enforcement": {
+        "heading": "4. Penegakan",
+        "p1": "Jika Anda melanggar kebijakan ini, kami dapat memberi peringatan, membatasi fitur, menangguhkan, atau mengakhiri akun Anda, sebagaimana dijelaskan dalam Ketentuan. Jika memungkinkan secara wajar, kami akan menghubungi Anda terlebih dahulu agar Anda dapat memperbaiki masalahnya. Kami dapat melaporkan kegiatan ilegal kepada otoritas yang berwenang."
+      }
+    }
+  },
+  "subprocessors": {
+    "title": "Subprosesor",
+    "description": "Penyedia layanan pihak ketiga yang memproses data pribadi untuk WABA Watchdog, beserta tujuan dan lokasinya.",
+    "intro": "Untuk menjalankan WABA Watchdog, {COMPANY_NAME} menggunakan penyedia layanan di bawah ini. Masing-masing hanya memproses data pribadi untuk menyediakan layanannya kepada kami dan berdasarkan perjanjian pemrosesan data tertulis.",
+    "sections": {
+      "subprocessorTable": {
+        "heading": "Subprosesor saat ini",
+        "p1": "Penyedia analitik hanya menerima data dari pengunjung yang telah memberikan persetujuan."
+      },
+      "changes": {
+        "heading": "Perubahan atas daftar ini",
+        "p1": "Kami akan memperbarui halaman ini dan memberi tahu pelanggan melalui email atau di aplikasi paling lambat 30 hari sebelum subprosesor baru mulai memproses data pribadi, sebagaimana dijelaskan dalam Perjanjian Pemrosesan Data kami. Pertanyaan atau keberatan: {PRIVACY_EMAIL}."
+      }
+    },
+    "items": {
+      "aws": {
+        "purpose": "Cloud hosting, database, dan pemrosesan backend",
+        "data": "Seluruh data produk",
+        "location": "{AWS_REGION}"
+      },
+      "ses": {
+        "purpose": "Pengiriman email produk, termasuk peringatan",
+        "data": "Alamat email, isi email",
+        "location": "{AWS_REGION}"
+      },
+      "cloudflare": {
+        "purpose": "Hosting situs web dan aplikasi, keamanan jaringan, proxy API",
+        "data": "Alamat IP, metadata permintaan",
+        "location": "Jaringan edge global"
+      },
+      "clerk": {
+        "purpose": "Login dan pengelolaan akun pengguna",
+        "data": "Nama, alamat email, data login",
+        "location": "Amerika Serikat"
+      },
+      "paddle": {
+        "purpose": "Merchant of Record: checkout, pembayaran, tagihan, pajak",
+        "data": "Detail penagihan, data pembayaran, negara",
+        "location": "Inggris, Amerika Serikat"
+      },
+      "llm": {
+        "purpose": "Tinjauan Lint dan draf Paket Banding dengan bantuan AI",
+        "data": "Teks template dan data kategori (tanpa isi pesan)",
+        "location": "{LLM_PROVIDER_LOCATION}"
+      },
+      "sentry": {
+        "purpose": "Pemantauan error untuk situs web, aplikasi, dan backend",
+        "data": "Laporan error, metadata teknis, ID pengguna",
+        "location": "Amerika Serikat"
+      },
+      "ga": {
+        "purpose": "Analitik situs web dan aplikasi (dengan persetujuan)",
+        "data": "Data penggunaan, data perangkat, ID pseudonim",
+        "location": "Amerika Serikat"
+      },
+      "posthog": {
+        "purpose": "Analitik produk (dengan persetujuan)",
+        "data": "Data penggunaan, data perangkat, ID pseudonim",
+        "location": "{POSTHOG_REGION}"
+      },
+      "clarity": {
+        "purpose": "Analitik sesi dan heatmap (dengan persetujuan)",
+        "data": "Data penggunaan, data perangkat, interaksi halaman yang disamarkan",
+        "location": "Amerika Serikat"
+      }
+    }
+  },
+  "cookieItems": {
+    "consent": {
+      "purpose": "Mengingat pilihan cookie Anda",
+      "duration": "12 bulan"
+    },
+    "clerkSession": {
+      "purpose": "Menjaga Anda tetap login di aplikasi",
+      "duration": "Sesi hingga 7 hari"
+    },
+    "clerkClient": {
+      "purpose": "Mengautentikasi browser Anda dengan penyedia login",
+      "duration": "Hingga 1 tahun"
+    },
+    "paddle": {
+      "purpose": "Menjalankan checkout yang aman dan mencegah penipuan",
+      "duration": "Ditentukan oleh Paddle"
+    },
+    "ga": {
+      "purpose": "Membedakan pengunjung untuk mengukur penggunaan",
+      "duration": "2 tahun"
+    },
+    "gaSession": {
+      "purpose": "Menyimpan status kunjungan",
+      "duration": "2 tahun"
+    },
+    "posthog": {
+      "purpose": "ID pseudonim untuk mengukur penggunaan produk",
+      "duration": "1 tahun"
+    },
+    "clck": {
+      "purpose": "Menyimpan ID pengguna dan preferensi Clarity",
+      "duration": "1 tahun"
+    },
+    "clsk": {
+      "purpose": "Menggabungkan tampilan halaman menjadi satu rekaman sesi",
+      "duration": "1 hari"
+    },
+    "muid": {
+      "purpose": "Mengidentifikasi browser di berbagai layanan Microsoft",
+      "duration": "1 tahun"
+    }
+  }
+}

@@ -1,0 +1,465 @@
+{
+  "terms": {
+    "title": "Terms and Conditions",
+    "description": "The terms that apply when you use WABA Watchdog, including the advisory-only nature of the product, payments through Paddle and limits of liability.",
+    "intro": "These Terms and Conditions (the \"Terms\") govern your access to and use of WABA Watchdog, including the website, the web app, Alerts and any related features (together, the \"product\"). The product is provided by {COMPANY_NAME} (\"we\", \"us\", \"our\"). By creating an account or using the product, you agree to these Terms.",
+    "sections": {
+      "acceptance": {
+        "heading": "1. Who may use the product",
+        "p1": "The product is intended for businesses. You may use it only for purposes related to your trade, business or profession. If you accept these Terms on behalf of a company or other organization, you confirm that you have authority to bind it, and \"you\" refers to that organization.",
+        "p2": "You must be at least 18 years old and able to enter into a binding contract under the laws that apply to you."
+      },
+      "accounts": {
+        "heading": "2. Accounts and Workspaces",
+        "p1": "You need an account to use the app. You agree to provide accurate information, keep your sign-in details secure and tell us promptly at {CONTACT_EMAIL} if you suspect unauthorized access. You are responsible for activity in your Workspace.",
+        "p2": "You may connect only WABAs and Meta Business assets that you own or are authorized to manage. You are responsible for obtaining any permissions needed to let us read data from them."
+      },
+      "advisory": {
+        "heading": "3. The product is advisory only",
+        "p1": "WABA Watchdog analyzes data, sends Alerts and suggests next steps. It never acts on your systems. In particular, the product does not send WhatsApp messages, pause campaigns, edit, submit or delete Templates, change settings in WhatsApp Manager or your BSP account, or move money on your behalf.",
+        "p2": "We request read-only access wherever Meta offers it. Any action you take, including actions triggered by your own systems in response to an Action Webhook, is your decision and your responsibility.",
+        "p3": "Estimated Spend, Reclassification forecasts, Lint results, Playbooks, Appeal Pack drafts and other output are estimates and suggestions based on data available to us and on Meta list rates. They may be incomplete or inaccurate and are not legal, financial or tax advice. Your invoices from Meta or your BSP are the authoritative record of what you owe."
+      },
+      "meta": {
+        "heading": "4. Meta, WhatsApp and other third parties",
+        "p1": "WABA Watchdog is an independent product. It is not affiliated with, endorsed by or sponsored by Meta. WhatsApp is a trademark of Meta Platforms, Inc.",
+        "p2": "The product depends on interfaces and data provided by Meta and other third parties, which can change, be limited or stop working without notice. We are not responsible for the availability, accuracy or decisions of Meta, your BSP or any other third party. Your use of WhatsApp remains subject to Meta's own terms and policies."
+      },
+      "payments": {
+        "heading": "5. Plans, trials and payments",
+        "p1": "Some features require a paid Plan. Plan contents, Entitlements and prices are shown on our pricing page and in the app at the time of purchase. Free trials last for the period shown at sign-up and do not require a payment method.",
+        "p2": "Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our orders. Paddle provides all customer service inquiries related to payments and handles returns. When you buy a paid Plan, you buy it from Paddle, and Paddle's Buyer Terms apply to the purchase in addition to these Terms.",
+        "p3": "Paid Plans renew automatically at the end of each billing period (monthly or annual) until cancelled. Prices may include or exclude taxes as shown at checkout; Paddle calculates and collects applicable sales tax and VAT. We may change prices for future billing periods with at least 30 days' notice; the change applies from your next renewal.",
+        "p4": "Exceeding an Entitlement never stops monitoring. We may ask you to move to a suitable Plan if your use consistently exceeds your current one."
+      },
+      "cancellation": {
+        "heading": "6. Cancellation and refunds",
+        "p1": "You can cancel a paid Plan at any time in the app or through Paddle. Cancellation takes effect at the end of the current billing period, and you keep access to paid features until then. Refunds are described in our Refund Policy, which forms part of these Terms."
+      },
+      "acceptableUse": {
+        "heading": "7. Acceptable use",
+        "p1": "You must use the product in line with our Acceptable Use Policy, which forms part of these Terms, and with all laws and Meta policies that apply to you. We may suspend access that breaches it, as described in section 13."
+      },
+      "data": {
+        "heading": "8. Your data and privacy",
+        "p1": "You keep all rights in the data you or Meta provide to the product (\"Customer Data\"). You grant us a limited right to host, process and display Customer Data only to provide, secure and support the product.",
+        "p2": "Our Privacy Policy explains how we handle personal data. Where we process personal data on your behalf, our Data Processing Agreement applies and forms part of these Terms. We do not store the content of your WhatsApp messages. Meta access tokens are encrypted and never shown again after you save them."
+      },
+      "ip": {
+        "heading": "9. Intellectual property",
+        "p1": "We and our licensors own the product, including its software, design, Playbooks and documentation. Subject to these Terms, we grant you a non-exclusive, non-transferable right to use the product for your internal business purposes during your subscription.",
+        "p2": "If you send us feedback or suggestions, we may use them without obligation to you."
+      },
+      "availability": {
+        "heading": "10. Availability and changes",
+        "p1": "We work to keep the product available and accurate, but we do not guarantee that it will be uninterrupted, error-free or that every event will be detected. We may improve, change or remove features. If we remove a material paid feature, we will tell you in advance and you may cancel and receive a pro rata refund of prepaid fees for the unused period."
+      },
+      "disclaimer": {
+        "heading": "11. Disclaimer",
+        "p1": "To the extent permitted by law, the product is provided \"as is\" and \"as available\", without warranties of any kind, whether express or implied, including warranties of merchantability, fitness for a particular purpose, accuracy and non-infringement. Nothing in these Terms excludes rights that cannot be excluded by law."
+      },
+      "liability": {
+        "heading": "12. Limitation of liability",
+        "p1": "To the extent permitted by law, neither party is liable for indirect, incidental, special, consequential or punitive damages, or for loss of profits, revenue, business, goodwill or data, even if advised of their possibility.",
+        "p2": "Because the product is advisory only, we are not liable for messaging charges, fees or penalties from Meta or your BSP, for Template rejections or Reclassifications, for account restrictions, or for decisions you make based on Alerts, estimates or suggestions.",
+        "p3": "To the extent permitted by law, our total liability arising out of or relating to these Terms or the product is limited to the amount you paid for the product in the 12 months before the event giving rise to the claim, or USD 100 if you have not paid anything.",
+        "p4": "These limits do not apply to liability that cannot be limited by law, such as liability for fraud, gross negligence or willful misconduct."
+      },
+      "termination": {
+        "heading": "13. Suspension and termination",
+        "p1": "You may stop using the product and close your account at any time. We may suspend or terminate your access if you materially breach these Terms or the Acceptable Use Policy, if required by law, or if your use creates a security risk. Where reasonable, we will give notice first and a chance to fix the problem.",
+        "p2": "After termination, we delete Customer Data as described in our Privacy Policy and Data Processing Agreement. Sections that by their nature should survive termination, including sections 3, 9, 11, 12 and 15, will survive."
+      },
+      "indemnity": {
+        "heading": "14. Indemnity",
+        "p1": "You agree to defend and indemnify us against third-party claims arising from your Customer Data, from your breach of these Terms or the Acceptable Use Policy, or from your messaging practices on WhatsApp."
+      },
+      "law": {
+        "heading": "15. Governing law and disputes",
+        "p1": "These Terms are governed by the laws of {GOVERNING_LAW}, without regard to conflict-of-laws rules. The courts of {VENUE} have exclusive jurisdiction over any dispute arising out of or relating to these Terms or the product, unless mandatory law gives you the right to bring a claim elsewhere.",
+        "p2": "Before starting formal proceedings, please contact us at {CONTACT_EMAIL} so we can try to resolve the issue informally within 30 days."
+      },
+      "changes": {
+        "heading": "16. Changes to these Terms",
+        "p1": "We may update these Terms from time to time. We will show the date of the latest version at the top of this page and, for material changes, notify you by email or in the app at least 30 days before they take effect. If you keep using the product after that date, the updated Terms apply."
+      },
+      "general": {
+        "heading": "17. General",
+        "p1": "These Terms, together with the documents they refer to, are the entire agreement between you and us about the product. If a provision is found unenforceable, the rest remains in effect. Our failure to enforce a right is not a waiver. You may not assign these Terms without our consent; we may assign them in connection with a merger, acquisition or sale of assets.",
+        "p2": "These Terms may be translated into other languages. The English version is the legally binding version and prevails over any translation."
+      },
+      "contact": {
+        "heading": "18. Contact",
+        "p1": "{COMPANY_NAME}, {COMPANY_ADDRESS}. Email: {CONTACT_EMAIL}."
+      }
+    }
+  },
+  "privacy": {
+    "title": "Privacy Policy",
+    "description": "What personal data WABA Watchdog collects, why, how long we keep it, who processes it for us and the rights you have.",
+    "intro": "This Privacy Policy explains how {COMPANY_NAME} (\"we\", \"us\") collects and uses personal data when you visit our website or use WABA Watchdog. We collect as little as we can: we do not store the content of your WhatsApp messages.",
+    "sections": {
+      "roles": {
+        "heading": "1. Who is responsible",
+        "p1": "{COMPANY_NAME}, {COMPANY_ADDRESS}, is the controller for personal data about website visitors and account users. For data that you or Meta send to the product about your WhatsApp activity, we act as a processor on your behalf, as set out in our Data Processing Agreement.",
+        "p2": "For privacy questions or requests, contact us at {PRIVACY_EMAIL}. Our representative in the European Union is: {EU_REPRESENTATIVE}."
+      },
+      "collect": {
+        "heading": "2. Data we collect",
+        "p1": "Account data: your name, email address, sign-in method, Workspace name, language, time zone and Workspace Currency, and the settings you choose.",
+        "p2": "Meta connection data: identifiers of your WABAs, Phone Numbers and Meta Business assets, and the access token you provide. Tokens are encrypted with AES-256-GCM before storage, are never sent back to your browser and are shown only as their last four characters.",
+        "p3": "Message metadata: for each message we receive message identifiers, delivery statuses, timestamps, Category, pricing information and error codes from Meta. We use the recipient's phone number only to work out the recipient's country, which drives Estimated Spend.",
+        "p4": "No message content: we do not store the text or media of your WhatsApp messages. If a webhook from Meta includes message content, we remove it before storage.",
+        "p5": "Template data: the name, language, Category, quality rating and text of your Templates, including earlier versions, so that we can detect Reclassifications, run Lint and build Appeal Packs.",
+        "p6": "Billing data: Paddle, our Merchant of Record, handles payment details. We receive your Plan, subscription status, country and invoice references, never your full card number.",
+        "p7": "Usage and device data: pages viewed, features used, approximate location from IP address, browser and device type, and error reports. Analytics run only after you consent, as explained in our Cookie Policy."
+      },
+      "use": {
+        "heading": "3. How we use data and our legal bases",
+        "ul": {
+          "contract": "To provide the product: monitoring, Alerts, Estimated Spend, Lint, Appeal Packs and support (performance of a contract).",
+          "billing": "To manage Plans, trials and payments with Paddle (performance of a contract and legal obligations such as tax records).",
+          "security": "To keep the product secure, prevent abuse and fix errors (our legitimate interests).",
+          "email": "To send service emails such as Alerts, security notices and changes to these policies (performance of a contract).",
+          "analytics": "To understand how the website and app are used and improve them (your consent, which you can withdraw at any time).",
+          "law": "To comply with legal obligations and respond to lawful requests."
+        },
+        "p1": "We do not sell personal data and we do not use your Customer Data to train AI models."
+      },
+      "ai": {
+        "heading": "4. AI features",
+        "p1": "Lint review and Appeal Pack drafts use a large language model from {LLM_PROVIDER}. For these features we send the relevant Template text and Category information, never message content or access tokens. We use the provider under terms that do not allow it to train models on the data we send."
+      },
+      "retention": {
+        "heading": "5. How long we keep data",
+        "ul": {
+          "raw": "Raw webhook payloads from Meta: 30 days.",
+          "dedupe": "Duplicate-detection keys: 7 days.",
+          "billing": "Per-message billing state: 35 days.",
+          "history": "Category history, Template snapshots, Alerts and daily spend totals: for as long as your Workspace exists.",
+          "logs": "Application logs: 14 days. Error reports: according to Sentry's retention, up to 90 days.",
+          "account": "Account and Workspace data: while your account is active. When you delete your Workspace, we delete its data within 30 days, except where we must keep records (for example invoices) by law."
+        }
+      },
+      "sharing": {
+        "heading": "6. Who we share data with",
+        "p1": "We use trusted service providers (subprocessors) to host and run the product, for example for cloud hosting, sign-in, payments, email delivery, error tracking and analytics. They process data only on our instructions and under contracts that protect it. The current list, with purpose and location, is on our Subprocessors page.",
+        "p2": "We may also disclose data if required by law, to protect our rights or users, or as part of a merger or acquisition, in which case this policy continues to apply."
+      },
+      "transfers": {
+        "heading": "7. International transfers",
+        "p1": "Our providers may process data outside your country, including in the United States. Where data from the European Economic Area, the United Kingdom or Switzerland is transferred to a country without an adequacy decision, we rely on the European Commission's Standard Contractual Clauses or another lawful transfer mechanism."
+      },
+      "security": {
+        "heading": "8. Security",
+        "p1": "We protect data with encryption in transit and at rest, application-level encryption of Meta tokens, strict separation between Workspaces, least-privilege access and monitoring. No system is perfectly secure; if a breach affects your personal data, we will inform you and the authorities as required by law."
+      },
+      "rights": {
+        "heading": "9. Your rights",
+        "p1": "Depending on where you live, including under the EU and UK GDPR, Brazil's LGPD and similar laws, you may have the right to:",
+        "ul": {
+          "access": "access the personal data we hold about you and receive a copy;",
+          "rectify": "correct inaccurate data;",
+          "erase": "ask us to delete your data;",
+          "restrict": "restrict or object to certain processing, including processing based on legitimate interests;",
+          "port": "receive your data in a portable format;",
+          "withdraw": "withdraw consent at any time, without affecting earlier processing;",
+          "complain": "lodge a complaint with your data protection authority."
+        },
+        "p2": "To exercise these rights, email {PRIVACY_EMAIL}. We will answer within one month. If your request concerns data that one of our customers controls, we will forward it to that customer."
+      },
+      "children": {
+        "heading": "10. Children",
+        "p1": "The product is for businesses and is not directed at children. We do not knowingly collect data from anyone under 16."
+      },
+      "changes": {
+        "heading": "11. Changes",
+        "p1": "We will post any update on this page with a new \"Last updated\" date and notify account users of material changes by email or in the app."
+      }
+    }
+  },
+  "refund": {
+    "title": "Refund Policy",
+    "description": "When you can get a refund for a WABA Watchdog subscription and how to request it through Paddle.",
+    "intro": "We want you to be confident before you pay. Every account can try paid features with a free trial, without a payment method. If a paid Plan is still not right for you, this policy explains when you can get your money back.",
+    "sections": {
+      "window": {
+        "heading": "1. {REFUND_DAYS}-day money-back guarantee",
+        "p1": "You can request a full refund within {REFUND_DAYS} days of the date you were charged for a new subscription or for an annual renewal. No questions asked, and you do not need to give a reason.",
+        "p2": "This applies to monthly and annual Plans, to upgrades and to any additional WABAs on the Agency Plan."
+      },
+      "renewals": {
+        "heading": "2. Monthly renewals and partial periods",
+        "p1": "Monthly renewals after the first payment are not refunded for the period already started, but you can cancel at any time to stop the next charge. When you cancel, your Plan stays active until the end of the period you paid for.",
+        "p2": "When you upgrade, the price difference is charged pro rata. When you downgrade, the new price applies from the next renewal and no partial refund is issued, except within the {REFUND_DAYS}-day window above."
+      },
+      "exceptions": {
+        "heading": "3. Other refunds",
+        "p1": "We also refund the unused part of a prepaid period if we remove a material paid feature, if the product is unavailable for an extended period because of our fault, or where the law requires it. Your statutory rights as a consumer, if any, are not affected."
+      },
+      "abuse": {
+        "heading": "4. When we may refuse a refund",
+        "p1": "We may refuse a refund in cases of fraud, refund abuse (for example repeatedly buying and refunding), or if your account was terminated for a breach of our Terms or Acceptable Use Policy."
+      },
+      "how": {
+        "heading": "5. How to request a refund",
+        "p1": "Paddle is our Merchant of Record and processes all refunds. To request one, reply to your Paddle receipt email, visit paddle.net to find your order, or email us at {CONTACT_EMAIL} with the email address used for the purchase. We will confirm within 2 business days.",
+        "p2": "Approved refunds are returned by Paddle to the original payment method, normally within 5 to 10 business days depending on your bank. Taxes collected are refunded along with the price. When a refund is issued, the related paid Plan ends and the Workspace moves to the Free Plan; your data is kept."
+      },
+      "chargebacks": {
+        "heading": "6. Chargebacks",
+        "p1": "Please contact us before opening a dispute with your bank. We will usually resolve the issue faster, and a chargeback may suspend the account while the dispute is reviewed."
+      }
+    }
+  },
+  "cookies": {
+    "title": "Cookie Policy",
+    "description": "Which cookies and similar technologies WABA Watchdog uses, why, and how to control them.",
+    "intro": "This Cookie Policy explains how {COMPANY_NAME} uses cookies and similar technologies, such as local storage, on our website and in the app. It should be read together with our Privacy Policy.",
+    "sections": {
+      "what": {
+        "heading": "1. What cookies are",
+        "p1": "Cookies are small text files that a website stores in your browser. Similar technologies, such as local storage and pixels, work in a comparable way. Some are set by us (first-party) and some by the providers we use (third-party)."
+      },
+      "consent": {
+        "heading": "2. Your consent",
+        "p1": "Strictly necessary cookies are always active because the site and app cannot work without them. Analytics cookies are used only after you agree in our consent banner. Until you do, no analytics scripts load, and Google Analytics runs in Consent Mode with storage denied.",
+        "p2": "You can change or withdraw your choice at any time with the \"Cookie settings\" link in the footer of every page. Withdrawing consent does not affect processing that took place before."
+      },
+      "cookieTable": {
+        "heading": "3. Cookies we use",
+        "p1": "The table lists the main cookies by provider. Providers can change cookie names or durations; their own policies, linked from our Subprocessors page, have the latest details."
+      },
+      "control": {
+        "heading": "4. Controlling cookies in your browser",
+        "p1": "Most browsers let you block or delete cookies in their settings. If you block strictly necessary cookies, signing in to the app and checkout will not work. Google also offers a browser add-on to opt out of Google Analytics."
+      },
+      "changes": {
+        "heading": "5. Changes and contact",
+        "p1": "We update this policy when we add or remove a provider. Questions: {PRIVACY_EMAIL}."
+      }
+    }
+  },
+  "dpa": {
+    "title": "Data Processing Agreement",
+    "description": "The terms under which WABA Watchdog processes personal data on behalf of business customers, in line with Article 28 GDPR.",
+    "intro": "This Data Processing Agreement (\"DPA\") forms part of the Terms and Conditions between {COMPANY_NAME} (\"Processor\", \"we\") and the customer that uses WABA Watchdog (\"Controller\", \"you\"). It applies where we process personal data on your behalf that is subject to the EU or UK General Data Protection Regulation (\"GDPR\") or similar data protection laws. It applies automatically when you accept the Terms; no separate signature is needed. If you need a countersigned copy, email {PRIVACY_EMAIL}.",
+    "sections": {
+      "scope": {
+        "heading": "1. Subject matter and duration",
+        "p1": "We process personal data only to provide the product as described in the Terms and the documentation, for as long as you use the product and until the data is deleted under section 10. Annex 1 describes the processing; Annex 2 describes our security measures."
+      },
+      "instructions": {
+        "heading": "2. Instructions",
+        "p1": "We process personal data only on your documented instructions, which are the Terms, this DPA and your configuration of the product, unless the law requires otherwise. In that case we will inform you before processing, unless the law forbids it. We will tell you if we believe an instruction infringes data protection law.",
+        "p2": "You are responsible for having a lawful basis for the processing, including for the data that Meta sends us about your messages and recipients, and for giving any notices your recipients require."
+      },
+      "confidentiality": {
+        "heading": "3. Confidentiality",
+        "p1": "Everyone we authorize to process personal data is bound by confidentiality obligations and has access only to the extent needed for their role."
+      },
+      "security": {
+        "heading": "4. Security",
+        "p1": "We implement appropriate technical and organizational measures to protect personal data, taking into account the state of the art, the cost of implementation and the risks involved. The measures in Annex 2 are a minimum; we may update them as long as the overall level of protection does not decrease."
+      },
+      "subprocessors": {
+        "heading": "5. Subprocessors",
+        "p1": "You give us general authorization to engage the subprocessors listed on our Subprocessors page. We impose data protection obligations on each subprocessor that are no less protective than those in this DPA, and we remain responsible for their performance.",
+        "p2": "We will notify you of any new or replacement subprocessor at least 30 days in advance by email or in the app. You may object on reasonable data protection grounds within that period. If we cannot resolve the objection, you may terminate the affected part of the product and receive a pro rata refund of prepaid fees."
+      },
+      "rights": {
+        "heading": "6. Data subject requests",
+        "p1": "Taking into account the nature of the processing, we will assist you, through the product's features or otherwise, in responding to requests from individuals to exercise their rights. If we receive such a request directly, we will forward it to you without undue delay and will not respond ourselves unless you authorize us to."
+      },
+      "breach": {
+        "heading": "7. Personal data breaches",
+        "p1": "We will notify you without undue delay, and in any event within 48 hours, after becoming aware of a personal data breach affecting your data. The notice will include the information you reasonably need to meet your own obligations, and we will take reasonable steps to contain and remedy the breach."
+      },
+      "assistance": {
+        "heading": "8. Assistance and records",
+        "p1": "We will provide reasonable assistance with data protection impact assessments and prior consultations with supervisory authorities related to the product, and keep records of processing as required by law."
+      },
+      "audits": {
+        "heading": "9. Audits",
+        "p1": "We will make available the information necessary to demonstrate compliance with this DPA. You may audit our compliance, once per year and on at least 30 days' written notice, by first reviewing our documentation and answers to a reasonable security questionnaire. Where that is not sufficient, or where required by a supervisory authority, an on-site audit may take place during business hours, at your cost and subject to confidentiality."
+      },
+      "deletion": {
+        "heading": "10. Deletion and return",
+        "p1": "When you delete a Workspace or your subscription ends, you may export your data from the product. We then delete the personal data within 30 days, unless the law requires us to keep it. Data stored with automatic expiry is deleted earlier, as set out in Annex 1."
+      },
+      "transfers": {
+        "heading": "11. International transfers",
+        "p1": "Where personal data subject to the GDPR is transferred to a country without an adequacy decision, the Standard Contractual Clauses adopted by the European Commission (Module 2 controller to processor, and Module 3 processor to processor where applicable) are incorporated into this DPA by reference, together with the UK International Data Transfer Addendum where UK data is concerned. For the clauses, the governing law and courts are those of an EU member state chosen in the Terms or, if none is chosen, Ireland."
+      },
+      "liability": {
+        "heading": "12. Liability and precedence",
+        "p1": "Each party's liability under this DPA is subject to the limitations in the Terms, to the extent permitted by law. If this DPA conflicts with the Terms, this DPA prevails for the processing of personal data. If it conflicts with the Standard Contractual Clauses, the clauses prevail."
+      },
+      "annex1": {
+        "heading": "Annex 1: Description of the processing",
+        "ul": {
+          "subjects": "Data subjects: your users of the product; the recipients of your WhatsApp messages; your contacts named in Templates, if any.",
+          "categories": "Categories of data: names and email addresses of users; WABA, Phone Number and Meta Business asset identifiers; recipient phone numbers (kept in raw payloads for up to 30 days, then only the derived country); message identifiers, statuses, timestamps, pricing and error data; Template text and history. No message content and no special categories of data are intended to be processed.",
+          "nature": "Nature and purpose: collecting data from Meta by API polling and webhooks, detecting Reclassifications and anomalies, calculating Estimated Spend, sending Alerts, running Lint and preparing Appeal Packs.",
+          "retention": "Retention: raw payloads 30 days; duplicate-detection keys 7 days; per-message billing state 35 days; Category history, Template snapshots, Alerts and daily spend totals for the life of the Workspace; deletion within 30 days after the Workspace is deleted."
+        }
+      },
+      "annex2": {
+        "heading": "Annex 2: Technical and organizational measures",
+        "ul": {
+          "encryption": "Encryption of data in transit (TLS) and at rest; Meta access tokens additionally encrypted with AES-256-GCM, bound to the Workspace and connection, with key rotation.",
+          "isolation": "Logical separation of each Workspace's data, enforced in the data access layer.",
+          "access": "Least-privilege access for staff and systems, multi-factor authentication for administrative access, and protected admin tools.",
+          "secrets": "Secrets kept in a managed parameter store, never in source code or logs.",
+          "minimization": "Data minimization: no message content stored, short automatic retention for raw data, read-only Meta permissions where available.",
+          "monitoring": "Logging and monitoring of errors and security events, regular dependency updates and backups of critical data.",
+          "vendors": "Due diligence of subprocessors and written data protection terms with each of them."
+        }
+      }
+    }
+  },
+  "acceptableUse": {
+    "title": "Acceptable Use Policy",
+    "description": "What you may and may not do with WABA Watchdog.",
+    "intro": "This Acceptable Use Policy is part of our Terms and Conditions. It exists to keep the product safe and reliable for every customer. If you are unsure whether something is allowed, ask us at {CONTACT_EMAIL}.",
+    "sections": {
+      "lawful": {
+        "heading": "1. Use the product lawfully",
+        "p1": "You must use the product in compliance with all applicable laws, including data protection, consumer protection and anti-spam laws, and with Meta's WhatsApp Business Terms, WhatsApp Business Messaging Policy and Commerce Policy."
+      },
+      "prohibited": {
+        "heading": "2. Prohibited use",
+        "p1": "You must not:",
+        "ul": {
+          "unauthorized": "connect WABAs, Phone Numbers or Meta Business assets that you are not authorized to manage;",
+          "spam": "use the product to support spam, unsolicited messaging or messaging to people who have not opted in;",
+          "evasion": "use Lint, Playbooks or other features to disguise Marketing content as Utility or otherwise circumvent Meta's Category rules or enforcement;",
+          "illegal": "process data that is unlawful, or use the product in connection with illegal goods, services or content;",
+          "security": "probe, scan or test the vulnerability of the product, or break or bypass its security or authentication, except through a coordinated disclosure agreed with us;",
+          "load": "overload or disrupt the product, or access it through automated means other than the interfaces we provide;",
+          "reverse": "copy, resell, sublicense or reverse engineer the product, or use it to build a competing product;",
+          "entitlements": "bypass Plan Entitlements, for example by creating multiple Workspaces or accounts to extend a free trial;",
+          "share": "share your account credentials or Meta tokens with unauthorized people;",
+          "sensitive": "upload special categories of personal data, such as health data, to free-text fields."
+        }
+      },
+      "reporting": {
+        "heading": "3. Reporting misuse",
+        "p1": "If you become aware of misuse of the product or a security vulnerability, please report it to {CONTACT_EMAIL}. We appreciate responsible disclosure."
+      },
+      "enforcement": {
+        "heading": "4. Enforcement",
+        "p1": "If you breach this policy, we may warn you, restrict features, suspend or terminate your account, as described in the Terms. Where reasonable we will contact you first so you can fix the issue. We may report illegal activity to the competent authorities."
+      }
+    }
+  },
+  "subprocessors": {
+    "title": "Subprocessors",
+    "description": "The third-party service providers that process personal data for WABA Watchdog, with their purpose and location.",
+    "intro": "To run WABA Watchdog, {COMPANY_NAME} uses the service providers below. Each one processes personal data only to provide its service to us and under a written data processing agreement.",
+    "sections": {
+      "subprocessorTable": {
+        "heading": "Current subprocessors",
+        "p1": "Analytics providers receive data only from visitors who have given consent."
+      },
+      "changes": {
+        "heading": "Changes to this list",
+        "p1": "We will update this page and notify customers by email or in the app at least 30 days before a new subprocessor starts processing personal data, as described in our Data Processing Agreement. Questions or objections: {PRIVACY_EMAIL}."
+      }
+    },
+    "items": {
+      "aws": {
+        "purpose": "Cloud hosting, database and backend processing",
+        "data": "All product data",
+        "location": "{AWS_REGION}"
+      },
+      "ses": {
+        "purpose": "Delivery of product emails, including Alerts",
+        "data": "Email addresses, email content",
+        "location": "{AWS_REGION}"
+      },
+      "cloudflare": {
+        "purpose": "Website and app hosting, network security, API proxy",
+        "data": "IP addresses, request metadata",
+        "location": "Global edge network"
+      },
+      "clerk": {
+        "purpose": "Sign-in and user account management",
+        "data": "Names, email addresses, sign-in data",
+        "location": "United States"
+      },
+      "paddle": {
+        "purpose": "Merchant of Record: checkout, payments, invoices, tax",
+        "data": "Billing details, payment data, country",
+        "location": "United Kingdom, United States"
+      },
+      "llm": {
+        "purpose": "AI-assisted Lint review and Appeal Pack drafts",
+        "data": "Template text and Category data (no message content)",
+        "location": "{LLM_PROVIDER_LOCATION}"
+      },
+      "sentry": {
+        "purpose": "Error monitoring for the website, app and backend",
+        "data": "Error reports, technical metadata, user ID",
+        "location": "United States"
+      },
+      "ga": {
+        "purpose": "Website and app analytics (with consent)",
+        "data": "Usage data, device data, pseudonymous IDs",
+        "location": "United States"
+      },
+      "posthog": {
+        "purpose": "Product analytics (with consent)",
+        "data": "Usage data, device data, pseudonymous IDs",
+        "location": "{POSTHOG_REGION}"
+      },
+      "clarity": {
+        "purpose": "Session analytics and heatmaps (with consent)",
+        "data": "Usage data, device data, masked page interactions",
+        "location": "United States"
+      }
+    }
+  },
+  "cookieItems": {
+    "consent": {
+      "purpose": "Remembers your cookie choices",
+      "duration": "12 months"
+    },
+    "clerkSession": {
+      "purpose": "Keeps you signed in to the app",
+      "duration": "Session to 7 days"
+    },
+    "clerkClient": {
+      "purpose": "Authenticates your browser with the sign-in provider",
+      "duration": "Up to 1 year"
+    },
+    "paddle": {
+      "purpose": "Runs the secure checkout and prevents fraud",
+      "duration": "Set by Paddle"
+    },
+    "ga": {
+      "purpose": "Distinguishes visitors to measure usage",
+      "duration": "2 years"
+    },
+    "gaSession": {
+      "purpose": "Keeps the state of a visit",
+      "duration": "2 years"
+    },
+    "posthog": {
+      "purpose": "Pseudonymous ID used to measure product usage",
+      "duration": "1 year"
+    },
+    "clck": {
+      "purpose": "Stores the Clarity user ID and preferences",
+      "duration": "1 year"
+    },
+    "clsk": {
+      "purpose": "Combines page views into one session recording",
+      "duration": "1 day"
+    },
+    "muid": {
+      "purpose": "Identifies the browser across Microsoft services",
+      "duration": "1 year"
+    }
+  }
+}

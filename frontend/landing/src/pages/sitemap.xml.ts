@@ -2,9 +2,10 @@
 // Hand-written because @astrojs/sitemap rejects region subtags like "es-419".
 import type { APIRoute } from "astro";
 import { homePath, LANDING_LOCALES } from "../lib/i18n.ts";
+import { ALL_PAGES } from "../lib/links.ts";
 
-/** Paths (without locale prefix) of indexable pages. Ticket 14 adds the info pages. */
-const PAGES = [""];
+/** Paths (without locale prefix) of indexable pages: home plus info and legal pages. */
+const PAGES = ["", ...ALL_PAGES.map((page) => `${page}/`)];
 
 export const GET: APIRoute = ({ site }) => {
   const url = (locale: (typeof LANDING_LOCALES)[number], path: string) =>

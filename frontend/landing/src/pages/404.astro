@@ -1,22 +1,91 @@
 ---
-// Static hosts (Cloudflare Pages) serve this for unknown paths; en with links to every locale in the header.
-import Header from "../components/Header.astro";
+// Static hosts (Cloudflare Pages, serve) answer every unknown path with this one file,
+// so it carries the message in all locales. An inline script shows the block for the
+// locale in the URL prefix (/vi/...), else the browser language; without JS, en shows.
+import { LOCALE_INFO } from "@waba/i18n";
+import Logo from "../components/Logo.astro";
 import Layout from "../layouts/Layout.astro";
-import { DEFAULT_LOCALE, getTranslator, homePath } from "../lib/i18n.ts";
+import { DEFAULT_LOCALE, getTranslator, homePath, LANDING_LOCALES } from "../lib/i18n.ts";
 
-const locale = DEFAULT_LOCALE;
-const t = getTranslator(locale);
+const t = getTranslator(DEFAULT_LOCALE);
+const blocks = LANDING_LOCALES.map((locale) => {
+  const lt = getTranslator(locale);
+  return {
+    locale,
+    dir: LOCALE_INFO[locale].dir,
+    title: lt("notFound.title"),
+    body: lt("notFound.body"),
+    back: lt("notFound.back"),
+    home: homePath(locale),
+    homeLabel: lt("nav.home"),
+  };
+});
+// Data for the inline script, which repeats matchLocale (@waba/i18n): exact tag, then same language.
+const locales = JSON.stringify(LANDING_LOCALES);
+const dirs = JSON.stringify(Object.fromEntries(LANDING_LOCALES.map((l) => [l, LOCALE_INFO[l].dir])));
+const titles = JSON.stringify(Object.fromEntries(blocks.map((b) => [b.locale, b.title])));
 ---
 
-<Layout locale={locale} title={t("notFound.title")} description={t("notFound.body")} path="404/" noindex>
-  <Header locale={locale} />
+<Layout locale={DEFAULT_LOCALE} title={t("notFound.title")} description={t("notFound.body")} path="404/" noindex>
+  <script is:inline slot="head" define:vars={{ locales, dirs, titles }}>
+    (function () {
+      var list = JSON.parse(locales);
+      var seg = location.pathname.split("/")[1] || "";
+      var locale = list.indexOf(seg) >= 0 ? seg : null;
+      var lang = function (tag) {
+        return tag.split("-")[0].toLowerCase();
+      };
+      var prefs = navigator.languages || [navigator.language || "en"];
+      for (var i = 0; !locale && i < prefs.length; i++) {
+        var tag = String(prefs[i]);
+        locale =
+          list.find(function (l) {
+            return l.toLowerCase() === tag.toLowerCase();
+          }) ||
+          list.find(function (l) {
+            return lang(l) === lang(tag);
+          }) ||
+          null;
+      }
+      locale = locale || "en";
+      var root = document.documentElement;
+      root.lang = locale;
+      root.dir = JSON.parse(dirs)[locale] || "ltr";
+      root.dataset.notFoundLocale = locale;
+      document.title = JSON.parse(titles)[locale];
+    })();
+  </script>
+  <style is:global>
+    [data-not-found] {
+      display: none;
+    }
+    html:not([data-not-found-locale]) [data-not-found="en"],
+    html[data-not-found-locale="en"] [data-not-found="en"],
+    html[data-not-found-locale="es-419"] [data-not-found="es-419"],
+    html[data-not-found-locale="pt-BR"] [data-not-found="pt-BR"],
+    html[data-not-found-locale="id"] [data-not-found="id"],
+    html[data-not-found-locale="zh-CN"] [data-not-found="zh-CN"],
+    html[data-not-found-locale="vi"] [data-not-found="vi"] {
+      display: block;
+    }
+  </style>
   <main id="main" tabindex="-1" class="mx-auto max-w-content px-4 py-24 text-center sm:px-6">
-    <h1 class="heading-3 text-foreground">{t("notFound.title")}</h1>
-    <p class="mx-auto mt-4 max-w-[680px] body-lg text-muted-foreground">{t("notFound.body")}</p>
-    <a
-      href={homePath(locale)}
-      class="mt-8 inline-flex min-h-12 items-center rounded-md bg-primary px-5 button-md text-on-primary hover:bg-primary-hover"
-      >{t("notFound.back")}</a
-    >
+    {
+      blocks.map((b) => (
+        <div data-not-found={b.locale} lang={b.locale} dir={b.dir}>
+          <a href={b.home} aria-label={b.homeLabel} class="inline-flex text-foreground">
+            <Logo />
+          </a>
+          <h1 class="mt-12 heading-3 text-foreground">{b.title}</h1>
+          <p class="mx-auto mt-4 max-w-[680px] body-lg text-muted-foreground">{b.body}</p>
+          <a
+            href={b.home}
+            class="mt-8 inline-flex min-h-12 items-center rounded-md bg-primary px-5 button-md text-on-primary hover:bg-primary-hover"
+          >
+            {b.back}
+          </a>
+        </div>
+      ))
+    }
   </main>
 </Layout>
