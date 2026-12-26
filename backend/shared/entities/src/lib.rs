@@ -2,3 +2,5 @@
 //!
 //! Domain code: no infra crates, no I/O. Feature-private entities stay in
 //! `features/<domain>/src/domain/entities/`.
+
+pub mod observation;

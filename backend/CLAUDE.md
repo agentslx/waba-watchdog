@@ -96,6 +96,35 @@ let plain = cipher.open(&sealed, &aad)?;                      // fails on wrong 
 - Seam-1 tests use `RecordingNotifier` (feature `memory`) and assert on `sent()`.
 - `tools/*`: dev-only binaries (not Lambdas), e.g. `make notify-test CHANNEL=telegram LOCALE=vi`.
 
+## Event bus and Observations (`infra-event-bus`, ADR-0003)
+
+Only in the composition root and `data/`. Domain code publishes through its own port trait (e.g. `ObservationPublisher`) and sees shared schema types, never `Envelope`.
+
+```rust
+// publish (data/): one Envelope per event; body = JSON, filter attributes = event_type, event_version, workspace_id, connection_id
+let e = Envelope::new(event_types::MESSAGE_STATUS, observation::VERSION, occurred_at, &status)?
+    .with_id(stable_id).workspace(ws).connection(conn);  // stable id lets consumers drop redeliveries
+bus.publish(&e).await?;                                  // Error::{TooLarge (>256 KiB), Backend, Serde}
+
+// subscribe (another feature's main.rs): SNS -> Lambda; HTTP keeps working on the same Lambda
+struct OnObservation { .. }
+#[async_trait] impl EventHandler for OnObservation {
+    async fn handle(&self, e: Envelope) -> Result<(), HandlerError> {   // idempotent; Err = SNS retry, then DLQ
+        match e.event_type.as_str() {
+            event_types::MESSAGE_STATUS if e.version == observation::VERSION => { let s: MessageStatus = e.decode()?; .. }
+            _ => {}                                                      // ignore unknown types/versions
+        }
+        Ok(())
+    }
+}
+infra_runtime::App::new("spend", app(infra)).on_events(Arc::new(OnObservation { .. })).run().await
+```
+
+- Composition root: `MemoryBus::new()` (tests, local) or `infra_event_bus::sns::SnsBus::from_env(topic_arn).await` (feature `sns`, env `EVENT_BUS_TOPIC_ARN`). In-process wiring: `memory_bus.subscribe(Filter::event_types([..]), handler)`.
+- SNS subscription filter policy (Pulumi): `{"event_type": ["observation.message_status", ...]}` on message attributes.
+- Event schemas live in `shared-entities` (`shared_entities::observation`: `Observation`, `MessageStatus`, `TemplateCategoryUpdate` + `Reclassification::{Impending, Applied}`, `PhoneQualityUpdate`, `TemplateQualityUpdate`, `event_types::*`, `VERSION`). Never depend on another feature crate for its events. A breaking payload change bumps the version for that type.
+- Tests: Seam 1 asserts on `MemoryBus::published()` / `published_of(type)` and `envelope.decode::<T>()`. Lambda dispatch: `infra_runtime::testing::{invoke_lambda, sns_event}`. Contract suite: `shared/modules/event-bus/tests/contract.rs` (memory + SNS against a wiremock endpoint).
+
 ## Tests
 
 - Seam 1: `features/<domain>/tests/*.rs` build the router with `<domain>::app(Infra { db: Db::memory(), .. })` and call `infra_runtime::testing::{get, send}` (dev-dependency `infra-runtime` with `features = ["testing"]`). Assert on status and body, and on stored state read through the tables API (the feature's `pub` row types), never raw key layouts.

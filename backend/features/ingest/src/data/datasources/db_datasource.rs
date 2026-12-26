@@ -92,3 +92,29 @@ impl Entity for WebhookPayloadRow {
         Some(self.expires_at)
     }
 }
+
+/// Observation natural key, one per (Workspace, key), 7 days. First
+/// writer wins: the Observation is published only by the writer.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ObservationDedupeRow {
+    pub workspace_id: String,
+    pub natural_key: String,
+    pub event_type: String,
+    pub connection_id: String,
+    /// Unix seconds: when the fact happened / when we got it.
+    pub occurred_at: i64,
+    pub received_at: i64,
+    pub expires_at: i64,
+}
+
+impl Entity for ObservationDedupeRow {
+    const TABLE: &'static str = "observation_dedupe";
+
+    fn key(&self) -> Key {
+        Key::new(&self.workspace_id, &self.natural_key)
+    }
+
+    fn expires_at(&self) -> Option<i64> {
+        Some(self.expires_at)
+    }
+}

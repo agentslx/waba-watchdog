@@ -4,16 +4,25 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use async_trait::async_trait;
 use infra_cipher::{Aad, Cipher};
 use infra_db::{Db, Key, Transaction};
+use infra_event_bus::{Envelope, EventBus};
+use sha2::{Digest, Sha256};
+use shared_entities::observation::{self, Observation};
 use uuid::Uuid;
 
 use crate::data::datasources::db_datasource::{
-    MetaAppConnectionRow, WebhookDedupeRow, WebhookPayloadRow,
+    MetaAppConnectionRow, ObservationDedupeRow, WebhookDedupeRow, WebhookPayloadRow,
 };
 use crate::domain::entities::meta_app_connection::{MetaAppConnection, hash_verify_token};
+use crate::domain::entities::observation_scope::{
+    OBSERVATION_DEDUPE_RETENTION_SECS, ObservationScope, RecordOutcome,
+};
 use crate::domain::entities::raw_payload::{
     DEDUPE_RETENTION_SECS, RAW_PAYLOAD_RETENTION_SECS, RawPayload, StoreOutcome,
 };
-use crate::domain::repositories::{ConnectionRepository, PayloadRepository, RepositoryError};
+use crate::domain::repositories::{
+    ConnectionRepository, ObservationPublisher, ObservationRepository, PayloadRepository,
+    PublishError, RepositoryError,
+};
 
 const APP_SECRET_FIELD: &str = "app_secret";
 const SYSTEM_USER_TOKEN_FIELD: &str = "system_user_token";
@@ -160,6 +169,122 @@ impl PayloadRepository for DbPayloadRepository {
             Err(infra_db::Error::ConditionFailed) => Ok(StoreOutcome::Duplicate),
             Err(err) => Err(repo_err(err)),
         }
+    }
+
+    async fn release(&self, connection_id: &str, sha256: &str) -> Result<(), RepositoryError> {
+        self.db
+            .table::<WebhookDedupeRow>()
+            .delete(&Key::new(connection_id, sha256))
+            .await
+            .map_err(repo_err)
+    }
+}
+
+/// Observation natural keys in the db (`observation_dedupe`).
+#[derive(Clone)]
+pub struct DbObservationRepository {
+    db: Db,
+}
+
+impl DbObservationRepository {
+    pub fn new(db: Db) -> Self {
+        Self { db }
+    }
+}
+
+#[async_trait]
+impl ObservationRepository for DbObservationRepository {
+    async fn record_once(
+        &self,
+        scope: &ObservationScope,
+        observation: &Observation,
+    ) -> Result<RecordOutcome, RepositoryError> {
+        let row = ObservationDedupeRow {
+            workspace_id: scope.workspace_id.clone(),
+            natural_key: observation.natural_key(),
+            event_type: observation.event_type().to_owned(),
+            connection_id: scope.connection_id.clone(),
+            occurred_at: observation.occurred_at(),
+            received_at: scope.received_at,
+            expires_at: scope.received_at + OBSERVATION_DEDUPE_RETENTION_SECS,
+        };
+        match self
+            .db
+            .table::<ObservationDedupeRow>()
+            .put_if_absent(&row)
+            .await
+        {
+            Ok(_) => Ok(RecordOutcome::New),
+            Err(infra_db::Error::ConditionFailed) => Ok(RecordOutcome::Duplicate),
+            Err(err) => Err(repo_err(err)),
+        }
+    }
+
+    async fn forget(
+        &self,
+        scope: &ObservationScope,
+        observation: &Observation,
+    ) -> Result<(), RepositoryError> {
+        self.db
+            .table::<ObservationDedupeRow>()
+            .delete(&Key::new(&scope.workspace_id, observation.natural_key()))
+            .await
+            .map_err(repo_err)
+    }
+}
+
+/// Observations as event-bus envelopes: `type` = event type, `payload` =
+/// the inner shared struct, id = sha256(workspace_id | natural key) so
+/// redeliveries and re-observations of one fact share an id.
+#[derive(Clone)]
+pub struct BusObservationPublisher {
+    bus: Arc<dyn EventBus>,
+}
+
+impl BusObservationPublisher {
+    pub fn new(bus: Arc<dyn EventBus>) -> Self {
+        Self { bus }
+    }
+}
+
+fn envelope(
+    scope: &ObservationScope,
+    observation: &Observation,
+) -> Result<Envelope, infra_event_bus::Error> {
+    let (event_type, version, at) = (
+        observation.event_type(),
+        observation::VERSION,
+        observation.occurred_at(),
+    );
+    let envelope = match observation {
+        Observation::MessageStatus(o) => Envelope::new(event_type, version, at, o),
+        Observation::TemplateCategoryUpdate(o) => Envelope::new(event_type, version, at, o),
+        Observation::PhoneQualityUpdate(o) => Envelope::new(event_type, version, at, o),
+        Observation::TemplateQualityUpdate(o) => Envelope::new(event_type, version, at, o),
+    }?;
+    let id = hex::encode(Sha256::digest(format!(
+        "{}|{}",
+        scope.workspace_id,
+        observation.natural_key()
+    )));
+    Ok(envelope
+        .with_id(id)
+        .workspace(&scope.workspace_id)
+        .connection(&scope.connection_id))
+}
+
+#[async_trait]
+impl ObservationPublisher for BusObservationPublisher {
+    async fn publish(
+        &self,
+        scope: &ObservationScope,
+        observation: &Observation,
+    ) -> Result<(), PublishError> {
+        let envelope = envelope(scope, observation).map_err(|e| PublishError(e.to_string()))?;
+        self.bus
+            .publish(&envelope)
+            .await
+            .map_err(|e| PublishError(e.to_string()))
     }
 }
 
