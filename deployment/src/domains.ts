@@ -206,7 +206,10 @@ export const domains: DomainSpec[] = [
       // Also exposes `/billing/internal/...`, which refuses calls without the
       // internal token.
       { prefix: "/billing" },
-      // Admin overrides (`AdminUser`, our access token with role admin).
+      // Checkout checks typed Discount Codes with Paddle: rate limited per IP
+      // so codes cannot be guessed (ticket 11).
+      { prefix: "/billing/checkout", rateLimit: true },
+      // Admin overrides, Discount Codes, founding-member offer (`AdminUser`, our access token with role admin).
       { prefix: "/billing/admin/" },
       // Paddle notifications: no token, the `Paddle-Signature` HMAC over the
       // raw body is the auth (the edge forwards body and headers unchanged).

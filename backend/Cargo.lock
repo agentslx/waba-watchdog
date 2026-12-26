@@ -777,6 +777,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "axum",
+ "hex",
  "infra-audit",
  "infra-auth",
  "infra-clock",

@@ -12,6 +12,13 @@
 //!   HMAC-SHA256 over `<ts>:<raw body>` keyed with the destination secret
 //!   (`pdl_ntfset_...`, used as is). Several `h1` may appear while a secret
 //!   rotates; any match counts. `ts` must be within `tolerance_secs` of now.
+//! - Discounts (`/discounts`): percentage (`amount` "1".."100") or flat
+//!   (lowest currency unit + `currency_code`), `recur` +
+//!   `maximum_recurring_intervals` (null = forever), `usage_limit`,
+//!   `restrict_to` price ids (a Plan = its base price, Agency also its
+//!   per-WABA prices), `expires_at` RFC 3339, `custom_data.note`. Always
+//!   `enabled_for_checkout`. Expire = `status: archived`. A taken code is
+//!   Paddle error `discount_code_conflict`.
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -24,9 +31,10 @@ use serde_json::{Value, json};
 use sha2::Sha256;
 
 use crate::{
-    BillingCycle, Checkout, CheckoutCustomer, CheckoutItem, CheckoutRequest, CustomerId, Error,
-    PaymentProvider, PortalSession, SELF_SERVE_PLANS, Subscription, SubscriptionChange,
-    SubscriptionId, SubscriptionStatus, WebhookEvent, WebhookEventType, WebhookRequest,
+    BillingCycle, Checkout, CheckoutCustomer, CheckoutItem, CheckoutRequest, CustomerId, Discount,
+    DiscountAmount, DiscountDraft, DiscountId, DiscountStatus, Error, PaymentProvider, PlanPrice,
+    PortalSession, SELF_SERVE_PLANS, Subscription, SubscriptionChange, SubscriptionId,
+    SubscriptionStatus, WebhookEvent, WebhookEventType, WebhookRequest,
 };
 
 pub const SANDBOX_API: &str = "https://sandbox-api.paddle.com";
@@ -121,6 +129,34 @@ impl PriceBook {
     fn price(&self, line: Line, cycle: BillingCycle) -> &str {
         &self.by_line[&(line, cycle)]
     }
+
+    /// Price ids a discount restricted to `p` covers.
+    fn discount_prices(&self, p: &PlanPrice) -> Vec<String> {
+        let mut ids = vec![self.price(Line::Base(p.plan), p.cycle).to_owned()];
+        if p.plan == "agency" {
+            ids.push(self.price(Line::ExtraWaba, p.cycle).to_owned());
+            ids.push(self.price(Line::BulkWaba, p.cycle).to_owned());
+        }
+        ids
+    }
+
+    /// Plans of a discount's `restrict_to` (base prices only; per-WABA and
+    /// unknown ids, e.g. products set in the dashboard, are dropped).
+    fn plan_prices(&self, ids: &[String]) -> Vec<PlanPrice> {
+        let mut out: Vec<PlanPrice> = Vec::new();
+        for id in ids {
+            if let Some((Line::Base(plan), cycle)) = self.by_price.get(id) {
+                let p = PlanPrice {
+                    plan,
+                    cycle: *cycle,
+                };
+                if !out.contains(&p) {
+                    out.push(p);
+                }
+            }
+        }
+        out
+    }
 }
 
 pub struct PaddleConfig {
@@ -212,12 +248,112 @@ impl Paddle {
         let body: Value = res.json().await.unwrap_or(Value::Null);
         if status.is_client_error() {
             let code = body["error"]["code"].as_str().unwrap_or("unknown");
+            if code == "discount_code_conflict" {
+                return Err(Error::Conflict(code.to_owned()));
+            }
             return Err(Error::Invalid(format!("paddle {status}: {code}")));
         }
         if !status.is_success() {
             return Err(Error::Backend(format!("paddle {status}")));
         }
         Ok(body["data"].clone())
+    }
+
+    /// Body of a create or full update.
+    fn discount_body(&self, d: &DiscountDraft) -> Result<Value, Error> {
+        let (kind, amount, currency) = match &d.amount {
+            DiscountAmount::Percent(p) if (1..=100).contains(p) => {
+                ("percentage", p.to_string(), Value::Null)
+            }
+            DiscountAmount::Flat { cents, currency } if *cents > 0 && currency.len() == 3 => {
+                ("flat", cents.to_string(), json!(currency))
+            }
+            _ => return Err(Error::Invalid("discount amount out of range".to_owned())),
+        };
+        if d.code
+            .as_deref()
+            .is_some_and(|c| !crate::valid_discount_code(c))
+        {
+            return Err(Error::Invalid(
+                "discount code must be 1-32 letters or digits".to_owned(),
+            ));
+        }
+        let restrict: Vec<String> = d
+            .restrict_to
+            .iter()
+            .flat_map(|p| self.config.prices.discount_prices(p))
+            .collect();
+        let mut body = json!({
+            "description": d.description,
+            "enabled_for_checkout": true,
+            "type": kind,
+            "amount": amount,
+            "currency_code": currency,
+            "recur": d.recur,
+            "maximum_recurring_intervals": if d.recur { json!(d.recurring_intervals) } else { Value::Null },
+            "usage_limit": d.usage_limit,
+            "restrict_to": if restrict.is_empty() { Value::Null } else { json!(restrict) },
+            "expires_at": d.expires_at.map(format_rfc3339),
+            "custom_data": d.note.as_ref().map(|n| json!({"note": n})),
+        });
+        if let Some(code) = &d.code {
+            body["code"] = json!(code);
+        }
+        Ok(body)
+    }
+
+    fn discount(&self, data: Value) -> Result<Discount, Error> {
+        let raw: RawDiscount =
+            serde_json::from_value(data).map_err(|e| Error::Malformed(e.to_string()))?;
+        let malformed = |m: String| Error::Malformed(m);
+        let time = |s: &str| {
+            parse_rfc3339_ms(s)
+                .map(|ms| ms.div_euclid(1000))
+                .ok_or_else(|| malformed(format!("bad time {s}")))
+        };
+        let bad_amount = || malformed(format!("bad amount {}", raw.amount));
+        let amount = match raw.kind.as_str() {
+            "percentage" => DiscountAmount::Percent(
+                raw.amount.parse::<f64>().map_err(|_| bad_amount())?.round() as u32,
+            ),
+            "flat" | "flat_per_seat" => DiscountAmount::Flat {
+                cents: raw.amount.parse().map_err(|_| bad_amount())?,
+                currency: raw.currency_code.clone().unwrap_or_default(),
+            },
+            other => return Err(malformed(format!("unknown discount type {other}"))),
+        };
+        Ok(Discount {
+            id: DiscountId::new(raw.id),
+            status: if raw.status == "active" {
+                DiscountStatus::Active
+            } else {
+                DiscountStatus::Archived
+            },
+            code: raw.code,
+            description: raw.description,
+            amount,
+            recur: raw.recur,
+            recurring_intervals: if raw.recur {
+                raw.maximum_recurring_intervals
+            } else {
+                None
+            },
+            usage_limit: raw.usage_limit,
+            restrict_to: self
+                .config
+                .prices
+                .plan_prices(raw.restrict_to.as_deref().unwrap_or_default()),
+            expires_at: raw.expires_at.as_deref().map(time).transpose()?,
+            note: raw
+                .custom_data
+                .as_ref()
+                .and_then(|d| d.get("note"))
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+            times_used: raw.times_used,
+            created_at: time(&raw.created_at)?,
+            updated_at: time(&raw.updated_at)?,
+        })
     }
 
     fn subscription(&self, data: Value) -> Result<Subscription, Error> {
@@ -275,6 +411,28 @@ fn verify_signature(secret: &str, header: &str, body: &str, now: i64, tolerance:
         Ok(sig) => mac(secret, ts, body).verify_slice(&sig).is_ok(),
         Err(_) => false,
     })
+}
+
+/// Unix seconds to RFC 3339 UTC (`2027-01-31T00:00:00Z`).
+pub fn format_rfc3339(secs: i64) -> String {
+    let days = secs.div_euclid(86_400);
+    let rem = secs.rem_euclid(86_400);
+    // Civil date from days since 1970-01-01 (H. Hinnant).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+        rem / 3600,
+        rem % 3600 / 60,
+        rem % 60
+    )
 }
 
 /// RFC 3339 timestamp to Unix milliseconds (`2027-01-01T00:00:00.123456Z`,
@@ -357,6 +515,41 @@ struct RawScheduledChange {
 }
 
 #[derive(Deserialize)]
+struct RawDiscount {
+    id: String,
+    status: String,
+    description: String,
+    #[serde(default)]
+    code: Option<String>,
+    #[serde(rename = "type")]
+    kind: String,
+    amount: String,
+    #[serde(default)]
+    currency_code: Option<String>,
+    #[serde(default)]
+    recur: bool,
+    #[serde(default)]
+    maximum_recurring_intervals: Option<u32>,
+    #[serde(default)]
+    usage_limit: Option<u32>,
+    #[serde(default)]
+    restrict_to: Option<Vec<String>>,
+    #[serde(default)]
+    expires_at: Option<String>,
+    #[serde(default)]
+    custom_data: Option<Value>,
+    #[serde(default)]
+    times_used: u32,
+    created_at: String,
+    updated_at: String,
+}
+
+#[derive(Deserialize)]
+struct RawDiscountRef {
+    id: String,
+}
+
+#[derive(Deserialize)]
 struct RawSubscription {
     id: String,
     status: String,
@@ -368,6 +561,8 @@ struct RawSubscription {
     current_billing_period: Option<RawPeriod>,
     #[serde(default)]
     scheduled_change: Option<RawScheduledChange>,
+    #[serde(default)]
+    discount: Option<RawDiscountRef>,
 }
 
 impl RawSubscription {
@@ -428,6 +623,7 @@ impl RawSubscription {
             quantity,
             current_period_ends_at,
             cancel_at_period_end: self.scheduled_change.is_some_and(|c| c.action == "cancel"),
+            discount_id: self.discount.map(|d| DiscountId::new(d.id)),
         })
     }
 }
@@ -456,6 +652,7 @@ impl PaymentProvider for Paddle {
                 None => CheckoutCustomer::Email(request.customer_email.clone()),
             },
             discount_code: request.discount_code.clone(),
+            discount_id: request.discount_id.clone(),
             locale: paddle_locale(&request.locale).map(str::to_owned),
             success_url: request.return_url.clone(),
         })
@@ -536,5 +733,75 @@ impl PaymentProvider for Paddle {
             occurred_at_ms,
             subscription,
         })
+    }
+
+    async fn create_discount(&self, draft: &DiscountDraft) -> Result<Discount, Error> {
+        let body = self.discount_body(draft)?;
+        let data = self
+            .send(
+                self.request(reqwest::Method::POST, "/discounts")
+                    .json(&body),
+            )
+            .await?;
+        self.discount(data)
+    }
+
+    async fn update_discount(
+        &self,
+        id: &DiscountId,
+        draft: &DiscountDraft,
+    ) -> Result<Discount, Error> {
+        let body = self.discount_body(draft)?;
+        let data = self
+            .send(
+                self.request(reqwest::Method::PATCH, &format!("/discounts/{id}"))
+                    .json(&body),
+            )
+            .await?;
+        self.discount(data)
+    }
+
+    async fn archive_discount(&self, id: &DiscountId) -> Result<Discount, Error> {
+        let data = self
+            .send(
+                self.request(reqwest::Method::PATCH, &format!("/discounts/{id}"))
+                    .json(&json!({"status": "archived"})),
+            )
+            .await?;
+        self.discount(data)
+    }
+
+    async fn get_discount(&self, id: &DiscountId) -> Result<Option<Discount>, Error> {
+        match self
+            .send(self.request(reqwest::Method::GET, &format!("/discounts/{id}")))
+            .await
+        {
+            Ok(data) => self.discount(data).map(Some),
+            Err(Error::NotFound) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
+    async fn find_discount(&self, code: &str) -> Result<Option<Discount>, Error> {
+        if !crate::valid_discount_code(code) {
+            return Ok(None);
+        }
+        // `code` is letters and digits only (checked above): no escaping.
+        let data = self
+            .send(self.request(
+                reqwest::Method::GET,
+                &format!("/discounts?code={code}&status=active,archived"),
+            ))
+            .await?;
+        for item in data.as_array().cloned().unwrap_or_default() {
+            let d = self.discount(item)?;
+            if d.code
+                .as_deref()
+                .is_some_and(|c| c.eq_ignore_ascii_case(code))
+            {
+                return Ok(Some(d));
+            }
+        }
+        Ok(None)
     }
 }

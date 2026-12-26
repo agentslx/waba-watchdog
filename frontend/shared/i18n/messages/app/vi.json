@@ -124,7 +124,11 @@
     "already_on_plan": "Không gian làm việc đã dùng gói này.",
     "payments_unavailable": "Nhà cung cấp thanh toán đang không phản hồi. Vui lòng thử lại sau vài phút.",
     "billing_unavailable": "Tạm thời không tải được thông tin gói. Vui lòng thử lại sau vài phút.",
-    "checkout_unavailable": "Hiện chưa thể thanh toán. Vui lòng thử lại sau hoặc liên hệ bộ phận hỗ trợ."
+    "checkout_unavailable": "Hiện chưa thể thanh toán. Vui lòng thử lại sau hoặc liên hệ bộ phận hỗ trợ.",
+    "discount_code_invalid": "Mã giảm giá không hợp lệ. Vui lòng kiểm tra lại và thử lần nữa.",
+    "discount_code_expired": "Mã giảm giá đã hết hạn.",
+    "discount_code_used_up": "Mã giảm giá đã hết lượt sử dụng.",
+    "discount_code_not_applicable": "Mã giảm giá không áp dụng cho gói hoặc chu kỳ thanh toán này."
   },
   "onboarding": {
     "title": "Thiết lập không gian làm việc",
@@ -248,7 +252,8 @@
       "title": "Thanh toán không thành công",
       "body": "Gói {plan} vẫn hoạt động trong khi Paddle thử thu tiền lại. Hãy cập nhật phương thức thanh toán để không bị mất gói.",
       "action": "Cập nhật phương thức thanh toán"
-    }
+    },
+    "foundingMember": "Thành viên sáng lập: gói theo năm của bạn được giảm {percent} trọn đời."
   },
   "pricing": {
     "title": "Gói và bảng giá",
@@ -289,6 +294,15 @@
     "contactTitle": "Scale và Enterprise",
     "contactBody": "Hạn mức chi phí cao hơn, quy tắc tùy chỉnh, SSO, SLA và DPA. Hãy cho chúng tôi biết nhu cầu của bạn để nhận báo giá.",
     "contactCta": "Liên hệ kinh doanh",
-    "taxNote": "Giá tính bằng USD. Paddle là đơn vị bán lại và Merchant of Record của chúng tôi: Paddle xử lý thanh toán, xuất hóa đơn và cộng thuế (nếu có) khi thanh toán."
+    "taxNote": "Giá tính bằng USD. Paddle là đơn vị bán lại và Merchant of Record của chúng tôi: Paddle xử lý thanh toán, xuất hóa đơn và cộng thuế (nếu có) khi thanh toán.",
+    "discountToggle": "Bạn có mã giảm giá?",
+    "discountLabel": "Mã giảm giá",
+    "discountHint": "Chúng tôi kiểm tra mã khi bạn chọn gói. Paddle hiển thị giá đã giảm ở trang thanh toán.",
+    "discountFormat": "Chỉ dùng chữ cái và chữ số, tối đa 32 ký tự.",
+    "discountRemove": "Bỏ mã",
+    "discountReplacesFounding": "Khi dùng mã giảm giá, giá thành viên sáng lập sẽ không được áp dụng.",
+    "foundingBadge": "Giá thành viên sáng lập",
+    "foundingNote": "Giảm {percent} trọn đời cho 100 khách hàng trả theo năm đầu tiên.",
+    "foundingBilledYearly": "Thanh toán {amount} mỗi năm thay vì {listAmount}"
   }
 }

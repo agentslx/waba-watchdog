@@ -21,7 +21,8 @@
     "users": "Users",
     "flags": "Feature flags",
     "audit": "Audit log",
-    "health": "System health"
+    "health": "System health",
+    "discounts": "Discount Codes"
   },
   "languageSwitcher": {
     "label": "Language"
@@ -156,7 +157,13 @@
     "invalid_override": "This override is not valid. Check the value for the selected target.",
     "reason_required": "Enter a reason for this change.",
     "reason_too_long": "Keep the reason under 500 characters.",
-    "invalid_expiry": "Choose an expiry date in the future."
+    "invalid_expiry": "Choose an expiry date in the future.",
+    "invalid_discount": "This Discount Code could not be saved. Check the fields and try again.",
+    "invalid_amount": "Enter a percentage from 1 to 100, or a fixed amount above zero.",
+    "invalid_plans": "Choose Plans and billing periods from the list.",
+    "invalid_usage_limit": "Enter a usage limit of 1 or more, or leave it empty.",
+    "code_exists": "A Discount Code with this code already exists in Paddle.",
+    "payments_unavailable": "Paddle is not responding. Try again in a few minutes."
   },
   "flags": {
     "title": "Feature flags",
@@ -218,7 +225,11 @@
       "flagCleared": "Flag cleared",
       "overrideSet": "Override set",
       "overrideCleared": "Override removed",
-      "overrideExpired": "Override expired"
+      "overrideExpired": "Override expired",
+      "discountCreated": "Discount Code created",
+      "discountUpdated": "Discount Code updated",
+      "discountExpired": "Discount Code expired",
+      "foundingSetUp": "Founding-member offer set up"
     },
     "system": "Platform (automatic)",
     "allWorkspaces": "All Workspaces",
@@ -311,5 +322,103 @@
     "removed": "Override removed.",
     "historyTitle": "Recent changes",
     "historyEmpty": "No changes recorded for this Workspace."
+  },
+  "discounts": {
+    "title": "Discount Codes",
+    "description": "Private codes saved in Paddle, which stays the source of truth. Codes are never listed publicly: share them directly with the customer.",
+    "new": "New Discount Code",
+    "tableLabel": "Discount Codes",
+    "columns": {
+      "code": "Code",
+      "value": "Discount",
+      "plans": "Plans",
+      "uses": "Uses",
+      "expires": "Expires",
+      "status": "Status"
+    },
+    "emptyTitle": "No Discount Codes yet",
+    "emptyBody": "Create a code to run a promotion. Customers enter it on the pricing page before checkout.",
+    "openDetail": "Open Discount Code {code}",
+    "valueOff": "{value} off",
+    "allPlans": "All Plans",
+    "planCycle": "{plan} ({cycle})",
+    "cycles": {
+      "monthly": "monthly",
+      "annual": "annual"
+    },
+    "usesOf": "{used} of {limit}",
+    "usesNoLimit": "{used}, no limit",
+    "never": "Never",
+    "status": {
+      "active": "Active",
+      "expired": "Expired",
+      "used_up": "Used up"
+    },
+    "durationOnce": "First payment only",
+    "durationForever": "Every renewal (for life)",
+    "durationCount": "{count, plural, one {# billing period} other {# billing periods}}",
+    "shown": "{count, plural, one {# code shown} other {# codes shown}}",
+    "newTitle": "New Discount Code",
+    "detailTitle": "Discount Code",
+    "codeLabel": "Code",
+    "codeHint": "Letters and numbers, up to 32 characters. Not case-sensitive.",
+    "codeInvalid": "Use letters and numbers only, up to 32 characters.",
+    "descriptionLabel": "Internal description (optional)",
+    "descriptionHint": "Visible in Paddle only, never to customers.",
+    "descriptionTooLong": "Keep the description under 500 characters.",
+    "kindLabel": "Type",
+    "kindPercentage": "Percentage",
+    "kindFlat": "Fixed amount (USD)",
+    "percentLabel": "Percentage off",
+    "percentInvalid": "Enter a whole number from 1 to 100.",
+    "amountLabel": "Amount off (USD)",
+    "amountInvalid": "Enter an amount above zero, for example 5 or 9.50.",
+    "plansLegend": "Plans and billing periods",
+    "plansHint": "Select none to allow every Plan and billing period.",
+    "durationLabel": "Applies to",
+    "durationRepeat": "A set number of billing periods",
+    "intervalsLabel": "Number of billing periods",
+    "intervalsInvalid": "Enter a whole number of 1 or more.",
+    "expiresLabel": "Expires on (optional)",
+    "expiresHint": "The code stops working at 00:00 UTC on this date.",
+    "usageLimitLabel": "Usage limit (optional)",
+    "usageLimitHint": "Total redemptions across all customers.",
+    "usageLimitInvalid": "Enter a whole number of 1 or more, or leave it empty.",
+    "regionsLabel": "Regions note (optional)",
+    "regionsHint": "Internal note, for example \"Launch in India and Brazil\". Paddle cannot limit a code by region.",
+    "regionsTooLong": "Keep the note under 200 characters.",
+    "reasonLabel": "Reason (optional)",
+    "reasonHint": "Saved in the audit log.",
+    "create": "Create in Paddle",
+    "save": "Save changes",
+    "created": "Discount Code {code} was created in Paddle.",
+    "saved": "Changes to {code} were saved in Paddle.",
+    "expiredNotice": "{code} has expired. Customers can no longer use it.",
+    "detail": {
+      "id": "Paddle ID",
+      "createdBy": "Created by",
+      "createdAt": "Created",
+      "updatedAt": "Updated"
+    },
+    "editTitle": "Edit Discount Code",
+    "expireTitle": "Expire this code",
+    "expireBody": "Customers can no longer redeem the code. Subscriptions that already have the discount keep it.",
+    "expire": "Expire code",
+    "expireConfirm": "Expire {code} now? This cannot be undone.",
+    "expireConfirmButton": "Yes, expire it",
+    "cancel": "Cancel",
+    "notActive": "This code can no longer be redeemed, so it cannot be edited."
+  },
+  "founding": {
+    "title": "Founding-member offer",
+    "body": "{percent} off annual Plans for life for the first {limit} paying Workspaces. Applied automatically at checkout while seats are left.",
+    "claimed": "{claimed} of {limit} seats claimed",
+    "remaining": "{count, plural, =0 {No seats left} one {# seat left} other {# seats left}}",
+    "over": "{count, plural, one {# Workspace} other {# Workspaces}} over the limit: checkouts were opened while the last seats were still free.",
+    "meterLabel": "Founding-member seats claimed",
+    "notSetUp": "Not set up yet. Create the founding-member discount in Paddle to start the offer.",
+    "setUp": "Set up in Paddle",
+    "setUpDone": "The founding-member discount was created in Paddle.",
+    "discountId": "Paddle discount ID"
   }
 }

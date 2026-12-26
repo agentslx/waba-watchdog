@@ -7,7 +7,8 @@ use crate::domain::entities::overrides::Override;
 use crate::domain::entities::plan_state::{PlanState, Trial};
 use crate::domain::entities::subscription::PaidSubscription;
 use crate::domain::entities::usage::{OverLimit, Usage, month_of};
-use crate::domain::repositories::{StorageError, UsageRepository};
+use crate::domain::repositories::{FoundingRepository, StorageError, UsageRepository};
+use crate::domain::usecases::founding::{FoundingStatus, founding_status};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlanSummary {
@@ -26,11 +27,13 @@ pub struct PlanSummary {
     pub usage: Usage,
     pub over_limit: OverLimit,
     pub subscription: Option<PaidSubscription>,
+    pub founding: FoundingStatus,
 }
 
 pub async fn current_plan(
     state: &PlanState,
     usage: &dyn UsageRepository,
+    founding: &dyn FoundingRepository,
     now: i64,
 ) -> Result<PlanSummary, StorageError> {
     let entitlements = state.entitlements(now);
@@ -49,5 +52,6 @@ pub async fn current_plan(
         entitlements,
         usage,
         subscription: state.subscription.clone(),
+        founding: founding_status(&state.workspace_id, founding).await?,
     })
 }

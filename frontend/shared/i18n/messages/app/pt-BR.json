@@ -124,7 +124,11 @@
     "already_on_plan": "Seu espaço de trabalho já está neste plano.",
     "payments_unavailable": "Nosso provedor de pagamentos não está respondendo. Tente novamente em alguns minutos.",
     "billing_unavailable": "Os dados do seu plano estão indisponíveis no momento. Tente novamente em alguns minutos.",
-    "checkout_unavailable": "O pagamento não está disponível agora. Tente mais tarde ou fale com o suporte."
+    "checkout_unavailable": "O pagamento não está disponível agora. Tente mais tarde ou fale com o suporte.",
+    "discount_code_invalid": "Este código de desconto não é válido. Confira se foi digitado corretamente e tente novamente.",
+    "discount_code_expired": "Este código de desconto expirou.",
+    "discount_code_used_up": "Este código de desconto atingiu o limite de usos.",
+    "discount_code_not_applicable": "Este código de desconto não vale para este plano ou período de cobrança."
   },
   "onboarding": {
     "title": "Configure seu espaço de trabalho",
@@ -248,7 +252,8 @@
       "title": "Seu pagamento não foi aprovado",
       "body": "Seu plano {plan} continua ativo enquanto a Paddle tenta cobrar novamente. Atualize sua forma de pagamento para não perdê-lo.",
       "action": "Atualizar forma de pagamento"
-    }
+    },
+    "foundingMember": "Membro fundador: {percent} de desconto vitalício no seu plano anual."
   },
   "pricing": {
     "title": "Planos e preços",
@@ -289,6 +294,15 @@
     "contactTitle": "Scale e Enterprise",
     "contactBody": "Limites de gasto maiores, regras personalizadas, SSO, SLA e DPA. Conte como é a sua operação e enviaremos uma proposta.",
     "contactCta": "Falar com vendas",
-    "taxNote": "Preços em USD. A Paddle é nossa revendedora e Merchant of Record: ela processa o pagamento, emite as notas e aplica os impostos devidos no checkout."
+    "taxNote": "Preços em USD. A Paddle é nossa revendedora e Merchant of Record: ela processa o pagamento, emite as notas e aplica os impostos devidos no checkout.",
+    "discountToggle": "Tem um código de desconto?",
+    "discountLabel": "Código de desconto",
+    "discountHint": "Validamos o código quando você escolhe um plano. O Paddle mostra o preço com desconto no pagamento.",
+    "discountFormat": "Use apenas letras e números, com até 32 caracteres.",
+    "discountRemove": "Remover código",
+    "discountReplacesFounding": "Um código de desconto substitui o preço de membro fundador.",
+    "foundingBadge": "Preço de membro fundador",
+    "foundingNote": "{percent} de desconto vitalício para nossos primeiros 100 clientes do plano anual.",
+    "foundingBilledYearly": "{amount} cobrados por ano em vez de {listAmount}"
   }
 }

@@ -124,7 +124,11 @@
     "already_on_plan": "Your Workspace is already on this Plan.",
     "payments_unavailable": "Our payment provider is not responding. Please try again in a few minutes.",
     "billing_unavailable": "Your Plan details are temporarily unavailable. Please try again in a few minutes.",
-    "checkout_unavailable": "Checkout is not available right now. Please try again later or contact support."
+    "checkout_unavailable": "Checkout is not available right now. Please try again later or contact support.",
+    "discount_code_invalid": "This Discount Code is not valid. Check the spelling and try again.",
+    "discount_code_expired": "This Discount Code has expired.",
+    "discount_code_used_up": "This Discount Code has reached its usage limit.",
+    "discount_code_not_applicable": "This Discount Code does not apply to this Plan or billing period."
   },
   "onboarding": {
     "title": "Set up your Workspace",
@@ -248,7 +252,8 @@
       "title": "Your payment failed",
       "body": "Your {plan} Plan stays active while Paddle retries the payment. Update your payment method to avoid losing it.",
       "action": "Update payment method"
-    }
+    },
+    "foundingMember": "Founding member: {percent} off your annual Plan for life."
   },
   "pricing": {
     "title": "Plans and pricing",
@@ -289,6 +294,15 @@
     "contactTitle": "Scale and Enterprise",
     "contactBody": "Higher spend limits, custom rules, SSO, an SLA and a DPA. Tell us about your setup and we will prepare a quote.",
     "contactCta": "Contact sales",
-    "taxNote": "Prices are in USD. Paddle is our reseller and Merchant of Record: it processes the payment, issues invoices and adds any sales tax at checkout."
+    "taxNote": "Prices are in USD. Paddle is our reseller and Merchant of Record: it processes the payment, issues invoices and adds any sales tax at checkout.",
+    "discountToggle": "Have a Discount Code?",
+    "discountLabel": "Discount Code",
+    "discountHint": "We check the code when you choose a Plan. Paddle shows the reduced price at checkout.",
+    "discountFormat": "Use letters and numbers only, up to 32 characters.",
+    "discountRemove": "Remove code",
+    "discountReplacesFounding": "A Discount Code replaces the founding-member price.",
+    "foundingBadge": "Founding member price",
+    "foundingNote": "{percent} off for life for our first 100 annual customers.",
+    "foundingBilledYearly": "{amount} billed yearly instead of {listAmount}"
   }
 }

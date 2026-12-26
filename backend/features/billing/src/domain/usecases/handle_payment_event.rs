@@ -6,12 +6,18 @@
 //! after the claim releases it, so the provider's retry runs again; publish
 //! before save means a retry re-announces the same change (same event id)
 //! instead of losing it.
+//!
+//! A Subscription bought with the founding-member discount then claims its
+//! seat (once per Workspace, so a retry or a later update never counts it
+//! twice).
 
 use crate::domain::entities::plan_state::{Applied, PlanState};
 use crate::domain::entities::subscription::PaidSubscription;
 use crate::domain::repositories::{
-    EntitlementsPublisher, PaymentEvent, PlanStateRepository, ProcessedEvents, StorageError,
+    EntitlementsPublisher, FoundingRepository, PaymentEvent, PlanStateRepository, ProcessedEvents,
+    StorageError,
 };
+use crate::domain::usecases::founding::claim_founding_seat;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
@@ -39,6 +45,7 @@ pub async fn handle_payment_event(
     plans: &dyn PlanStateRepository,
     processed: &dyn ProcessedEvents,
     publisher: &dyn EntitlementsPublisher,
+    founding: &dyn FoundingRepository,
 ) -> Result<Outcome, StorageError> {
     if !processed.claim(&event.id, now).await? {
         tracing::info!(event_id = %event.id, "payment event redelivered: dropped");
@@ -55,7 +62,20 @@ pub async fn handle_payment_event(
                     "subscription without workspace_id custom data: ignored");
                 Ok(Outcome::Ignored)
             }
-            Some(ws) => apply_subscription(ws, &s.subscription, now, plans, publisher).await,
+            Some(ws) => {
+                match apply_subscription(ws, &s.subscription, now, plans, publisher).await {
+                    Ok(outcome) => claim_founding_seat(
+                        ws,
+                        &s.subscription,
+                        s.discount_id.as_deref(),
+                        now,
+                        founding,
+                    )
+                    .await
+                    .map(|()| outcome),
+                    Err(e) => Err(e),
+                }
+            }
         },
     };
     if result.is_err()

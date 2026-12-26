@@ -8,8 +8,8 @@ publish.workspace = true
 [features]
 default = ["memory"]
 # In-memory fake provider: records checkouts, holds Subscriptions, signs and
-# verifies its own webhooks. Tests and local dev.
-memory = ["dep:serde_json"]
+# verifies its own webhooks, holds discounts. Tests and local dev.
+memory = ["dep:serde_json", "dep:infra-clock"]
 # Paddle Billing: API v1 over reqwest (rustls), Paddle-Signature webhooks.
 paddle = [
   "dep:serde_json",

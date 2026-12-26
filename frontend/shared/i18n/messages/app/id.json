@@ -124,7 +124,11 @@
     "already_on_plan": "Ruang kerja Anda sudah menggunakan paket ini.",
     "payments_unavailable": "Penyedia pembayaran kami tidak merespons. Silakan coba lagi dalam beberapa menit.",
     "billing_unavailable": "Detail paket Anda sedang tidak tersedia. Silakan coba lagi dalam beberapa menit.",
-    "checkout_unavailable": "Pembayaran sedang tidak tersedia. Silakan coba lagi nanti atau hubungi dukungan."
+    "checkout_unavailable": "Pembayaran sedang tidak tersedia. Silakan coba lagi nanti atau hubungi dukungan.",
+    "discount_code_invalid": "Kode diskon ini tidak valid. Periksa penulisannya, lalu coba lagi.",
+    "discount_code_expired": "Kode diskon ini sudah kedaluwarsa.",
+    "discount_code_used_up": "Kode diskon ini sudah mencapai batas penggunaan.",
+    "discount_code_not_applicable": "Kode diskon ini tidak berlaku untuk paket atau periode penagihan ini."
   },
   "onboarding": {
     "title": "Siapkan ruang kerja Anda",
@@ -248,7 +252,8 @@
       "title": "Pembayaran Anda gagal",
       "body": "Paket {plan} Anda tetap aktif selama Paddle mencoba menagih ulang. Perbarui metode pembayaran agar paket Anda tidak berakhir.",
       "action": "Perbarui metode pembayaran"
-    }
+    },
+    "foundingMember": "Anggota pendiri: diskon {percent} seumur hidup untuk paket tahunan Anda."
   },
   "pricing": {
     "title": "Paket dan harga",
@@ -289,6 +294,15 @@
     "contactTitle": "Scale dan Enterprise",
     "contactBody": "Batas pengeluaran lebih tinggi, aturan khusus, SSO, SLA, dan DPA. Ceritakan kebutuhan Anda, kami akan menyiapkan penawaran.",
     "contactCta": "Hubungi tim penjualan",
-    "taxNote": "Harga dalam USD. Paddle adalah reseller dan Merchant of Record kami: Paddle memproses pembayaran, menerbitkan faktur, dan menambahkan pajak yang berlaku saat pembayaran."
+    "taxNote": "Harga dalam USD. Paddle adalah reseller dan Merchant of Record kami: Paddle memproses pembayaran, menerbitkan faktur, dan menambahkan pajak yang berlaku saat pembayaran.",
+    "discountToggle": "Punya kode diskon?",
+    "discountLabel": "Kode diskon",
+    "discountHint": "Kode diperiksa saat Anda memilih paket. Paddle menampilkan harga setelah diskon di halaman pembayaran.",
+    "discountFormat": "Gunakan huruf dan angka saja, maksimal 32 karakter.",
+    "discountRemove": "Hapus kode",
+    "discountReplacesFounding": "Kode diskon menggantikan harga anggota pendiri.",
+    "foundingBadge": "Harga anggota pendiri",
+    "foundingNote": "Diskon {percent} seumur hidup untuk 100 pelanggan tahunan pertama kami.",
+    "foundingBilledYearly": "Ditagih {amount} per tahun, bukan {listAmount}"
   }
 }

@@ -1,5 +1,5 @@
 // Operator tools per locale: Plan override in the Workspace drawer, feature
-// flags, audit log, system health (MSW fake API).
+// flags, audit log, system health, Discount Codes and the founding-member offer (MSW fake API).
 import { ADMIN_LOCALES, ADMIN_MESSAGES } from "@waba/i18n";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
@@ -65,9 +65,40 @@ for (const locale of ADMIN_LOCALES) {
       await expect(page.getByText(m.health.freeTierNotConnected)).toBeVisible();
     });
 
-    test("operator pages fit a 375px screen", async ({ page }) => {
+    test("create, edit and expire a Discount Code; set up the founding-member offer", async ({ page, api }) => {
+      await page.goto("/discounts");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.discounts.title);
+      const founding = page.getByRole("region", { name: m.founding.title });
+      await founding.getByRole("button", { name: m.founding.setUp }).click();
+      await expect(founding.getByText(m.founding.setUpDone)).toBeVisible();
+      await expect(founding.getByRole("meter", { name: m.founding.meterLabel })).toBeVisible();
+
+      await page.getByRole("button", { name: m.discounts.new }).click();
+      const form = page.getByRole("dialog", { name: m.discounts.newTitle });
+      await form.getByLabel(m.discounts.codeLabel).fill("summer10");
+      await form.getByLabel(m.discounts.percentLabel).fill("10");
+      await form.getByRole("button", { name: m.discounts.create }).click();
+      const drawer = page.getByRole("dialog", { name: m.discounts.detailTitle });
+      await expect(drawer.getByRole("status")).toContainText("SUMMER10");
+
+      await drawer.getByLabel(m.discounts.percentLabel).fill("15");
+      await drawer.getByRole("button", { name: m.discounts.save }).click();
+      await expect(drawer.getByRole("status")).toContainText("SUMMER10");
+      expect(api.discounts[0]?.percent).toBe(15);
+
+      await drawer.getByRole("button", { name: m.discounts.expire }).click();
+      await drawer.getByRole("button", { name: m.discounts.expireConfirmButton }).click();
+      await expect(drawer.getByText(m.discounts.notActive)).toBeVisible();
+      await page.keyboard.press("Escape");
+      const table = page.getByRole("table", { name: m.discounts.tableLabel });
+      await expect(table.getByText("SUMMER10")).toBeVisible();
+      await expect(table.getByText(m.discounts.status.expired)).toBeVisible();
+    });
+
+    test("operator pages fit a 375px screen", async ({ page, api }) => {
+      api.seedDiscount("WELCOME20", { usage_limit: 100, times_used: 12 });
       await page.setViewportSize({ width: 375, height: 800 });
-      for (const path of ["/flags", "/audit", "/health"]) {
+      for (const path of ["/flags", "/audit", "/health", "/discounts"]) {
         await page.goto(path);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         await expectNoHorizontalScroll(page);

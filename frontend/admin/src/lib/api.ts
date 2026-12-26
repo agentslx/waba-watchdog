@@ -1,6 +1,7 @@
 // Client for the `admin` API (backend/features/admin; contract in
 // .scratch/waba-watchdog-mvp/issues/08-admin-portal-shell.md, Comments) and
-// the `billing` admin routes (Plan overrides; ticket 12, Comments).
+// the `billing` admin routes (Plan overrides; ticket 12, Discount Codes and the
+// founding-member offer; ticket 11, Comments).
 // Errors carry a stable `code` that the UI translates under `errors.*`.
 import { AuthError, withToken } from "@waba/auth";
 import type { Auth } from "./auth/context";
@@ -80,6 +81,13 @@ export const API_ERROR_CODES = [
   "reason_required",
   "reason_too_long",
   "invalid_expiry",
+  // Discount Codes (`billing`). `invalid_code` (above) is also the Discount Code format error there.
+  "invalid_discount",
+  "invalid_amount",
+  "invalid_plans",
+  "invalid_usage_limit",
+  "code_exists",
+  "payments_unavailable",
   "network",
   "generic",
 ] as const;
@@ -312,3 +320,96 @@ export const setOverride = (token: string | null, workspaceId: string, change: O
     token,
     change,
   );
+
+// ---- Discount Codes and the founding-member offer (`billing` Lambda, saved in Paddle) ----
+
+export const DISCOUNT_PLANS = ["starter", "pro", "agency"] as const;
+export type DiscountPlan = (typeof DISCOUNT_PLANS)[number];
+export const BILLING_CYCLES = ["monthly", "annual"] as const;
+export type BillingCycle = (typeof BILLING_CYCLES)[number];
+
+/** Paddle code rule: letters and digits, at most 32 (not case-sensitive). */
+export const DISCOUNT_CODE = /^[A-Za-z0-9]{1,32}$/;
+
+export interface PlanCycle {
+  plan: DiscountPlan;
+  cycle: BillingCycle;
+}
+
+export type DiscountKind = "percentage" | "flat";
+export type DiscountStatus = "active" | "expired" | "used_up";
+
+export interface Discount {
+  id: string;
+  code: string;
+  description: string | null;
+  kind: DiscountKind;
+  /** Whole percent (percentage codes). */
+  percent: number | null;
+  /** USD cents (flat codes). */
+  amount_cents: number | null;
+  currency: "USD" | null;
+  /** Empty = every Plan and billing period. */
+  plans: PlanCycle[];
+  expires_at: number | null;
+  usage_limit: number | null;
+  times_used: number;
+  /** false = first payment only. */
+  recur: boolean;
+  /** With `recur`: number of billing periods; null = every renewal. */
+  recurring_intervals: number | null;
+  /** Internal note: Paddle cannot restrict a code by region. */
+  regions_note: string | null;
+  status: DiscountStatus;
+  created_at: number;
+  updated_at: number;
+  created_by: { id: string; email: string } | null;
+}
+
+export interface DiscountInput {
+  code: string;
+  description?: string | null;
+  kind: DiscountKind;
+  percent?: number;
+  amount_cents?: number;
+  plans: PlanCycle[];
+  expires_at?: number | null;
+  usage_limit?: number | null;
+  recur: boolean;
+  recurring_intervals?: number | null;
+  regions_note?: string | null;
+  reason?: string | null;
+}
+
+export interface FoundingOffer {
+  set_up: boolean;
+  discount_id: string | null;
+  percent_off: number;
+  limit: number;
+  /** Paid Workspaces holding a seat; may pass `limit` when checkouts were opened concurrently. */
+  claimed: number;
+  remaining: number;
+}
+
+const billing = <T,>(method: "GET" | "PUT" | "POST", path: string, token: string | null, body?: unknown) =>
+  request<T>(config.billingApiUrl, method, path, token, body);
+
+export const listDiscounts = (token: string | null, cursor: string | null) =>
+  billing<List<Discount>>("GET", `/billing/admin/discounts${query({ limit: PAGE_SIZE, cursor })}`, token);
+
+export const getDiscount = (token: string | null, id: string) =>
+  billing<Discount>("GET", `/billing/admin/discounts/${encodeURIComponent(id)}`, token);
+
+export const createDiscount = (token: string | null, input: DiscountInput) =>
+  billing<Discount>("POST", "/billing/admin/discounts", token, input);
+
+export const updateDiscount = (token: string | null, id: string, input: DiscountInput) =>
+  billing<Discount>("PUT", `/billing/admin/discounts/${encodeURIComponent(id)}`, token, input);
+
+export const expireDiscount = (token: string | null, id: string, reason: string | null) =>
+  billing<Discount>("POST", `/billing/admin/discounts/${encodeURIComponent(id)}/expire`, token, reason ? { reason } : {});
+
+export const getFounding = (token: string | null) => billing<FoundingOffer>("GET", "/billing/admin/founding", token);
+
+export const setUpFounding = (token: string | null, reason: string | null) =>
+  billing<FoundingOffer>("POST", "/billing/admin/founding", token, reason ? { reason } : {});

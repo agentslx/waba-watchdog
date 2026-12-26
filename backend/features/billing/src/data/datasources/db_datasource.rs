@@ -13,6 +13,14 @@
 //! - `billing_usage_month`: monthly counters (monitored Estimated Spend,
 //!   LLM Lints). Key: workspace id / `YYYY-MM`.
 //!
+//! - `billing_discount`: local copy of Discount Codes for the admin list
+//!   (Paddle is the source of truth). Key: provider discount id. Index
+//!   `discounts_by_created` (one partition, newest first by reverse query).
+//! - `billing_founding_offer`: the founding-member offer (one row): provider
+//!   discount id, limit, `claimed` seat counter (atomic add).
+//! - `billing_founding_member`: one row per Workspace holding a founding
+//!   seat; its conditional put makes a claim count once.
+//!
 //! Usage rows are written by later tickets (connect WABA, spend, lint) via
 //! events; missing rows read as zero (Members as 1: the owner).
 
@@ -156,5 +164,87 @@ impl Entity for MonthlyUsageRow {
     const TABLE: &'static str = "billing_usage_month";
     fn key(&self) -> Key {
         Key::new(&self.workspace_id, &self.period)
+    }
+}
+
+pub const DISCOUNTS_BY_CREATED: Index = Index::new("discounts_by_created");
+/// Single partition of `discounts_by_created` (operator-made, low volume).
+pub const DISCOUNTS_PARTITION: &str = "all";
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DiscountRow {
+    /// Provider id (`dsc_...`).
+    pub id: String,
+    pub code: Option<String>,
+    pub description: String,
+    /// `percentage` | `flat`.
+    pub kind: String,
+    pub percent: Option<u32>,
+    pub amount_cents: Option<u64>,
+    pub currency: Option<String>,
+    /// `<plan>:<cycle>`, e.g. `pro:annual`. Empty = all.
+    pub plans: Vec<String>,
+    pub expires_at: Option<i64>,
+    pub usage_limit: Option<u32>,
+    pub times_used: u32,
+    pub recur: bool,
+    pub recurring_intervals: Option<u32>,
+    pub regions_note: Option<String>,
+    pub archived: bool,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub created_by_id: Option<String>,
+    pub created_by_email: Option<String>,
+}
+
+impl Entity for DiscountRow {
+    const TABLE: &'static str = "billing_discount";
+    const INDEXES: &'static [Index] = &[DISCOUNTS_BY_CREATED];
+    fn key(&self) -> Key {
+        Key::single(&self.id)
+    }
+    fn index_key(&self, index: &Index) -> Option<Key> {
+        (*index == DISCOUNTS_BY_CREATED).then(|| {
+            Key::new(
+                DISCOUNTS_PARTITION,
+                format!("{:012}#{}", self.created_at, self.id),
+            )
+        })
+    }
+}
+
+/// Key of the single founding offer row.
+pub const FOUNDING_OFFER_ID: &str = "founding";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FoundingOfferRow {
+    /// Always [`FOUNDING_OFFER_ID`].
+    pub id: String,
+    pub discount_id: String,
+    pub limit: u32,
+    /// Seats claimed (atomic add).
+    pub claimed: i64,
+    pub set_up_at: i64,
+}
+
+impl Entity for FoundingOfferRow {
+    const TABLE: &'static str = "billing_founding_offer";
+    fn key(&self) -> Key {
+        Key::single(&self.id)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FoundingMemberRow {
+    pub workspace_id: String,
+    /// Provider Subscription that claimed the seat.
+    pub subscription_id: String,
+    pub claimed_at: i64,
+}
+
+impl Entity for FoundingMemberRow {
+    const TABLE: &'static str = "billing_founding_member";
+    fn key(&self) -> Key {
+        Key::single(&self.workspace_id)
     }
 }

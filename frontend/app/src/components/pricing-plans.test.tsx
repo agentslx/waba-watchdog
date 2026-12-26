@@ -11,7 +11,7 @@ import { AuthContext } from "@/lib/auth/context";
 import { devIdentity, devToken } from "@/lib/auth/dev-token";
 import { BillingProvider } from "@/lib/billing";
 import { type CheckoutOutcome, CheckoutUnavailable, checkoutOptions } from "@/lib/paddle";
-import { MockApi, PERIOD_END, PORTAL_URL, subscribedBilling } from "../../test/mock-api";
+import { FOUNDING_DISCOUNT_ID, MockApi, PERIOD_END, PORTAL_URL, subscribedBilling } from "../../test/mock-api";
 import { renderIn } from "../../test/render";
 import { PastDueBanner } from "./plan-status";
 import { PlanOverview } from "./plan-overview";
@@ -159,6 +159,121 @@ describe("pricing page", () => {
   });
 });
 
+describe("Discount Codes and the founding-member price", () => {
+  const openCode = async (user: ReturnType<typeof userEvent.setup>, label = "Have a Discount Code?") => {
+    await user.click(await screen.findByRole("button", { name: label }));
+  };
+
+  it("sends a Discount Code with the checkout and passes it to Paddle", async () => {
+    const user = userEvent.setup();
+    renderSignedIn("en", <PricingPlans />);
+    await openCode(user);
+    await user.type(screen.getByLabelText("Discount Code"), " welcome20 ");
+    await user.click(within(card("Pro")).getByRole("button", { name: "Choose Pro" }));
+
+    await waitFor(() => expect(paddle.sessions).toHaveLength(1));
+    expect(api.checkouts).toEqual([{ plan: "pro", cycle: "monthly", locale: "en", discount_code: "WELCOME20" }]);
+    expect(checkoutOptions(paddle.sessions[0]!)).toMatchObject({ discountCode: "WELCOME20" });
+    expect(checkoutOptions(paddle.sessions[0]!)).not.toHaveProperty("discountId");
+  });
+
+  it.each([
+    ["OLDCODE", "monthly", APP_MESSAGES.en.errors.discount_code_expired],
+    ["USEDUP", "monthly", APP_MESSAGES.en.errors.discount_code_used_up],
+    ["ANNUALONLY", "monthly", APP_MESSAGES.en.errors.discount_code_not_applicable],
+    ["NOSUCHCODE", "monthly", APP_MESSAGES.en.errors.discount_code_invalid],
+    ["BAD-CODE!", "monthly", APP_MESSAGES.en.pricing.discountFormat],
+  ])("shows why %s can't be used next to the field", async (code, _cycle, message) => {
+    const user = userEvent.setup();
+    renderSignedIn("en", <PricingPlans />);
+    await openCode(user);
+    const input = screen.getByLabelText("Discount Code");
+    await user.type(input, code);
+    await user.click(within(card("Starter")).getByRole("button", { name: "Choose Starter" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(paddle.sessions).toHaveLength(0);
+    await user.type(input, "X");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("translates Discount Code errors", async () => {
+    const user = userEvent.setup();
+    renderSignedIn("vi", <PricingPlans />);
+    const m = APP_MESSAGES.vi;
+    await openCode(user, m.pricing.discountToggle);
+    await user.type(screen.getByLabelText(m.pricing.discountLabel), "OLDCODE");
+    await user.click(within(card("Starter")).getByRole("button", { name: "Chọn gói Starter" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(m.errors.discount_code_expired);
+  });
+
+  it("shows the founding-member price on annual Plans and applies it at checkout", async () => {
+    const user = userEvent.setup();
+    api.setFoundingOffer({ available: true });
+    renderSignedIn("en", <PricingPlans />);
+    const pro = await screen.findByRole("listitem", { name: "Pro" });
+    expect(within(pro).queryByText("Founding member price")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("radio", { name: /Annual/ }));
+    expect(await within(pro).findByText("Founding member price")).toBeInTheDocument();
+    // 490 × 60% = 294 a year, 24.50 a month.
+    expect(within(pro).getByTestId("price-pro")).toHaveTextContent("$24.50");
+    expect(within(pro).getByTestId("list-price-pro")).toHaveTextContent("$40.83");
+    expect(within(pro).getByTestId("billing-pro")).toHaveTextContent("$294 billed yearly instead of $490");
+    expect(within(pro).getByTestId("founding-pro")).toHaveTextContent("40% off for life");
+    expect(within(card("Free")).queryByText("Founding member price")).not.toBeInTheDocument();
+
+    await user.click(within(pro).getByRole("button", { name: "Choose Pro" }));
+    await waitFor(() => expect(paddle.sessions).toHaveLength(1));
+    expect(checkoutOptions(paddle.sessions[0]!)).toMatchObject({ discountId: FOUNDING_DISCOUNT_ID });
+    expect(checkoutOptions(paddle.sessions[0]!)).not.toHaveProperty("discountCode");
+  });
+
+  it("a Discount Code replaces the founding-member price", async () => {
+    const user = userEvent.setup();
+    api.setFoundingOffer({ available: true });
+    renderSignedIn("en", <PricingPlans />);
+    await user.click(await screen.findByRole("radio", { name: /Annual/ }));
+    await openCode(user);
+    expect(screen.getByText("A Discount Code replaces the founding-member price.")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("Discount Code"), "ANNUALONLY");
+    expect(within(card("Pro")).queryByText("Founding member price")).not.toBeInTheDocument();
+    expect(within(card("Pro")).getByTestId("price-pro")).toHaveTextContent("$40.83");
+
+    await user.click(within(card("Pro")).getByRole("button", { name: "Choose Pro" }));
+    await waitFor(() => expect(paddle.sessions).toHaveLength(1));
+    expect(checkoutOptions(paddle.sessions[0]!)).toMatchObject({ discountCode: "ANNUALONLY" });
+    expect(checkoutOptions(paddle.sessions[0]!)).not.toHaveProperty("discountId");
+  });
+
+  it("no founding-member price when the offer is full, nor for a live Subscription", async () => {
+    const user = userEvent.setup();
+    renderSignedIn("en", <PricingPlans />);
+    await user.click(await screen.findByRole("radio", { name: /Annual/ }));
+    expect(within(card("Pro")).getByTestId("price-pro")).toHaveTextContent("$40.83");
+    expect(screen.queryByText("Founding member price")).not.toBeInTheDocument();
+  });
+
+  it("a subscriber gets no Discount Code field", async () => {
+    api.seed(EMAIL);
+    api.setFoundingOffer({ available: true });
+    api.setBilling(EMAIL, subscribedBilling("pro", "annual"));
+    renderSignedIn("en", <PricingPlans />);
+    expect(await within(await screen.findByRole("listitem", { name: "Pro" })).findByRole("button", { name: "Current Plan" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Have a Discount Code?" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Founding member price")).not.toBeInTheDocument();
+  });
+
+  it("the Plan page tells a founding member about the lifetime price", async () => {
+    api.seed(EMAIL);
+    api.setFoundingOffer({ available: true, member: true });
+    api.setBilling(EMAIL, subscribedBilling("pro", "annual"));
+    renderSignedIn("en", <PlanOverview />);
+    expect(await screen.findByText("Founding member: 40% off your annual Plan for life.")).toBeInTheDocument();
+  });
+});
+
 describe("Subscription on the Plan page", () => {
   it("shows the cycle, renewal date and a billing portal link", async () => {
     api.seed(EMAIL);
@@ -206,6 +321,7 @@ describe("Paddle.js options", () => {
       custom_data: { workspace_id: "ws_1" },
       customer: { id: "ctm_1" },
       discount_code: null,
+      discount_id: null,
       locale: null,
       success_url: "https://app.example/vi/plan/?checkout=success",
     });

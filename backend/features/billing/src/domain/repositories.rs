@@ -1,6 +1,8 @@
 use async_trait::async_trait;
 use shared_entities::entitlements::{EntitlementsChanged, PlanId};
 
+use crate::domain::entities::discount::{Discount, DiscountRecord, DiscountTerms};
+use crate::domain::entities::founding::FoundingOffer;
 use crate::domain::entities::plan_state::PlanState;
 use crate::domain::entities::subscription::{Cycle, PaidSubscription};
 use crate::domain::entities::usage::Usage;
@@ -61,11 +63,14 @@ pub struct AuditRecord {
     pub at: i64,
     /// `None`: the platform itself (expiry job).
     pub actor: Option<crate::domain::entities::overrides::Admin>,
-    /// `billing.override.set` | `.cleared` | `.expired`.
+    /// `billing.override.set` | `.cleared` | `.expired`,
+    /// `billing.discount.created` | `.updated` | `.expired`,
+    /// `billing.founding.set_up`.
     pub action: &'static str,
-    /// `plan`, `limit.<name>`, `feature.<id>`.
+    /// `plan`, `limit.<name>`, `feature.<id>`, `discount.<CODE>`, `founding`.
     pub target: String,
-    pub workspace_id: String,
+    /// `None` for global changes (Discount Codes, founding offer).
+    pub workspace_id: Option<String>,
     pub before: serde_json::Value,
     pub after: serde_json::Value,
     pub reason: Option<String>,
@@ -132,6 +137,8 @@ pub struct CheckoutOrder {
     /// Provider customer of an earlier Subscription, reused.
     pub customer_id: Option<String>,
     pub discount_code: Option<String>,
+    /// Applied by id (founding-member offer); never together with a code.
+    pub discount_id: Option<String>,
     pub locale: String,
     pub success_url: String,
 }
@@ -155,6 +162,7 @@ pub struct CheckoutSession {
     pub workspace_id: String,
     pub payer: Payer,
     pub discount_code: Option<String>,
+    pub discount_id: Option<String>,
     pub locale: Option<String>,
     pub success_url: String,
 }
@@ -176,6 +184,8 @@ pub struct SubscriptionEvent {
     pub workspace_id: Option<String>,
     /// `event_at_ms` is the provider's event time.
     pub subscription: PaidSubscription,
+    /// Provider discount on the Subscription, if any.
+    pub discount_id: Option<String>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -184,6 +194,9 @@ pub enum PaymentError {
     Invalid(String),
     #[error("not found at the payment provider")]
     NotFound,
+    /// A unique value (discount code) is taken.
+    #[error("conflict at the payment provider: {0}")]
+    Conflict(String),
     #[error("invalid webhook signature")]
     InvalidSignature,
     #[error("unreadable webhook: {0}")]
@@ -216,4 +229,74 @@ pub trait PaymentGateway: Send + Sync {
         signature: Option<&str>,
         body: &str,
     ) -> Result<PaymentEvent, PaymentError>;
+
+    /// Creates a discount; `Conflict` when the code is taken.
+    async fn create_discount(&self, terms: &DiscountTerms) -> Result<Discount, PaymentError>;
+
+    /// Replaces the terms of discount `id`.
+    async fn update_discount(
+        &self,
+        id: &str,
+        terms: &DiscountTerms,
+    ) -> Result<Discount, PaymentError>;
+
+    /// Makes discount `id` unusable. Idempotent.
+    async fn archive_discount(&self, id: &str) -> Result<Discount, PaymentError>;
+
+    async fn get_discount(&self, id: &str) -> Result<Option<Discount>, PaymentError>;
+
+    /// The discount with `code` (any case), active or not.
+    async fn find_discount(&self, code: &str) -> Result<Option<Discount>, PaymentError>;
+}
+
+/// One page of the Discount Code list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiscountPage {
+    pub items: Vec<DiscountRecord>,
+    /// Opaque; `None` on the last page.
+    pub next_cursor: Option<String>,
+}
+
+/// Local copy of Discount Codes for the admin list (display only; the
+/// provider is the source of truth).
+#[async_trait]
+pub trait DiscountRepository: Send + Sync {
+    /// Newest first.
+    async fn list(&self, limit: usize, cursor: Option<&str>) -> Result<DiscountPage, StorageError>;
+
+    async fn get(&self, id: &str) -> Result<Option<DiscountRecord>, StorageError>;
+
+    /// Stores `record`, with `audit` (if any) in the same write.
+    async fn save(
+        &self,
+        record: &DiscountRecord,
+        audit: Option<AuditRecord>,
+    ) -> Result<(), StorageError>;
+}
+
+/// The founding-member offer: its provider discount and the seat counter.
+#[async_trait]
+pub trait FoundingRepository: Send + Sync {
+    async fn offer(&self) -> Result<Option<FoundingOffer>, StorageError>;
+
+    /// Records the offer with `audit` unless one exists. `false` when it
+    /// already existed (nothing written).
+    async fn set_up(
+        &self,
+        offer: &FoundingOffer,
+        at: i64,
+        audit: AuditRecord,
+    ) -> Result<bool, StorageError>;
+
+    /// Whether `workspace_id` holds a founding seat.
+    async fn is_member(&self, workspace_id: &str) -> Result<bool, StorageError>;
+
+    /// Gives `workspace_id` a seat and counts it, atomically and once per
+    /// Workspace. `false` when it already had one (nothing counted).
+    async fn claim(
+        &self,
+        workspace_id: &str,
+        subscription_id: &str,
+        at: i64,
+    ) -> Result<bool, StorageError>;
 }

@@ -51,7 +51,7 @@ All ten keys are required; the Lambda refuses to start otherwise.
 
 ## 3. API key
 
-**Developer tools -> Authentication -> API keys -> New API key**. Permissions: *Subscriptions* read + write, *Customer portal sessions* write, *Customers* read. Key looks like `pdl_sdbx_apikey_...` (sandbox) or `pdl_live_apikey_...`. Store it as secret `paddle_api_key` (below). Never commit it.
+**Developer tools -> Authentication -> API keys -> New API key**. Permissions: *Subscriptions* read + write, *Customer portal sessions* write, *Customers* read, *Discounts* read + write (Discount Codes and the founding-member offer, ticket 11). Key looks like `pdl_sdbx_apikey_...` (sandbox) or `pdl_live_apikey_...`. Store it as secret `paddle_api_key` (below). Never commit it.
 
 ## 4. Client-side token (app)
 
@@ -94,13 +94,22 @@ App (build time): `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN` (section 4), `NEXT_PUBLIC_PA
 4. Check: the Plan badge shows Pro, `/plan` shows the Subscription and "Manage billing" opens the portal. In the portal, cancel: the Plan stays until the period end. Use **Developer tools -> Simulations** to send `subscription.past_due` and `subscription.canceled`.
 5. Redelivery: **Notifications -> event -> Replay**: the endpoint answers `{"status":"duplicate"}`.
 
+## 7a. Discount Codes and the founding-member offer
+
+- Discount Codes are made in the admin portal (`/discounts`), never in the Paddle dashboard: the portal writes them to Paddle (source of truth) and keeps a copy for its list. A code made in the dashboard still works at checkout but does not show in the portal list.
+- Paddle cannot restrict a discount by country. The "regions" field is an internal note only (kept in the discount's custom data); regional prices are ticket 34.
+- Founding-member offer: in the admin portal, `/discounts` -> **Set up in Paddle** (once per Paddle account, so once in sandbox and once in live). It creates one discount: 40% off, every renewal, annual prices of Starter, Pro and Agency, usage limit 100, no typed code. Checkout applies it by id to annual purchases while fewer than 100 Workspaces hold a seat; the portal shows claimed and remaining seats.
+- Do not edit or archive the founding discount in the dashboard. Checkouts opened before the 100th seat is taken can still finish, so the counter may end slightly above 100; Paddle's usage limit is the second cap.
+- Sandbox check: set up the offer, buy Pro annual with a test card, and check that the Paddle checkout shows 40% off, the webhook claims a seat (portal counter 1), and a replayed webhook does not count it again.
+
 ## 8. Going live
 
 1. Live account verified, domain approved, default payment link set (section 1).
 2. Recreate the products and prices in the live account (ids differ from sandbox), new API key, client-side token and notification destination.
-3. Put the live values into the `prod` stack: `PADDLE_ENV=production`, live `PADDLE_PRICE_IDS`, SSM `paddle_api_key` and `paddle_webhook_secret`; build the app with the `live_...` token and `NEXT_PUBLIC_PADDLE_ENV=production`.
-4. Make one real purchase with your own card on Starter monthly, check the webhook delivered (Notifications log) and the Plan changed, then refund it in the Paddle dashboard.
-5. Payouts: **Business account -> Payouts**: wire (USD, SWIFT) or Payoneer; set a threshold high enough to keep the $15 wire fee rare (see `docs/research/payments-vendors.md`).
+3. In the live admin portal, set up the founding-member offer again (section 7a): sandbox discounts do not exist in live.
+4. Put the live values into the `prod` stack: `PADDLE_ENV=production`, live `PADDLE_PRICE_IDS`, SSM `paddle_api_key` and `paddle_webhook_secret`; build the app with the `live_...` token and `NEXT_PUBLIC_PADDLE_ENV=production`.
+5. Make one real purchase with your own card on Starter monthly, check the webhook delivered (Notifications log) and the Plan changed, then refund it in the Paddle dashboard.
+6. Payouts: **Business account -> Payouts**: wire (USD, SWIFT) or Payoneer; set a threshold high enough to keep the $15 wire fee rare (see `docs/research/payments-vendors.md`).
 
 ## Rotating secrets
 

@@ -9,6 +9,7 @@ import type { AuthMode } from "./lib/config";
 import { LocaleContext } from "./lib/locale";
 import { RouterProvider, type Section, useRouter } from "./lib/router";
 import { AuditPage } from "./pages/audit-page";
+import { DiscountsPage } from "./pages/discounts-page";
 import { FlagsPage } from "./pages/flags-page";
 import { HealthPage } from "./pages/health-page";
 import { UsersPage } from "./pages/users-page";
@@ -17,6 +18,7 @@ import { WorkspacesPage } from "./pages/workspaces-page";
 const PAGES: Record<Section, () => ReactElement> = {
   workspaces: WorkspacesPage,
   users: UsersPage,
+  discounts: DiscountsPage,
   flags: FlagsPage,
   audit: AuditPage,
   health: HealthPage,
