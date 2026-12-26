@@ -1,7 +1,9 @@
 //! Meta webhook POST: authenticate the raw body with the connection's App
 //! Secret (`X-Hub-Signature-256` = `sha256=<hex HMAC-SHA256(body)>`) before
-//! anything reads it, then store it once (dedupe by sha256 of the body),
-//! then turn a newly stored body into Observations (`record_observations`).
+//! anything reads it, strip message content (`sanitize_webhook`), then
+//! store it once (dedupe by sha256 of the original body, so Meta retries
+//! still dedupe), then turn a newly stored body into Observations
+//! (`record_observations`).
 
 use hmac::{Hmac, Mac};
 use sha2::{Digest, Sha256};
@@ -12,6 +14,7 @@ use crate::domain::repositories::{
     RepositoryError,
 };
 use crate::domain::usecases::record_observations::{RecordError, record_observations};
+use crate::domain::usecases::sanitize_webhook::sanitize;
 
 pub struct ReceivedWebhook {
     pub connection_id: String,
@@ -68,7 +71,8 @@ pub async fn receive_webhook(
     }
 
     let sha256 = hex::encode(Sha256::digest(&webhook.body));
-    let body = String::from_utf8(webhook.body).map_err(|_| ReceiveError::NotUtf8)?;
+    let body = std::str::from_utf8(&webhook.body).map_err(|_| ReceiveError::NotUtf8)?;
+    let body = sanitize(body);
     let payload = RawPayload {
         connection_id: connection.connection_id,
         workspace_id: connection.workspace_id,
