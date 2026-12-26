@@ -1,0 +1,656 @@
+//! Seam 3: one contract suite for the tables API, run against every impl.
+//!
+//! Each case is an `async fn(Db)` in `cases`. The `contract!` macro runs every
+//! case against the in-memory impl and, with the `dynamodb` feature, against
+//! DynamoDB Local (only when `DYNAMODB_ENDPOINT` is set; skipped otherwise).
+//! Cases only use the public API: no key layouts, no peeking into storage.
+
+use infra_db::{
+    Cursor, Db, Entity, Error, Index, Key, MAX_TRANSACTION_ITEMS, Query, Range, Transaction,
+};
+use serde::{Deserialize, Serialize};
+
+/// A child entity keyed under its parent (Templates under a WABA).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct Template {
+    waba_id: String,
+    template_id: String,
+    name: String,
+    category: String,
+    /// Only Templates with a pending Reclassification are in `PENDING` (sparse).
+    pending_since: Option<String>,
+}
+
+const BY_NAME: Index = Index::new("by_name");
+const PENDING: Index = Index::new("pending");
+
+impl Entity for Template {
+    const TABLE: &'static str = "template";
+    const INDEXES: &'static [Index] = &[BY_NAME, PENDING];
+
+    fn key(&self) -> Key {
+        Key::new(&self.waba_id, &self.template_id)
+    }
+
+    fn index_key(&self, index: &Index) -> Option<Key> {
+        match *index {
+            BY_NAME => Some(Key::new(&self.name, &self.waba_id)),
+            PENDING => self
+                .pending_since
+                .as_ref()
+                .map(|since| Key::new("all", since)),
+            _ => None,
+        }
+    }
+}
+
+fn template(waba: &str, id: &str, name: &str) -> Template {
+    Template {
+        waba_id: waba.into(),
+        template_id: id.into(),
+        name: name.into(),
+        category: "UTILITY".into(),
+        pending_since: None,
+    }
+}
+
+/// Daily spend counter: atomic adds.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct DailySpend {
+    waba_id: String,
+    day: String,
+    currency: String,
+    micros: i64,
+    messages: i64,
+}
+
+impl Entity for DailySpend {
+    const TABLE: &'static str = "daily_spend";
+    fn key(&self) -> Key {
+        Key::new(&self.waba_id, &self.day)
+    }
+}
+
+fn spend(waba: &str, day: &str) -> DailySpend {
+    DailySpend {
+        waba_id: waba.into(),
+        day: day.into(),
+        currency: "USD".into(),
+        micros: 0,
+        messages: 0,
+    }
+}
+
+/// Dedupe key with TTL retention; one item per partition.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct DedupeKey {
+    id: String,
+    expires_at: i64,
+}
+
+impl Entity for DedupeKey {
+    const TABLE: &'static str = "dedupe_key";
+    fn key(&self) -> Key {
+        Key::single(&self.id)
+    }
+    fn expires_at(&self) -> Option<i64> {
+        Some(self.expires_at)
+    }
+}
+
+fn now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64
+}
+
+fn ids(items: &[Template]) -> Vec<&str> {
+    items.iter().map(|t| t.template_id.as_str()).collect()
+}
+
+async fn put_all(db: &Db, items: &[Template]) {
+    let templates = db.table::<Template>();
+    for t in items {
+        templates.put(t).await.unwrap();
+    }
+}
+
+mod cases {
+    use super::*;
+
+    pub async fn get_returns_what_was_put(db: Db) {
+        let templates = db.table::<Template>();
+        let t = template("waba-1", "tpl-1", "order_update");
+        templates.put(&t).await.unwrap();
+
+        assert_eq!(templates.get(&t.key()).await.unwrap(), Some(t));
+        assert_eq!(
+            templates.get(&Key::new("waba-1", "nope")).await.unwrap(),
+            None
+        );
+    }
+
+    pub async fn put_replaces_item_with_same_key(db: Db) {
+        let templates = db.table::<Template>();
+        templates
+            .put(&template("waba-1", "tpl-1", "old"))
+            .await
+            .unwrap();
+        let new = template("waba-1", "tpl-1", "new");
+        templates.put(&new).await.unwrap();
+
+        assert_eq!(templates.get(&new.key()).await.unwrap(), Some(new));
+    }
+
+    pub async fn delete_removes_item(db: Db) {
+        let templates = db.table::<Template>();
+        let t = template("waba-1", "tpl-1", "a");
+        templates.put(&t).await.unwrap();
+        templates.delete(&t.key()).await.unwrap();
+        templates.delete(&t.key()).await.unwrap(); // deleting twice is fine
+
+        assert_eq!(templates.get(&t.key()).await.unwrap(), None);
+    }
+
+    pub async fn tables_are_separate(db: Db) {
+        // Same partition and sort values in two tables do not collide.
+        let t = template("waba-1", "2026-12-01", "a");
+        db.table::<Template>().put(&t).await.unwrap();
+        db.table::<DailySpend>()
+            .put(&spend("waba-1", "2026-12-01"))
+            .await
+            .unwrap();
+
+        let page = db
+            .table::<Template>()
+            .query(Query::partition("waba-1"))
+            .await
+            .unwrap();
+        assert_eq!(page.items, vec![t]);
+    }
+
+    pub async fn query_returns_partition_in_sort_order(db: Db) {
+        put_all(
+            &db,
+            &[
+                template("waba-1", "tpl-c", "c"),
+                template("waba-1", "tpl-a", "a"),
+                template("waba-2", "tpl-x", "x"),
+                template("waba-1", "tpl-b", "b"),
+            ],
+        )
+        .await;
+        let templates = db.table::<Template>();
+
+        let page = templates.query(Query::partition("waba-1")).await.unwrap();
+        assert_eq!(ids(&page.items), ["tpl-a", "tpl-b", "tpl-c"]);
+        assert_eq!(page.next, None);
+
+        let page = templates
+            .query(Query::partition("waba-1").reverse())
+            .await
+            .unwrap();
+        assert_eq!(ids(&page.items), ["tpl-c", "tpl-b", "tpl-a"]);
+
+        let page = templates.query(Query::partition("waba-9")).await.unwrap();
+        assert!(page.items.is_empty());
+    }
+
+    pub async fn query_filters_by_sort_range(db: Db) {
+        put_all(
+            &db,
+            &[
+                template("w", "2026-11-30", "a"),
+                template("w", "2026-12-01", "b"),
+                template("w", "2026-12-15", "c"),
+                template("w", "2026-12-31", "d"),
+                template("w", "2027-01-01", "e"),
+            ],
+        )
+        .await;
+        let templates = db.table::<Template>();
+        let q = |r: Range| templates.query(Query::partition("w").range(r));
+
+        let page = q(Range::Prefix("2026-12".into())).await.unwrap();
+        assert_eq!(ids(&page.items), ["2026-12-01", "2026-12-15", "2026-12-31"]);
+
+        let page = q(Range::Between("2026-12-01".into(), "2026-12-15".into()))
+            .await
+            .unwrap();
+        assert_eq!(ids(&page.items), ["2026-12-01", "2026-12-15"]);
+
+        let page = q(Range::AtLeast("2026-12-31".into())).await.unwrap();
+        assert_eq!(ids(&page.items), ["2026-12-31", "2027-01-01"]);
+
+        let page = q(Range::AtMost("2026-12-01".into())).await.unwrap();
+        assert_eq!(ids(&page.items), ["2026-11-30", "2026-12-01"]);
+    }
+
+    pub async fn query_pages_with_limit_and_cursor(db: Db) {
+        let all: Vec<_> = (0..7)
+            .map(|i| template("w", &format!("tpl-{i}"), "n"))
+            .collect();
+        put_all(&db, &all).await;
+        let templates = db.table::<Template>();
+
+        for reverse in [false, true] {
+            let mut seen = Vec::new();
+            let mut cursor: Option<Cursor> = None;
+            loop {
+                let mut q = Query::partition("w").limit(3);
+                if reverse {
+                    q = q.reverse();
+                }
+                if let Some(c) = cursor.take() {
+                    // Cursors survive a round trip through their wire form.
+                    q = q.after(Cursor::from_string(c.as_str()));
+                }
+                let page = templates.query(q).await.unwrap();
+                assert!(page.items.len() <= 3);
+                seen.extend(page.items.into_iter().map(|t| t.template_id));
+                match page.next {
+                    Some(c) => cursor = Some(c),
+                    None => break,
+                }
+            }
+            let mut expected: Vec<String> = (0..7).map(|i| format!("tpl-{i}")).collect();
+            if reverse {
+                expected.reverse();
+            }
+            assert_eq!(seen, expected);
+        }
+
+        let first = templates
+            .query(Query::partition("w").limit(3))
+            .await
+            .unwrap();
+        assert!(first.next.is_some(), "a partial page has a cursor");
+    }
+
+    pub async fn query_declared_index(db: Db) {
+        put_all(
+            &db,
+            &[
+                template("waba-2", "tpl-1", "order_update"),
+                template("waba-1", "tpl-2", "order_update"),
+                template("waba-1", "tpl-3", "promo"),
+            ],
+        )
+        .await;
+        let templates = db.table::<Template>();
+
+        let page = templates
+            .query(Query::index(BY_NAME, "order_update"))
+            .await
+            .unwrap();
+        assert_eq!(ids(&page.items), ["tpl-2", "tpl-1"]); // by index sort key (waba id)
+
+        let page = templates
+            .query(Query::index(BY_NAME, "order_update").prefix("waba-2"))
+            .await
+            .unwrap();
+        assert_eq!(ids(&page.items), ["tpl-1"]);
+    }
+
+    pub async fn index_follows_updates_and_is_sparse(db: Db) {
+        let templates = db.table::<Template>();
+        let mut t = template("w", "tpl-1", "a");
+        templates.put(&t).await.unwrap();
+        templates.put(&template("w", "tpl-2", "b")).await.unwrap();
+        let pending = || templates.query(Query::index(PENDING, "all"));
+        assert!(pending().await.unwrap().items.is_empty());
+
+        t.pending_since = Some("2026-12-24".into());
+        templates.put(&t).await.unwrap();
+        assert_eq!(ids(&pending().await.unwrap().items), ["tpl-1"]);
+
+        // Renamed: old index key is gone.
+        t.name = "renamed".into();
+        templates.put(&t).await.unwrap();
+        let by_old = templates.query(Query::index(BY_NAME, "a")).await.unwrap();
+        assert!(by_old.items.is_empty());
+        let by_new = templates
+            .query(Query::index(BY_NAME, "renamed"))
+            .await
+            .unwrap();
+        assert_eq!(ids(&by_new.items), ["tpl-1"]);
+
+        templates.delete(&t.key()).await.unwrap();
+        assert!(pending().await.unwrap().items.is_empty());
+    }
+
+    pub async fn query_index_pages_with_cursor(db: Db) {
+        let all: Vec<_> = (0..5)
+            .map(|i| template(&format!("waba-{i}"), "tpl", "same"))
+            .collect();
+        put_all(&db, &all).await;
+        let templates = db.table::<Template>();
+
+        let mut seen = Vec::new();
+        let mut q = Query::index(BY_NAME, "same").limit(2);
+        loop {
+            let page = templates.query(q.clone()).await.unwrap();
+            seen.extend(page.items.into_iter().map(|t| t.waba_id));
+            match page.next {
+                Some(c) => q = Query::index(BY_NAME, "same").limit(2).after(c),
+                None => break,
+            }
+        }
+        assert_eq!(seen, ["waba-0", "waba-1", "waba-2", "waba-3", "waba-4"]);
+    }
+
+    pub async fn undeclared_index_is_rejected(db: Db) {
+        let result = db
+            .table::<DailySpend>()
+            .query(Query::index(BY_NAME, "x"))
+            .await;
+        assert!(matches!(result, Err(Error::Invalid(_))));
+    }
+
+    pub async fn put_if_absent_first_writer_wins(db: Db) {
+        let templates = db.table::<Template>();
+        let first = template("w", "tpl-1", "first");
+        templates.put_if_absent(&first).await.unwrap();
+
+        let second = templates
+            .put_if_absent(&template("w", "tpl-1", "second"))
+            .await;
+        assert!(matches!(second, Err(Error::ConditionFailed)));
+        assert_eq!(templates.get(&first.key()).await.unwrap(), Some(first));
+
+        // Absent again after delete.
+        templates.delete(&Key::new("w", "tpl-1")).await.unwrap();
+        templates
+            .put_if_absent(&template("w", "tpl-1", "third"))
+            .await
+            .unwrap();
+    }
+
+    pub async fn put_if_version_detects_concurrent_write(db: Db) {
+        let templates = db.table::<Template>();
+        let key = Key::new("w", "tpl-1");
+        let v1 = templates.put(&template("w", "tpl-1", "v1")).await.unwrap();
+        let read = templates.get_versioned(&key).await.unwrap().unwrap();
+        assert_eq!(read.version, v1);
+
+        // Writer A updates using the version it read.
+        let v2 = templates
+            .put_if_version(&template("w", "tpl-1", "a"), &read.version)
+            .await
+            .unwrap();
+        assert_ne!(v2, v1);
+
+        // Writer B still holds the old version: rejected, A's write stays.
+        let b = templates
+            .put_if_version(&template("w", "tpl-1", "b"), &read.version)
+            .await;
+        assert!(matches!(b, Err(Error::ConditionFailed)));
+        assert_eq!(templates.get(&key).await.unwrap().unwrap().name, "a");
+
+        // A version check on a missing item fails too.
+        let missing = templates
+            .put_if_version(&template("w", "tpl-9", "x"), &v2)
+            .await;
+        assert!(matches!(missing, Err(Error::ConditionFailed)));
+        assert_eq!(templates.get(&Key::new("w", "tpl-9")).await.unwrap(), None);
+    }
+
+    pub async fn add_creates_then_increments(db: Db) {
+        let counters = db.table::<DailySpend>();
+        let seed = spend("w", "2026-12-26");
+
+        let after = counters.add(&seed, "micros", 1500).await.unwrap();
+        assert_eq!(after.micros, 1500);
+        assert_eq!(after.currency, "USD");
+
+        let after = counters.add(&seed, "micros", -500).await.unwrap();
+        assert_eq!(after.micros, 1000);
+        let after = counters.add(&seed, "messages", 1).await.unwrap();
+        assert_eq!((after.micros, after.messages), (1000, 1));
+
+        assert_eq!(counters.get(&seed.key()).await.unwrap(), Some(after));
+    }
+
+    pub async fn add_keeps_other_fields_and_changes_version(db: Db) {
+        let counters = db.table::<DailySpend>();
+        let mut seed = spend("w", "d");
+        seed.currency = "EUR".into();
+        let v1 = counters.put(&seed).await.unwrap();
+
+        let mut other_seed = spend("w", "d");
+        other_seed.currency = "IGNORED".into();
+        let after = counters.add(&other_seed, "micros", 7).await.unwrap();
+        assert_eq!((after.currency.as_str(), after.micros), ("EUR", 7));
+
+        let read = counters.get_versioned(&seed.key()).await.unwrap().unwrap();
+        assert_ne!(read.version, v1, "add is a write: old versions go stale");
+    }
+
+    pub async fn concurrent_adds_are_not_lost(db: Db) {
+        let counters = db.table::<DailySpend>();
+        let seed = spend("w", "d");
+        let tasks: Vec<_> = (0..20)
+            .map(|_| {
+                let counters = counters.clone();
+                let seed = seed.clone();
+                tokio::spawn(async move { counters.add(&seed, "micros", 5).await.unwrap() })
+            })
+            .collect();
+        for t in tasks {
+            t.await.unwrap();
+        }
+        assert_eq!(
+            counters.get(&seed.key()).await.unwrap().unwrap().micros,
+            100
+        );
+    }
+
+    pub async fn add_rejects_non_integer_field(db: Db) {
+        let counters = db.table::<DailySpend>();
+        let result = counters.add(&spend("w", "d"), "currency", 1).await;
+        assert!(matches!(result, Err(Error::Invalid(_))));
+        let result = counters.add(&spend("w", "d"), "no_such_field", 1).await;
+        assert!(matches!(result, Err(Error::Invalid(_))));
+    }
+
+    pub async fn expired_items_are_gone(db: Db) {
+        let keys = db.table::<DedupeKey>();
+        let old = DedupeKey {
+            id: "sha-1".into(),
+            expires_at: now() - 10,
+        };
+        keys.put(&old).await.unwrap();
+        assert_eq!(keys.get(&old.key()).await.unwrap(), None);
+        assert!(
+            keys.query(Query::partition("sha-1"))
+                .await
+                .unwrap()
+                .items
+                .is_empty()
+        );
+
+        // An expired item counts as absent for put-if-absent.
+        let fresh = DedupeKey {
+            id: "sha-1".into(),
+            expires_at: now() + 3600,
+        };
+        keys.put_if_absent(&fresh).await.unwrap();
+        assert_eq!(keys.get(&fresh.key()).await.unwrap(), Some(fresh.clone()));
+        assert!(matches!(
+            keys.put_if_absent(&fresh).await,
+            Err(Error::ConditionFailed)
+        ));
+    }
+
+    pub async fn transaction_applies_all_writes(db: Db) {
+        let templates = db.table::<Template>();
+        let counters = db.table::<DailySpend>();
+        let gone = template("w", "tpl-gone", "g");
+        templates.put(&gone).await.unwrap();
+        let kept = template("w", "tpl-kept", "k");
+        let v = templates.put(&kept).await.unwrap();
+
+        let new = template("w", "tpl-new", "n");
+        let mut kept2 = kept.clone();
+        kept2.category = "MARKETING".into();
+        db.transact(
+            Transaction::new()
+                .put_if_absent(&new)
+                .put_if_version(&kept2, &v)
+                .delete::<Template>(&gone.key())
+                .add(&spend("w", "d"), "micros", 42),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(templates.get(&new.key()).await.unwrap(), Some(new));
+        assert_eq!(templates.get(&kept.key()).await.unwrap(), Some(kept2));
+        assert_eq!(templates.get(&gone.key()).await.unwrap(), None);
+        let counter = counters.get(&Key::new("w", "d")).await.unwrap().unwrap();
+        assert_eq!(counter.micros, 42);
+    }
+
+    pub async fn transaction_is_all_or_nothing(db: Db) {
+        let templates = db.table::<Template>();
+        let counters = db.table::<DailySpend>();
+        let existing = template("w", "tpl-1", "existing");
+        templates.put(&existing).await.unwrap();
+
+        let result = db
+            .transact(
+                Transaction::new()
+                    .add(&spend("w", "d"), "micros", 42)
+                    .put(&template("w", "tpl-2", "new"))
+                    .put_if_absent(&template("w", "tpl-1", "dup")),
+            )
+            .await;
+
+        assert!(matches!(result, Err(Error::ConditionFailed)));
+        assert_eq!(
+            templates.get(&existing.key()).await.unwrap(),
+            Some(existing)
+        );
+        assert_eq!(templates.get(&Key::new("w", "tpl-2")).await.unwrap(), None);
+        assert_eq!(counters.get(&Key::new("w", "d")).await.unwrap(), None);
+    }
+
+    pub async fn transaction_limits(db: Db) {
+        let full: Transaction = (0..MAX_TRANSACTION_ITEMS).fold(Transaction::new(), |tx, i| {
+            tx.put(&template("w", &format!("tpl-{i:03}"), "n"))
+        });
+        db.transact(full).await.unwrap();
+        let page = db
+            .table::<Template>()
+            .query(Query::partition("w"))
+            .await
+            .unwrap();
+        assert_eq!(page.items.len(), MAX_TRANSACTION_ITEMS);
+
+        let too_big = (0..=MAX_TRANSACTION_ITEMS).fold(Transaction::new(), |tx, i| {
+            tx.put(&template("x", &format!("tpl-{i:03}"), "n"))
+        });
+        assert!(matches!(db.transact(too_big).await, Err(Error::Invalid(_))));
+
+        let same_item_twice = Transaction::new()
+            .put(&template("x", "tpl-1", "a"))
+            .delete::<Template>(&Key::new("x", "tpl-1"));
+        assert!(matches!(
+            db.transact(same_item_twice).await,
+            Err(Error::Invalid(_))
+        ));
+        let page = db
+            .table::<Template>()
+            .query(Query::partition("x"))
+            .await
+            .unwrap();
+        assert!(page.items.is_empty());
+    }
+
+    pub async fn meta_ids_stay_strings(db: Db) {
+        // Long numeric ids and odd characters round-trip unchanged.
+        let t = template("102290129340398", "1234567890123456789012", "a#b|c");
+        db.table::<Template>().put(&t).await.unwrap();
+        let back = db.table::<Template>().get(&t.key()).await.unwrap();
+        assert_eq!(back, Some(t));
+    }
+}
+
+macro_rules! contract {
+    ($($case:ident),* $(,)?) => {
+        mod memory {
+            $(
+                #[tokio::test]
+                async fn $case() {
+                    super::cases::$case(infra_db::Db::memory()).await;
+                }
+            )*
+        }
+
+        #[cfg(feature = "dynamodb")]
+        mod dynamodb {
+            $(
+                #[tokio::test]
+                async fn $case() {
+                    match super::dynamodb_local().await {
+                        Some(db) => super::cases::$case(db).await,
+                        None => eprintln!(
+                            "SKIPPED dynamodb::{}: set DYNAMODB_ENDPOINT (e.g. http://localhost:8000, `make db`) to run against DynamoDB Local",
+                            stringify!($case)
+                        ),
+                    }
+                }
+            )*
+        }
+    };
+}
+
+/// A fresh, empty physical table in DynamoDB Local per test, or `None` when
+/// `DYNAMODB_ENDPOINT` is unset.
+#[cfg(feature = "dynamodb")]
+async fn dynamodb_local() -> Option<Db> {
+    let endpoint = std::env::var("DYNAMODB_ENDPOINT").ok()?;
+    let table = format!("contract-{}", uuid_like());
+    Some(
+        infra_db::dynamodb::local(&endpoint, &table)
+            .await
+            .expect("create table in DynamoDB Local"),
+    )
+}
+
+#[cfg(feature = "dynamodb")]
+fn uuid_like() -> String {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static N: AtomicU32 = AtomicU32::new(0);
+    format!(
+        "{}-{}-{}",
+        std::process::id(),
+        now(),
+        N.fetch_add(1, Ordering::Relaxed)
+    )
+}
+
+contract!(
+    get_returns_what_was_put,
+    put_replaces_item_with_same_key,
+    delete_removes_item,
+    tables_are_separate,
+    query_returns_partition_in_sort_order,
+    query_filters_by_sort_range,
+    query_pages_with_limit_and_cursor,
+    query_declared_index,
+    index_follows_updates_and_is_sparse,
+    query_index_pages_with_cursor,
+    undeclared_index_is_rejected,
+    put_if_absent_first_writer_wins,
+    put_if_version_detects_concurrent_write,
+    add_creates_then_increments,
+    add_keeps_other_fields_and_changes_version,
+    concurrent_adds_are_not_lost,
+    add_rejects_non_integer_field,
+    expired_items_are_gone,
+    transaction_applies_all_writes,
+    transaction_is_all_or_nothing,
+    transaction_limits,
+    meta_ids_stay_strings,
+);

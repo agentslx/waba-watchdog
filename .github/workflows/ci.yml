@@ -21,3 +21,24 @@ jobs:
         run: make lint
       - name: Test
         run: make test
+
+  # Seam 3: tables API contract suite against DynamoDB Local.
+  dynamodb-contract:
+    runs-on: ubuntu-latest
+    services:
+      dynamodb:
+        image: amazon/dynamodb-local:latest
+        ports:
+          - 8000:8000
+    env:
+      DYNAMODB_ENDPOINT: http://localhost:8000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.91.1"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+      - name: Contract suite (DynamoDB Local)
+        run: make test-dynamodb

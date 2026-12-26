@@ -32,6 +32,39 @@ Repository traits: `#[async_trait] pub trait XRepository: Send + Sync`, held in 
 3. Add it to `[workspace.dependencies]` in `backend/Cargo.toml`.
 4. Contract suite (Seam 3) run against every impl.
 
+## Declare and use a table (`infra-db`)
+
+Only in `data/` (datasources). Domain code never sees `infra_db`.
+
+```rust
+use infra_db::{Db, Entity, Index, Key, Query, Transaction};
+
+pub const BY_NAME: Index = Index::new("by_name");      // declared index (max 2, append-only)
+
+impl Entity for TemplateRow {                           // a serde struct in data/
+    const TABLE: &'static str = "template";             // [a-z0-9_], unique
+    const INDEXES: &'static [Index] = &[BY_NAME];
+    fn key(&self) -> Key { Key::new(&self.waba_id, &self.template_id) } // child under parent
+    fn index_key(&self, i: &Index) -> Option<Key> {     // None = not in index (sparse)
+        (*i == BY_NAME).then(|| Key::new(&self.name, &self.waba_id))
+    }
+    fn expires_at(&self) -> Option<i64> { None }        // Unix secs for TTL retention
+}
+
+let templates = db.table::<TemplateRow>();             // Table<T>, cheap to clone
+templates.get(&key).await?;                            // Option<T>; get_versioned -> Versioned<T>
+templates.query(Query::partition(waba).prefix("2026-").limit(50).after(cursor)).await?; // Page<T>
+templates.query(Query::index(BY_NAME, name)).await?;
+templates.put(&t).await?;                              // put_if_absent / put_if_version -> Error::ConditionFailed
+templates.add(&seed, "micros", 1500).await?;           // atomic integer add, creates from seed
+templates.delete(&key).await?;
+db.transact(Transaction::new().put_if_absent(&a).add(&seed, "micros", 5)).await?; // <=100, all-or-nothing
+```
+
+- Composition root: `Db::memory()` (tests, local) or `infra_db::dynamodb::from_env(table_name).await` (feature `dynamodb`).
+- Expired items (TTL) are gone for every read and condition, in both impls.
+- Contract suite: `shared/modules/db/tests/contract.rs`. Add a case there for any new behavior. DynamoDB run: `make db test-dynamodb` (skipped unless `DYNAMODB_ENDPOINT` is set; CI runs it).
+
 ## Add a feature
 
 1. Copy the `features/ingest` shape: package name = domain name = binary name (so `cargo lambda build --release --arm64 -p <domain>` makes its `bootstrap`).
