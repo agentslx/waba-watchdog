@@ -9,7 +9,7 @@ export META_WEBHOOK_VERIFY_TOKEN ?= dev-verify-token
 # DYNAMODB_ENDPOINT is set (CI sets it; locally use `make test-dynamodb`).
 DYNAMODB_LOCAL := http://localhost:8000
 
-.PHONY: dev db test test-dynamodb lint fmt lambda notify-test
+.PHONY: dev dev-workspace db test test-dynamodb lint fmt lambda notify-test
 
 ## Run one feature as a local server (FEATURE=ingest by default). Starts DynamoDB Local first if Docker runs.
 dev:
@@ -43,6 +43,10 @@ LOCALE ?= en
 notify-test:
 	$(CARGO) run -q -p notify-test -- $(CHANNEL) $(LOCALE)
 
+## workspace API on :8082 with the dev-only auth mode (no Clerk keys; refused when APP_ENV=prod).
+dev-workspace:
+	cd backend && AUTH_MODE=dev cargo run -p workspace
+
 ## Build one feature as an arm64 Lambda (needs cargo-lambda + zig).
 lambda:
 	cd backend && cargo lambda build --release --arm64 -p $(FEATURE)
@@ -51,6 +55,13 @@ lambda:
 PNPM := cd frontend && pnpm
 
 .PHONY: fe-install fe-dev fe-lint fe-test fe-build fe-e2e
+
+# Local and CI builds use the dev-only auth mode unless a Clerk key is given
+# (docs/runbooks/clerk-setup.md). Production builds set NEXT_PUBLIC_APP_ENV=production,
+# which refuses dev mode.
+ifeq ($(NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY),)
+fe-dev fe-build fe-e2e: export NEXT_PUBLIC_AUTH_MODE ?= dev
+endif
 
 fe-install:
 	$(PNPM) install --frozen-lockfile

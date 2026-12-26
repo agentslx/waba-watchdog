@@ -5,6 +5,7 @@ import { Languages } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useTransition } from "react";
 import { usePathname, useRouter } from "@/i18n/navigation";
+import { useOptionalAccount } from "@/lib/account";
 
 export function LanguageSwitcher() {
   const t = useTranslations("languageSwitcher");
@@ -12,6 +13,7 @@ export function LanguageSwitcher() {
   const pathname = usePathname();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const account = useOptionalAccount();
 
   return (
     <label className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
@@ -23,7 +25,11 @@ export function LanguageSwitcher() {
         disabled={pending}
         onChange={(event) => {
           const next = event.target.value as AppLocale;
-          startTransition(() => router.replace(pathname, { locale: next }));
+          startTransition(async () => {
+            // Signed in: the choice is saved first, so the app opens in it next time.
+            if (account) await account.saveLanguage(next).catch(() => undefined);
+            router.replace(pathname, { locale: next });
+          });
         }}
       >
         {APP_LOCALES.map((l) => (

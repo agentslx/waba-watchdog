@@ -1,0 +1,106 @@
+//! `AuthUser` / `AdminUser` extractors in a tiny router, plus the dev mode guard.
+#![cfg(all(feature = "testing", feature = "dev"))]
+
+use std::sync::Arc;
+
+use axum::Router;
+use axum::body::Body;
+use axum::http::Request;
+use axum::routing::get;
+use infra_auth::dev::DevTokenVerifier;
+use infra_auth::testing::FakeTokenVerifier;
+use infra_auth::{
+    AdminUser, AuthUser, SharedVerifier, TokenVerifier, User, UserId, dev_mode_allowed,
+};
+use infra_runtime::testing::send;
+
+fn router(verifier: SharedVerifier) -> Router {
+    Router::new()
+        .route("/me", get(|AuthUser(u): AuthUser| async move { u.email }))
+        .route(
+            "/admin",
+            get(|AdminUser(u): AdminUser| async move { u.email }),
+        )
+        .with_state(verifier)
+}
+
+fn fake() -> SharedVerifier {
+    Arc::new(
+        FakeTokenVerifier::new()
+            .with(
+                "t-ann",
+                User::new(UserId::new("u1"), "ann@example.com", true, vec![]),
+            )
+            .with(
+                "t-root",
+                User::new(
+                    UserId::new("u2"),
+                    "root@example.com",
+                    true,
+                    vec!["admin".into()],
+                ),
+            ),
+    )
+}
+
+async fn call(verifier: SharedVerifier, path: &str, auth: Option<&str>) -> (u16, String) {
+    let mut req = Request::get(path);
+    if let Some(a) = auth {
+        req = req.header("authorization", a);
+    }
+    let res = send(router(verifier), req.body(Body::empty()).unwrap()).await;
+    (res.status.as_u16(), res.body)
+}
+
+#[tokio::test]
+async fn valid_bearer_token_reaches_the_handler() {
+    assert_eq!(
+        call(fake(), "/me", Some("Bearer t-ann")).await,
+        (200, "ann@example.com".into())
+    );
+}
+
+#[tokio::test]
+async fn missing_malformed_or_unknown_token_is_401_with_stable_code() {
+    for auth in [
+        None,
+        Some("t-ann"),
+        Some("Basic t-ann"),
+        Some("Bearer "),
+        Some("Bearer nope"),
+    ] {
+        let (status, body) = call(fake(), "/me", auth).await;
+        assert_eq!(status, 401, "{auth:?}");
+        assert_eq!(body, r#"{"code":"unauthorized"}"#);
+    }
+}
+
+#[tokio::test]
+async fn admin_route_needs_admin_role() {
+    assert_eq!(call(fake(), "/admin", Some("Bearer t-root")).await.0, 200);
+    assert_eq!(
+        call(fake(), "/admin", Some("Bearer t-ann")).await,
+        (403, r#"{"code":"forbidden"}"#.into())
+    );
+    assert_eq!(call(fake(), "/admin", None).await.0, 401);
+}
+
+#[tokio::test]
+async fn dev_tokens_round_trip() {
+    let token = DevTokenVerifier::token("dev_1", "Dev@Example.com", true, Some("admin"));
+    let user = DevTokenVerifier.verify(&token).await.unwrap();
+    assert_eq!(user.id.as_str(), "dev_1");
+    assert_eq!(user.email, "dev@example.com");
+    assert!(user.email_verified && user.is_admin());
+    assert!(DevTokenVerifier.verify("dev.%%%").await.is_err());
+    assert!(DevTokenVerifier.verify("eyJhbGciOi.x.y").await.is_err());
+}
+
+#[test]
+fn dev_mode_is_refused_in_production() {
+    assert!(dev_mode_allowed(None, false).is_ok());
+    assert!(dev_mode_allowed(Some("dev"), false).is_ok());
+    assert!(dev_mode_allowed(Some("prod"), false).is_err());
+    assert!(dev_mode_allowed(Some("Production"), false).is_err());
+    assert!(dev_mode_allowed(None, true).is_err());
+}

@@ -4,6 +4,13 @@ pnpm workspace. `shared/config` (eslint, tsconfig, tailwind preset), `shared/ui`
 
 Commands (repo root): `make fe-install`, `make fe-dev`, `make fe-lint` (i18n check + ESLint + logical CSS + typecheck), `make fe-test` (Vitest), `make fe-build`, `make fe-e2e` (Playwright smoke on the static build). CI runs `fe-lint`, `fe-test`, `fe-build`, `fe-e2e`.
 
+## Auth and API
+
+- Auth mode is chosen at build time (`app/src/lib/config.ts`): Clerk (`NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, client-side `@clerk/react`) or the dev-only mode (`NEXT_PUBLIC_AUTH_MODE=dev`, set by `make fe-dev/fe-build/fe-e2e` when no key is given; refused with `NEXT_PUBLIC_APP_ENV=production`). Setup: `docs/runbooks/clerk-setup.md`.
+- Components use `useAuth()` (`lib/auth/context.ts`), never Clerk hooks directly. Signed-in pages live under `app/[locale]/(app)/` behind `WorkspaceGate` (sign-in redirect, provisioning, onboarding, saved language); `useAccount()` gives the Account.
+- API calls go through `lib/api.ts`; errors are `ApiError.code`, shown with `t("errors.<code>")`.
+- Tests mock the API with MSW: `test/mock-api.ts` (Vitest `msw/node`, Playwright `e2e/fixtures.ts` with `signIn(email)`).
+
 ## i18n (hard rule)
 
 - Every UI change ships all 6 app locales in the same change: `en`, `es-419`, `pt-BR`, `id`, `zh-CN`, `vi` (admin later: `en`, `vi`).

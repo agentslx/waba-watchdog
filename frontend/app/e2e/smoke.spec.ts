@@ -1,5 +1,6 @@
 import { APP_LOCALES, APP_MESSAGES } from "@waba/i18n";
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 const PAGES = [
   { path: "", section: "dashboard" },
@@ -7,6 +8,11 @@ const PAGES = [
   { path: "templates/", section: "templates" },
   { path: "settings/", section: "settings" },
 ] as const;
+
+// App pages need a signed-in, onboarded user (dev auth + mocked API).
+test.beforeEach(async ({ signIn }) => {
+  await signIn("owner@acme.example");
+});
 
 async function expectNoHorizontalScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

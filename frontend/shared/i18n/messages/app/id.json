@@ -58,7 +58,64 @@
   "settings": {
     "title": "Pengaturan",
     "description": "Kelola ruang kerja, Koneksi Aplikasi Meta, kanal, dan anggaran Anda.",
-    "emptyTitle": "Pengaturan segera hadir",
-    "emptyBody": "Pengaturan ruang kerja akan tersedia dalam rilis mendatang."
+    "emptyTitle": "Pengaturan lainnya segera hadir",
+    "emptyBody": "Koneksi Aplikasi Meta, kanal, dan anggaran akan tersedia dalam rilis mendatang.",
+    "workspaceTitle": "Ruang kerja",
+    "workspaceDescription": "Zona waktu, mata uang ruang kerja, dan bahasa Anda."
+  },
+  "auth": {
+    "signInTitle": "Masuk ke WABA Watchdog",
+    "signInDescription": "Pantau reklasifikasi template, pengeluaran, dan kualitas pengiriman WABA Anda.",
+    "signUpTitle": "Buat akun Anda",
+    "signUpDescription": "Gunakan email kantor Anda. Kami mengirim kode verifikasi untuk mengonfirmasinya sebelum akun dibuat.",
+    "emailLabel": "Email kantor",
+    "emailPlaceholder": "nama@perusahaan.com",
+    "continue": "Lanjutkan",
+    "checking": "Memeriksa…",
+    "noAccount": "Baru di WABA Watchdog?",
+    "createAccount": "Buat akun",
+    "haveAccount": "Sudah punya akun?",
+    "signInLink": "Masuk",
+    "changeEmail": "Gunakan email lain",
+    "signOut": "Keluar",
+    "loading": "Memuat…",
+    "notConfigured": "Login belum dikonfigurasi untuk build ini. Atur publishable key Clerk, atau aktifkan login pengembangan untuk penggunaan lokal.",
+    "devModeTitle": "Login pengembangan",
+    "devModeBody": "Hanya untuk pengembangan lokal: tidak ada kode yang dikirim dan tidak ada kata sandi yang diperiksa. Mode ini dinonaktifkan di produksi.",
+    "devAdminLabel": "Sertakan peran admin",
+    "devSubmit": "Masuk untuk pengembangan",
+    "verificationNote": "Selanjutnya, masukkan kode yang kami kirim ke email Anda. Akun baru dibuat setelah alamat email dikonfirmasi."
+  },
+  "errors": {
+    "unauthorized": "Sesi Anda telah berakhir. Silakan masuk kembali.",
+    "forbidden": "Anda tidak memiliki izin untuk melakukan tindakan ini.",
+    "disposable_email": "Alamat email sekali pakai tidak dapat digunakan. Silakan daftar dengan email kantor Anda.",
+    "email_not_verified": "Verifikasi alamat email Anda sebelum melanjutkan.",
+    "invalid_email": "Masukkan alamat email yang valid, misalnya nama@perusahaan.com.",
+    "invalid_timezone": "Pilih zona waktu dari daftar.",
+    "invalid_currency": "Pilih mata uang dari daftar.",
+    "invalid_language": "Pilih salah satu bahasa yang tersedia.",
+    "invalid_body": "Permintaan tidak dapat diproses. Muat ulang halaman, lalu coba lagi.",
+    "network": "Kami tidak dapat terhubung ke WABA Watchdog. Periksa koneksi Anda, lalu coba lagi.",
+    "generic": "Terjadi kesalahan di sistem kami. Silakan coba lagi.",
+    "retry": "Coba lagi",
+    "blockedTitle": "Ruang kerja Anda tidak dapat disiapkan",
+    "loadFailedTitle": "Ruang kerja Anda gagal dimuat"
+  },
+  "onboarding": {
+    "title": "Siapkan ruang kerja Anda",
+    "description": "Tentukan cara tanggal dan nominal uang ditampilkan. Anda dapat mengubahnya nanti di Pengaturan."
+  },
+  "workspaceSettings": {
+    "timezoneLabel": "Zona waktu",
+    "timezoneHint": "Hari anggaran dan angka harian mengikuti zona waktu ini. Perubahan hanya berlaku untuk hari-hari berikutnya.",
+    "currencyLabel": "Mata uang ruang kerja",
+    "currencyHint": "Semua nominal ditampilkan dan dianggarkan dalam mata uang ini. Jika Anda mempertahankan default, mata uang akan mengikuti WABA pertama Anda.",
+    "languageLabel": "Bahasa",
+    "languageHint": "Hanya untuk Anda. Setiap anggota memilih bahasanya sendiri.",
+    "submitOnboarding": "Simpan dan lanjutkan",
+    "submitSettings": "Simpan perubahan",
+    "saving": "Menyimpan…",
+    "saved": "Perubahan Anda telah disimpan."
   }
 }

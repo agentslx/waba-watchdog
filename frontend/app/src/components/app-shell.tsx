@@ -1,10 +1,12 @@
 "use client";
 
 import { cn } from "@waba/ui";
-import { Bell, FileText, LayoutDashboard, Menu, Settings, ShieldCheck, X } from "lucide-react";
+import { Bell, FileText, LayoutDashboard, LogOut, Menu, Settings, ShieldCheck, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
-import { Link, usePathname } from "@/i18n/navigation";
+import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { useOptionalAccount } from "@/lib/account";
+import { useAuth } from "@/lib/auth/context";
 import { LanguageSwitcher } from "./language-switcher";
 import { RtlToggle } from "./rtl-toggle";
 
@@ -26,6 +28,34 @@ function Brand({ compact = false }: { compact?: boolean }) {
       <ShieldCheck aria-hidden="true" className="size-6 shrink-0" />
       <span className={compact ? "sr-only sm:not-sr-only" : undefined}>{t("appName")}</span>
     </span>
+  );
+}
+
+function UserMenu() {
+  const t = useTranslations("auth");
+  const auth = useAuth();
+  const router = useRouter();
+  const account = useOptionalAccount();
+  if (auth.status !== "signedIn") return null;
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      {account ? (
+        <span className="hidden max-w-48 truncate text-sm text-muted-foreground md:inline">
+          <bdi>{account.account.user.email}</bdi>
+        </span>
+      ) : null}
+      <button
+        type="button"
+        className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 text-sm text-foreground hover:bg-surface-muted"
+        onClick={async () => {
+          await auth.signOut();
+          router.replace("/sign-in");
+        }}
+      >
+        <LogOut aria-hidden="true" className="size-4 shrink-0 rtl:-scale-x-100" />
+        <span className="sr-only sm:not-sr-only">{t("signOut")}</span>
+      </button>
+    </div>
   );
 }
 
@@ -107,6 +137,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="ms-auto flex min-w-0 items-center gap-3">
           {process.env.NODE_ENV === "development" ? <RtlToggle /> : null}
           <LanguageSwitcher />
+          <UserMenu />
         </div>
       </header>
 

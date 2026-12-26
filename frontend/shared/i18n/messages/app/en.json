@@ -58,7 +58,64 @@
   "settings": {
     "title": "Settings",
     "description": "Manage your Workspace, Meta App Connections, Channels and Budgets.",
-    "emptyTitle": "Settings are coming soon",
-    "emptyBody": "Workspace settings will be available in an upcoming release."
+    "emptyTitle": "More settings are coming soon",
+    "emptyBody": "Meta App Connections, Channels and Budgets will be available in an upcoming release.",
+    "workspaceTitle": "Workspace",
+    "workspaceDescription": "Time zone, Workspace Currency and your language."
+  },
+  "auth": {
+    "signInTitle": "Sign in to WABA Watchdog",
+    "signInDescription": "Monitor Template Reclassifications, spend and delivery quality for your WABAs.",
+    "signUpTitle": "Create your account",
+    "signUpDescription": "Use your work email. We send a verification code to confirm it before the account is created.",
+    "emailLabel": "Work email",
+    "emailPlaceholder": "name@company.com",
+    "continue": "Continue",
+    "checking": "Checking…",
+    "noAccount": "New to WABA Watchdog?",
+    "createAccount": "Create an account",
+    "haveAccount": "Already have an account?",
+    "signInLink": "Sign in",
+    "changeEmail": "Use a different email",
+    "signOut": "Sign out",
+    "loading": "Loading…",
+    "notConfigured": "Sign-in is not configured for this build. Set the Clerk publishable key, or enable the development sign-in for local use.",
+    "devModeTitle": "Development sign-in",
+    "devModeBody": "For local development only: no code is sent and no password is checked. This mode is disabled in production.",
+    "devAdminLabel": "Include the admin role",
+    "devSubmit": "Sign in for development",
+    "verificationNote": "Next, enter the code we email to you. Your account is created only after the address is confirmed."
+  },
+  "errors": {
+    "unauthorized": "Your session has ended. Please sign in again.",
+    "forbidden": "You don't have permission to do this.",
+    "disposable_email": "Disposable email addresses can't be used. Please sign up with your work email.",
+    "email_not_verified": "Please verify your email address before you continue.",
+    "invalid_email": "Enter a valid email address, for example name@company.com.",
+    "invalid_timezone": "Select a time zone from the list.",
+    "invalid_currency": "Select a currency from the list.",
+    "invalid_language": "Select one of the available languages.",
+    "invalid_body": "The request could not be processed. Please reload the page and try again.",
+    "network": "We couldn't reach WABA Watchdog. Check your connection and try again.",
+    "generic": "Something went wrong on our side. Please try again.",
+    "retry": "Try again",
+    "blockedTitle": "We can't set up your Workspace",
+    "loadFailedTitle": "Your Workspace couldn't be loaded"
+  },
+  "onboarding": {
+    "title": "Set up your Workspace",
+    "description": "Choose how dates and money are shown. You can change this later in Settings."
+  },
+  "workspaceSettings": {
+    "timezoneLabel": "Time zone",
+    "timezoneHint": "Budget days and daily figures follow this time zone. A change applies to future days only.",
+    "currencyLabel": "Workspace Currency",
+    "currencyHint": "All money is shown and budgeted in this currency. If you keep the default, it switches to your first WABA's currency.",
+    "languageLabel": "Language",
+    "languageHint": "Only for you. Each Member chooses their own language.",
+    "submitOnboarding": "Save and continue",
+    "submitSettings": "Save changes",
+    "saving": "Saving…",
+    "saved": "Your changes have been saved."
   }
 }

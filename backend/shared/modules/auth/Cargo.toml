@@ -1,0 +1,33 @@
+[package]
+name = "infra-auth"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+# Clerk session JWTs verified against the instance JWKS (production).
+clerk = ["dep:jsonwebtoken", "dep:reqwest", "dep:tokio"]
+# Local dev without Clerk keys (AUTH_MODE=dev). Refused when APP_ENV=prod.
+dev = ["dep:base64"]
+# Fixed token -> user map for Seam-1 tests.
+testing = []
+
+[dependencies]
+shared-entities.workspace = true
+async-trait.workspace = true
+axum.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+base64 = { workspace = true, optional = true }
+jsonwebtoken = { workspace = true, optional = true }
+reqwest = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true, features = ["sync"] }
+
+[dev-dependencies]
+infra-runtime = { workspace = true, features = ["testing"] }
+jsonwebtoken = { workspace = true, features = ["use_pem"] }
+tokio.workspace = true
+wiremock.workspace = true

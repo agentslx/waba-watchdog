@@ -15,6 +15,7 @@ infra-observability = { path = "shared/modules/observability" }
 infra-db = { path = "shared/modules/db" }
 infra-notifier = { path = "shared/modules/notifier" }
 infra-i18n = { path = "shared/modules/i18n" }
+infra-auth = { path = "shared/modules/auth" }
 
 # External crates
 async-trait = "0.1.89"
@@ -22,9 +23,14 @@ aws-config = { version = "1.8.14", features = ["behavior-version-latest"] }
 aws-sdk-dynamodb = "1.107.0"
 aws-sdk-sesv2 = "1.114.0"
 axum = "0.8.9"
+base64 = "0.22.1"
+chrono-tz = "0.10.4"
 fluent-bundle = "0.16.0"
 fluent-syntax = "0.12.0"
 http-body-util = "0.1.3"
+iso_currency = "0.7.1"
+# Pure-Rust crypto (no C toolchain), so builds cross-compile for Lambda arm64.
+jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto"] }
 lambda_http = "1.0.1"
 # rustls only (no OpenSSL), so builds cross-compile for Lambda arm64.
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json", "http2"] }

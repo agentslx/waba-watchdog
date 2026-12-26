@@ -8,6 +8,7 @@ Needs Rust 1.91+ (`rustup`). For Lambda builds also `cargo-lambda` and `zig`.
 
 ```sh
 make dev     # ingest Lambda as a local server on http://127.0.0.1:8081
+make dev-workspace  # workspace API on :8082 with dev-only auth (no Clerk keys)
 make test    # all tests
 make lint    # fmt check, clippy -D warnings, domain layer check
 ```

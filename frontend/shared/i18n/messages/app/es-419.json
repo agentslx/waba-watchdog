@@ -58,7 +58,64 @@
   "settings": {
     "title": "Configuración",
     "description": "Administra tu espacio de trabajo, las conexiones de apps de Meta, los canales y los presupuestos.",
-    "emptyTitle": "La configuración estará disponible pronto",
-    "emptyBody": "La configuración del espacio de trabajo estará disponible en una próxima versión."
+    "emptyTitle": "Más opciones de configuración muy pronto",
+    "emptyBody": "Las conexiones de apps de Meta, los canales y los presupuestos estarán disponibles en una próxima versión.",
+    "workspaceTitle": "Espacio de trabajo",
+    "workspaceDescription": "Zona horaria, moneda del espacio de trabajo y tu idioma."
+  },
+  "auth": {
+    "signInTitle": "Inicia sesión en WABA Watchdog",
+    "signInDescription": "Monitorea las reclasificaciones de plantillas, el gasto y la calidad de entrega de tus WABA.",
+    "signUpTitle": "Crea tu cuenta",
+    "signUpDescription": "Usa tu correo de trabajo. Te enviaremos un código de verificación para confirmarlo antes de crear la cuenta.",
+    "emailLabel": "Correo de trabajo",
+    "emailPlaceholder": "nombre@empresa.com",
+    "continue": "Continuar",
+    "checking": "Verificando…",
+    "noAccount": "¿Eres nuevo en WABA Watchdog?",
+    "createAccount": "Crea una cuenta",
+    "haveAccount": "¿Ya tienes una cuenta?",
+    "signInLink": "Inicia sesión",
+    "changeEmail": "Usar otro correo",
+    "signOut": "Cerrar sesión",
+    "loading": "Cargando…",
+    "notConfigured": "El inicio de sesión no está configurado en esta compilación. Define la clave publicable de Clerk o habilita el inicio de sesión de desarrollo para uso local.",
+    "devModeTitle": "Inicio de sesión de desarrollo",
+    "devModeBody": "Solo para desarrollo local: no se envía ningún código ni se verifica ninguna contraseña. Este modo está desactivado en producción.",
+    "devAdminLabel": "Incluir el rol de administrador",
+    "devSubmit": "Iniciar sesión en modo desarrollo",
+    "verificationNote": "A continuación, ingresa el código que te enviaremos por correo. Tu cuenta se crea solo después de confirmar la dirección."
+  },
+  "errors": {
+    "unauthorized": "Tu sesión terminó. Vuelve a iniciar sesión.",
+    "forbidden": "No tienes permiso para realizar esta acción.",
+    "disposable_email": "No se aceptan direcciones de correo temporales. Regístrate con tu correo de trabajo.",
+    "email_not_verified": "Verifica tu dirección de correo antes de continuar.",
+    "invalid_email": "Ingresa un correo válido, por ejemplo nombre@empresa.com.",
+    "invalid_timezone": "Selecciona una zona horaria de la lista.",
+    "invalid_currency": "Selecciona una moneda de la lista.",
+    "invalid_language": "Selecciona uno de los idiomas disponibles.",
+    "invalid_body": "No pudimos procesar la solicitud. Vuelve a cargar la página e inténtalo de nuevo.",
+    "network": "No pudimos conectarnos con WABA Watchdog. Revisa tu conexión e inténtalo de nuevo.",
+    "generic": "Algo salió mal de nuestro lado. Inténtalo de nuevo.",
+    "retry": "Reintentar",
+    "blockedTitle": "No podemos configurar tu espacio de trabajo",
+    "loadFailedTitle": "No se pudo cargar tu espacio de trabajo"
+  },
+  "onboarding": {
+    "title": "Configura tu espacio de trabajo",
+    "description": "Elige cómo se muestran las fechas y los montos. Puedes cambiarlo más tarde en Configuración."
+  },
+  "workspaceSettings": {
+    "timezoneLabel": "Zona horaria",
+    "timezoneHint": "Los días de presupuesto y las cifras diarias siguen esta zona horaria. Un cambio solo se aplica a los días siguientes.",
+    "currencyLabel": "Moneda del espacio de trabajo",
+    "currencyHint": "Todos los montos se muestran y presupuestan en esta moneda. Si mantienes la predeterminada, cambiará a la moneda de tu primera WABA.",
+    "languageLabel": "Idioma",
+    "languageHint": "Solo para ti. Cada miembro elige su propio idioma.",
+    "submitOnboarding": "Guardar y continuar",
+    "submitSettings": "Guardar cambios",
+    "saving": "Guardando…",
+    "saved": "Tus cambios se guardaron."
   }
 }

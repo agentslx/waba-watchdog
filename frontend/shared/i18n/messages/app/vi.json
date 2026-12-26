@@ -58,7 +58,64 @@
   "settings": {
     "title": "Cài đặt",
     "description": "Quản lý không gian làm việc, kết nối ứng dụng Meta, kênh nhận cảnh báo và ngân sách.",
-    "emptyTitle": "Phần cài đặt sắp ra mắt",
-    "emptyBody": "Cài đặt không gian làm việc sẽ có trong phiên bản sắp tới."
+    "emptyTitle": "Các phần cài đặt khác sắp ra mắt",
+    "emptyBody": "Kết nối ứng dụng Meta, kênh nhận cảnh báo và ngân sách sẽ có trong phiên bản sắp tới.",
+    "workspaceTitle": "Không gian làm việc",
+    "workspaceDescription": "Múi giờ, đơn vị tiền tệ của không gian làm việc và ngôn ngữ của bạn."
+  },
+  "auth": {
+    "signInTitle": "Đăng nhập WABA Watchdog",
+    "signInDescription": "Giám sát việc phân loại lại mẫu tin nhắn, chi phí và chất lượng gửi tin của các WABA.",
+    "signUpTitle": "Tạo tài khoản",
+    "signUpDescription": "Hãy dùng email công việc. Chúng tôi sẽ gửi mã xác minh để xác nhận email trước khi tạo tài khoản.",
+    "emailLabel": "Email công việc",
+    "emailPlaceholder": "ten@congty.com",
+    "continue": "Tiếp tục",
+    "checking": "Đang kiểm tra…",
+    "noAccount": "Bạn mới dùng WABA Watchdog?",
+    "createAccount": "Tạo tài khoản",
+    "haveAccount": "Đã có tài khoản?",
+    "signInLink": "Đăng nhập",
+    "changeEmail": "Dùng email khác",
+    "signOut": "Đăng xuất",
+    "loading": "Đang tải…",
+    "notConfigured": "Bản build này chưa cấu hình đăng nhập. Hãy đặt publishable key của Clerk, hoặc bật đăng nhập phát triển khi chạy cục bộ.",
+    "devModeTitle": "Đăng nhập phát triển",
+    "devModeBody": "Chỉ dùng khi phát triển cục bộ: không gửi mã và không kiểm tra mật khẩu. Chế độ này bị tắt trên môi trường production.",
+    "devAdminLabel": "Kèm vai trò quản trị viên",
+    "devSubmit": "Đăng nhập chế độ phát triển",
+    "verificationNote": "Tiếp theo, hãy nhập mã chúng tôi gửi qua email. Tài khoản chỉ được tạo sau khi địa chỉ email được xác nhận."
+  },
+  "errors": {
+    "unauthorized": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+    "forbidden": "Bạn không có quyền thực hiện thao tác này.",
+    "disposable_email": "Không chấp nhận địa chỉ email dùng một lần. Vui lòng đăng ký bằng email công việc.",
+    "email_not_verified": "Vui lòng xác minh địa chỉ email trước khi tiếp tục.",
+    "invalid_email": "Vui lòng nhập email hợp lệ, ví dụ ten@congty.com.",
+    "invalid_timezone": "Vui lòng chọn múi giờ trong danh sách.",
+    "invalid_currency": "Vui lòng chọn đơn vị tiền tệ trong danh sách.",
+    "invalid_language": "Vui lòng chọn một trong các ngôn ngữ hiện có.",
+    "invalid_body": "Không thể xử lý yêu cầu. Vui lòng tải lại trang và thử lại.",
+    "network": "Không thể kết nối tới WABA Watchdog. Vui lòng kiểm tra kết nối mạng và thử lại.",
+    "generic": "Hệ thống đã gặp sự cố. Vui lòng thử lại.",
+    "retry": "Thử lại",
+    "blockedTitle": "Không thể thiết lập không gian làm việc của bạn",
+    "loadFailedTitle": "Không thể tải không gian làm việc của bạn"
+  },
+  "onboarding": {
+    "title": "Thiết lập không gian làm việc",
+    "description": "Chọn cách hiển thị ngày giờ và số tiền. Bạn có thể thay đổi sau trong phần Cài đặt."
+  },
+  "workspaceSettings": {
+    "timezoneLabel": "Múi giờ",
+    "timezoneHint": "Ngày tính ngân sách và số liệu hằng ngày theo múi giờ này. Thay đổi chỉ áp dụng cho các ngày tiếp theo.",
+    "currencyLabel": "Đơn vị tiền tệ của không gian làm việc",
+    "currencyHint": "Mọi số tiền được hiển thị và lập ngân sách theo đơn vị này. Nếu giữ mặc định, hệ thống sẽ chuyển sang đơn vị tiền tệ của WABA đầu tiên.",
+    "languageLabel": "Ngôn ngữ",
+    "languageHint": "Chỉ áp dụng cho bạn. Mỗi thành viên tự chọn ngôn ngữ của mình.",
+    "submitOnboarding": "Lưu và tiếp tục",
+    "submitSettings": "Lưu thay đổi",
+    "saving": "Đang lưu…",
+    "saved": "Đã lưu thay đổi."
   }
 }

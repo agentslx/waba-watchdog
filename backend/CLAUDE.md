@@ -17,7 +17,7 @@ features/<domain>/        package `<domain>`: one crate, one binary = one Lambda
   tests/                  Seam-1 and Seam-2 tests
 ```
 
-Local ports (`PORT` overrides): ingest 8081. Next features take 8082, 8083, ...
+Local ports (`PORT` overrides): ingest 8081, workspace 8082. Next features take 8083, 8084, ...
 
 ## Layer rule
 
@@ -71,6 +71,27 @@ db.transact(Transaction::new().put_if_absent(&a).add(&seed, "micros", 5)).await?
 2. Use only `[workspace.dependencies]` versions (`foo.workspace = true`). New external crates go there first.
 3. Pick the next local port, add a row above.
 
+## Auth (`infra-auth`)
+
+User-facing routes take the extractor; the handler never parses tokens.
+
+```rust
+use infra_auth::{AdminUser, AuthUser, SharedVerifier};
+
+#[derive(Clone)]
+pub struct AppState { pub verifier: SharedVerifier, /* repos */ }
+impl FromRef<AppState> for SharedVerifier { fn from_ref(s: &AppState) -> Self { s.verifier.clone() } }
+
+async fn handler(State(s): State<AppState>, AuthUser(user): AuthUser) -> Response { .. } // user: shared_entities::User
+async fn admin(AdminUser(user): AdminUser) -> Response { .. }                            // + 403 unless role admin
+```
+
+- No/invalid `Authorization: Bearer` -> 401 `{"code":"unauthorized"}` (JWKS down -> 503 `auth_unavailable`); `AdminUser` without the role -> 403 `{"code":"forbidden"}`.
+- `User { id, email (lowercased), email_verified, roles }` is identity only. Workspace and Member come from the `workspace` feature (`GET /workspace` provisions them).
+- Composition root: `infra_auth::from_env()` (features `clerk`, `dev`): `AUTH_MODE=clerk` (default; `CLERK_ISSUER`, `CLERK_AUTHORIZED_PARTIES`) or `AUTH_MODE=dev` (local only, refused when `APP_ENV=prod` or on Lambda). Setup: `docs/runbooks/clerk-setup.md`.
+- Seam-1 tests: `infra_auth::testing::FakeTokenVerifier::new().with("token", user)` (feature `testing`), send `Authorization: Bearer token`.
+- Error bodies of user-facing APIs are `{"code": "<snake_case>"}`; the app translates the code (`errors.<code>`).
+
 ## Notifier and i18n
 
 - `infra-i18n`: build `Catalog::embedded()` once at cold start; `catalog.render(Locale::from_tag(tag), "key", &Args::new().str("name", v))`. Keys live in `shared/modules/i18n/locales/<tag>.ftl`; `en.ftl` is the source. A new key goes into all 6 files in the same change, else `make test` fails (`tests/catalog_parity.rs`). Never-translated terms stay as is.
@@ -80,6 +101,6 @@ db.transact(Transaction::new().put_if_absent(&a).add(&seed, "micros", 5)).await?
 
 ## Tests
 
-- Seam 1: `features/<domain>/tests/*.rs` build the router with `<domain>::app(Config { .. })` (in-memory infra) and call `infra_runtime::testing::{get, send}` (dev-dependency `infra-runtime` with `features = ["testing"]`). Assert on status and body only.
+- Seam 1: `features/<domain>/tests/*.rs` build the router with `<domain>::app(Config { .. })` (in-memory infra) and call `infra_runtime::testing::{get, send}` (dev-dependency `infra-runtime` with `features = ["testing"]`). Assert on status and body, and on stored state read back through the tables API (`config.db.table::<Row>()`), never on key layouts.
 - Seam 2: dense domain logic, test-first, in `tests/`, calling `domain::usecases` directly.
 - Shared fakes (in-memory db, bus, fake clock) live in their module crate behind a feature, not in features.

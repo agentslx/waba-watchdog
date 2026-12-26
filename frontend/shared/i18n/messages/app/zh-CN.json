@@ -58,7 +58,64 @@
   "settings": {
     "title": "设置",
     "description": "管理您的工作区、Meta 应用连接、通知渠道和预算。",
-    "emptyTitle": "设置功能即将推出",
-    "emptyBody": "工作区设置将在后续版本中提供。"
+    "emptyTitle": "更多设置即将推出",
+    "emptyBody": "Meta 应用连接、通知渠道和预算将在后续版本中提供。",
+    "workspaceTitle": "工作区",
+    "workspaceDescription": "时区、工作区货币和您的语言。"
+  },
+  "auth": {
+    "signInTitle": "登录 WABA Watchdog",
+    "signInDescription": "监控 WABA 的模板重新分类、支出和送达质量。",
+    "signUpTitle": "创建账号",
+    "signUpDescription": "请使用工作邮箱。在创建账号之前，我们会发送验证码以确认您的邮箱。",
+    "emailLabel": "工作邮箱",
+    "emailPlaceholder": "name@company.com",
+    "continue": "继续",
+    "checking": "正在验证…",
+    "noAccount": "首次使用 WABA Watchdog？",
+    "createAccount": "创建账号",
+    "haveAccount": "已有账号？",
+    "signInLink": "登录",
+    "changeEmail": "使用其他邮箱",
+    "signOut": "退出登录",
+    "loading": "正在加载…",
+    "notConfigured": "当前构建尚未配置登录。请设置 Clerk 可发布密钥，或在本地启用开发登录。",
+    "devModeTitle": "开发登录",
+    "devModeBody": "仅用于本地开发：不会发送验证码，也不会校验密码。生产环境已禁用此模式。",
+    "devAdminLabel": "包含管理员角色",
+    "devSubmit": "以开发模式登录",
+    "verificationNote": "接下来，请输入我们发送到您邮箱的验证码。邮箱确认后才会创建账号。"
+  },
+  "errors": {
+    "unauthorized": "您的会话已过期，请重新登录。",
+    "forbidden": "您没有执行此操作的权限。",
+    "disposable_email": "不支持一次性邮箱地址，请使用工作邮箱注册。",
+    "email_not_verified": "请先验证您的邮箱地址，然后再继续。",
+    "invalid_email": "请输入有效的邮箱地址，例如 name@company.com。",
+    "invalid_timezone": "请从列表中选择时区。",
+    "invalid_currency": "请从列表中选择货币。",
+    "invalid_language": "请选择一种可用语言。",
+    "invalid_body": "无法处理该请求。请刷新页面后重试。",
+    "network": "无法连接到 WABA Watchdog。请检查网络连接后重试。",
+    "generic": "系统出现问题，请稍后重试。",
+    "retry": "重试",
+    "blockedTitle": "无法为您创建工作区",
+    "loadFailedTitle": "无法加载您的工作区"
+  },
+  "onboarding": {
+    "title": "设置您的工作区",
+    "description": "选择日期和金额的显示方式。之后可以随时在“设置”中修改。"
+  },
+  "workspaceSettings": {
+    "timezoneLabel": "时区",
+    "timezoneHint": "预算日和每日数据均按此时区计算。修改仅对之后的日期生效。",
+    "currencyLabel": "工作区货币",
+    "currencyHint": "所有金额均以此货币显示和编制预算。如保留默认设置，将自动改为您首个 WABA 的货币。",
+    "languageLabel": "语言",
+    "languageHint": "仅对您本人生效，每位成员可自行选择语言。",
+    "submitOnboarding": "保存并继续",
+    "submitSettings": "保存更改",
+    "saving": "正在保存…",
+    "saved": "更改已保存。"
   }
 }
