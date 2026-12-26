@@ -1,5 +1,6 @@
 //! Seam 1: Meta webhook POST per Meta App Connection: signature check on
-//! the raw body, whole-payload dedupe, raw payload retention.
+//! the raw body, whole-payload dedupe, raw payload retention (message
+//! content stripped: `webhook_privacy.rs`).
 
 mod common;
 
@@ -65,7 +66,7 @@ async fn dedupe_keys(h: &Harness, connection_id: &str) -> Vec<WebhookDedupeRow> 
 }
 
 #[tokio::test]
-async fn accepts_signed_payload_and_stores_raw_body() {
+async fn accepts_signed_payload_and_stores_its_metadata() {
     let h = Harness::new().await;
     let signature = sign(APP_SECRET, IMPENDING.as_bytes());
 
@@ -74,7 +75,10 @@ async fn accepts_signed_payload_and_stores_raw_body() {
     assert_eq!(res.status, 200);
     let stored = stored_payloads(&h, &h.connection_id).await;
     assert_eq!(stored.len(), 1);
-    assert_eq!(stored[0].body, IMPENDING);
+    // Nothing in a template event is message content: all of it is kept.
+    let stored_body: serde_json::Value = serde_json::from_str(&stored[0].body).unwrap();
+    let sent_body: serde_json::Value = serde_json::from_str(IMPENDING).unwrap();
+    assert_eq!(stored_body, sent_body);
     assert_eq!(stored[0].workspace_id, WORKSPACE_ID);
 }
 
