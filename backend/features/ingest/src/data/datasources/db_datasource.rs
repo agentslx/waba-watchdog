@@ -1,0 +1,94 @@
+//! Tables of `ingest` (infra-db). Rows are `pub` so Seam-1 tests can read
+//! stored state through the tables API.
+
+use infra_cipher::Sealed;
+use infra_db::{Entity, Index, Key};
+use serde::{Deserialize, Serialize};
+
+/// Connections of one Workspace (for the future `workspace` feature).
+pub const CONNECTIONS_BY_WORKSPACE: Index = Index::new("by_workspace");
+
+/// One Meta App Connection. Key: `connection_id` alone (direct lookup on
+/// every webhook). Secrets are sealed with AAD
+/// `[workspace_id, connection_id, <field name>]`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MetaAppConnectionRow {
+    pub connection_id: String,
+    pub workspace_id: String,
+    pub app_id: String,
+    pub app_secret: Sealed,
+    pub system_user_token: Option<Sealed>,
+    /// Hex SHA-256 of the verify token; the plain token is shown once.
+    pub verify_token_sha256: String,
+    /// Unix seconds.
+    pub created_at: i64,
+}
+
+impl Entity for MetaAppConnectionRow {
+    const TABLE: &'static str = "meta_app_connection";
+    const INDEXES: &'static [Index] = &[CONNECTIONS_BY_WORKSPACE];
+
+    fn key(&self) -> Key {
+        Key::single(&self.connection_id)
+    }
+
+    fn index_key(&self, index: &Index) -> Option<Key> {
+        (*index == CONNECTIONS_BY_WORKSPACE)
+            .then(|| Key::new(&self.workspace_id, &self.connection_id))
+    }
+}
+
+/// Whole-payload dedupe key: one per (connection, sha256(body)), 7 days.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WebhookDedupeRow {
+    pub connection_id: String,
+    pub sha256: String,
+    pub received_at: i64,
+    pub expires_at: i64,
+}
+
+impl Entity for WebhookDedupeRow {
+    const TABLE: &'static str = "webhook_dedupe";
+
+    fn key(&self) -> Key {
+        Key::new(&self.connection_id, &self.sha256)
+    }
+
+    fn expires_at(&self) -> Option<i64> {
+        Some(self.expires_at)
+    }
+}
+
+/// Accepted raw payload, 30 days. Sorted by arrival under the connection.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WebhookPayloadRow {
+    pub connection_id: String,
+    pub workspace_id: String,
+    pub sha256: String,
+    /// Raw body exactly as signed (UTF-8 JSON).
+    pub body: String,
+    pub received_at: i64,
+    pub expires_at: i64,
+}
+
+impl WebhookPayloadRow {
+    /// Sort key: zero-padded arrival time, then hash (unique per connection).
+    pub fn sort_key(received_at: i64, sha256: &str) -> String {
+        format!("{received_at:012}#{sha256}")
+    }
+}
+
+impl Entity for WebhookPayloadRow {
+    const TABLE: &'static str = "webhook_payload";
+
+    fn key(&self) -> Key {
+        Key::new(
+            &self.connection_id,
+            Self::sort_key(self.received_at, &self.sha256),
+        )
+    }
+
+    fn expires_at(&self) -> Option<i64> {
+        Some(self.expires_at)
+    }
+}

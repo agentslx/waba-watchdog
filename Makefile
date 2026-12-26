@@ -2,19 +2,29 @@
 CARGO := cd backend && cargo
 FEATURE ?= ingest
 
-# Local-only dev token. Real tokens come from env / SSM, never from code.
-export META_WEBHOOK_VERIFY_TOKEN ?= dev-verify-token
+# Local-only fake cipher keyring (`<version>:<base64 32 bytes>`). Real keys
+# come from SSM (`SSM_PREFIX`), never from code.
+export CIPHER_MASTER_KEYS ?= 1:QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI=
 
 # DynamoDB Local from compose.yaml. The DynamoDB contract suite runs only when
 # DYNAMODB_ENDPOINT is set (CI sets it; locally use `make test-dynamodb`).
 DYNAMODB_LOCAL := http://localhost:8000
 
-.PHONY: dev db test test-dynamodb lint fmt lambda
+.PHONY: dev db test test-dynamodb lint fmt lambda seed replay
 
 ## Run one feature as a local server (FEATURE=ingest by default). Starts DynamoDB Local first if Docker runs.
 dev:
 	-@$(MAKE) --no-print-directory db
-	$(CARGO) run -p $(FEATURE)
+	$(CARGO) run -p $(FEATURE) --bin $(FEATURE)
+
+## Create a Meta App Connection in DynamoDB Local; prints callback URL + verify token.
+## Needs META_APP_SECRET (optional PUBLIC_BASE_URL). No Docker: `META_APP_SECRET=... make dev`.
+seed:
+	cd backend && DYNAMODB_ENDPOINT=$${DYNAMODB_ENDPOINT:-$(DYNAMODB_LOCAL)} cargo run -q -p ingest --bin seed-connection
+
+## Sign and POST webhook fixtures: `make replay URL=<callback-url>` (needs META_APP_SECRET).
+replay:
+	backend/scripts/replay-webhooks.sh "$(URL)"
 
 ## Start DynamoDB Local (Docker) on $(DYNAMODB_LOCAL).
 db:

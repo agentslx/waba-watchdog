@@ -4,40 +4,95 @@
 use std::sync::Arc;
 
 use axum::Router;
-use axum::extract::{Query, State};
-use axum::http::StatusCode;
+use axum::body::Bytes;
+use axum::extract::{Path, Query, State};
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 
-use crate::domain::repositories::VerifyTokenRepository;
-use crate::domain::usecases::verify_subscription::{SubscriptionRequest, verify_subscription};
+use crate::data::repository_impl::now;
+use crate::domain::entities::raw_payload::StoreOutcome;
+use crate::domain::repositories::{ConnectionRepository, PayloadRepository};
+use crate::domain::usecases::receive_webhook::{ReceiveError, ReceivedWebhook, receive_webhook};
+use crate::domain::usecases::verify_subscription::{
+    SubscriptionRequest, VerifyError, verify_subscription,
+};
 use crate::presentation::schemas::VerifyQuery;
 
 #[derive(Clone)]
 pub struct AppState {
-    pub verify_tokens: Arc<dyn VerifyTokenRepository>,
+    pub connections: Arc<dyn ConnectionRepository>,
+    pub payloads: Arc<dyn PayloadRepository>,
 }
+
+const SIGNATURE_HEADER: &str = "x-hub-signature-256";
 
 pub fn router(state: AppState) -> Router {
     Router::new()
-        .route("/webhook", get(verify_webhook))
+        .route(
+            "/webhooks/meta/{connection_id}",
+            get(verify_webhook).post(receive),
+        )
         .with_state(state)
 }
 
 async fn verify_webhook(
     State(state): State<AppState>,
+    Path(connection_id): Path<String>,
     Query(query): Query<VerifyQuery>,
 ) -> Response {
     let request = SubscriptionRequest {
+        connection_id,
         mode: query.mode,
         verify_token: query.verify_token,
         challenge: query.challenge,
     };
-    match verify_subscription(request, state.verify_tokens.as_ref()).await {
+    match verify_subscription(request, state.connections.as_ref()).await {
         Ok(challenge) => challenge.into_response(),
-        Err(_) => {
+        Err(VerifyError::UnknownConnection) => StatusCode::NOT_FOUND.into_response(),
+        Err(VerifyError::Rejected) => {
             tracing::warn!("webhook verification rejected");
             StatusCode::FORBIDDEN.into_response()
+        }
+        Err(VerifyError::Repository(err)) => {
+            tracing::error!(error = %err, "webhook verification failed");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+    }
+}
+
+/// `Bytes` keeps the body raw: nothing parses it before the signature check.
+async fn receive(
+    State(state): State<AppState>,
+    Path(connection_id): Path<String>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let webhook = ReceivedWebhook {
+        connection_id,
+        signature: headers
+            .get(SIGNATURE_HEADER)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_owned),
+        body: body.to_vec(),
+        received_at: now(),
+    };
+    match receive_webhook(webhook, state.connections.as_ref(), state.payloads.as_ref()).await {
+        Ok(StoreOutcome::Stored) => StatusCode::OK.into_response(),
+        Ok(StoreOutcome::Duplicate) => {
+            tracing::info!("duplicate webhook payload ignored");
+            StatusCode::OK.into_response()
+        }
+        Err(ReceiveError::UnknownConnection) => StatusCode::NOT_FOUND.into_response(),
+        Err(ReceiveError::BadSignature) => {
+            tracing::warn!("webhook signature rejected");
+            StatusCode::UNAUTHORIZED.into_response()
+        }
+        Err(ReceiveError::NotUtf8) => StatusCode::BAD_REQUEST.into_response(),
+        Err(ReceiveError::Repository(err)) => {
+            // 5xx makes Meta retry later.
+            tracing::error!(error = %err, "webhook not stored");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
         }
     }
 }

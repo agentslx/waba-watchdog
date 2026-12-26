@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-/// Query string Meta sends on `GET /webhook`.
+/// Query string Meta sends on `GET /webhooks/meta/{connection_id}`.
 #[derive(Debug, Deserialize)]
 pub struct VerifyQuery {
     #[serde(rename = "hub.mode")]
