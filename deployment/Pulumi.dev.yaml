@@ -1,0 +1,16 @@
+# dev stack. `pulumi stack init dev --secrets-provider passphrase` adds
+# `encryptionsalt` here on first use. Secrets (`--secret`) are stored
+# encrypted with the passphrase.
+config:
+  aws:region: us-east-1
+  # Clerk development instance (docs/runbooks/clerk-setup.md). Not secret.
+  # waba-watchdog:clerkIssuer: https://<your-instance>.clerk.accounts.dev
+  # waba-watchdog:clerkAuthorizedParties: http://localhost:3000
+  waba-watchdog:corsAllowedOrigins: http://localhost:3000
+  # The budget is account-wide (one AWS account for dev and prod); dev owns it.
+  waba-watchdog:budgetEnabled: true
+  waba-watchdog:budgetLimitUsd: 1
+  # waba-watchdog:budgetEmail: <set with `pulumi config set budgetEmail ...`>
+  # waba-watchdog:cipherMasterKeys: <set with `pulumi config set --secret cipherMasterKeys ...`>
+  waba-watchdog:tableDeletionProtection: false
+  waba-watchdog:tablePointInTimeRecovery: false

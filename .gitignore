@@ -4,3 +4,5 @@ deployment/.pulumi-state/
 .env*
 .DS_Store
 .claude/worktrees/
+deployment/dist/
+deployment/bin/

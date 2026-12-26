@@ -1,0 +1,243 @@
+// Pulumi mock tests: build the stack in memory and assert on the resource
+// inputs. No AWS calls.
+
+import * as pulumi from "@pulumi/pulumi";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import type { BackendArgs } from "../src/backend.js";
+import type { DomainSpec } from "../src/domains.js";
+
+interface Recorded {
+  type: string;
+  name: string;
+  inputs: Record<string, any>;
+}
+
+const recorded: Recorded[] = [];
+
+pulumi.runtime.setMocks(
+  {
+    newResource(args) {
+      recorded.push({ type: args.type, name: args.name, inputs: args.inputs });
+      const name = args.inputs.name ?? args.name;
+      return {
+        id: `${args.name}-id`,
+        state: {
+          ...args.inputs,
+          name,
+          arn: `arn:aws:mock:us-east-1:123456789012:${args.type}/${name}`,
+          url: `https://sqs.mock/${name}`,
+          functionUrl: `https://${args.name}.lambda-url.us-east-1.on.aws/`,
+        },
+      };
+    },
+    call(args) {
+      return args.inputs;
+    },
+  },
+  "waba-watchdog",
+  "dev",
+  false,
+);
+
+/** Every domain feature at once, so all code paths register resources. */
+const testDomains: DomainSpec[] = [
+  {
+    name: "ingest",
+    publishes: true,
+    secrets: ["cipher_master_keys"],
+    smoke: { method: "GET", path: "/x", expectStatus: 404 },
+  },
+  {
+    name: "workspace",
+    env: (ctx) => ({ CLERK_ISSUER: ctx.clerkIssuer }),
+    smoke: { method: "GET", path: "/x", expectStatus: 401 },
+  },
+  {
+    name: "billing",
+    subscribes: ["observation.message_status", "observation.phone_quality_update"],
+    schedules: [{ name: "trial-expiry", expression: "rate(1 hour)" }],
+    smoke: { method: "GET", path: "/x", expectStatus: 200 },
+  },
+  {
+    name: "reader",
+    table: "read",
+    smoke: { method: "GET", path: "/x", expectStatus: 200 },
+  },
+];
+
+function baseArgs(): BackendArgs {
+  return {
+    prefix: "waba-watchdog-dev",
+    ssmPrefix: "/waba-watchdog/dev",
+    ctx: {
+      stack: "dev",
+      appEnv: "dev",
+      clerkIssuer: "https://fake.clerk.accounts.dev",
+      clerkAuthorizedParties: "http://localhost:3000",
+      corsAllowedOrigins: "http://localhost:3000",
+    },
+    domains: testDomains,
+    artifact: () => new pulumi.asset.AssetArchive({}),
+    secretValues: { cipher_master_keys: "1:ZmFrZS1rZXk=" },
+    table: { deletionProtection: false, pointInTimeRecovery: false },
+    budget: { email: "ops@example.invalid", limitUsd: 1 },
+  };
+}
+
+/** Waits until no new resource is registered for a few event-loop turns. */
+async function settle(): Promise<void> {
+  let last = -1;
+  let stable = 0;
+  while (stable < 5) {
+    await new Promise((r) => setTimeout(r, 10));
+    if (recorded.length === last) stable++;
+    else {
+      stable = 0;
+      last = recorded.length;
+    }
+  }
+}
+
+const ofType = (type: string) => recorded.filter((r) => r.type === type);
+const one = (type: string, name: string) => {
+  const r = recorded.find((x) => x.type === type && x.name === name);
+  if (!r) throw new Error(`no ${type} ${name}`);
+  return r;
+};
+const policyOf = (domain: string) =>
+  JSON.parse(one("aws:iam/rolePolicy:RolePolicy", `${domain}-policy`).inputs.policy);
+const actionsOf = (domain: string): string[] =>
+  policyOf(domain).Statement.flatMap((s: any) => [s.Action].flat());
+
+beforeAll(async () => {
+  const { createBackend } = await import("../src/backend.js");
+  createBackend(baseArgs());
+  await settle();
+});
+
+describe("backend stack", () => {
+  it("exposes every Lambda only through a Function URL with AWS_IAM auth", () => {
+    const urls = ofType("aws:lambda/functionUrl:FunctionUrl");
+    expect(urls).toHaveLength(testDomains.length);
+    for (const u of urls) expect(u.inputs.authorizationType).toBe("AWS_IAM");
+  });
+
+  it("keeps logs 14 days and routes each Lambda to its own log group", () => {
+    const groups = ofType("aws:cloudwatch/logGroup:LogGroup");
+    expect(groups).toHaveLength(testDomains.length);
+    for (const g of groups) expect(g.inputs.retentionInDays).toBe(14);
+    const fn = one("aws:lambda/function:Function", "ingest");
+    expect(fn.inputs.loggingConfig.logGroup).toBe("/aws/lambda/waba-watchdog-dev-ingest");
+  });
+
+  it("creates nothing with a fixed monthly cost", () => {
+    const types = recorded.map((r) => r.type);
+    const forbidden = [/^aws:kms\//, /^aws:apigateway/, /^aws:apigatewayv2/, /^aws:secretsmanager/, /^aws:ec2\/natGateway/, /^aws:ec2\/eip/];
+    for (const t of types) for (const f of forbidden) expect(t).not.toMatch(f);
+    for (const p of ofType("aws:ssm/parameter:Parameter")) {
+      expect(p.inputs.type).toBe("SecureString");
+      expect(p.inputs.tier).toBe("Standard");
+      expect(p.inputs.keyId).toBeUndefined(); // AWS-managed aws/ssm key
+    }
+  });
+
+  it("has one on-demand table with the infra-db key layout and TTL", () => {
+    const tables = ofType("aws:dynamodb/table:Table");
+    expect(tables).toHaveLength(1);
+    const t = tables[0].inputs;
+    expect(t.billingMode).toBe("PAY_PER_REQUEST");
+    expect([t.hashKey, t.rangeKey]).toEqual(["PK", "SK"]);
+    expect(
+      t.globalSecondaryIndexes.map((g: any) => [
+        g.name,
+        ...g.keySchemas.map((k: any) => `${k.keyType}:${k.attributeName}`),
+        g.projectionType,
+      ]),
+    ).toEqual([
+      ["GSI1", "HASH:GSI1PK", "RANGE:GSI1SK", "ALL"],
+      ["GSI2", "HASH:GSI2PK", "RANGE:GSI2SK", "ALL"],
+    ]);
+    expect(t.ttl).toEqual({ attributeName: "_ttl", enabled: true });
+    expect(t.serverSideEncryption?.kmsKeyArn).toBeUndefined();
+  });
+
+  it("runs Lambdas on arm64 provided.al2023 with the env the crates read", () => {
+    const ingest = one("aws:lambda/function:Function", "ingest").inputs;
+    expect(ingest.architectures).toEqual(["arm64"]);
+    expect(ingest.runtime).toBe("provided.al2023");
+    expect(ingest.handler).toBe("bootstrap");
+    const env = ingest.environment.variables;
+    expect(env.DYNAMODB_TABLE).toBe("waba-watchdog-dev");
+    expect(env.SSM_PREFIX).toBe("/waba-watchdog/dev");
+    expect(env.EVENT_BUS_TOPIC_ARN).toContain("waba-watchdog-dev-events");
+    expect(env.APP_ENV).toBe("dev");
+
+    const ws = one("aws:lambda/function:Function", "workspace").inputs.environment.variables;
+    expect(ws.CLERK_ISSUER).toBe("https://fake.clerk.accounts.dev");
+    expect(ws.SSM_PREFIX).toBeUndefined();
+    expect(ws.EVENT_BUS_TOPIC_ARN).toBeUndefined();
+  });
+
+  it("gives each Lambda its own least-privilege role", () => {
+    expect(ofType("aws:iam/role:Role").filter((r) => r.name !== "scheduler-role")).toHaveLength(
+      testDomains.length,
+    );
+    expect(actionsOf("ingest")).toContain("sns:Publish");
+    expect(actionsOf("ingest")).toContain("ssm:GetParameter");
+    expect(actionsOf("workspace")).not.toContain("sns:Publish");
+    expect(actionsOf("workspace")).not.toContain("ssm:GetParameter");
+    expect(actionsOf("reader")).not.toContain("dynamodb:PutItem");
+    for (const d of testDomains) expect(actionsOf(d.name)).not.toContain("*");
+    const ssm = policyOf("ingest").Statement.find((s: any) => s.Action.includes("ssm:GetParameter"));
+    expect(ssm.Resource).toEqual([expect.stringContaining("/waba-watchdog/dev/cipher_master_keys")]);
+  });
+
+  it("subscribes a domain to its event types with a DLQ", () => {
+    const subs = ofType("aws:sns/topicSubscription:TopicSubscription");
+    expect(subs.map((s) => s.name)).toEqual(["billing-sub"]);
+    const sub = subs[0].inputs;
+    expect(JSON.parse(sub.filterPolicy)).toEqual({
+      event_type: ["observation.message_status", "observation.phone_quality_update"],
+    });
+    expect(sub.filterPolicyScope).toBe("MessageAttributes");
+    expect(JSON.parse(sub.redrivePolicy).deadLetterTargetArn).toContain("waba-watchdog-dev-billing-dlq");
+    const fn = one("aws:lambda/function:Function", "billing").inputs;
+    expect(fn.deadLetterConfig.targetArn).toContain("waba-watchdog-dev-billing-dlq");
+    // DLQs only where async events arrive.
+    expect(ofType("aws:sqs/queue:Queue").map((q) => q.name)).toEqual(["billing-dlq"]);
+  });
+
+  it("registers schedules in the group with the scheduler role", () => {
+    const s = one("aws:scheduler/schedule:Schedule", "billing-trial-expiry").inputs;
+    expect(s.groupName).toBe("waba-watchdog-dev");
+    expect(s.scheduleExpression).toBe("rate(1 hour)");
+    expect(s.target.roleArn).toContain("waba-watchdog-dev-scheduler");
+    const policy = JSON.parse(one("aws:iam/rolePolicy:RolePolicy", "scheduler-policy").inputs.policy);
+    expect(policy.Statement[0].Resource).toEqual([expect.stringContaining("waba-watchdog-dev-billing")]);
+  });
+
+  it("alarms on a $1 monthly budget", () => {
+    const b = one("aws:budgets/budget:Budget", "budget").inputs;
+    expect(b.budgetType).toBe("COST");
+    expect(Number(b.limitAmount)).toBe(1);
+    expect(b.limitUnit).toBe("USD");
+    expect(b.timeUnit).toBe("MONTHLY");
+    expect(b.notifications[0].subscriberEmailAddresses).toEqual(["ops@example.invalid"]);
+  });
+});
+
+describe("domain list", () => {
+  it("has unique names and a smoke check per domain", async () => {
+    const { domains } = await import("../src/domains.js");
+    expect(new Set(domains.map((d) => d.name)).size).toBe(domains.length);
+    for (const d of domains) expect(d.smoke.path.startsWith("/")).toBe(true);
+  });
+
+  it("rejects a missing required secret", async () => {
+    const { createBackend } = await import("../src/backend.js");
+    expect(() => createBackend({ ...baseArgs(), prefix: "x", secretValues: {} })).toThrow(
+      /cipherMasterKeys/,
+    );
+  });
+});

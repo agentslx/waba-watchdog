@@ -65,3 +65,23 @@ jobs:
         run: cd frontend/app && pnpm exec playwright install --with-deps chromium
       - name: Build + Playwright smoke per locale
         run: make fe-e2e
+
+  # Pulumi program: typecheck + mock tests. No AWS credentials, no deploy.
+  deployment:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: deployment/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: deployment/pnpm-lock.yaml
+      - name: Install
+        run: make deploy-install
+      - name: Typecheck
+        run: make deploy-lint
+      - name: Mock tests
+        run: make deploy-test

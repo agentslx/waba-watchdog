@@ -1,0 +1,14 @@
+name: waba-watchdog
+description: WABA Watchdog backend (Lambdas, DynamoDB, SNS, Scheduler, SSM, budget)
+runtime:
+  name: nodejs
+  options:
+    packagemanager: pnpm
+    # Load TypeScript with tsx (same loader as scripts/ and vitest), not
+    # Pulumi's bundled ts-node, so `.js` import specifiers resolve to `.ts`.
+    typescript: false
+    nodeargs: "--import=tsx"
+# State: local files in deployment/.pulumi-state/ (git-ignored, Dropbox-synced).
+# Never run two `pulumi up` at the same time. The Makefile sets
+# PULUMI_BACKEND_URL, so no global `pulumi login` is needed.
+# Secrets provider: passphrase (PULUMI_CONFIG_PASSPHRASE_FILE). See README.md.
