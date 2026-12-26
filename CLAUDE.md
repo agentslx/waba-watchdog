@@ -15,3 +15,16 @@ Default five roles (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 ### Domain docs
 
 Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
+
+## Global rules
+
+- **Glossary.** Use `CONTEXT.md` terms in code, docs, tests and UI. Avoid the listed synonyms.
+- **Commands.** `make dev`, `make test`, `make lint` (fmt + clippy `-D warnings` + layer check). CI runs `make lint` and `make test`; both must pass before commit.
+- **Layers (backend).** Each feature: `presentation` -> `domain` <- `data`. `domain` (and `shared/entities`) depends on no infra crate (`infra-*`), no web/AWS crate, no I/O, and not on its own `data`/`presentation`/`config`. Repository traits live in `domain`, impls in `data`. Enforced by `backend/scripts/check-layers.sh`. Details: `backend/CLAUDE.md`.
+- **Infra modules.** Every infra concern is one crate `backend/shared/modules/<name>` (package `infra-<name>`) holding the trait and all impls; impls behind cargo features. Features never call AWS SDKs directly (ADR-0001).
+- **Storage (ADR-0002).** One DynamoDB table, reached only through the per-entity tables API. Allowed: get by key, query partition + sort range, query declared index, conditional put, atomic add, transaction (<=100 items). No scans, no free filters. `PK`/`SK`/`GSI*` and entity prefixes exist only inside the DynamoDB impl; never in feature code or tests. Children keyed under their parent.
+- **Meta ids are strings** end to end (`message_template_id`, `wamid`, phone ids, WABA ids). Never parse them to numbers.
+- **TDD.** Domain logic is written test-first (red -> green). Tests check behavior at seams only (Seam 1: Lambda handler; Seam 2: dense domain use cases; Seam 3: module contract suites), never internals or key layouts.
+- **No secrets in code**, fixtures excepted (clearly fake values). Secrets come from env locally and SSM in AWS. Never log tokens, secrets or query strings that carry them.
+- **i18n (frontend).** Every UI change ships all locales in the same change: `en`, `es-419`, `pt-BR`, `id`, `zh-CN`, `vi` (admin: `en`, `vi`). Professional tone, no machine-literal phrasing. Glossary terms marked never-translated (product name, Meta, WhatsApp, WABA, BSP, ...) stay as is. No literal UI strings in components.
+- **Advisory only.** The product analyzes, alerts and suggests. It never acts on customer systems.

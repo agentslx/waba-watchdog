@@ -1,0 +1,5 @@
+target/
+node_modules/
+deployment/.pulumi-state/
+.env*
+.DS_Store
