@@ -1,0 +1,5 @@
+/* Self-hosted IBM Plex Sans (latin, latin-ext, vietnamese subsets load by unicode-range).
+   CJK uses system fonts (PingFang / Microsoft YaHei / Noto Sans SC), see --font-sans. */
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";

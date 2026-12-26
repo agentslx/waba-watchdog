@@ -42,3 +42,26 @@ jobs:
           workspaces: backend
       - name: Contract suite (DynamoDB Local)
         run: make test-dynamodb
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install
+        run: make fe-install
+      - name: Lint (i18n keys, literal strings, logical CSS, types)
+        run: make fe-lint
+      - name: Unit tests
+        run: make fe-test
+      - name: Install Playwright chromium
+        run: cd frontend/app && pnpm exec playwright install --with-deps chromium
+      - name: Build + Playwright smoke per locale
+        run: make fe-e2e

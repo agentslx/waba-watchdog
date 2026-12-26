@@ -1,0 +1,42 @@
+# Frontend rules
+
+pnpm workspace. `shared/config` (eslint, tsconfig, tailwind preset), `shared/ui` (design tokens + UI kit), `shared/i18n` (catalogs, glossary, locales, format helpers), `app` (Next.js static export, next-intl). `admin` and `landing` join later.
+
+Commands (repo root): `make fe-install`, `make fe-dev`, `make fe-lint` (i18n check + ESLint + logical CSS + typecheck), `make fe-test` (Vitest), `make fe-build`, `make fe-e2e` (Playwright smoke on the static build). CI runs `fe-lint`, `fe-test`, `fe-build`, `fe-e2e`.
+
+## i18n (hard rule)
+
+- Every UI change ships all 6 app locales in the same change: `en`, `es-419`, `pt-BR`, `id`, `zh-CN`, `vi` (admin later: `en`, `vi`).
+- Translate professionally: native, business tone, the way a local B2B SaaS writes. No word-by-word or machine-literal phrasing. Same term, same translation across a locale (look at existing keys first).
+- Never translate glossary terms (`shared/i18n/src/glossary.ts`: product name, Meta, WhatsApp, WABA, BSP, Category names Marketing/Utility/Authentication/Service, Channel brands). `pnpm i18n:check` fails if a translation drops one.
+- Domain words come from root `CONTEXT.md` (Alert, Workspace, Template, Estimated Spend, ...). Avoid the listed synonyms in every language.
+- No literal UI strings in components. ESLint (`i18next/no-literal-string`) fails on JSX text and user-facing attributes (`title`, `alt`, `aria-label`, `placeholder`, `label`, ...). Data that is not translatable (locale autonyms) lives in code, not JSX literals.
+- Numbers, money, dates: `formatNumber` / `formatCurrency` / `formatPercent` / `formatDate` / `formatDateTime` from `@waba/i18n` (or next-intl `useFormatter`). Never format by hand. Money uses the Workspace Currency; dates use the Workspace time zone.
+- Plurals and variables: ICU syntax (`{count, plural, one {# Alert} other {# Alerts}}`). Arguments must match en (checked).
+
+### Add a key
+
+1. Add it to `shared/i18n/messages/app/en.json`.
+2. Add the translated value to the 5 other files, same path.
+3. Use it: `const t = useTranslations("section"); t("key")` (keys are type-checked against en).
+4. `make fe-lint`.
+
+### Add a locale
+
+1. Append it to `APP_LOCALES` and `LOCALE_INFO` (autonym, `dir`) in `shared/i18n/src/locales.ts`.
+2. Add `messages/app/<locale>.json` (full translation) and import it in `src/messages.ts`.
+3. Add any formatting test cases worth having, run `make fe-lint fe-test fe-e2e` (the smoke suite loops over all locales).
+
+## Layout and styling
+
+- Logical CSS only, so RTL (`ar`, `he`) works: `ms/me`, `ps/pe`, `start/end`, `border-s/e`, `rounded-s/e`, `text-start/end`. ESLint blocks `ml-*`, `pr-*`, `left-*`, `text-left`, ...; `check-logical-css` blocks `margin-left` etc. in CSS.
+- Mirror directional icons with `rtl:-scale-x-100`; never mirror logos or chart time axes. Wrap ids, phone numbers and template names in `<bdi>`.
+- Dev-only RTL check: `make fe-dev`, tick "RTL preview" in the header.
+- Colors, radius, shadows, layout sizes only from tokens (`shared/ui/src/tokens.css`), never raw hex. Status color always comes with text or an icon.
+- UI kit components take translated strings as props; they contain no text.
+
+## Add a page
+
+1. `app/src/app/[locale]/<name>/page.tsx`: call `setRequestLocale(locale)`, use `getTranslations`, export `generateMetadata` with a translated title.
+2. Add its strings in all 6 catalogs; add a nav item in `app/src/components/app-shell.tsx` if needed.
+3. Add the page to `PAGES` in `app/e2e/smoke.spec.ts`.

@@ -1,0 +1,64 @@
+{
+  "meta": {
+    "title": "WABA Watchdog",
+    "description": "Independent monitoring for your WhatsApp Business accounts: Template Reclassification, spend and delivery quality."
+  },
+  "common": {
+    "appName": "WABA Watchdog",
+    "skipToContent": "Skip to main content",
+    "openNavigation": "Open navigation",
+    "closeNavigation": "Close navigation",
+    "advisoryNote": "WABA Watchdog only analyzes and advises. It never makes changes to your WhatsApp setup."
+  },
+  "nav": {
+    "label": "Main navigation",
+    "dashboard": "Dashboard",
+    "alerts": "Alerts",
+    "templates": "Templates",
+    "settings": "Settings"
+  },
+  "languageSwitcher": {
+    "label": "Language"
+  },
+  "devTools": {
+    "rtlPreview": "RTL preview",
+    "rtlPreviewHint": "Development only: renders the layout right-to-left."
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "description": "An overview of your monitored WABAs, Estimated Spend and open Alerts.",
+    "kpi": {
+      "monitoredWabas": "Monitored WABAs",
+      "openAlerts": "Open Alerts",
+      "estimatedSpendToday": "Estimated Spend today",
+      "templatesAtRisk": "Templates at risk"
+    },
+    "emptyTitle": "No WABA connected yet",
+    "emptyBody": "Connect a Meta App to start monitoring your Templates, spend and delivery quality."
+  },
+  "alerts": {
+    "title": "Alerts",
+    "description": "Reclassifications, frequency-cap failure spikes, quality drops and Budget overruns are listed here.",
+    "emptyTitle": "No open Alerts",
+    "emptyBody": "When a rule fires, the Alert appears here and is delivered to your Channels."
+  },
+  "templates": {
+    "title": "Templates",
+    "description": "Track the Category of every Template and spot a Reclassification from Utility to Marketing early.",
+    "categoriesTitle": "Categories",
+    "categories": {
+      "marketing": "Marketing",
+      "utility": "Utility",
+      "authentication": "Authentication",
+      "service": "Service"
+    },
+    "emptyTitle": "No Templates yet",
+    "emptyBody": "Templates appear here after you connect your first WABA."
+  },
+  "settings": {
+    "title": "Settings",
+    "description": "Manage your Workspace, Meta App Connections, Channels and Budgets.",
+    "emptyTitle": "Settings are coming soon",
+    "emptyBody": "Workspace settings will be available in an upcoming release."
+  }
+}

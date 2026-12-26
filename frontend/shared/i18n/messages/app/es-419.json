@@ -1,0 +1,64 @@
+{
+  "meta": {
+    "title": "WABA Watchdog",
+    "description": "Monitoreo independiente de tus cuentas de WhatsApp Business: reclasificación de plantillas, gasto y calidad de entrega."
+  },
+  "common": {
+    "appName": "WABA Watchdog",
+    "skipToContent": "Ir al contenido principal",
+    "openNavigation": "Abrir navegación",
+    "closeNavigation": "Cerrar navegación",
+    "advisoryNote": "WABA Watchdog solo analiza y recomienda. Nunca realiza cambios en tu configuración de WhatsApp."
+  },
+  "nav": {
+    "label": "Navegación principal",
+    "dashboard": "Panel",
+    "alerts": "Alertas",
+    "templates": "Plantillas",
+    "settings": "Configuración"
+  },
+  "languageSwitcher": {
+    "label": "Idioma"
+  },
+  "devTools": {
+    "rtlPreview": "Vista RTL",
+    "rtlPreviewHint": "Solo en desarrollo: muestra el diseño de derecha a izquierda."
+  },
+  "dashboard": {
+    "title": "Panel",
+    "description": "Un resumen de tus WABA monitoreadas, el gasto estimado y las alertas abiertas.",
+    "kpi": {
+      "monitoredWabas": "WABA monitoreadas",
+      "openAlerts": "Alertas abiertas",
+      "estimatedSpendToday": "Gasto estimado de hoy",
+      "templatesAtRisk": "Plantillas en riesgo"
+    },
+    "emptyTitle": "Aún no hay ninguna WABA conectada",
+    "emptyBody": "Conecta una app de Meta para comenzar a monitorear tus plantillas, el gasto y la calidad de entrega."
+  },
+  "alerts": {
+    "title": "Alertas",
+    "description": "Aquí se muestran las reclasificaciones, los picos de fallos por límite de frecuencia, las caídas de calidad y los excesos de presupuesto.",
+    "emptyTitle": "No hay alertas abiertas",
+    "emptyBody": "Cuando se activa una regla, la alerta aparece aquí y se envía a tus canales."
+  },
+  "templates": {
+    "title": "Plantillas",
+    "description": "Controla la categoría de cada plantilla y detecta a tiempo una reclasificación de Utility a Marketing.",
+    "categoriesTitle": "Categorías",
+    "categories": {
+      "marketing": "Marketing",
+      "utility": "Utility",
+      "authentication": "Authentication",
+      "service": "Service"
+    },
+    "emptyTitle": "Aún no hay plantillas",
+    "emptyBody": "Las plantillas aparecerán aquí cuando conectes tu primera WABA."
+  },
+  "settings": {
+    "title": "Configuración",
+    "description": "Administra tu espacio de trabajo, las conexiones de apps de Meta, los canales y los presupuestos.",
+    "emptyTitle": "La configuración estará disponible pronto",
+    "emptyBody": "La configuración del espacio de trabajo estará disponible en una próxima versión."
+  }
+}

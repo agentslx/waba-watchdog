@@ -1,0 +1,64 @@
+{
+  "meta": {
+    "title": "WABA Watchdog",
+    "description": "Giám sát độc lập các tài khoản WhatsApp Business của bạn: phân loại lại mẫu tin nhắn, chi phí và chất lượng gửi tin."
+  },
+  "common": {
+    "appName": "WABA Watchdog",
+    "skipToContent": "Chuyển đến nội dung chính",
+    "openNavigation": "Mở menu điều hướng",
+    "closeNavigation": "Đóng menu điều hướng",
+    "advisoryNote": "WABA Watchdog chỉ phân tích và đưa ra khuyến nghị, không bao giờ thay đổi cấu hình WhatsApp của bạn."
+  },
+  "nav": {
+    "label": "Điều hướng chính",
+    "dashboard": "Tổng quan",
+    "alerts": "Cảnh báo",
+    "templates": "Mẫu tin nhắn",
+    "settings": "Cài đặt"
+  },
+  "languageSwitcher": {
+    "label": "Ngôn ngữ"
+  },
+  "devTools": {
+    "rtlPreview": "Xem trước RTL",
+    "rtlPreviewHint": "Chỉ dùng khi phát triển: hiển thị bố cục từ phải sang trái."
+  },
+  "dashboard": {
+    "title": "Tổng quan",
+    "description": "Tổng quan về các WABA đang được giám sát, chi phí ước tính và các cảnh báo đang mở.",
+    "kpi": {
+      "monitoredWabas": "WABA đang giám sát",
+      "openAlerts": "Cảnh báo đang mở",
+      "estimatedSpendToday": "Chi phí ước tính hôm nay",
+      "templatesAtRisk": "Mẫu tin nhắn có rủi ro"
+    },
+    "emptyTitle": "Chưa kết nối WABA nào",
+    "emptyBody": "Kết nối một ứng dụng Meta để bắt đầu giám sát mẫu tin nhắn, chi phí và chất lượng gửi tin."
+  },
+  "alerts": {
+    "title": "Cảnh báo",
+    "description": "Các trường hợp phân loại lại, số lỗi do giới hạn tần suất tăng đột biến, chất lượng giảm và vượt ngân sách được liệt kê tại đây.",
+    "emptyTitle": "Không có cảnh báo nào đang mở",
+    "emptyBody": "Khi một quy tắc được kích hoạt, cảnh báo sẽ hiển thị tại đây và được gửi đến các kênh của bạn."
+  },
+  "templates": {
+    "title": "Mẫu tin nhắn",
+    "description": "Theo dõi danh mục của từng mẫu tin nhắn và sớm phát hiện việc phân loại lại từ Utility sang Marketing.",
+    "categoriesTitle": "Danh mục",
+    "categories": {
+      "marketing": "Marketing",
+      "utility": "Utility",
+      "authentication": "Authentication",
+      "service": "Service"
+    },
+    "emptyTitle": "Chưa có mẫu tin nhắn nào",
+    "emptyBody": "Mẫu tin nhắn sẽ hiển thị tại đây sau khi bạn kết nối WABA đầu tiên."
+  },
+  "settings": {
+    "title": "Cài đặt",
+    "description": "Quản lý không gian làm việc, kết nối ứng dụng Meta, kênh nhận cảnh báo và ngân sách.",
+    "emptyTitle": "Phần cài đặt sắp ra mắt",
+    "emptyBody": "Cài đặt không gian làm việc sẽ có trong phiên bản sắp tới."
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "meta": {
+    "title": "WABA Watchdog",
+    "description": "Pemantauan independen untuk akun WhatsApp Business Anda: reklasifikasi template, pengeluaran, dan kualitas pengiriman."
+  },
+  "common": {
+    "appName": "WABA Watchdog",
+    "skipToContent": "Langsung ke konten utama",
+    "openNavigation": "Buka navigasi",
+    "closeNavigation": "Tutup navigasi",
+    "advisoryNote": "WABA Watchdog hanya menganalisis dan memberi saran. Kami tidak pernah mengubah pengaturan WhatsApp Anda."
+  },
+  "nav": {
+    "label": "Navigasi utama",
+    "dashboard": "Dasbor",
+    "alerts": "Peringatan",
+    "templates": "Template",
+    "settings": "Pengaturan"
+  },
+  "languageSwitcher": {
+    "label": "Bahasa"
+  },
+  "devTools": {
+    "rtlPreview": "Pratinjau RTL",
+    "rtlPreviewHint": "Khusus pengembangan: menampilkan tata letak dari kanan ke kiri."
+  },
+  "dashboard": {
+    "title": "Dasbor",
+    "description": "Ringkasan WABA yang Anda pantau, estimasi pengeluaran, dan peringatan yang masih terbuka.",
+    "kpi": {
+      "monitoredWabas": "WABA yang dipantau",
+      "openAlerts": "Peringatan terbuka",
+      "estimatedSpendToday": "Estimasi pengeluaran hari ini",
+      "templatesAtRisk": "Template berisiko"
+    },
+    "emptyTitle": "Belum ada WABA yang terhubung",
+    "emptyBody": "Hubungkan Aplikasi Meta untuk mulai memantau template, pengeluaran, dan kualitas pengiriman Anda."
+  },
+  "alerts": {
+    "title": "Peringatan",
+    "description": "Reklasifikasi, lonjakan kegagalan akibat batas frekuensi, penurunan kualitas, dan anggaran yang terlampaui ditampilkan di sini.",
+    "emptyTitle": "Tidak ada peringatan terbuka",
+    "emptyBody": "Saat sebuah aturan terpicu, peringatan akan muncul di sini dan dikirim ke kanal Anda."
+  },
+  "templates": {
+    "title": "Template",
+    "description": "Pantau kategori setiap template dan deteksi lebih awal reklasifikasi dari Utility ke Marketing.",
+    "categoriesTitle": "Kategori",
+    "categories": {
+      "marketing": "Marketing",
+      "utility": "Utility",
+      "authentication": "Authentication",
+      "service": "Service"
+    },
+    "emptyTitle": "Belum ada template",
+    "emptyBody": "Template akan muncul di sini setelah Anda menghubungkan WABA pertama."
+  },
+  "settings": {
+    "title": "Pengaturan",
+    "description": "Kelola ruang kerja, Koneksi Aplikasi Meta, kanal, dan anggaran Anda.",
+    "emptyTitle": "Pengaturan segera hadir",
+    "emptyBody": "Pengaturan ruang kerja akan tersedia dalam rilis mendatang."
+  }
+}
