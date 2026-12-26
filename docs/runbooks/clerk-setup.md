@@ -50,7 +50,7 @@ Admin = platform role `admin` (the `role` claim above). For each admin user: **U
 { "role": "admin" }
 ```
 
-The claim updates within about 60 s (next token refresh) or at next sign-in. `AdminUser` extractor and the admin portal (later ticket) check it. Admin APIs also sit behind Cloudflare Access.
+The claim updates within about 60 s (next token refresh) or at next sign-in. The `admin` Lambda (`AdminUser` extractor, every route) checks it; the admin portal only asks `GET /admin/me`. Admin APIs also sit behind Cloudflare Access.
 
 ## 6. Keys and env vars
 
@@ -62,9 +62,10 @@ From **Configure -> API keys** (and **Domains** for the Frontend API URL):
 | app build | `NEXT_PUBLIC_API_URL` | `https://api.<domain>` (Worker) |
 | app build (prod) | `NEXT_PUBLIC_APP_ENV` | `production` (refuses dev auth mode) |
 | `workspace` Lambda (and every user-facing Lambda) | `CLERK_ISSUER` | Frontend API URL, e.g. `https://clerk.<domain>` or `https://<slug>.clerk.accounts.dev` |
-| same | `CLERK_AUTHORIZED_PARTIES` | app origins, comma separated: `https://app.<domain>` (dev: add `http://localhost:3000`) |
+| same | `CLERK_AUTHORIZED_PARTIES` | app and admin origins, comma separated: `https://app.<domain>,https://admin.<domain>` (dev: add `http://localhost:3000,http://localhost:5173`) |
 | same | `APP_ENV` | `prod` in production |
-| same | `CORS_ALLOWED_ORIGINS` | same origins as above |
+| same | `CORS_ALLOWED_ORIGINS` | same origins as above (`admin` Lambda: admin origin only, default `http://localhost:5173`) |
+| admin build (Cloudflare Pages) | `VITE_CLERK_PUBLISHABLE_KEY`, `VITE_API_URL`, `VITE_APP_ENV=production` | same key as the app; API = Worker URL; production refuses dev auth |
 
 - No secret key is needed: the backend verifies tokens with the public JWKS at `<CLERK_ISSUER>/.well-known/jwks.json` (cached 1 h, refetched on key rotation). `CLERK_JWKS_URL` overrides the URL if ever needed.
 - The publishable key is public by design; it is still set through env, not code.

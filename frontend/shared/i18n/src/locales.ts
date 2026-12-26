@@ -4,6 +4,10 @@ export const APP_LOCALES = ["en", "es-419", "pt-BR", "id", "zh-CN", "vi"] as con
 export type AppLocale = (typeof APP_LOCALES)[number];
 export const DEFAULT_LOCALE: AppLocale = "en";
 
+// Admin portal locales (operators only). Catalogs: messages/admin/<locale>.json.
+export const ADMIN_LOCALES = ["en", "vi"] as const satisfies readonly AppLocale[];
+export type AdminLocale = (typeof ADMIN_LOCALES)[number];
+
 export type TextDirection = "ltr" | "rtl";
 
 export interface LocaleInfo {
@@ -27,13 +31,19 @@ export function isAppLocale(value: string): value is AppLocale {
 
 const language = (tag: string) => tag.split("-")[0]!.toLowerCase();
 
-/** Best launch locale for a list of BCP 47 tags in preference order (e.g. navigator.languages). */
-export function matchLocale(preferred: readonly string[]): AppLocale {
+/**
+ * Best locale for a list of BCP 47 tags in preference order (e.g. navigator.languages),
+ * among `supported` (launch locales by default). Falls back to en.
+ */
+export function matchLocale<L extends AppLocale = AppLocale>(
+  preferred: readonly string[],
+  supported: readonly L[] = APP_LOCALES as unknown as readonly L[],
+): L {
   for (const tag of preferred) {
-    const exact = APP_LOCALES.find((l) => l.toLowerCase() === tag.toLowerCase());
+    const exact = supported.find((l) => l.toLowerCase() === tag.toLowerCase());
     if (exact) return exact;
-    const sameLanguage = APP_LOCALES.find((l) => language(l) === language(tag));
+    const sameLanguage = supported.find((l) => language(l) === language(tag));
     if (sameLanguage) return sameLanguage;
   }
-  return DEFAULT_LOCALE;
+  return (supported.find((l) => l === DEFAULT_LOCALE) ?? supported[0]!) as L;
 }

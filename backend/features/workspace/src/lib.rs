@@ -8,6 +8,9 @@ pub mod data;
 pub mod domain;
 pub mod presentation;
 
+/// Read model for other features (admin): see `data::directory`.
+pub use data::directory;
+
 use std::sync::Arc;
 use std::time::Duration;
 
