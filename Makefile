@@ -9,7 +9,7 @@ export META_WEBHOOK_VERIFY_TOKEN ?= dev-verify-token
 # DYNAMODB_ENDPOINT is set (CI sets it; locally use `make test-dynamodb`).
 DYNAMODB_LOCAL := http://localhost:8000
 
-.PHONY: dev db test test-dynamodb lint fmt lambda
+.PHONY: dev db test test-dynamodb lint fmt lambda notify-test
 
 ## Run one feature as a local server (FEATURE=ingest by default). Starts DynamoDB Local first if Docker runs.
 dev:
@@ -35,6 +35,13 @@ lint:
 
 fmt:
 	$(CARGO) fmt --all
+
+## Send a localized test notification: make notify-test CHANNEL=slack LOCALE=vi
+## (env per Channel: see backend/tools/notify-test/src/main.rs).
+CHANNEL ?= slack
+LOCALE ?= en
+notify-test:
+	$(CARGO) run -q -p notify-test -- $(CHANNEL) $(LOCALE)
 
 ## Build one feature as an arm64 Lambda (needs cargo-lambda + zig).
 lambda:

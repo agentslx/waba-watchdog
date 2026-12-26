@@ -71,6 +71,13 @@ db.transact(Transaction::new().put_if_absent(&a).add(&seed, "micros", 5)).await?
 2. Use only `[workspace.dependencies]` versions (`foo.workspace = true`). New external crates go there first.
 3. Pick the next local port, add a row above.
 
+## Notifier and i18n
+
+- `infra-i18n`: build `Catalog::embedded()` once at cold start; `catalog.render(Locale::from_tag(tag), "key", &Args::new().str("name", v))`. Keys live in `shared/modules/i18n/locales/<tag>.ftl`; `en.ftl` is the source. A new key goes into all 6 files in the same change, else `make test` fails (`tests/catalog_parity.rs`). Never-translated terms stay as is.
+- `infra-notifier`: render text first (i18n), then `notifier.send(&Destination, &Notification)`. Hold one `Arc<dyn Notifier>` (a `Dispatcher` with one route per `ChannelKind`) in state; share one `http_client(DEFAULT_TIMEOUT)`. Notification fields are plain text, never markup. Retry only `DeliveryError::Retryable` (respect `retry_after`); `Permanent` marks the delivery failed.
+- Seam-1 tests use `RecordingNotifier` (feature `memory`) and assert on `sent()`.
+- `tools/*`: dev-only binaries (not Lambdas), e.g. `make notify-test CHANNEL=telegram LOCALE=vi`.
+
 ## Tests
 
 - Seam 1: `features/<domain>/tests/*.rs` build the router with `<domain>::app(Config { .. })` (in-memory infra) and call `infra_runtime::testing::{get, send}` (dev-dependency `infra-runtime` with `features = ["testing"]`). Assert on status and body only.
