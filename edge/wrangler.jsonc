@@ -1,0 +1,26 @@
+// Local dev (`wrangler dev`) and tests. Deployed Workers are created by
+// Pulumi (deployment/src/edge.ts) with the same bindings; this file is not
+// used by `pulumi up` except for the bundle (`pnpm build`).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "waba-watchdog-edge",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "vars": {
+    // Local backends (`make dev`, `make dev-workspace`). Not Function URLs,
+    // so requests go unsigned. Keep the prefixes in sync with `routes` in
+    // deployment/src/domains.ts (a deployment test checks it).
+    "ROUTES": [
+      { "prefix": "/webhooks/meta/", "domain": "ingest", "origin": "http://localhost:8081" },
+      { "prefix": "/workspace", "domain": "workspace", "origin": "http://localhost:8082" },
+      { "prefix": "/workspace/email-check", "domain": "workspace", "origin": "http://localhost:8082", "rateLimit": true }
+    ],
+    "CORS_ALLOWED_ORIGINS": "http://localhost:3000,http://localhost:3001"
+  },
+  // Workers Rate Limiting binding (all plans). Counted per Cloudflare
+  // location, so it is a cheap abuse brake, not an exact quota.
+  "ratelimits": [
+    { "name": "AUTH_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }
+  ]
+}

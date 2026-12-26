@@ -1,0 +1,61 @@
+# edge
+
+Cloudflare Worker in front of the backend (ADR-0004). All API calls and Meta webhooks go to `api.<domain>` (or `waba-watchdog-<stack>-edge.<account>.workers.dev` until a domain exists). The Worker:
+
+- routes by path prefix to the domain's Lambda Function URL (path and query unchanged). Unknown path: 404 `{"code":"not_found"}`.
+- signs the request SigV4 (service `lambda`, `aws4fetch`) with an IAM user that may only invoke the Function URLs. Signed headers: `host`, `x-amz-date`, `x-amz-content-sha256` (hash of the exact body). Other headers are added unsigned, so Cloudflare rewriting e.g. `accept-encoding` cannot break the signature.
+- passes the body byte-for-byte (Meta `X-Hub-Signature-256` still verifies). Max 6 MB (Function URL limit), else 413.
+- moves the client's `Authorization` (Bearer token) to `X-Client-Authorization`, because SigV4 needs `Authorization`. `infra-auth` reads `X-Client-Authorization` first. A client-sent `X-Client-Authorization` is dropped.
+- strips hop-by-hop headers (both ways), client `X-Forwarded-*`/`Forwarded`/`X-Real-IP`, `cf-*`, `x-amz-*`; sets `X-Forwarded-For` (= `CF-Connecting-IP`), `X-Forwarded-Host`, `X-Forwarded-Proto`.
+- owns CORS: answers preflights (204 for allowed origins, 403 otherwise), replaces any `Access-Control-*` from a Lambda. Origins: `CORS_ALLOWED_ORIGINS` (comma separated; `*` ignored). Credentials allowed.
+- rate limits routes marked `rateLimit` per client IP (Workers Rate Limiting binding, free plan; 20 per 60 s, per Cloudflare location). Over the limit: 429 `{"code":"rate_limited"}` + `Retry-After: 60`.
+
+Upstream errors: 502 `{"code":"bad_gateway"}`. Missing AWS secrets: 500 `edge_misconfigured` (fails closed).
+
+## Layout
+
+| Path | What |
+|---|---|
+| `src/proxy.ts` | Request handling (`handle(request, env, deps)`). |
+| `src/routes.ts` | Route table (`ROUTES` JSON binding), longest-prefix match on segment boundaries. |
+| `src/sign.ts` | SigV4 for Function URLs. Only `*.lambda-url.<region>.on.aws` hosts are signed. |
+| `src/cors.ts` | CORS. |
+| `wrangler.jsonc` | Local dev + tests: local route table, CORS origins, rate limiter. Pulumi reads `compatibility_date` and the rate limit from it. |
+| `test/` | Vitest in workerd (`@cloudflare/vitest-plugin`, the renamed `vitest-pool-workers`). |
+
+## Route table
+
+Routes come from `routes` in `deployment/src/domains.ts` (one source). Pulumi turns them into the `ROUTES` binding with the real Function URLs. For local dev, `wrangler.jsonc` `vars.ROUTES` lists the same prefixes with local ports; `make deploy-test` fails if they differ. Adding a route: add it to the domain entry and to `wrangler.jsonc`.
+
+## Local dev
+
+```sh
+make edge-install
+make dev                  # ingest on :8081 (other shell)
+make dev-workspace        # workspace on :8082 (other shell)
+make edge-dev             # Worker on http://localhost:8787
+curl -i http://localhost:8787/workspace/email-check -H 'content-type: application/json' -d '{"email":"a@example.com"}'
+META_APP_SECRET=... make replay URL=http://localhost:8787/webhooks/meta/<connection_id>
+```
+
+Local origins are not Function URLs, so nothing is signed and no AWS keys are needed. Point the app at the edge with `NEXT_PUBLIC_API_URL=http://localhost:8787`.
+
+## Tests
+
+`make edge-lint edge-test` (CI job `edge`). Covers routing, SigV4 against an independent implementation with a fixed clock (canonical request written by hand), raw body passthrough with the signed Meta fixture `backend/features/ingest/tests/fixtures/meta_webhooks/messages_status_sent_with_pricing.json`, headers, CORS, rate limit (fake and the real Miniflare binding).
+
+## Deploy
+
+Pulumi deploys the Worker (`deployment/src/edge.ts`): Worker script `waba-watchdog-<stack>-edge` with bindings `ROUTES`, `CORS_ALLOWED_ORIGINS`, secrets `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` (IAM user `waba-watchdog-<stack>-edge-invoker`, access key created by Pulumi), `AUTH_RATE_LIMITER`; the workers.dev subdomain; optionally a custom domain. Do not `wrangler deploy` by hand (it would drift from Pulumi).
+
+```sh
+make edge-install
+cd deployment
+pulumi config set cloudflareAccountId <account id> -s dev
+export CLOUDFLARE_API_TOKEN=<token with Workers Scripts:Edit (+ Workers Routes / DNS:Edit for a custom domain)>
+cd .. && make deploy STACK=dev   # builds edge/dist/index.js too
+```
+
+Custom domain later: `pulumi config set edgeHostname api.<domain>` and `cloudflareZoneId <zone id>`. Then check: `curl -i https://<edge-host>/workspace/email-check -H 'content-type: application/json' -d '{"email":"a@example.com"}'` -> 200; unsigned direct call to the Function URL -> 403.
+
+Rotate the IAM key: `pulumi up --replace 'urn:...:aws:iam/accessKey:AccessKey::edge-invoker-key'` (Worker secret follows in the same update).

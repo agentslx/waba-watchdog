@@ -178,6 +178,9 @@ importers:
       '@pulumi/aws':
         specifier: ^7.58.0
         version: 7.58.0(typescript@6.0.3)
+      '@pulumi/cloudflare':
+        specifier: ^6.25.0
+        version: 6.25.0(typescript@6.0.3)
       '@pulumi/pulumi':
         specifier: ^3.283.0
         version: 3.283.0(typescript@6.0.3)
@@ -622,6 +625,9 @@ packages:
 
   '@pulumi/aws@7.58.0':
     resolution: {integrity: sha512-1zfd3TlEs7c0iMCy51zpeGejYEmHKR6q9qWXwCitonNTU3xbqXs4F0NYpg0AYvMqLTZv5YkV80pgsDUZrOf/vw==}
+
+  '@pulumi/cloudflare@6.25.0':
+    resolution: {integrity: sha512-5hhE7GqskZD0gXAPpFehRDiJlFE6DBhjrb2b2YdpUEPtt2hsOgITtWG5qg4CpX6UNcqkyjyZCumbgQ0REngtZw==}
 
   '@pulumi/pulumi@3.283.0':
     resolution: {integrity: sha512-AZZvc4MjSS2YoMpROdXl8nt5qYaFzZ39IMLMXMD5srLivckuS2LgQUIysgfqDs1t1scgtDRHGaAjLfvt3ZslXw==}
@@ -1766,6 +1772,14 @@ snapshots:
     dependencies:
       '@pulumi/pulumi': 3.283.0(typescript@6.0.3)
       mime: 2.6.0
+    transitivePeerDependencies:
+      - supports-color
+      - ts-node
+      - typescript
+
+  '@pulumi/cloudflare@6.25.0(typescript@6.0.3)':
+    dependencies:
+      '@pulumi/pulumi': 3.283.0(typescript@6.0.3)
     transitivePeerDependencies:
       - supports-color
       - ts-node

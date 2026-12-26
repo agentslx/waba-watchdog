@@ -105,7 +105,7 @@ async fn handler(State(s): State<AppState>, AuthUser(user): AuthUser) -> Respons
 async fn admin(AdminUser(user): AdminUser) -> Response { .. }                            // + 403 unless role admin
 ```
 
-- No/invalid `Authorization: Bearer` -> 401 `{"code":"unauthorized"}` (JWKS down -> 503 `auth_unavailable`); `AdminUser` without the role -> 403 `{"code":"forbidden"}`.
+- No/invalid `Authorization: Bearer` -> 401 `{"code":"unauthorized"}` (JWKS down -> 503 `auth_unavailable`); `AdminUser` without the role -> 403 `{"code":"forbidden"}`. Behind the edge Worker the token arrives in `X-Client-Authorization` (SigV4 takes `Authorization`); the extractor reads it first.
 - `User { id, email (lowercased), email_verified, roles }` is identity only. Workspace and Member come from the `workspace` feature (`GET /workspace` provisions them).
 - Reading another feature's tables: never redeclare its rows. The owner exposes a read model in its `data/` (e.g. `workspace::directory::Directory`: users by email prefix, Workspaces newest first, Members); the reader depends on the owner crate as a library and wraps it in its own repository impl (see `features/admin`).
 - Composition root: `infra_auth::from_env()` (features `clerk`, `dev`): `AUTH_MODE=clerk` (default; `CLERK_ISSUER`, `CLERK_AUTHORIZED_PARTIES`) or `AUTH_MODE=dev` (local only, refused when `APP_ENV=prod` or on Lambda). Setup: `docs/runbooks/clerk-setup.md`.

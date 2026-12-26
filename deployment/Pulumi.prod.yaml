@@ -13,3 +13,8 @@ config:
   waba-watchdog:tableDeletionProtection: true
   # PITR is billed per GB-month (usage-based, no fixed fee).
   waba-watchdog:tablePointInTimeRecovery: true
+  # Edge Worker (edge/, ADR-0004); see Pulumi.dev.yaml.
+  # waba-watchdog:cloudflareAccountId: <Cloudflare account id>
+  waba-watchdog:edgeRateLimitNamespaceId: "1002"
+  # waba-watchdog:edgeHostname: api.<domain>
+  # waba-watchdog:cloudflareZoneId: <zone id>

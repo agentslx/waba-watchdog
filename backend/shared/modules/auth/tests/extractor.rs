@@ -75,6 +75,32 @@ async fn missing_malformed_or_unknown_token_is_401_with_stable_code() {
     }
 }
 
+/// Behind the edge Worker, `Authorization` carries the SigV4 signature and
+/// the user's bearer token arrives in `X-Client-Authorization`.
+#[tokio::test]
+async fn bearer_from_the_edge_header_wins_over_sigv4_authorization() {
+    let req = Request::get("/me")
+        .header(
+            "authorization",
+            "AWS4-HMAC-SHA256 Credential=AKIA/x, SignedHeaders=host, Signature=abc",
+        )
+        .header("x-client-authorization", "Bearer t-ann")
+        .body(Body::empty())
+        .unwrap();
+    let res = send(router(fake()), req).await;
+    assert_eq!(
+        (res.status.as_u16(), res.body.as_str()),
+        (200, "ann@example.com")
+    );
+
+    let req = Request::get("/me")
+        .header("authorization", "Bearer t-ann")
+        .header("x-client-authorization", "Bearer nope")
+        .body(Body::empty())
+        .unwrap();
+    assert_eq!(send(router(fake()), req).await.status.as_u16(), 401);
+}
+
 #[tokio::test]
 async fn admin_route_needs_admin_role() {
     assert_eq!(call(fake(), "/admin", Some("Bearer t-root")).await.0, 200);

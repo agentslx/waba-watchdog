@@ -159,9 +159,9 @@ deploy-lint:
 deploy-test:
 	cd deployment && pnpm test
 
-## Build every domain Lambda to deployment/dist/<domain>/bootstrap.zip.
+## Build every domain Lambda to deployment/dist/<domain>/bootstrap.zip, and the edge Worker bundle.
 ## Needs zig (`brew install zig`) or CARGO_LAMBDA_FLAGS='--compiler cross' (Docker).
-deploy-build:
+deploy-build: edge-build
 	cd deployment && pnpm build:lambdas
 
 deploy-preview: deploy-build
@@ -177,3 +177,24 @@ smoke:
 
 deploy-destroy:
 	$(DEPLOY) pulumi destroy --stack $(STACK)
+
+# ---- Edge Worker (Cloudflare, TypeScript in edge/, see edge/README.md) ----
+.PHONY: edge-install edge-dev edge-lint edge-test edge-build
+
+edge-install:
+	cd edge && pnpm install --frozen-lockfile
+
+## Worker on http://localhost:8787 proxying to the local backends (unsigned).
+edge-dev:
+	cd edge && pnpm dev
+
+edge-lint:
+	cd edge && pnpm typecheck
+
+## Routing, SigV4, raw body, CORS, rate limit tests in workerd (Miniflare).
+edge-test:
+	cd edge && pnpm test
+
+## Bundle to edge/dist/index.js (uploaded by Pulumi).
+edge-build:
+	cd edge && pnpm build
