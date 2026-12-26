@@ -1,0 +1,7 @@
+# Local infra: DynamoDB Local only (design.md section 11). Start with `make db`.
+services:
+  dynamodb:
+    image: amazon/dynamodb-local:latest
+    command: -jar DynamoDBLocal.jar -inMemory -sharedDb
+    ports:
+      - "8000:8000"

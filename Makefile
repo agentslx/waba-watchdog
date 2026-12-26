@@ -5,14 +5,27 @@ FEATURE ?= ingest
 # Local-only dev token. Real tokens come from env / SSM, never from code.
 export META_WEBHOOK_VERIFY_TOKEN ?= dev-verify-token
 
-.PHONY: dev test lint fmt lambda
+# DynamoDB Local from compose.yaml. The DynamoDB contract suite runs only when
+# DYNAMODB_ENDPOINT is set (CI sets it; locally use `make test-dynamodb`).
+DYNAMODB_LOCAL := http://localhost:8000
 
-## Run one feature as a local server (FEATURE=ingest by default).
+.PHONY: dev db test test-dynamodb lint fmt lambda
+
+## Run one feature as a local server (FEATURE=ingest by default). Starts DynamoDB Local first if Docker runs.
 dev:
+	-@$(MAKE) --no-print-directory db
 	$(CARGO) run -p $(FEATURE)
+
+## Start DynamoDB Local (Docker) on $(DYNAMODB_LOCAL).
+db:
+	docker compose up -d dynamodb
 
 test:
 	$(CARGO) test --workspace --all-features
+
+## Contract suite against DynamoDB Local (run `make db` first).
+test-dynamodb:
+	cd backend && DYNAMODB_ENDPOINT=$(DYNAMODB_LOCAL) cargo test -p infra-db --features dynamodb --test contract
 
 ## fmt check + clippy (warnings are errors) + domain layer rule.
 lint:
