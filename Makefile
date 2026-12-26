@@ -100,3 +100,50 @@ fe-build:
 ## Playwright smoke per locale against the static builds of app and landing (chromium).
 fe-e2e: fe-build
 	$(PNPM) e2e
+
+# ---- Deployment (Pulumi TypeScript in deployment/, see deployment/README.md) ----
+# State: local files in deployment/.pulumi-state/ (git-ignored, Dropbox-synced).
+# Never run two `pulumi up` at once. Passphrase per stack from a file outside
+# the repo unless PULUMI_CONFIG_PASSPHRASE(_FILE) is already set.
+STACK ?= dev
+DEPLOY_ENV := PULUMI_BACKEND_URL=file://$(CURDIR)/deployment/.pulumi-state PULUMI_SKIP_UPDATE_CHECK=1
+ifeq ($(PULUMI_CONFIG_PASSPHRASE)$(PULUMI_CONFIG_PASSPHRASE_FILE),)
+DEPLOY_ENV += PULUMI_CONFIG_PASSPHRASE_FILE=$(HOME)/.config/waba-watchdog/pulumi-$(STACK).passphrase
+endif
+DEPLOY := cd deployment && $(DEPLOY_ENV)
+
+.PHONY: deploy-init deploy-install deploy-lint deploy-test deploy-build deploy-preview deploy smoke deploy-destroy
+
+deploy-install:
+	cd deployment && pnpm install --frozen-lockfile
+
+## Create a stack once (adds `encryptionsalt` to Pulumi.$(STACK).yaml).
+deploy-init:
+	$(DEPLOY) pulumi stack init $(STACK) --secrets-provider passphrase
+
+## Typecheck the Pulumi program, scripts and tests.
+deploy-lint:
+	cd deployment && pnpm typecheck
+
+## Pulumi mock tests (no AWS).
+deploy-test:
+	cd deployment && pnpm test
+
+## Build every domain Lambda to deployment/dist/<domain>/bootstrap.zip.
+## Needs zig (`brew install zig`) or CARGO_LAMBDA_FLAGS='--compiler cross' (Docker).
+deploy-build:
+	cd deployment && pnpm build:lambdas
+
+deploy-preview: deploy-build
+	$(DEPLOY) pulumi preview --stack $(STACK)
+
+## Build + deploy one stack: make deploy STACK=dev
+deploy: deploy-build
+	$(DEPLOY) pulumi up --stack $(STACK)
+
+## Signed SigV4 request to every Function URL of the stack.
+smoke:
+	$(DEPLOY) pnpm smoke --stack $(STACK)
+
+deploy-destroy:
+	$(DEPLOY) pulumi destroy --stack $(STACK)

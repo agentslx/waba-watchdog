@@ -1,0 +1,100 @@
+// The domain list: one entry = one Lambda (a crate in backend/features/<name>).
+// Add a domain by adding one entry here; build, IAM, Function URL, log group,
+// SNS subscription, schedules and the smoke test follow from it.
+
+import type * as pulumi from "@pulumi/pulumi";
+
+/** Stack-level values a domain's env can use (from Pulumi config). */
+export interface DomainContext {
+  stack: string;
+  /** `APP_ENV` of the Lambdas: `dev` or `prod`. */
+  appEnv: string;
+  clerkIssuer: string;
+  /** Comma separated origins (Clerk `azp`). */
+  clerkAuthorizedParties: string;
+  /** Comma separated app origins for CORS. */
+  corsAllowedOrigins: string;
+}
+
+/** An EventBridge Scheduler schedule that invokes the domain's Lambda. */
+export interface ScheduleSpec {
+  /** Unique within the domain, `[a-z0-9-]`. */
+  name: string;
+  /** `rate(1 day)`, `cron(0 3 * * ? *)`, ... */
+  expression: string;
+  /** IANA zone for cron expressions (default UTC). */
+  timezone?: string;
+  /** JSON payload the Lambda receives. */
+  input?: Record<string, unknown>;
+}
+
+/** One request the smoke test sends to the Function URL (signed SigV4). */
+export interface SmokeCheck {
+  method: "GET" | "POST";
+  path: string;
+  body?: unknown;
+  /** Status the Lambda itself returns (proves cold start + routing work). */
+  expectStatus: number;
+}
+
+/** Secret names known to `infra-secrets` (SSM `<SSM_PREFIX>/<name>`). */
+export type SecretName = keyof typeof secrets;
+
+export interface DomainSpec {
+  /** Crate = binary = domain name. */
+  name: string;
+  memoryMb?: number;
+  timeoutSeconds?: number;
+  /** DynamoDB access (default `readwrite`). Sets `DYNAMODB_TABLE`. */
+  table?: "readwrite" | "read" | "none";
+  /** Publishes to the event bus: sets `EVENT_BUS_TOPIC_ARN`, grants `sns:Publish`. */
+  publishes?: boolean;
+  /** Secrets read at cold start: sets `SSM_PREFIX`, grants `ssm:GetParameter` on these only. */
+  secrets?: SecretName[];
+  /** Event types (`event_type` attribute) delivered to this Lambda via SNS. */
+  subscribes?: string[];
+  schedules?: ScheduleSpec[];
+  /** Extra env vars (besides the ones derived above). */
+  env?: (ctx: DomainContext) => Record<string, pulumi.Input<string>>;
+  smoke: SmokeCheck;
+}
+
+/**
+ * SSM SecureString parameters (standard tier, AWS-managed key). The value
+ * comes from the Pulumi config secret `config`; optional ones get a
+ * placeholder until set.
+ */
+export const secrets = {
+  cipher_master_keys: {
+    config: "cipherMasterKeys",
+    required: true,
+    description: "infra-cipher keyring, \"<version>:<base64 32 bytes>,...\"",
+  },
+} as const satisfies Record<string, { config: string; required: boolean; description: string }>;
+
+export const domains: DomainSpec[] = [
+  {
+    name: "ingest",
+    timeoutSeconds: 15,
+    publishes: true,
+    secrets: ["cipher_master_keys"],
+    // Unknown connection: 404 from the Lambda (cold start read SSM keys).
+    smoke: { method: "GET", path: "/webhooks/meta/smoke-test-unknown", expectStatus: 404 },
+  },
+  {
+    name: "workspace",
+    env: (ctx) => ({
+      AUTH_MODE: "clerk",
+      CLERK_ISSUER: ctx.clerkIssuer,
+      CLERK_AUTHORIZED_PARTIES: ctx.clerkAuthorizedParties,
+      CORS_ALLOWED_ORIGINS: ctx.corsAllowedOrigins,
+    }),
+    // Public route, no Clerk token needed.
+    smoke: {
+      method: "POST",
+      path: "/workspace/email-check",
+      body: { email: "smoke-test@example.com" },
+      expectStatus: 200,
+    },
+  },
+];

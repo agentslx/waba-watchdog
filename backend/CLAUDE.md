@@ -88,6 +88,7 @@ let plain = cipher.open(&sealed, &aad)?;                      // fails on wrong 
 1. Copy the `features/ingest` shape: package name = domain name = binary name (so `cargo lambda build --release --arm64 -p <domain>` makes its `bootstrap`).
 2. Use only `[workspace.dependencies]` versions (`foo.workspace = true`). New external crates go there first.
 3. Pick the next local port, add a row above.
+4. Deploy: add one entry to `deployment/src/domains.ts` (env, secrets, publishes, subscribed event types, schedules, smoke request). See `deployment/README.md`.
 
 ## Auth (`infra-auth`)
 

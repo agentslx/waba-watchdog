@@ -1,0 +1,359 @@
+// The backend stack: one DynamoDB table, one Lambda per domain (Function URL
+// with AWS_IAM auth), the SNS event bus with per-domain filtered
+// subscriptions + DLQs, EventBridge Scheduler, SSM secrets, log retention
+// and the budget alarm.
+//
+// $0 fixed cost (docs/design.md section 1): no customer-managed KMS key, no
+// NAT, no API Gateway, no Secrets Manager. SQS is used only as an SNS/Lambda
+// dead-letter target with no pollers, so an idle queue makes no requests.
+
+import * as aws from "@pulumi/aws";
+import * as pulumi from "@pulumi/pulumi";
+
+import type { DomainContext, DomainSpec, SecretName } from "./domains.js";
+import { secrets as secretSpecs } from "./domains.js";
+
+export const LOG_RETENTION_DAYS = 14;
+
+/** GSI slots of infra-db's DynamoDB impl (`MAX_INDEXES` = 2). */
+const GSI_SLOTS = [1, 2];
+/** TTL attribute of infra-db's DynamoDB impl. */
+const TTL_ATTRIBUTE = "_ttl";
+
+export interface BackendArgs {
+  /** Physical name prefix, e.g. `waba-watchdog-dev`. */
+  prefix: string;
+  /** SSM path prefix, e.g. `/waba-watchdog/dev` (no trailing slash). */
+  ssmPrefix: string;
+  ctx: DomainContext;
+  domains: DomainSpec[];
+  /** Zipped `bootstrap` of a domain. */
+  artifact: (domain: string) => pulumi.asset.Archive;
+  /** SSM values by secret name; required secrets must be present. */
+  secretValues: Partial<Record<SecretName, pulumi.Input<string>>>;
+  table: { deletionProtection: boolean; pointInTimeRecovery: boolean };
+  /** Account-wide monthly cost budget; omitted = no budget in this stack. */
+  budget?: { email: string; limitUsd: number };
+}
+
+export interface BackendOutputs {
+  tableName: pulumi.Output<string>;
+  topicArn: pulumi.Output<string>;
+  functionNames: Record<string, pulumi.Output<string>>;
+  functionUrls: Record<string, pulumi.Output<string>>;
+  dlqUrls: Record<string, pulumi.Output<string>>;
+  schedulerGroup: pulumi.Output<string>;
+  schedulerRoleArn: pulumi.Output<string>;
+}
+
+export function createBackend(args: BackendArgs): BackendOutputs {
+  const { prefix, domains } = args;
+  const tags = { project: "waba-watchdog", stack: args.ctx.stack };
+  assertUniqueNames(domains);
+  // Validate before creating anything.
+  const usedSecrets = [...new Set(domains.flatMap((d) => d.secrets ?? []))];
+  for (const name of usedSecrets) {
+    const spec = secretSpecs[name];
+    if (args.secretValues[name] === undefined && spec.required) {
+      throw new Error(
+        `secret ${name} is required: pulumi config set --secret ${spec.config} <value>`,
+      );
+    }
+  }
+
+  const table = new aws.dynamodb.Table("table", {
+    name: prefix,
+    billingMode: "PAY_PER_REQUEST",
+    hashKey: "PK",
+    rangeKey: "SK",
+    attributes: [
+      { name: "PK", type: "S" },
+      { name: "SK", type: "S" },
+      ...GSI_SLOTS.flatMap((n) => [
+        { name: `GSI${n}PK`, type: "S" },
+        { name: `GSI${n}SK`, type: "S" },
+      ]),
+    ],
+    globalSecondaryIndexes: GSI_SLOTS.map((n) => ({
+      name: `GSI${n}`,
+      keySchemas: [
+        { attributeName: `GSI${n}PK`, keyType: "HASH" },
+        { attributeName: `GSI${n}SK`, keyType: "RANGE" },
+      ],
+      projectionType: "ALL",
+    })),
+    ttl: { attributeName: TTL_ATTRIBUTE, enabled: true },
+    pointInTimeRecovery: { enabled: args.table.pointInTimeRecovery },
+    deletionProtectionEnabled: args.table.deletionProtection,
+    // Default encryption: AWS owned key (free). No customer-managed KMS.
+    tags,
+  });
+
+  const topic = new aws.sns.Topic("events", { name: `${prefix}-events`, tags });
+
+  // SSM SecureString, standard tier, AWS-managed key `aws/ssm` (free). Its
+  // key policy lets any principal allowed `ssm:GetParameter` decrypt, so the
+  // roles need no KMS statement.
+  const params = new Map<SecretName, aws.ssm.Parameter>();
+  for (const name of usedSecrets) {
+    const spec = secretSpecs[name];
+    const value = args.secretValues[name];
+    params.set(
+      name,
+      new aws.ssm.Parameter(`secret-${name}`, {
+        name: `${args.ssmPrefix}/${name}`,
+        type: "SecureString",
+        tier: "Standard",
+        value: pulumi.secret(value ?? "unset"),
+        description: spec.description,
+        tags,
+      }),
+    );
+  }
+
+  const schedulerGroup = new aws.scheduler.ScheduleGroup("schedules", { name: prefix, tags });
+  const schedulerRole = new aws.iam.Role("scheduler-role", {
+    name: `${prefix}-scheduler`,
+    assumeRolePolicy: assumeRole("scheduler.amazonaws.com"),
+    tags,
+  });
+  const schedulerGrants: { fn: pulumi.Output<string>; dlq: pulumi.Output<string> }[] = [];
+
+  const functionNames: Record<string, pulumi.Output<string>> = {};
+  const functionUrls: Record<string, pulumi.Output<string>> = {};
+  const dlqUrls: Record<string, pulumi.Output<string>> = {};
+
+  for (const d of domains) {
+    const fnName = `${prefix}-${d.name}`;
+    const tableAccess = d.table ?? "readwrite";
+    const async = (d.subscribes?.length ?? 0) > 0 || (d.schedules?.length ?? 0) > 0;
+
+    const logGroup = new aws.cloudwatch.LogGroup(`${d.name}-logs`, {
+      name: `/aws/lambda/${fnName}`,
+      retentionInDays: LOG_RETENTION_DAYS,
+      tags,
+    });
+
+    // Async invocations (SNS, Scheduler) that still fail after retries land
+    // here. Only created for domains that receive async events.
+    const dlq = async
+      ? new aws.sqs.Queue(`${d.name}-dlq`, {
+          name: `${fnName}-dlq`,
+          messageRetentionSeconds: 14 * 24 * 3600,
+          sqsManagedSseEnabled: true,
+          tags,
+        })
+      : undefined;
+
+    const role = new aws.iam.Role(`${d.name}-role`, {
+      name: `${fnName}-lambda`,
+      assumeRolePolicy: assumeRole("lambda.amazonaws.com"),
+      tags,
+    });
+
+    const statements: pulumi.Input<aws.iam.PolicyStatement>[] = [
+      {
+        Effect: "Allow",
+        Action: ["logs:CreateLogStream", "logs:PutLogEvents"],
+        Resource: pulumi.interpolate`${logGroup.arn}:*`,
+      },
+    ];
+    if (tableAccess !== "none") {
+      statements.push({
+        Effect: "Allow",
+        Action:
+          tableAccess === "read"
+            ? ["dynamodb:GetItem", "dynamodb:Query"]
+            : [
+                "dynamodb:GetItem",
+                "dynamodb:Query",
+                "dynamodb:PutItem",
+                "dynamodb:UpdateItem",
+                "dynamodb:DeleteItem",
+                "dynamodb:ConditionCheckItem",
+              ],
+        Resource: [table.arn, pulumi.interpolate`${table.arn}/index/*`],
+      });
+    }
+    if (d.publishes) {
+      statements.push({ Effect: "Allow", Action: ["sns:Publish"], Resource: topic.arn });
+    }
+    if (d.secrets?.length) {
+      statements.push({
+        Effect: "Allow",
+        Action: ["ssm:GetParameter"],
+        Resource: d.secrets.map((s) => params.get(s)!.arn),
+      });
+    }
+    if (dlq) {
+      statements.push({ Effect: "Allow", Action: ["sqs:SendMessage"], Resource: dlq.arn });
+    }
+    new aws.iam.RolePolicy(`${d.name}-policy`, {
+      role: role.id,
+      policy: pulumi.output({ Version: "2012-10-17", Statement: statements }).apply((p) =>
+        JSON.stringify(p),
+      ),
+    });
+
+    const env: Record<string, pulumi.Input<string>> = {
+      APP_ENV: args.ctx.appEnv,
+      RUST_LOG: "info",
+      ...(tableAccess !== "none" ? { DYNAMODB_TABLE: table.name } : {}),
+      ...(d.publishes ? { EVENT_BUS_TOPIC_ARN: topic.arn } : {}),
+      ...(d.secrets?.length ? { SSM_PREFIX: args.ssmPrefix } : {}),
+      ...(d.env?.(args.ctx) ?? {}),
+    };
+
+    const fn = new aws.lambda.Function(
+      d.name,
+      {
+        name: fnName,
+        runtime: "provided.al2023",
+        architectures: ["arm64"],
+        handler: "bootstrap",
+        code: args.artifact(d.name),
+        memorySize: d.memoryMb ?? 256,
+        timeout: d.timeoutSeconds ?? 10,
+        role: role.arn,
+        environment: { variables: env },
+        loggingConfig: { logFormat: "Text", logGroup: logGroup.name },
+        deadLetterConfig: dlq ? { targetArn: dlq.arn } : undefined,
+        tags,
+      },
+      { dependsOn: [logGroup] },
+    );
+
+    const url = new aws.lambda.FunctionUrl(`${d.name}-url`, {
+      functionName: fn.name,
+      authorizationType: "AWS_IAM",
+    });
+
+    if (dlq) {
+      new aws.lambda.FunctionEventInvokeConfig(`${d.name}-async`, {
+        functionName: fn.name,
+        maximumRetryAttempts: 2,
+      });
+      dlqUrls[d.name] = dlq.url;
+    }
+
+    if (d.subscribes?.length && dlq) {
+      new aws.lambda.Permission(`${d.name}-sns-invoke`, {
+        function: fn.name,
+        action: "lambda:InvokeFunction",
+        principal: "sns.amazonaws.com",
+        sourceArn: topic.arn,
+      });
+      new aws.sqs.QueuePolicy(`${d.name}-dlq-policy`, {
+        queueUrl: dlq.url,
+        policy: pulumi.jsonStringify({
+          Version: "2012-10-17",
+          Statement: [
+            {
+              Effect: "Allow",
+              Principal: { Service: "sns.amazonaws.com" },
+              Action: "sqs:SendMessage",
+              Resource: dlq.arn,
+              Condition: { ArnEquals: { "aws:SourceArn": topic.arn } },
+            },
+          ],
+        }),
+      });
+      new aws.sns.TopicSubscription(`${d.name}-sub`, {
+        topic: topic.arn,
+        protocol: "lambda",
+        endpoint: fn.arn,
+        filterPolicyScope: "MessageAttributes",
+        filterPolicy: JSON.stringify({ event_type: [...d.subscribes].sort() }),
+        redrivePolicy: pulumi.jsonStringify({ deadLetterTargetArn: dlq.arn }),
+      });
+    }
+
+    for (const s of d.schedules ?? []) {
+      new aws.scheduler.Schedule(`${d.name}-${s.name}`, {
+        name: `${d.name}-${s.name}`,
+        groupName: schedulerGroup.name,
+        scheduleExpression: s.expression,
+        scheduleExpressionTimezone: s.timezone ?? "UTC",
+        flexibleTimeWindow: { mode: "OFF" },
+        target: {
+          arn: fn.arn,
+          roleArn: schedulerRole.arn,
+          input: JSON.stringify({ schedule: s.name, ...(s.input ?? {}) }),
+          retryPolicy: { maximumRetryAttempts: 2 },
+          deadLetterConfig: { arn: dlq!.arn },
+        },
+      });
+    }
+    if (d.schedules?.length && dlq) {
+      schedulerGrants.push({ fn: fn.arn, dlq: dlq.arn });
+    }
+
+    functionNames[d.name] = fn.name;
+    functionUrls[d.name] = url.functionUrl;
+  }
+
+  // The scheduler role is always there; it gets permissions only once a
+  // domain declares schedules.
+  if (schedulerGrants.length > 0) {
+    new aws.iam.RolePolicy("scheduler-policy", {
+      role: schedulerRole.id,
+      policy: pulumi.jsonStringify({
+        Version: "2012-10-17",
+        Statement: [
+          {
+            Effect: "Allow",
+            Action: "lambda:InvokeFunction",
+            Resource: schedulerGrants.map((g) => g.fn),
+          },
+          { Effect: "Allow", Action: "sqs:SendMessage", Resource: schedulerGrants.map((g) => g.dlq) },
+        ],
+      }),
+    });
+  }
+
+  if (args.budget) {
+    new aws.budgets.Budget("budget", {
+      name: `${prefix}-monthly`,
+      budgetType: "COST",
+      limitAmount: args.budget.limitUsd.toFixed(2),
+      limitUnit: "USD",
+      timeUnit: "MONTHLY",
+      notifications: (["ACTUAL", "FORECASTED"] as const).map((notificationType) => ({
+        comparisonOperator: "GREATER_THAN",
+        threshold: 100,
+        thresholdType: "PERCENTAGE",
+        notificationType,
+        subscriberEmailAddresses: [args.budget!.email],
+      })),
+    });
+  }
+
+  return {
+    tableName: table.name,
+    topicArn: topic.arn,
+    functionNames,
+    functionUrls,
+    dlqUrls,
+    schedulerGroup: schedulerGroup.name,
+    schedulerRoleArn: schedulerRole.arn,
+  };
+}
+
+function assumeRole(service: string): string {
+  return JSON.stringify({
+    Version: "2012-10-17",
+    Statement: [{ Effect: "Allow", Principal: { Service: service }, Action: "sts:AssumeRole" }],
+  });
+}
+
+function assertUniqueNames(domains: DomainSpec[]): void {
+  const seen = new Set<string>();
+  for (const d of domains) {
+    if (!/^[a-z][a-z0-9-]*$/.test(d.name)) throw new Error(`bad domain name: ${d.name}`);
+    if (seen.has(d.name)) throw new Error(`duplicate domain: ${d.name}`);
+    seen.add(d.name);
+    for (const s of d.schedules ?? []) {
+      if (!/^[a-z0-9-]+$/.test(s.name)) throw new Error(`bad schedule name: ${d.name}/${s.name}`);
+    }
+  }
+}

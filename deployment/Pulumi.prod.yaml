@@ -1,0 +1,15 @@
+# prod stack. `pulumi stack init prod --secrets-provider passphrase` adds
+# `encryptionsalt` here on first use. Use a different passphrase and a
+# different cipher keyring than dev.
+config:
+  aws:region: us-east-1
+  # Clerk production instance (needs a real domain, docs/design.md section 2).
+  # waba-watchdog:clerkIssuer: https://clerk.<domain>
+  # waba-watchdog:clerkAuthorizedParties: https://app.<domain>
+  # waba-watchdog:corsAllowedOrigins: https://app.<domain>
+  # The dev stack owns the account-wide $1 budget.
+  waba-watchdog:budgetEnabled: false
+  # waba-watchdog:cipherMasterKeys: <set with `pulumi config set --secret cipherMasterKeys ...`>
+  waba-watchdog:tableDeletionProtection: true
+  # PITR is billed per GB-month (usage-based, no fixed fee).
+  waba-watchdog:tablePointInTimeRecovery: true
