@@ -31,6 +31,43 @@ pub trait PlanStateRepository: Send + Sync {
     /// Workspaces whose recorded trial ended at or before `now`, at most
     /// `limit`, oldest end first.
     async fn overdue_trials(&self, now: i64, limit: usize) -> Result<Vec<PlanState>, StorageError>;
+
+    /// Like `update`, but `change` also returns the audit records of the
+    /// change; state and audit records are written together or not at all.
+    /// An empty list means "no change" (nothing written).
+    async fn update_audited(
+        &self,
+        workspace_id: &str,
+        change: AuditedChange<'_>,
+    ) -> Result<Option<PlanState>, StorageError>;
+
+    /// Workspaces with an override expired at or before `now`, at most
+    /// `limit`, oldest expiry first.
+    async fn overdue_overrides(
+        &self,
+        now: i64,
+        limit: usize,
+    ) -> Result<Vec<PlanState>, StorageError>;
+}
+
+/// One audited read-modify-write step.
+pub type AuditedChange<'a> = &'a (dyn Fn(&mut PlanState) -> Vec<AuditRecord> + Send + Sync);
+
+/// An audit entry for a Plan change (written to the shared audit log).
+#[derive(Debug, Clone, PartialEq)]
+pub struct AuditRecord {
+    /// Unix seconds.
+    pub at: i64,
+    /// `None`: the platform itself (expiry job).
+    pub actor: Option<crate::domain::entities::overrides::Admin>,
+    /// `billing.override.set` | `.cleared` | `.expired`.
+    pub action: &'static str,
+    /// `plan`, `limit.<name>`, `feature.<id>`.
+    pub target: String,
+    pub workspace_id: String,
+    pub before: serde_json::Value,
+    pub after: serde_json::Value,
+    pub reason: Option<String>,
 }
 
 /// Usage counters, filled by the domains that own the facts.

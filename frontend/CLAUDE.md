@@ -69,8 +69,9 @@ Commands (repo root): `make fe-install`, `make fe-dev`, `make fe-dev-landing`, `
 
 ## Admin (`admin/`, Vite + React)
 
-- SPA in `dist/` (Cloudflare Pages, behind Cloudflare Access). Sections `/workspaces`, `/users`; `?q=` (search) and `?open=<id>` (detail drawer) live in the URL (`src/lib/router.tsx`, history API, no router package).
-- Auth like the app, same Clerk application: `VITE_CLERK_PUBLISHABLE_KEY`, or `VITE_AUTH_MODE=dev` (set by `make fe-dev-admin/fe-build/fe-e2e` without a key; refused with `VITE_APP_ENV=production`). `VITE_API_URL` = `admin` Lambda (default `http://localhost:8084`). `AdminGate` asks `GET /admin/me`; the backend decides on the role (403 -> refusal screen). Clerk code is lazy-loaded.
+- SPA in `dist/` (Cloudflare Pages, behind Cloudflare Access). Sections `/workspaces`, `/users`, `/flags`, `/audit` (`?workspace=`), `/health`; `?q=` (search) and `?open=<id>` (detail drawer) live in the URL (`src/lib/router.tsx`, history API, no router package).
+- Auth like the app, same Clerk application: `VITE_CLERK_PUBLISHABLE_KEY`, or `VITE_AUTH_MODE=dev` (set by `make fe-dev-admin/fe-build/fe-e2e` without a key; refused with `VITE_APP_ENV=production`). `VITE_API_URL` = `admin` Lambda (default `http://localhost:8084`); `VITE_BILLING_API_URL` = `billing` Lambda for Plan overrides in the Workspace drawer (default `http://localhost:8083`). `AdminGate` asks `GET /admin/me`; the backend decides on the role (403 -> refusal screen). Clerk code is lazy-loaded.
 - Strings: `messages/admin/{en,vi}.json` (ICU via `i18next-icu`), `useTranslation()` + `t("section.key")`, keys type-checked against en (`src/i18next.d.ts`). Language saved in `localStorage["waba.adminLocale"]`. Times are shown in UTC (`components/format.tsx`).
 - Lists: `useCursorList` (cursor stack, Previous/Next) + `ListFrame` / `SearchBox` (300 ms debounce) / `Drawer` (native modal `<dialog>`) in `components/list-parts.tsx`.
-- Tests: Vitest `src/app.test.tsx` over the MSW fake `test/mock-api.ts`; Playwright `e2e/smoke.spec.ts` loops over en + vi (`signIn(email, {admin, locale})` in `e2e/fixtures.ts`).
+- One-shot loads and writes: `useLoad` / `useAction` (`lib/use-load.ts`).
+- Tests: Vitest `src/app.test.tsx`, `src/ops.test.tsx` over the MSW fake `test/mock-api.ts` (also fakes the `billing` admin routes; it must not import values from `src/lib/*`, Playwright loads it without Vite env); Playwright `e2e/smoke.spec.ts`, `e2e/ops.spec.ts` loop over en + vi (`signIn(email, {admin, locale})` in `e2e/fixtures.ts`).

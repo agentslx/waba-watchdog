@@ -15,7 +15,7 @@
 //!   `<SSM_PREFIX>/internal_api_token`): enables the internal read; unset
 //!   disables it.
 //! - `CORS_ALLOWED_ORIGINS`: comma separated app origins
-//!   (default `http://localhost:3000`).
+//!   and admin portal origins (default `http://localhost:3000,http://localhost:5173`).
 
 use std::sync::Arc;
 
@@ -74,7 +74,7 @@ impl Config {
         let workspace_api_url = std::env::var("WORKSPACE_API_URL")
             .unwrap_or_else(|_| "http://localhost:8082".to_owned());
         let cors_origins = std::env::var("CORS_ALLOWED_ORIGINS")
-            .unwrap_or_else(|_| "http://localhost:3000".to_owned())
+            .unwrap_or_else(|_| "http://localhost:3000,http://localhost:5173".to_owned())
             .split(',')
             .map(|o| o.trim().trim_end_matches('/').to_owned())
             .filter(|o| !o.is_empty())

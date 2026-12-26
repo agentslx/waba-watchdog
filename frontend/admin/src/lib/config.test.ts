@@ -12,6 +12,11 @@ describe("resolveConfig", () => {
     const c = resolveConfig({ VITE_AUTH_MODE: "dev" });
     expect(c.authMode).toBe("dev");
     expect(c.apiUrl).toBe("http://localhost:8084");
+    expect(c.billingApiUrl).toBe("http://localhost:8083");
+  });
+
+  it("takes the billing API origin for Plan overrides", () => {
+    expect(resolveConfig({ VITE_BILLING_API_URL: "https://api.example/" }).billingApiUrl).toBe("https://api.example");
   });
 
   it("is unconfigured without key or dev flag", () => {

@@ -8,6 +8,12 @@ import { useLocale } from "@/lib/locale";
 /** Operators see every time in UTC (column headers say so). */
 export const ADMIN_TIME_ZONE = "UTC";
 
+/** Formatter of Unix seconds as UTC date and time text (for ICU arguments). */
+export function useUtcDateTime(): (seconds: number) => string {
+  const { locale } = useLocale();
+  return (seconds) => formatDateTime(locale, new Date(seconds * 1000), ADMIN_TIME_ZONE);
+}
+
 /** Unix seconds as a date and time in UTC. */
 export function DateTime({ seconds }: { seconds: number }) {
   const { locale } = useLocale();

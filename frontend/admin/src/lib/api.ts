@@ -1,5 +1,6 @@
 // Client for the `admin` API (backend/features/admin; contract in
-// .scratch/waba-watchdog-mvp/issues/08-admin-portal-shell.md, Comments).
+// .scratch/waba-watchdog-mvp/issues/08-admin-portal-shell.md, Comments) and
+// the `billing` admin routes (Plan overrides; ticket 12, Comments).
 // Errors carry a stable `code` that the UI translates under `errors.*`.
 import { config } from "./config";
 
@@ -62,6 +63,11 @@ export const API_ERROR_CODES = [
   "not_found",
   "invalid_query",
   "auth_unavailable",
+  "invalid_flag",
+  "invalid_override",
+  "reason_required",
+  "reason_too_long",
+  "invalid_expiry",
   "network",
   "generic",
 ] as const;
@@ -79,12 +85,23 @@ export class ApiError extends Error {
 const isKnownCode = (code: unknown): code is ApiErrorCode =>
   typeof code === "string" && (API_ERROR_CODES as readonly string[]).includes(code);
 
-async function get<T>(path: string, token: string | null): Promise<T> {
+async function request<T>(
+  base: string,
+  method: "GET" | "PUT" | "POST",
+  path: string,
+  token: string | null,
+  body?: unknown,
+): Promise<T> {
   const headers: Record<string, string> = {};
   if (token) headers.authorization = `Bearer ${token}`;
+  if (body !== undefined) headers["content-type"] = "application/json";
   let res: Response;
   try {
-    res = await fetch(`${config.apiUrl}${path}`, { headers });
+    res = await fetch(`${base}${path}`, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
   } catch {
     throw new ApiError(0, "network");
   }
@@ -95,6 +112,8 @@ async function get<T>(path: string, token: string | null): Promise<T> {
   }
   return data as T;
 }
+
+const get = <T,>(path: string, token: string | null) => request<T>(config.apiUrl, "GET", path, token);
 
 function query({ q, cursor, limit }: ListParams): string {
   const params = new URLSearchParams();
@@ -120,3 +139,145 @@ export const listUsers = (token: string | null, params: ListParams) =>
 
 export const getUser = (token: string | null, id: string) =>
   get<UserDetail>(`/admin/users/${encodeURIComponent(id)}`, token);
+
+// ---- Feature flags, audit log, system health (`admin` Lambda) ----
+
+export interface FlagValue {
+  enabled: boolean;
+  updated_at: number;
+  updated_by: string;
+}
+
+export interface Flag {
+  name: string;
+  global: FlagValue | null;
+  workspaces: Array<FlagValue & { workspace_id: string }>;
+}
+
+export interface FlagChange {
+  /** Omit for the global value. */
+  workspace_id?: string;
+  /** `null` clears the value. */
+  enabled: boolean | null;
+  reason?: string;
+}
+
+/** `[a-z0-9_.-]`, starts with a letter, at most 64 chars (backend rule). */
+export const FLAG_NAME = /^[a-z][a-z0-9_.-]{0,63}$/;
+
+export const listFlags = (token: string | null) => get<{ items: Flag[] }>("/admin/flags", token);
+
+export const setFlag = (token: string | null, name: string, change: FlagChange) =>
+  request<Flag>(config.apiUrl, "PUT", `/admin/flags/${encodeURIComponent(name)}`, token, change);
+
+export interface AuditEntry {
+  id: string;
+  at: number;
+  /** `id: "system"` for automatic changes (an override expiring). */
+  actor: { id: string; email: string };
+  /** `flag.set`, `flag.cleared`, `billing.override.set|cleared|expired`, ... */
+  action: string;
+  target: string;
+  workspace_id: string | null;
+  before: unknown;
+  after: unknown;
+  reason: string | null;
+}
+
+export const listAudit = (token: string | null, params: { workspace_id?: string; cursor?: string | null; limit?: number }) => {
+  const search = new URLSearchParams();
+  if (params.workspace_id) search.set("workspace_id", params.workspace_id);
+  if (params.cursor) search.set("cursor", params.cursor);
+  search.set("limit", String(params.limit ?? PAGE_SIZE));
+  return get<List<AuditEntry>>(`/admin/audit?${search.toString()}`, token);
+};
+
+export interface Health {
+  days: Array<{ day: string; counters: Record<string, number> }>;
+  counters: string[];
+  aws_free_tier: { status: "not_connected" | "connected"; services: unknown[] };
+}
+
+export const getHealth = (token: string | null, days = 7) => get<Health>(`/admin/health?days=${days}`, token);
+
+// ---- Plan and Entitlement overrides (`billing` Lambda, billing owns Entitlements) ----
+
+export const PLAN_IDS = ["free", "starter", "pro", "agency", "scale", "enterprise"] as const;
+export type PlanId = (typeof PLAN_IDS)[number];
+
+export const LIMIT_NAMES = [
+  "wabas",
+  "phone_numbers",
+  "monitored_spend_usd",
+  "history_days",
+  "llm_lints_per_month",
+  "members",
+] as const;
+export type LimitName = (typeof LIMIT_NAMES)[number];
+export type LimitValue = number | "unlimited" | "custom";
+
+/** Feature ids of the Plan catalog (`@waba/plans` FeatureId, snake_cased). */
+export const FEATURE_IDS = [
+  "reclassification_alerts",
+  "quality_alerts",
+  "spend_tracking",
+  "budget_alerts",
+  "frequency_cap_alerts",
+  "lint",
+  "llm_lint",
+  "all_channels",
+  "action_webhook",
+  "appeal_pack",
+  "bsp_reconciliation",
+  "client_workspaces",
+  "white_label_reports",
+  "custom_rules",
+  "sso",
+  "sla",
+] as const;
+
+export interface Entitlements {
+  limits: Record<LimitName, LimitValue>;
+  features: string[];
+}
+
+export interface Override {
+  /** `plan`, `limit.<name>`, `feature.<id>`. */
+  target: string;
+  value: PlanId | LimitValue | boolean;
+  reason: string;
+  set_by: { id: string; email: string };
+  set_at: number;
+  expires_at: number | null;
+}
+
+export interface PlanView {
+  workspace_id: string;
+  plan: PlanId;
+  base_plan: PlanId;
+  trial: { plan: PlanId; started_at: number; ends_at: number; days_left: number } | null;
+  trial_ended_at: number | null;
+  entitlements: Entitlements;
+  plan_entitlements: Entitlements;
+  overrides: Override[];
+}
+
+export interface OverrideChange {
+  target: string;
+  /** `null` clears the override. */
+  value: PlanId | LimitValue | boolean | null;
+  reason: string;
+  expires_at?: number | null;
+}
+
+export const getPlan = (token: string | null, workspaceId: string) =>
+  request<PlanView>(config.billingApiUrl, "GET", `/billing/admin/workspaces/${encodeURIComponent(workspaceId)}`, token);
+
+export const setOverride = (token: string | null, workspaceId: string, change: OverrideChange) =>
+  request<PlanView>(
+    config.billingApiUrl,
+    "POST",
+    `/billing/admin/workspaces/${encodeURIComponent(workspaceId)}/overrides`,
+    token,
+    change,
+  );

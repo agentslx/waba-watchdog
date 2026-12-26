@@ -14,8 +14,12 @@ shared-entities.workspace = true
 # Read model of the Workspace/user tables (`workspace::directory`); the
 # `workspace` feature owns those tables and their indexes.
 workspace.workspace = true
+infra-audit.workspace = true
 infra-auth = { workspace = true, features = ["clerk", "dev"] }
+infra-clock.workspace = true
 infra-db = { workspace = true, features = ["dynamodb"] }
+infra-flags.workspace = true
+infra-health.workspace = true
 infra-observability.workspace = true
 infra-runtime.workspace = true
 async-trait.workspace = true
@@ -31,3 +35,4 @@ tracing.workspace = true
 infra-event-bus = { workspace = true }
 infra-auth = { workspace = true, features = ["testing"] }
 infra-runtime = { workspace = true, features = ["testing"] }
+infra-clock = { workspace = true, features = ["fake"] }

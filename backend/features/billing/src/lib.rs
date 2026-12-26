@@ -24,10 +24,12 @@ use crate::config::Config;
 use crate::data::datasources::workspace_api_datasource::WorkspaceApi;
 use crate::data::event_publisher::BusEntitlementsPublisher;
 use crate::data::repository_impl::{DbPlanStateRepository, DbUsageRepository};
+use crate::presentation::admin_handler;
 use crate::presentation::event_handlers::{Jobs, OnWorkspaceEvent};
 use crate::presentation::lambda_handler::{self, AppState};
+use infra_health::HealthCounters;
 
-pub use crate::presentation::event_handlers::END_EXPIRED_TRIALS_JOB;
+pub use crate::presentation::event_handlers::{END_EXPIRED_OVERRIDES_JOB, END_EXPIRED_TRIALS_JOB};
 
 /// Local port of `make dev-billing`.
 pub const LOCAL_PORT: u16 = 8083;
@@ -36,6 +38,7 @@ pub const LOCAL_PORT: u16 = 8083;
 pub struct Billing {
     router: Router,
     state: AppState,
+    health: HealthCounters,
 }
 
 impl Billing {
@@ -52,6 +55,7 @@ impl Billing {
             }))
             .on_schedule(Arc::new(Jobs {
                 state: self.state.clone(),
+                health: self.health.clone(),
             }))
     }
 }
@@ -59,6 +63,7 @@ impl Billing {
 /// Composition root: wires data impls into the use cases. Used by
 /// `main.rs` and by Seam-1 tests.
 pub fn app(config: Config) -> Billing {
+    let health = HealthCounters::new(config.db.clone(), config.clock.clone());
     let state = AppState {
         plans: Arc::new(DbPlanStateRepository::new(config.db.clone())),
         usage: Arc::new(DbUsageRepository::new(config.db)),
@@ -75,11 +80,14 @@ pub fn app(config: Config) -> Billing {
         .collect();
     let cors = CorsLayer::new()
         .allow_origin(AllowOrigin::list(origins))
-        .allow_methods([Method::GET])
+        .allow_methods([Method::GET, Method::POST])
         .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE])
         .max_age(Duration::from_secs(600));
     Billing {
-        router: lambda_handler::router(state.clone()).layer(cors),
+        router: lambda_handler::router(state.clone())
+            .merge(admin_handler::router(state.clone()))
+            .layer(cors),
+        health,
         state,
     }
 }

@@ -8,9 +8,13 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "axum",
+ "infra-audit",
  "infra-auth",
+ "infra-clock",
  "infra-db",
  "infra-event-bus",
+ "infra-flags",
+ "infra-health",
  "infra-observability",
  "infra-runtime",
  "serde",
@@ -712,10 +716,12 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "axum",
+ "infra-audit",
  "infra-auth",
  "infra-clock",
  "infra-db",
  "infra-event-bus",
+ "infra-health",
  "infra-observability",
  "infra-runtime",
  "infra-secrets",
@@ -1872,6 +1878,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "infra-audit"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "infra-db",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "infra-auth"
 version = "0.1.0"
 dependencies = [
@@ -1934,6 +1953,29 @@ dependencies = [
  "tracing",
  "uuid",
  "wiremock",
+]
+
+[[package]]
+name = "infra-flags"
+version = "0.1.0"
+dependencies = [
+ "infra-db",
+ "serde",
+ "thiserror",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "infra-health"
+version = "0.1.0"
+dependencies = [
+ "infra-clock",
+ "infra-db",
+ "serde",
+ "thiserror",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
