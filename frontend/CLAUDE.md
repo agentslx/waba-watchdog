@@ -1,6 +1,6 @@
 # Frontend rules
 
-pnpm workspace. `shared/config` (eslint, tsconfig, tailwind preset), `shared/ui` (design tokens + UI kit), `shared/i18n` (catalogs, glossary, locales, format helpers), `shared/plans` (Plan catalog: prices, Entitlements, features, regional bands), `app` (Next.js static export, next-intl), `landing` (Astro static marketing site). `admin` joins later.
+pnpm workspace. `shared/config` (eslint, tsconfig, tailwind preset), `shared/ui` (design tokens + UI kit), `shared/i18n` (catalogs, glossary, locales, format helpers), `shared/plans` (Plan catalog: prices, Entitlements, features, regional bands), `shared/analytics` (consent + GA4/PostHog/Clarity, see "Analytics"), `app` (Next.js static export, next-intl), `landing` (Astro static marketing site). `admin` joins later.
 
 Commands (repo root): `make fe-install`, `make fe-dev`, `make fe-dev-landing`, `make fe-lint` (i18n check + ESLint + logical CSS + typecheck), `make fe-test` (Vitest), `make fe-build`, `make fe-e2e` (Playwright smoke on the static build). CI runs `fe-lint`, `fe-test`, `fe-build`, `fe-e2e`.
 
@@ -47,6 +47,14 @@ Commands (repo root): `make fe-install`, `make fe-dev`, `make fe-dev-landing`, `
 1. `app/src/app/[locale]/<name>/page.tsx`: call `setRequestLocale(locale)`, use `getTranslations`, export `generateMetadata` with a translated title.
 2. Add its strings in all 6 catalogs; add a nav item in `app/src/components/app-shell.tsx` if needed.
 3. Add the page to `PAGES` in `app/e2e/smoke.spec.ts`.
+
+## Analytics and consent (`shared/analytics`)
+
+- Nothing loads, stores or sends before consent. Never add a tracking script or SDK directly; add a provider in `shared/analytics/src/providers` behind the consent gate.
+- Events: only names in `ANALYTICS_EVENTS` / `AnalyticsEvents` (`src/events.ts`), typed props, no PII (opaque ids only). App: `track()` from `app/src/lib/analytics.ts`.
+- Providers come from public env vars (app `NEXT_PUBLIC_`, landing `PUBLIC_`): `GA4_MEASUREMENT_ID`, `POSTHOG_KEY`, `POSTHOG_HOST`, `CLARITY_PROJECT_ID`; none set = no-op. Landing also `PUBLIC_GOOGLE_SITE_VERIFICATION`.
+- Banner: `ConsentBanner` (`@waba/analytics/react`), strings from the `consent` catalog section. Any element with `data-consent-settings` reopens the preferences. Choice: localStorage `waba_consent`.
+- e2e: `make fe-e2e` builds with fake ids; `e2e/consent.spec.ts` checks gating. Other suites start with a stored "reject all" (`playwright.config.ts` storageState).
 
 ## Landing (`landing/`, Astro)
 

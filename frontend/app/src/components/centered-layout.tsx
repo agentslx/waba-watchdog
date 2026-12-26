@@ -4,6 +4,7 @@ import { Card } from "@waba/ui";
 import { ShieldCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
+import { CookieSettingsButton } from "./consent";
 import { LanguageSwitcher } from "./language-switcher";
 
 /** Full-page frame for sign-in, sign-up, onboarding and blocking states. */
@@ -39,7 +40,10 @@ export function CenteredLayout({
           {children}
         </Card>
       </main>
-      <footer className="px-4 pb-6 text-center text-xs text-muted-foreground">{t("advisoryNote")}</footer>
+      <footer className="flex flex-wrap justify-center gap-x-4 gap-y-1 px-4 pb-6 text-center text-xs text-muted-foreground">
+        <p>{t("advisoryNote")}</p>
+        <CookieSettingsButton />
+      </footer>
     </div>
   );
 }

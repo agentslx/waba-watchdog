@@ -218,5 +218,25 @@
     "title": "Page not found",
     "body": "The page you are looking for does not exist or has moved.",
     "back": "Back to the home page"
+  },
+  "consent": {
+    "bannerTitle": "We value your privacy",
+    "bannerBody": "We use strictly necessary cookies to run this site. With your permission, we also use analytics cookies (Google Analytics, PostHog, Microsoft Clarity) to understand how the site is used and improve it. You can change your choice at any time in Cookie settings.",
+    "cookiePolicy": "Read our Cookie Policy",
+    "acceptAll": "Accept all",
+    "rejectAll": "Reject all",
+    "customize": "Customize",
+    "dialogTitle": "Cookie preferences",
+    "dialogBody": "Choose which optional cookies we may use. Strictly necessary cookies are always on because the site cannot work without them.",
+    "necessaryTitle": "Strictly necessary",
+    "necessaryBody": "Keep you signed in, protect your account and remember your cookie choice.",
+    "alwaysOn": "Always on",
+    "functionalTitle": "Functional",
+    "functionalBody": "Remember preferences such as your language to make the site more convenient.",
+    "analyticsTitle": "Analytics",
+    "analyticsBody": "Help us measure traffic and see how features are used (Google Analytics, PostHog, Microsoft Clarity, including session recordings with typed text masked). Nothing is loaded until you allow it.",
+    "save": "Save choices",
+    "close": "Close",
+    "settings": "Cookie settings"
   }
 }

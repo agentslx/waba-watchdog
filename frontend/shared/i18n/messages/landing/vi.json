@@ -218,5 +218,25 @@
     "title": "Không tìm thấy trang",
     "body": "Trang bạn đang tìm không tồn tại hoặc đã được chuyển sang địa chỉ khác.",
     "back": "Quay lại trang chủ"
+  },
+  "consent": {
+    "bannerTitle": "Chúng tôi tôn trọng quyền riêng tư của bạn",
+    "bannerBody": "Chúng tôi dùng cookie thiết yếu để trang web hoạt động. Nếu bạn đồng ý, chúng tôi cũng dùng cookie phân tích (Google Analytics, PostHog, Microsoft Clarity) để hiểu cách trang web được sử dụng và cải thiện nó. Bạn có thể thay đổi lựa chọn bất cứ lúc nào trong Cài đặt cookie.",
+    "cookiePolicy": "Xem Chính sách cookie",
+    "acceptAll": "Chấp nhận tất cả",
+    "rejectAll": "Từ chối tất cả",
+    "customize": "Tùy chỉnh",
+    "dialogTitle": "Tùy chọn cookie",
+    "dialogBody": "Chọn những cookie không bắt buộc mà chúng tôi được phép sử dụng. Cookie thiết yếu luôn bật vì trang web không thể hoạt động nếu thiếu chúng.",
+    "necessaryTitle": "Thiết yếu",
+    "necessaryBody": "Giúp bạn duy trì đăng nhập, bảo vệ tài khoản và ghi nhớ lựa chọn cookie của bạn.",
+    "alwaysOn": "Luôn bật",
+    "functionalTitle": "Chức năng",
+    "functionalBody": "Ghi nhớ các tùy chọn như ngôn ngữ để bạn sử dụng trang web thuận tiện hơn.",
+    "analyticsTitle": "Phân tích",
+    "analyticsBody": "Giúp chúng tôi đo lường lưu lượng truy cập và xem các tính năng được sử dụng thế nào (Google Analytics, PostHog, Microsoft Clarity, bao gồm ghi lại phiên với nội dung nhập vào được che). Không có gì được tải cho đến khi bạn cho phép.",
+    "save": "Lưu lựa chọn",
+    "close": "Đóng",
+    "settings": "Cài đặt cookie"
   }
 }

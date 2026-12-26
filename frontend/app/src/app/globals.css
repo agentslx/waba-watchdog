@@ -4,3 +4,4 @@
 
 /* Workspace packages are symlinked under node_modules, which Tailwind skips. */
 @source "../../../shared/ui/src";
+@source "../../../shared/analytics/src";

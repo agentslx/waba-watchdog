@@ -1,0 +1,32 @@
+{
+  "name": "@waba/analytics",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/react.tsx"
+  },
+  "scripts": {
+    "lint": "eslint . && check-logical-css src",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "posthog-js": "^1.467.13"
+  },
+  "peerDependencies": {
+    "@waba/ui": "workspace:*",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@waba/config": "workspace:*",
+    "@waba/ui": "workspace:*",
+    "eslint": "^9.39.5",
+    "jsdom": "^31.3.0",
+    "react": "^19.3.1",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

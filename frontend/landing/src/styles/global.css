@@ -4,6 +4,7 @@
 
 /* Workspace packages are symlinked under node_modules, which Tailwind skips. */
 @source "../../../shared/ui/src";
+@source "../../../shared/analytics/src";
 
 /*
  * Landing text styles (landing-page-design skill, B1): every text element uses one

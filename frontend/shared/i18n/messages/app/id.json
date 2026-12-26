@@ -117,5 +117,25 @@
     "submitSettings": "Simpan perubahan",
     "saving": "Menyimpan…",
     "saved": "Perubahan Anda telah disimpan."
+  },
+  "consent": {
+    "bannerTitle": "Kami menghargai privasi Anda",
+    "bannerBody": "Kami menggunakan cookie yang benar-benar diperlukan agar situs ini dapat berjalan. Dengan izin Anda, kami juga menggunakan cookie analitik (Google Analytics, PostHog, Microsoft Clarity) untuk memahami cara situs digunakan dan meningkatkannya. Anda dapat mengubah pilihan kapan saja melalui Pengaturan cookie.",
+    "cookiePolicy": "Baca Kebijakan cookie kami",
+    "acceptAll": "Terima semua",
+    "rejectAll": "Tolak semua",
+    "customize": "Sesuaikan",
+    "dialogTitle": "Preferensi cookie",
+    "dialogBody": "Pilih cookie opsional yang boleh kami gunakan. Cookie yang benar-benar diperlukan selalu aktif karena situs tidak dapat berfungsi tanpanya.",
+    "necessaryTitle": "Benar-benar diperlukan",
+    "necessaryBody": "Menjaga Anda tetap masuk, melindungi akun Anda, dan mengingat pilihan cookie Anda.",
+    "alwaysOn": "Selalu aktif",
+    "functionalTitle": "Fungsional",
+    "functionalBody": "Mengingat preferensi seperti bahasa agar situs lebih nyaman digunakan.",
+    "analyticsTitle": "Analitik",
+    "analyticsBody": "Membantu kami mengukur lalu lintas dan melihat cara fitur digunakan (Google Analytics, PostHog, Microsoft Clarity, termasuk rekaman sesi dengan teks yang diketik disamarkan). Tidak ada yang dimuat sebelum Anda mengizinkannya.",
+    "save": "Simpan pilihan",
+    "close": "Tutup",
+    "settings": "Pengaturan cookie"
   }
 }

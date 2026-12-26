@@ -7,6 +7,7 @@ import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import type { ReactNode } from "react";
 import { routing } from "@/i18n/routing";
+import { Consent } from "@/components/consent";
 import { AuthProvider } from "@/lib/auth/auth-provider";
 
 export const dynamicParams = false;
@@ -34,6 +35,7 @@ export default async function LocaleLayout({ children, params }: Props) {
       <body>
         <NextIntlClientProvider>
           <AuthProvider locale={locale}>{children}</AuthProvider>
+          <Consent />
         </NextIntlClientProvider>
       </body>
     </html>

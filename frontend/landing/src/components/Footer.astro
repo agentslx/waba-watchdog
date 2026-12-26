@@ -61,6 +61,12 @@ const year = new Date().getFullYear();
     <div class="mx-auto max-w-content space-y-2 px-4 py-6 sm:px-6">
       <p class="caption-5 text-muted-foreground">{t("footer.disclaimer")}</p>
       <p class="caption-5 text-muted-foreground">{t("footer.copyright", { year: String(year) })}</p>
+      <button
+        type="button"
+        data-consent-settings
+        class="cursor-pointer caption-5 text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+        >{t("consent.settings")}</button
+      >
     </div>
   </div>
 </footer>
