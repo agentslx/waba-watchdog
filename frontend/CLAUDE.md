@@ -1,6 +1,6 @@
 # Frontend rules
 
-pnpm workspace. `shared/config` (eslint, tsconfig, tailwind preset), `shared/ui` (design tokens + UI kit), `shared/i18n` (catalogs, glossary, locales, format helpers), `shared/plans` (Plan catalog: prices, Entitlements, features, regional bands), `shared/analytics` (consent + GA4/PostHog/Clarity, see "Analytics"), `app` (Next.js static export, next-intl), `landing` (Astro static marketing site), `admin` (Vite + React SPA, react-i18next, operators only).
+pnpm workspace. `shared/config` (eslint, tsconfig, tailwind preset), `shared/ui` (design tokens + UI kit), `shared/i18n` (catalogs, glossary, locales, format helpers), `shared/plans` (Plan catalog: prices, Entitlements, features, regional bands), `shared/analytics` (consent + GA4/PostHog/Clarity, see "Analytics"), `shared/monitoring` (Sentry errors only: `startMonitoring(env)` lazy-loads `@sentry/browser` when a DSN is set, PII scrubbed in `scrub.ts`, no replay/tracing/sessions; env `NEXT_PUBLIC_`/`VITE_`/`PUBLIC_` + `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_RELEASE`; never add another error SDK), `app` (Next.js static export, next-intl), `landing` (Astro static marketing site), `admin` (Vite + React SPA, react-i18next, operators only).
 
 Commands (repo root): `make fe-install`, `make fe-dev`, `make fe-dev-landing`, `make fe-dev-admin`, `make fe-lint` (i18n check + ESLint + logical CSS + typecheck), `make fe-test` (Vitest), `make fe-build`, `make fe-e2e` (Playwright smoke on the static build). CI runs `fe-lint`, `fe-test`, `fe-build`, `fe-e2e`.
 

@@ -1,6 +1,6 @@
 # deployment
 
-Pulumi (TypeScript) program for the backend: one DynamoDB table, one Lambda per domain with an `AWS_IAM` Function URL, the SNS event bus with filtered subscriptions + DLQs, EventBridge Scheduler (group + role), SSM SecureString secrets, 14-day log groups and the $1 AWS Budgets alarm; plus the Cloudflare edge Worker (`edge/`) with its IAM invoker user. Stacks: `dev`, `prod` (one AWS account). Design: `docs/design.md` section 2, ADRs 0001-0004.
+Pulumi (TypeScript) program for the backend: one DynamoDB table, one Lambda per domain with an `AWS_IAM` Function URL, the SNS event bus with filtered subscriptions + DLQs, EventBridge Scheduler (group + role), SSM SecureString secrets, 14-day log groups and the $1 AWS Budgets alarm; plus the Cloudflare edge Worker (`edge/`) with its IAM invoker user, three Cloudflare Pages projects (app, admin, landing) and Cloudflare Access in front of the admin portal. Stacks: `dev`, `prod` (one AWS account). Design: `docs/design.md` section 2, ADRs 0001-0004.
 
 Nothing here has a fixed monthly cost: no customer-managed KMS key, no NAT, no API Gateway, no Secrets Manager. SQS queues are only dead-letter targets (no Lambda pollers), so they make no requests while idle.
 
@@ -11,12 +11,14 @@ Nothing here has a fixed monthly cost: no customer-managed KMS key, no NAT, no A
 | `src/domains.ts` | **Domain list.** One entry = one Lambda: name, env, table access, publishes, secrets, subscribed event types, schedules, smoke request. |
 | `src/backend.ts` | All resources, built from the domain list. |
 | `src/edge.ts` | Edge Worker: IAM invoker user + key, Cloudflare Worker script + bindings, workers.dev, optional custom domain. Route table from `routes` in the domain list. |
+| `src/pages.ts` | Pages projects (direct upload, no Cloudflare builds), Access app + policy (email one-time PIN, `adminEmails`) on the admin project only, public build env per site. |
+| `scripts/deploy-pages.ts` | Builds app/admin/landing with the stack's build env and runs `wrangler pages deploy` (`make deploy-pages`). |
 | `src/edge-bundle.ts` | Worker bundle path (`edge/dist/index.js`, `EDGE_BUNDLE` overrides) and settings read from `edge/wrangler.jsonc`. |
 | `src/artifacts.ts` | Artifact path: `deployment/dist/<domain>/bootstrap.zip` (`LAMBDA_ARTIFACTS_DIR` overrides). |
-| `index.ts` | Reads stack config, checks artifacts exist, calls `createBackend`. |
+| `index.ts` | Reads stack config, checks artifacts exist, calls `createBackend`, `createPages`, `createEdge`; output `pages` feeds the upload script. |
 | `scripts/build-lambdas.ts` | `cargo lambda build --release --arm64 -p <d> --bin <d> --output-format zip` per domain. |
 | `scripts/smoke.ts` | SigV4-signed request to each Function URL. |
-| `test/backend.test.ts` | Pulumi mock tests (`make deploy-test`, also in CI). |
+| `test/*.test.ts` | Pulumi mock tests (`make deploy-test`, also in CI): backend, edge, pages + Access. |
 | `Pulumi.<stack>.yaml` | Stack config (secrets encrypted with the stack passphrase). |
 
 ## Add a domain
@@ -38,6 +40,20 @@ Add one entry to `domains` in `src/domains.ts`, e.g.
 
 Every Lambda gets `APP_ENV`, `RUST_LOG=info` and (unless `table: "none"`) `DYNAMODB_TABLE`. A new secret name goes into `secrets` in the same file (value from a Pulumi config secret). Schedules invoke the Lambda with `{"schedule": "<name>", ...input}`; `infra-runtime` does not dispatch schedule events yet (ticket 04 Comments), so the first domain with a schedule adds that arm.
 
+## Deploy order
+
+`make deploy STACK=dev` (or `STACK=prod`, same command) does everything in this order:
+
+1. **Backend** (`pulumi up`): table, SNS, SSM, Lambdas + Function URLs, Scheduler.
+2. **Edge Worker** (same `pulumi up`, needs the Function URLs): script, bindings, workers.dev.
+3. **Pages projects** (same `pulumi up`, before the Worker in the program because the Worker's CORS list takes their origins).
+4. **Access** (same `pulumi up`): the admin project is protected before any admin content is uploaded.
+5. **Pages content** (`make deploy-pages`, run by `make deploy`): builds app (`frontend/app/out`), admin (`frontend/admin/dist`), landing (`frontend/landing/dist`) with the public env from the stack output `pages` and uploads each with `wrangler pages deploy --branch main`. Only the frontends changed: `make deploy-pages STACK=dev [ONLY=app,admin]`.
+
+Why direct upload and not Pages Git builds: no GitHub connection to manage, the build env comes from Pulumi (one source of truth), the pnpm workspace builds the same way as CI, and it does not use the free plan's 500 builds/month. Pages and Access are free (Access free plan: up to 50 users).
+
+The API URL the Lambdas (billing -> workspace) and the frontends use is the edge Worker: `https://<edgeHostname>`, else `https://waba-watchdog-<stack>-edge.<cloudflareWorkersSubdomain>.workers.dev` (or `apiUrl` to override). It is computed from config, not from the Worker resource, so there is no dependency cycle.
+
 ## Prerequisites
 
 - Node >= 22.23 and pnpm (`make deploy-install`).
@@ -45,6 +61,7 @@ Every Lambda gets `APP_ENV`, `RUST_LOG=info` and (unless `table: "none"`) `DYNAM
 - Rust toolchain + `cargo-lambda` (`brew install cargo-lambda/tap/cargo-lambda`), plus a cross-compiler for arm64 Linux, one of:
   - `brew install zig` (default `cargo lambda` compiler), or
   - Docker running and `CARGO_LAMBDA_FLAGS='--compiler cross'` (env for `make deploy-build` / `make deploy`).
+- For Cloudflare (edge, Pages, Access): `make edge-install fe-install` (wrangler and the frontend deps) and `CLOUDFLARE_API_TOKEN` with Account: Workers Scripts Edit, Cloudflare Pages Edit, Access: Apps and Policies Edit, Access: Organizations, Identity Providers, and Groups Edit (+ Zone DNS / Workers Routes Edit for custom domains). Cloudflare Zero Trust must be activated once in the dashboard (free plan, pick a team name).
 - AWS credentials for the target account in the shell (`aws login` / `AWS_PROFILE`). The deployer needs rights for IAM, Lambda, DynamoDB, SNS, SQS, Scheduler, SSM, CloudWatch Logs, Budgets.
 
 ## State and passphrase
@@ -75,6 +92,12 @@ pulumi config set clerkIssuer https://<instance>.clerk.accounts.dev -s dev
 pulumi config set clerkAuthorizedParties http://localhost:3000 -s dev
 pulumi config set budgetEmail <you@your-domain> -s dev
 pulumi config set --secret cipherMasterKeys "1:$(openssl rand -base64 32)" -s dev
+pulumi config set --secret internalApiToken "$(openssl rand -hex 32)" -s dev
+# Cloudflare (edge + Pages + Access):
+pulumi config set cloudflareAccountId <account id> -s dev
+pulumi config set cloudflareWorkersSubdomain <name from <name>.workers.dev> -s dev
+pulumi config set adminEmails you@example.com -s dev
+# Optional: Sentry DSNs (sentryDsnBackend/App/Admin/Landing), analytics ids, *BuildEnv (see Pulumi.dev.yaml)
 cd ..
 make deploy STACK=dev                 # builds all Lambdas, then `pulumi up` (asks to confirm)
 make smoke STACK=dev
@@ -85,8 +108,9 @@ Config keys (see `Pulumi.dev.yaml` / `Pulumi.prod.yaml`):
 | Key | Required | Meaning |
 |---|---|---|
 | `aws:region` | yes | Region (`us-east-1`). |
-| `clerkIssuer`, `clerkAuthorizedParties` | yes | `workspace` Lambda `CLERK_ISSUER`, `CLERK_AUTHORIZED_PARTIES`. |
-| `corsAllowedOrigins` | yes | Edge Worker CORS origins (app + admin), and `workspace` `CORS_ALLOWED_ORIGINS` until its CorsLayer is removed. |
+| `clerkIssuer`, `clerkAuthorizedParties` | yes | `workspace`, `billing`, `admin` Lambdas `CLERK_ISSUER`, `CLERK_AUTHORIZED_PARTIES` (must list the app and admin Pages origins). |
+| `internalApiToken` (secret) | yes | SSM `internal_api_token`: `x-internal-token` of `GET /billing/internal/...`. Required, since a placeholder would be a valid token. |
+| `corsAllowedOrigins` | yes | Extra edge Worker CORS origins (e.g. `http://localhost:3000`); the app and admin Pages origins are added automatically. Also the Lambdas' `CORS_ALLOWED_ORIGINS` until their CorsLayer is removed. |
 | `cipherMasterKeys` (secret) | yes | SSM `/waba-watchdog/<stack>/cipher_master_keys`, keyring `"<v>:<base64 32 B>"`. Rotation: prepend `2:<new>,` and `pulumi up`. Different per stack. |
 | `budgetEnabled`, `budgetEmail`, `budgetLimitUsd` | email if enabled | Monthly cost budget (default $1), alerts on actual and forecast > 100%. Account-wide, so only `dev` creates it. AWS Budgets: first 2 budgets free. Confirm the subscription email. |
 | `appEnv` | no | `APP_ENV` (default = stack name). |
@@ -94,7 +118,16 @@ Config keys (see `Pulumi.dev.yaml` / `Pulumi.prod.yaml`):
 | `cloudflareAccountId` | for the edge | Creates the edge Worker. Without it the stack has no Worker (warning). API token from env `CLOUDFLARE_API_TOKEN`. |
 | `edgeRateLimitNamespaceId` | for the edge | Workers Rate Limiting namespace id, unique per Cloudflare account (`1001` dev, `1002` prod). |
 | `edgeHostname`, `cloudflareZoneId` | no | Custom domain (`api.<domain>`) for the Worker; else workers.dev only. |
+| `cloudflareWorkersSubdomain` | for workers.dev | Account workers.dev subdomain; gives the API URL (billing `WORKSPACE_API_URL`, frontends `*_API_URL`). `apiUrl` overrides. |
+| `adminEmails` | with Cloudflare | Comma separated emails allowed through Access to the admin portal (one-time PIN by email). |
+| `accessCreateOtpLogin` | no | Create the account's one-time PIN login method (one per account: `true` in dev, `false` in prod). |
+| `pagesProjectNames` | no | `{app, admin, landing}`; default `waba-watchdog-<stack>-app` / `-admin` / `waba-watchdog-<stack>` (prod: `waba-watchdog-app`, `waba-watchdog-admin`, `waba-watchdog`, the frontends' default URLs). |
+| `sentryDsnBackend`, `sentryDsnApp`, `sentryDsnAdmin`, `sentryDsnLanding` | no | Sentry DSNs (public values). Backend: `SENTRY_DSN` on every Lambda; frontends: `*_SENTRY_DSN` build env. Environment tag = `APP_ENV`, release = `waba-watchdog@<git sha>` (`SENTRY_RELEASE` env overrides). Unset = off. |
+| `ga4MeasurementId`, `posthogKey`, `posthogHost`, `clarityProjectId`, `googleSiteVerification` | no | Analytics ids for the app and landing builds (ticket 15). |
+| `appBuildEnv`, `adminBuildEnv`, `landingBuildEnv` | no | Extra public build env per site (object), e.g. the auth client key. Never secrets: inlined into JS. |
 The budget has a few hours of delay; it is an alarm, not a cap.
+
+After the first deploy: open the admin `pages.dev` URL, Access asks for an email and sends a code; only `adminEmails` get in. App and landing are public. Pages URLs: `pulumi stack output pages`.
 
 ## Smoke test
 

@@ -27,7 +27,7 @@ export interface EdgeArgs {
   functionUrls: Record<string, pulumi.Input<string>>;
   functionArns: Record<string, pulumi.Input<string>>;
   /** Comma separated app/admin origins (CORS at the edge). */
-  corsAllowedOrigins: string;
+  corsAllowedOrigins: pulumi.Input<string>;
   /** Bundled ES module (edge/dist/index.js). */
   script: string;
   compatibilityDate: string;
@@ -73,6 +73,31 @@ export function edgeRoutes(
     }
   }
   return out;
+}
+
+/**
+ * Public API base URL, known before anything is created (Lambda env and
+ * frontend builds need it, and the Worker itself depends on the Lambdas):
+ * `https://<edgeHostname>`, else `https://<prefix>-edge.<account
+ * subdomain>.workers.dev`, else undefined.
+ */
+export function edgeApiUrl(o: {
+  prefix: string;
+  edgeHostname?: string;
+  workersSubdomain?: string;
+}): string | undefined {
+  if (o.edgeHostname) return `https://${o.edgeHostname}`;
+  if (o.workersSubdomain) {
+    const sub = o.workersSubdomain.replace(/\.workers\.dev$/, "");
+    return `https://${o.prefix}-edge.${sub}.workers.dev`;
+  }
+  return undefined;
+}
+
+/** Comma separated CORS origins: configured ones plus the given (Pages) origins, deduplicated. */
+export function mergeOrigins(configured: string, extra: string[]): string {
+  const all = [...configured.split(","), ...extra].map((o) => o.trim().replace(/\/+$/, "")).filter(Boolean);
+  return [...new Set(all)].join(",");
 }
 
 export function createEdge(args: EdgeArgs): EdgeOutputs {

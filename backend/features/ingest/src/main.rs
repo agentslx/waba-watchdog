@@ -4,7 +4,7 @@ use ingest::dev_seed::{SeedOptions, seed};
 
 #[tokio::main]
 async fn main() -> Result<(), infra_runtime::Error> {
-    infra_observability::init();
+    let _observability = infra_observability::init();
     let config = Config::from_env()?;
     let infra = Infra::from_config(&config).await?;
     // Local in-memory dev only: seed one connection so the server is usable.

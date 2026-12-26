@@ -82,6 +82,7 @@ function baseArgs(): BackendArgs {
     secretValues: { cipher_master_keys: "1:ZmFrZS1rZXk=" },
     table: { deletionProtection: false, pointInTimeRecovery: false },
     budget: { email: "ops@example.invalid", limitUsd: 1 },
+    sentry: { dsn: "https://fakekey@o1.ingest.sentry.io/1", release: "waba-watchdog@abc123" },
   };
 }
 
@@ -172,6 +173,9 @@ describe("backend stack", () => {
     expect(env.SSM_PREFIX).toBe("/waba-watchdog/dev");
     expect(env.EVENT_BUS_TOPIC_ARN).toContain("waba-watchdog-dev-events");
     expect(env.APP_ENV).toBe("dev");
+    expect(env.SENTRY_DSN).toBe("https://fakekey@o1.ingest.sentry.io/1");
+    expect(env.SENTRY_ENVIRONMENT).toBe("dev");
+    expect(env.SENTRY_RELEASE).toBe("waba-watchdog@abc123");
 
     const ws = one("aws:lambda/function:Function", "workspace").inputs.environment.variables;
     expect(ws.CLERK_ISSUER).toBe("https://fake.clerk.accounts.dev");
@@ -232,6 +236,39 @@ describe("domain list", () => {
     const { domains } = await import("../src/domains.js");
     expect(new Set(domains.map((d) => d.name)).size).toBe(domains.length);
     for (const d of domains) expect(d.smoke.path.startsWith("/")).toBe(true);
+  });
+
+  it("wires billing (09) and admin (08) as their crates expect", async () => {
+    const { domains } = await import("../src/domains.js");
+    const ctx = {
+      stack: "dev",
+      appEnv: "dev",
+      clerkIssuer: "https://i",
+      clerkAuthorizedParties: "https://p",
+      corsAllowedOrigins: "https://c",
+      apiUrl: "https://api.example",
+    };
+    const by = (n: string) => domains.find((d) => d.name === n)!;
+    // workspace announces `workspace.created`, billing starts the trial from it.
+    expect(by("workspace").publishes).toBe(true);
+    const billing = by("billing");
+    expect(billing.publishes).toBe(true);
+    expect(billing.subscribes).toEqual(["workspace.created"]);
+    expect(billing.secrets).toEqual(["internal_api_token"]);
+    expect(billing.schedules).toEqual([{ name: "end-expired-trials", expression: "rate(1 hour)" }]);
+    expect(billing.env!(ctx)).toMatchObject({ WORKSPACE_API_URL: "https://api.example", CLERK_ISSUER: "https://i" });
+    expect(billing.env!({ ...ctx, apiUrl: undefined }).WORKSPACE_API_URL).toBeUndefined();
+    expect(billing.routes).toEqual([{ prefix: "/billing" }]);
+    const admin = by("admin");
+    expect(admin.table).toBe("read");
+    expect(admin.publishes).toBeFalsy();
+    expect(admin.routes).toEqual([{ prefix: "/admin" }]);
+    expect(admin.env!(ctx)).toMatchObject({ AUTH_MODE: "clerk", CLERK_AUTHORIZED_PARTIES: "https://p" });
+  });
+
+  it("requires the internal token (a placeholder would be a valid token)", async () => {
+    const { secrets } = await import("../src/domains.js");
+    expect(secrets.internal_api_token.required).toBe(true);
   });
 
   it("rejects a missing required secret", async () => {

@@ -1,0 +1,214 @@
+// Pulumi mock tests for frontend hosting: Pages projects, Cloudflare Access
+// on the admin project only, and the build env of each site. No Cloudflare calls.
+
+import * as pulumi from "@pulumi/pulumi";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import type { PagesArgs } from "../src/pages.js";
+
+interface Recorded {
+  type: string;
+  name: string;
+  inputs: Record<string, any>;
+}
+
+const recorded: Recorded[] = [];
+
+pulumi.runtime.setMocks(
+  {
+    newResource(args) {
+      recorded.push({ type: args.type, name: args.name, inputs: args.inputs });
+      return {
+        id: `${args.name}-id`,
+        state: {
+          ...args.inputs,
+          // Cloudflare may suffix a taken name; the program must use `subdomain`.
+          ...(args.type.includes("pagesProject") ? { subdomain: `${args.inputs.name}-x1.pages.dev` } : {}),
+        },
+      };
+    },
+    call(args) {
+      return args.inputs;
+    },
+  },
+  "waba-watchdog",
+  "dev",
+  false,
+);
+
+function pagesArgs(over: Partial<PagesArgs["access"]> = {}): PagesArgs {
+  return {
+    stack: "dev",
+    cloudflareAccountId: "cf-account-fake",
+    projectNames: { app: "waba-watchdog-dev-app", admin: "waba-watchdog-dev-admin", landing: "waba-watchdog-dev" },
+    access: { adminEmails: ["Ops@Example.com", " ops@example.com", "b@example.org"], createOtpLogin: true, ...over },
+  };
+}
+
+async function settle(): Promise<void> {
+  let last = -1;
+  let stable = 0;
+  while (stable < 5) {
+    await new Promise((r) => setTimeout(r, 10));
+    if (recorded.length === last) stable++;
+    else {
+      stable = 0;
+      last = recorded.length;
+    }
+  }
+}
+
+const ofType = (type: string) => recorded.filter((r) => r.type === type);
+const one = (type: string, name: string) => {
+  const r = recorded.find((x) => x.type === type && x.name === name);
+  if (!r) throw new Error(`no ${type} ${name}`);
+  return r;
+};
+const PROJECT = "cloudflare:index/pagesProject:PagesProject";
+const ACCESS_APP = "cloudflare:index/zeroTrustAccessApplication:ZeroTrustAccessApplication";
+const ACCESS_POLICY = "cloudflare:index/zeroTrustAccessPolicy:ZeroTrustAccessPolicy";
+const OTP = "cloudflare:index/zeroTrustAccessIdentityProvider:ZeroTrustAccessIdentityProvider";
+
+const output = <T>(o: pulumi.Output<T>) => new Promise<T>((resolve) => o.apply(resolve));
+
+let urls: Record<string, string>;
+
+beforeAll(async () => {
+  const { createPages } = await import("../src/pages.js");
+  const out = createPages(pagesArgs());
+  urls = {
+    app: await output(out.urls.app),
+    admin: await output(out.urls.admin),
+    landing: await output(out.urls.landing),
+  };
+  await settle();
+});
+
+describe("Pages projects", () => {
+  it("creates one direct-upload project per site (no Git source, no Cloudflare build)", () => {
+    const projects = ofType(PROJECT);
+    expect(projects.map((p) => p.inputs.name).sort()).toEqual([
+      "waba-watchdog-dev",
+      "waba-watchdog-dev-admin",
+      "waba-watchdog-dev-app",
+    ]);
+    for (const p of projects) {
+      expect(p.inputs.accountId).toBe("cf-account-fake");
+      expect(p.inputs.productionBranch).toBe("main");
+      expect(p.inputs.source).toBeUndefined();
+      expect(p.inputs.buildConfig).toBeUndefined();
+    }
+  });
+
+  it("reports the real pages.dev subdomain as the site URL", () => {
+    expect(urls).toEqual({
+      app: "https://waba-watchdog-dev-app-x1.pages.dev",
+      admin: "https://waba-watchdog-dev-admin-x1.pages.dev",
+      landing: "https://waba-watchdog-dev-x1.pages.dev",
+    });
+  });
+
+  it("prod gets the names the frontends default to", async () => {
+    const { defaultProjectNames } = await import("../src/pages.js");
+    expect(defaultProjectNames("prod")).toEqual({
+      app: "waba-watchdog-app",
+      admin: "waba-watchdog-admin",
+      landing: "waba-watchdog",
+    });
+  });
+});
+
+describe("Cloudflare Access", () => {
+  it("protects only the admin project, production and previews", () => {
+    const apps = ofType(ACCESS_APP);
+    expect(apps).toHaveLength(1);
+    const a = apps[0]!.inputs;
+    expect(a.type).toBe("self_hosted");
+    expect(a.destinations).toEqual([
+      { type: "public", uri: "waba-watchdog-dev-admin-x1.pages.dev" },
+      { type: "public", uri: "*.waba-watchdog-dev-admin-x1.pages.dev" },
+    ]);
+    const covered = JSON.stringify(a.destinations);
+    expect(covered).not.toContain("waba-watchdog-dev-app");
+    expect(covered).not.toMatch(/"waba-watchdog-dev-x1/);
+    expect(a.policies).toEqual([{ id: "admin-access-policy-id", precedence: 1 }]);
+  });
+
+  it("allows only the configured admin emails, by one-time PIN", () => {
+    const p = one(ACCESS_POLICY, "admin-access-policy").inputs;
+    expect(p.decision).toBe("allow");
+    expect(p.includes).toEqual([{ email: { email: "ops@example.com" } }, { email: { email: "b@example.org" } }]);
+    const otp = one(OTP, "access-otp").inputs;
+    expect(otp.type).toBe("onetimepin");
+    const app = ofType(ACCESS_APP)[0]!.inputs;
+    expect(app.allowedIdps).toEqual(["access-otp-id"]);
+    expect(app.autoRedirectToIdentity).toBe(true);
+  });
+
+  it("refuses an empty or malformed admin list", async () => {
+    const { createPages } = await import("../src/pages.js");
+    expect(() => createPages(pagesArgs({ adminEmails: [" "] }))).toThrow(/adminEmails/);
+    expect(() => createPages(pagesArgs({ adminEmails: ["not-an-email"] }))).toThrow(/bad admin email/);
+  });
+
+  it("uses only free-plan resource types", () => {
+    const allowed = new Set([PROJECT, ACCESS_APP, ACCESS_POLICY, OTP]);
+    for (const r of recorded) expect(allowed.has(r.type), r.type).toBe(true);
+  });
+});
+
+describe("build env", () => {
+  it("points each site at the Worker and the other sites, with Sentry tags", async () => {
+    const { pagesBuildEnv } = await import("../src/pages.js");
+    const env = pagesBuildEnv({
+      appEnv: "prod",
+      release: "waba-watchdog@abc",
+      apiUrl: "https://waba-watchdog-prod-edge.acme.workers.dev",
+      urls: { app: "https://a.pages.dev", admin: "https://ad.pages.dev", landing: "https://l.pages.dev" },
+      sentryDsn: { app: "https://k@o1.ingest.sentry.io/2" },
+      analytics: { ga4MeasurementId: "G-ABC1234", googleSiteVerification: "tok" },
+      extra: { admin: { VITE_EXTRA: "x" } },
+    });
+    expect(await output(env.app)).toEqual({
+      NEXT_PUBLIC_APP_ENV: "prod",
+      NEXT_PUBLIC_API_URL: "https://waba-watchdog-prod-edge.acme.workers.dev",
+      NEXT_PUBLIC_SITE_URL: "https://l.pages.dev",
+      NEXT_PUBLIC_GA4_MEASUREMENT_ID: "G-ABC1234",
+      NEXT_PUBLIC_SENTRY_DSN: "https://k@o1.ingest.sentry.io/2",
+      NEXT_PUBLIC_SENTRY_ENVIRONMENT: "prod",
+      NEXT_PUBLIC_SENTRY_RELEASE: "waba-watchdog@abc",
+    });
+    expect(await output(env.admin)).toEqual({
+      VITE_APP_ENV: "prod",
+      VITE_API_URL: "https://waba-watchdog-prod-edge.acme.workers.dev",
+      VITE_EXTRA: "x",
+    });
+    expect(await output(env.landing)).toEqual({
+      PUBLIC_SITE_URL: "https://l.pages.dev",
+      PUBLIC_APP_URL: "https://a.pages.dev",
+      PUBLIC_GA4_MEASUREMENT_ID: "G-ABC1234",
+      PUBLIC_GOOGLE_SITE_VERIFICATION: "tok",
+    });
+  });
+});
+
+describe("edge URL and CORS", () => {
+  it("derives the API URL from the custom domain or the workers.dev subdomain", async () => {
+    const { edgeApiUrl } = await import("../src/edge.js");
+    expect(edgeApiUrl({ prefix: "waba-watchdog-dev", edgeHostname: "api.example.com" })).toBe("https://api.example.com");
+    expect(edgeApiUrl({ prefix: "waba-watchdog-dev", workersSubdomain: "acme" })).toBe(
+      "https://waba-watchdog-dev-edge.acme.workers.dev",
+    );
+    expect(edgeApiUrl({ prefix: "waba-watchdog-dev", workersSubdomain: "acme.workers.dev" })).toBe(
+      "https://waba-watchdog-dev-edge.acme.workers.dev",
+    );
+    expect(edgeApiUrl({ prefix: "waba-watchdog-dev" })).toBeUndefined();
+  });
+
+  it("adds the Pages origins to the configured CORS origins", async () => {
+    const { mergeOrigins } = await import("../src/edge.js");
+    expect(mergeOrigins("http://localhost:3000, https://a.pages.dev/", ["https://a.pages.dev", "https://ad.pages.dev"])).toBe(
+      "http://localhost:3000,https://a.pages.dev,https://ad.pages.dev",
+    );
+  });
+});

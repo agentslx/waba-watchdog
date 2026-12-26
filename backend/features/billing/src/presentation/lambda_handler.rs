@@ -69,9 +69,12 @@ fn internal_error(e: StorageError) -> Response {
     error(StatusCode::INTERNAL_SERVER_ERROR, "internal")
 }
 
+/// The caller's token, forwarded to the workspace API. Behind the edge it
+/// arrives in `X-Client-Authorization` (SigV4 takes `Authorization`).
 fn bearer(headers: &HeaderMap) -> Option<&str> {
     headers
-        .get(header::AUTHORIZATION)?
+        .get(infra_auth::CLIENT_AUTHORIZATION)
+        .or_else(|| headers.get(header::AUTHORIZATION))?
         .to_str()
         .ok()?
         .strip_prefix("Bearer ")

@@ -14,6 +14,12 @@ export interface DomainContext {
   clerkAuthorizedParties: string;
   /** Comma separated app origins for CORS. */
   corsAllowedOrigins: string;
+  /**
+   * Public API base URL (the edge Worker: `https://api.<domain>` or
+   * `https://<script>.<account>.workers.dev`), for Lambdas that call another
+   * domain's public route. Unset until the edge exists.
+   */
+  apiUrl?: string;
 }
 
 /** An EventBridge Scheduler schedule that invokes the domain's Lambda. */
@@ -83,7 +89,22 @@ export const secrets = {
     required: true,
     description: "infra-cipher keyring, \"<version>:<base64 32 bytes>,...\"",
   },
+  // Required: a placeholder value would itself be a valid token.
+  internal_api_token: {
+    config: "internalApiToken",
+    required: true,
+    description: "x-internal-token for internal reads between domains (billing)",
+  },
 } as const satisfies Record<string, { config: string; required: boolean; description: string }>;
+
+/** Auth env of user-facing domains (`infra_auth::from_env`). */
+const authEnv = (ctx: DomainContext) => ({
+  AUTH_MODE: "clerk",
+  CLERK_ISSUER: ctx.clerkIssuer,
+  CLERK_AUTHORIZED_PARTIES: ctx.clerkAuthorizedParties,
+  // Unused behind the edge (it owns CORS); drop with the backend CorsLayer.
+  CORS_ALLOWED_ORIGINS: ctx.corsAllowedOrigins,
+});
 
 export const domains: DomainSpec[] = [
   {
@@ -97,13 +118,9 @@ export const domains: DomainSpec[] = [
   },
   {
     name: "workspace",
-    env: (ctx) => ({
-      AUTH_MODE: "clerk",
-      CLERK_ISSUER: ctx.clerkIssuer,
-      CLERK_AUTHORIZED_PARTIES: ctx.clerkAuthorizedParties,
-      // Unused behind the edge (it owns CORS); drop with the backend CorsLayer.
-      CORS_ALLOWED_ORIGINS: ctx.corsAllowedOrigins,
-    }),
+    // `workspace.created` (billing starts the trial).
+    publishes: true,
+    env: authEnv,
     routes: [{ prefix: "/workspace" }, { prefix: "/workspace/email-check", rateLimit: true }],
     // Public route, no Clerk token needed.
     smoke: {
@@ -112,5 +129,33 @@ export const domains: DomainSpec[] = [
       body: { email: "smoke-test@example.com" },
       expectStatus: 200,
     },
+  },
+  {
+    // Plans, trial, Entitlements (ticket 09).
+    name: "billing",
+    // `entitlements.changed`.
+    publishes: true,
+    secrets: ["internal_api_token"],
+    subscribes: ["workspace.created"],
+    schedules: [{ name: "end-expired-trials", expression: "rate(1 hour)" }],
+    env: (ctx) => ({
+      ...authEnv(ctx),
+      // `GET /billing` resolves the caller's Workspace via the public
+      // `GET /workspace` (through the edge, so it is signed for the URL).
+      ...(ctx.apiUrl ? { WORKSPACE_API_URL: ctx.apiUrl } : {}),
+    }),
+    // Also exposes `/billing/internal/...`, which refuses calls without the
+    // internal token (always 401 while the secret is unset).
+    routes: [{ prefix: "/billing" }],
+    // No token: 401 from the Lambda.
+    smoke: { method: "GET", path: "/billing", expectStatus: 401 },
+  },
+  {
+    // Operator portal API (ticket 08). Reads `workspace` tables only.
+    name: "admin",
+    table: "read",
+    env: authEnv,
+    routes: [{ prefix: "/admin" }],
+    smoke: { method: "GET", path: "/admin/me", expectStatus: 401 },
   },
 ];

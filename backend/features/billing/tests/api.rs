@@ -194,3 +194,27 @@ async fn http_still_works_through_the_lambda_dispatcher() {
         .unwrap();
     assert_eq!(res["statusCode"], 401);
 }
+
+#[tokio::test]
+async fn behind_the_edge_the_client_token_comes_in_x_client_authorization() {
+    // The edge Worker signs SigV4 into `Authorization` and moves the
+    // caller's bearer token to `X-Client-Authorization`.
+    let app = app().await;
+    app.workspace_of(ANN, WS, T0).await;
+
+    let res = app
+        .get(
+            "/billing",
+            &[
+                ("x-client-authorization", &format!("Bearer {ANN}")),
+                (
+                    "authorization",
+                    "AWS4-HMAC-SHA256 Credential=fake, Signature=fake",
+                ),
+            ],
+        )
+        .await;
+
+    assert_eq!(res.status, 200, "{}", res.body);
+    assert_eq!(res.body["workspace_id"], WS);
+}

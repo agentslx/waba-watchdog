@@ -16,6 +16,7 @@
     "@astrojs/react": "^7.1.11",
     "@waba/analytics": "workspace:*",
     "@waba/i18n": "workspace:*",
+    "@waba/monitoring": "workspace:*",
     "@waba/plans": "workspace:*",
     "@waba/ui": "workspace:*",
     "astro": "^7.5.3",
