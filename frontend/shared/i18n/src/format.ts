@@ -27,7 +27,15 @@ export function formatDateTime(locale: string, value: DateInput, timeZone: strin
   );
 }
 
-/** Money amount in the given ISO 4217 currency (e.g. the Workspace Currency). */
-export function formatCurrency(locale: string, amount: number, currency: string): string {
-  return new Intl.NumberFormat(locale, { style: "currency", currency }).format(amount);
+/**
+ * Money amount in the given ISO 4217 currency (e.g. the Workspace Currency).
+ * `options` tunes precision, e.g. `{ maximumFractionDigits: 0 }` for headline amounts.
+ */
+export function formatCurrency(
+  locale: string,
+  amount: number,
+  currency: string,
+  options?: Pick<Intl.NumberFormatOptions, "minimumFractionDigits" | "maximumFractionDigits">,
+): string {
+  return new Intl.NumberFormat(locale, { style: "currency", currency, ...options }).format(amount);
 }

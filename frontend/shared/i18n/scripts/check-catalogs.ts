@@ -11,6 +11,8 @@ import { APP_LOCALES } from "../src/locales.ts";
 // Expected locales per catalog set. Admin (en + vi) is added with its ticket.
 const SETS: Record<string, readonly string[]> = {
   app: APP_LOCALES,
+  // Public landing site: same launch locales as the app.
+  landing: APP_LOCALES,
 };
 
 const messagesDir = join(import.meta.dirname, "..", "messages");

@@ -1,0 +1,42 @@
+---
+import { getTranslator, type LandingLocale } from "../lib/i18n.ts";
+import type { IconName } from "../lib/icons.ts";
+import Icon from "./Icon.astro";
+import Section from "./Section.astro";
+
+interface Props {
+  locale: LandingLocale;
+}
+const { locale } = Astro.props;
+const t = getTranslator(locale);
+const features: { icon: IconName; title: string; body: string }[] = [
+  { icon: "bellRinging", title: t("features.reclassificationTitle"), body: t("features.reclassificationBody") },
+  { icon: "chartLineUp", title: t("features.spendTitle"), body: t("features.spendBody") },
+  { icon: "gauge", title: t("features.frequencyCapTitle"), body: t("features.frequencyCapBody") },
+  { icon: "pencilSimpleLine", title: t("features.lintTitle"), body: t("features.lintBody") },
+  { icon: "files", title: t("features.appealPackTitle"), body: t("features.appealPackBody") },
+  { icon: "receipt", title: t("features.bspReconciliationTitle"), body: t("features.bspReconciliationBody") },
+  { icon: "webhooksLogo", title: t("features.actionWebhookTitle"), body: t("features.actionWebhookBody") },
+];
+---
+
+<Section id="features" title={t("features.title")} intro={t("features.intro")} tone="muted">
+  <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    {
+      features.map((f, i) => (
+        <li
+          class:list={[
+            "rounded-lg border border-border bg-surface p-6 shadow-card",
+            i === 0 && "sm:col-span-2 lg:col-span-3",
+          ]}
+        >
+          <span class="flex size-10 items-center justify-center rounded-md bg-info-subtle text-primary">
+            <Icon name={f.icon} class="size-5" />
+          </span>
+          <h3 class="mt-4 title-2 text-foreground">{f.title}</h3>
+          <p class="mt-2 body-6 text-muted-foreground">{f.body}</p>
+        </li>
+      ))
+    }
+  </ul>
+</Section>

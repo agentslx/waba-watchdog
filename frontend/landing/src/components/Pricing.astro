@@ -1,0 +1,93 @@
+---
+import { formatDate, formatPercent } from "@waba/i18n";
+import { MAX_REGIONAL_DISCOUNT, planPrice, TRIAL_DAYS } from "@waba/plans";
+import { getTranslator, LANDING_MESSAGES, type LandingLocale } from "../lib/i18n.ts";
+import { pageUrl, signUpUrl } from "../lib/links.ts";
+import { EXAMPLE_VOLUME, marketName, usd } from "../lib/proof.ts";
+import { DEFAULT_MARKET, MARKET_RATES, RATE_CARD_EFFECTIVE, RATE_CARD_SOURCE_URL } from "../lib/rates.ts";
+import Icon from "./Icon.astro";
+import PricingTable from "./PricingTable.tsx";
+import RoiCalculator from "./RoiCalculator.tsx";
+import Section from "./Section.astro";
+
+interface Props {
+  locale: LandingLocale;
+}
+const { locale } = Astro.props;
+const t = getTranslator(locale);
+const messages = LANDING_MESSAGES[locale];
+const markets = MARKET_RATES.map((m) => ({
+  id: m.id,
+  name: marketName(locale, m, t),
+  marketingUsd: m.marketingUsd,
+  utilityUsd: m.utilityUsd,
+}));
+const effective = formatDate(locale, RATE_CARD_EFFECTIVE, "UTC");
+---
+
+<Section id="roi" title={t("roi.title")} intro={t("roi.intro")} tone="muted">
+  <RoiCalculator
+    client:visible
+    locale={locale}
+    messages={{ roi: messages.roi }}
+    markets={markets}
+    defaultMarket={DEFAULT_MARKET[locale]}
+    defaultVolume={EXAMPLE_VOLUME}
+    planMonthlyUsd={planPrice("pro", "monthly")!.totalUsd}
+  />
+  <div class="mt-6 overflow-x-auto rounded-lg border border-border bg-surface shadow-card">
+    <table class="w-full min-w-[32rem] border-collapse text-start">
+      <caption class="px-4 pt-4 text-start title-4 text-foreground">{t("roi.tableCaption")}</caption>
+      <thead>
+        <tr class="border-b border-border">
+          <th scope="col" class="px-4 py-3 text-start caption-3 text-muted-foreground">{t("roi.colMarket")}</th>
+          <th scope="col" class="px-4 py-3 text-end caption-3 text-muted-foreground">{t("roi.colUtility")}</th>
+          <th scope="col" class="px-4 py-3 text-end caption-3 text-muted-foreground">{t("roi.colMarketing")}</th>
+          <th scope="col" class="px-4 py-3 text-end caption-3 text-muted-foreground">{t("roi.colGap")}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          markets.map((m) => (
+            <tr class="border-b border-border last:border-0">
+              <th scope="row" class="px-4 py-2 text-start body-6 font-medium text-foreground">
+                {m.name}
+              </th>
+              <td class="px-4 py-2 text-end body-6 tabular-nums text-foreground">{usd(locale, m.utilityUsd, 4)}</td>
+              <td class="px-4 py-2 text-end body-6 tabular-nums text-foreground">{usd(locale, m.marketingUsd, 4)}</td>
+              <td class="px-4 py-2 text-end body-6 font-semibold tabular-nums text-danger">
+                {usd(locale, m.marketingUsd - m.utilityUsd, 4)}
+              </td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="mt-4 max-w-[680px] caption-5 text-muted-foreground">
+    {t("roi.estimateNote", { date: effective })}
+    <a href={RATE_CARD_SOURCE_URL} class="text-primary underline underline-offset-2" rel="noopener" target="_blank"
+      >{t("proof.sourceLink")}</a
+    >
+  </p>
+</Section>
+
+<Section id="pricing" title={t("pricing.title")} intro={t("pricing.intro", { days: TRIAL_DAYS })}>
+  <PricingTable
+    client:visible
+    locale={locale}
+    messages={{ pricing: messages.pricing }}
+    signUpUrl={signUpUrl(locale)}
+    contactUrl={pageUrl(locale, "contact")}
+  />
+  <div class="mt-6 flex items-start gap-3 rounded-lg border border-info bg-info-subtle p-4">
+    <Icon name="globeSimple" class="size-6 text-info" />
+    <div>
+      <h3 class="title-4 text-foreground">{t("pricing.regionalTitle")}</h3>
+      <p class="mt-1 body-6 text-foreground" data-testid="regional-note">
+        {t("pricing.regionalBody", { discount: formatPercent(locale, MAX_REGIONAL_DISCOUNT) })}
+      </p>
+      <p class="mt-2 caption-5 text-muted-foreground">{t("pricing.taxNote")}</p>
+    </div>
+  </div>
+</Section>

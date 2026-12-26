@@ -1,0 +1,25 @@
+---
+// Large tagline whose words light up one by one on scroll (landing-page-design B11).
+// Words come from Intl.Segmenter so CJK text without spaces splits correctly.
+import { getTranslator, type LandingLocale } from "../lib/i18n.ts";
+
+interface Props {
+  locale: LandingLocale;
+}
+const { locale } = Astro.props;
+const t = getTranslator(locale);
+const text = t("tagline.text");
+const segments = [...new Intl.Segmenter(locale, { granularity: "word" }).segment(text)].map((s) => ({
+  text: s.segment,
+  word: s.isWordLike === true,
+}));
+---
+
+<section class="bg-nav py-20 lg:py-32">
+  <div class="mx-auto max-w-content px-4 sm:px-6">
+    <p class="sr-only">{text}</p>
+    <p class="mx-auto max-w-[680px] heading-2 text-on-primary" data-tagline aria-hidden="true">
+      {segments.map((s) => (s.word ? <span data-word>{s.text}</span> : s.text))}
+    </p>
+  </div>
+</section>

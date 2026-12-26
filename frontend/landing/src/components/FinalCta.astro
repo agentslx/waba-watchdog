@@ -1,0 +1,27 @@
+---
+import { TRIAL_DAYS } from "@waba/plans";
+import { getTranslator, type LandingLocale } from "../lib/i18n.ts";
+import { signUpUrl } from "../lib/links.ts";
+import Icon from "./Icon.astro";
+
+interface Props {
+  locale: LandingLocale;
+}
+const { locale } = Astro.props;
+const t = getTranslator(locale);
+---
+
+<section aria-labelledby="final-cta-title" class="bg-nav py-20 lg:py-24">
+  <div class="mx-auto max-w-content px-4 text-center sm:px-6" data-reveal>
+    <h2 id="final-cta-title" class="mx-auto max-w-[680px] heading-3 text-on-primary">{t("finalCta.title")}</h2>
+    <p class="mx-auto mt-4 max-w-[680px] body-lg text-nav-foreground">{t("finalCta.body")}</p>
+    <a
+      href={signUpUrl(locale)}
+      class="mt-8 inline-flex min-h-12 items-center gap-2 rounded-md bg-primary px-5 button-md text-on-primary transition-colors duration-300 hover:bg-primary-hover active:scale-[0.98]"
+    >
+      {t("finalCta.cta")}
+      <Icon name="arrowRight" class="size-5" mirror />
+    </a>
+    <p class="mt-3 body-6 text-nav-foreground">{t("finalCta.note", { days: TRIAL_DAYS })}</p>
+  </div>
+</section>

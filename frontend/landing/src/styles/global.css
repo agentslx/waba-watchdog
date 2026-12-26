@@ -1,0 +1,170 @@
+@import "@waba/ui/fonts.css";
+@import "@waba/config/tailwind.css";
+@import "@waba/ui/tokens.css";
+
+/* Workspace packages are symlinked under node_modules, which Tailwind skips. */
+@source "../../../shared/ui/src";
+
+/*
+ * Landing text styles (landing-page-design skill, B1): every text element uses one
+ * named style built from a Tailwind scale step. Headings scale up from mobile.
+ */
+@utility heading-1 {
+  font-size: var(--text-4xl);
+  line-height: var(--text-4xl--line-height);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  text-wrap: balance;
+  @media (width >= 64rem) {
+    font-size: var(--text-6xl);
+    line-height: 1;
+  }
+}
+
+@utility heading-3 {
+  font-size: var(--text-3xl);
+  line-height: var(--text-3xl--line-height);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  text-wrap: balance;
+  @media (width >= 64rem) {
+    font-size: var(--text-4xl);
+    line-height: var(--text-4xl--line-height);
+  }
+}
+
+@utility heading-2 {
+  font-size: var(--text-3xl);
+  line-height: var(--text-3xl--line-height);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-tight);
+  text-wrap: balance;
+  @media (width >= 64rem) {
+    font-size: var(--text-5xl);
+    line-height: 1.1;
+  }
+}
+
+@utility heading-5 {
+  font-size: var(--text-2xl);
+  line-height: var(--text-2xl--line-height);
+  font-weight: var(--font-weight-semibold);
+  text-wrap: balance;
+}
+
+@utility heading-6 {
+  font-size: var(--text-xl);
+  line-height: var(--text-xl--line-height);
+  font-weight: var(--font-weight-semibold);
+  text-wrap: balance;
+}
+
+@utility title-2 {
+  font-size: var(--text-lg);
+  line-height: var(--text-lg--line-height);
+  font-weight: var(--font-weight-medium);
+}
+
+@utility title-3 {
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+  font-weight: var(--font-weight-medium);
+}
+
+@utility title-4 {
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: var(--font-weight-medium);
+}
+
+@utility body-3 {
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+  font-weight: var(--font-weight-normal);
+  text-wrap: pretty;
+}
+
+@utility body-lg {
+  font-size: var(--text-lg);
+  line-height: var(--text-lg--line-height);
+  font-weight: var(--font-weight-normal);
+  text-wrap: pretty;
+}
+
+@utility body-6 {
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: var(--font-weight-normal);
+  text-wrap: pretty;
+}
+
+@utility button-md {
+  font-size: var(--text-base);
+  line-height: var(--text-base--line-height);
+  font-weight: var(--font-weight-semibold);
+}
+
+@utility button-sm {
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+  font-weight: var(--font-weight-semibold);
+}
+
+@utility caption-3 {
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-weight: var(--font-weight-semibold);
+}
+
+@utility caption-5 {
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-weight: var(--font-weight-normal);
+}
+
+/* Base motion curve (skill B7): decelerates into place. */
+@theme {
+  --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-block-start: calc(var(--spacing-header) + 1rem);
+  }
+}
+
+/* Scroll reveal: only once JS marked the page, so content is never hidden without JS. */
+.js [data-reveal] {
+  opacity: 0;
+  transform: translateY(2rem);
+  transition:
+    opacity 700ms var(--ease-settle),
+    transform 700ms var(--ease-settle);
+}
+
+.js [data-reveal].is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+/* Tagline reveal (skill B11): words go from muted to full color in reading order. */
+.js [data-tagline] [data-word] {
+  /* 40% (skill suggests 25 to 35%) keeps unlit words above 3:1 contrast for large text. */
+  opacity: 0.4;
+  transition: opacity 500ms var(--ease-settle);
+}
+
+.js [data-tagline] [data-word].is-lit {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .js [data-reveal] {
+    transform: none;
+  }
+
+  .js [data-tagline] [data-word] {
+    opacity: 1;
+  }
+}

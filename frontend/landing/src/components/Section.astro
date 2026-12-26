@@ -1,0 +1,27 @@
+---
+// Section frame: anchor id, heading + intro, revealed once on scroll.
+interface Props {
+  id: string;
+  title: string;
+  intro?: string;
+  class?: string;
+  tone?: "plain" | "muted";
+}
+const { id, title, intro, class: className = "", tone = "plain" } = Astro.props;
+---
+
+<section
+  id={id}
+  aria-labelledby={`${id}-title`}
+  class:list={["py-16 lg:py-24", tone === "muted" && "bg-surface-muted", className]}
+>
+  <div class="mx-auto max-w-content px-4 sm:px-6" data-reveal>
+    <div class="max-w-[680px]">
+      <h2 id={`${id}-title`} class="heading-3 text-foreground">{title}</h2>
+      {intro && <p class="mt-4 body-lg text-muted-foreground">{intro}</p>}
+    </div>
+    <div class="mt-10 lg:mt-12">
+      <slot />
+    </div>
+  </div>
+</section>

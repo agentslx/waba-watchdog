@@ -1,8 +1,8 @@
 # Frontend rules
 
-pnpm workspace. `shared/config` (eslint, tsconfig, tailwind preset), `shared/ui` (design tokens + UI kit), `shared/i18n` (catalogs, glossary, locales, format helpers), `app` (Next.js static export, next-intl). `admin` and `landing` join later.
+pnpm workspace. `shared/config` (eslint, tsconfig, tailwind preset), `shared/ui` (design tokens + UI kit), `shared/i18n` (catalogs, glossary, locales, format helpers), `shared/plans` (Plan catalog: prices, Entitlements, features, regional bands), `app` (Next.js static export, next-intl), `landing` (Astro static marketing site). `admin` joins later.
 
-Commands (repo root): `make fe-install`, `make fe-dev`, `make fe-lint` (i18n check + ESLint + logical CSS + typecheck), `make fe-test` (Vitest), `make fe-build`, `make fe-e2e` (Playwright smoke on the static build). CI runs `fe-lint`, `fe-test`, `fe-build`, `fe-e2e`.
+Commands (repo root): `make fe-install`, `make fe-dev`, `make fe-dev-landing`, `make fe-lint` (i18n check + ESLint + logical CSS + typecheck), `make fe-test` (Vitest), `make fe-build`, `make fe-e2e` (Playwright smoke on the static build). CI runs `fe-lint`, `fe-test`, `fe-build`, `fe-e2e`.
 
 ## i18n (hard rule)
 
@@ -16,7 +16,7 @@ Commands (repo root): `make fe-install`, `make fe-dev`, `make fe-lint` (i18n che
 
 ### Add a key
 
-1. Add it to `shared/i18n/messages/app/en.json`.
+1. Add it to `shared/i18n/messages/app/en.json` (landing: `messages/landing/en.json`).
 2. Add the translated value to the 5 other files, same path.
 3. Use it: `const t = useTranslations("section"); t("key")` (keys are type-checked against en).
 4. `make fe-lint`.
@@ -40,3 +40,12 @@ Commands (repo root): `make fe-install`, `make fe-dev`, `make fe-lint` (i18n che
 1. `app/src/app/[locale]/<name>/page.tsx`: call `setRequestLocale(locale)`, use `getTranslations`, export `generateMetadata` with a translated title.
 2. Add its strings in all 6 catalogs; add a nav item in `app/src/components/app-shell.tsx` if needed.
 3. Add the page to `PAGES` in `app/e2e/smoke.spec.ts`.
+
+## Landing (`landing/`, Astro)
+
+- One page per locale: `en` at `/`, others at `/<locale>/` (`src/pages`). Sections are `.astro` components in `src/components`; only the pricing toggle and ROI calculator are React islands (`client:visible`).
+- Strings: `getTranslator(locale)` (ICU, `src/lib/i18n.ts`) in `.astro`. Islands import `src/lib/translator.ts` and get only their catalog section as props, never the whole catalog. ESLint literal-string and logical-class rules also run on `.astro`.
+- Plans and prices come from `@waba/plans`, never hard-coded. Meta rates for proof and ROI live in `src/lib/rates.ts` (Meta USD rate card, source in the file); update them when Meta publishes a new card.
+- Visual rules: landing-page-design skill (named text styles `heading-1`, `body-6`, ... in `src/styles/global.css`, Phosphor icons via `Icon.astro`, base curve `ease-settle`), on top of the shared tokens.
+- SEO: `Layout.astro` sets per-locale title/description, canonical, hreflang (+ x-default), Open Graph; `sitemap.xml` and `robots.txt` are endpoints. `PUBLIC_SITE_URL` / `PUBLIC_APP_URL` override the Pages subdomains. OG image: `node scripts/og-image.mjs`.
+- Smoke: `landing/e2e/smoke.spec.ts` loops over all locales (render, pricing toggle, ROI calculator, 390px width).

@@ -1,0 +1,13 @@
+---
+// Every non-default locale: /es-419/, /pt-BR/, /id/, /zh-CN/, /vi/.
+import type { GetStaticPaths } from "astro";
+import LandingPage from "../../components/LandingPage.astro";
+import { DEFAULT_LOCALE, LANDING_LOCALES, type LandingLocale } from "../../lib/i18n.ts";
+
+export const getStaticPaths = (() =>
+  LANDING_LOCALES.filter((l) => l !== DEFAULT_LOCALE).map((locale) => ({ params: { locale } }))) satisfies GetStaticPaths;
+
+const locale = Astro.params.locale as LandingLocale;
+---
+
+<LandingPage locale={locale} />

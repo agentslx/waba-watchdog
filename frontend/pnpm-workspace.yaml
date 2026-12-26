@@ -1,7 +1,7 @@
 packages:
   - shared/*
   - app
-  # Added by later tickets: admin (Vite + React), landing (Astro).
+  # Added by later tickets: admin (Vite + React). landing = Astro marketing site.
   - admin
   - landing
 
