@@ -1,0 +1,21 @@
+---
+// Translated running text; email addresses become mailto links.
+import { splitEmails } from "../lib/text.ts";
+
+interface Props {
+  text: string;
+}
+const parts = splitEmails(Astro.props.text);
+---
+
+{
+  parts.map((part) =>
+    part.kind === "email" ? (
+      <a href={`mailto:${part.value}`} class="font-medium text-primary underline underline-offset-2 hover:text-primary-hover">
+        {part.value}
+      </a>
+    ) : (
+      part.value
+    ),
+  )
+}

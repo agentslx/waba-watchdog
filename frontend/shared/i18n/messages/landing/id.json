@@ -2,7 +2,8 @@
   "meta": {
     "title": "WABA Watchdog: deteksi reklasifikasi template WhatsApp sebelum tagihan datang",
     "description": "Dapatkan peringatan saat Meta memindahkan template WhatsApp dari Utility ke Marketing, saat pengeluaran melonjak, atau pengiriman menurun. Mendukung BSP mana pun. Paket gratis dan 14 hari Pro.",
-    "ogImageAlt": "Peringatan WABA Watchdog yang menunjukkan template direklasifikasi dari Utility ke Marketing"
+    "ogImageAlt": "Peringatan WABA Watchdog yang menunjukkan template direklasifikasi dari Utility ke Marketing",
+    "pageTitle": "{page} | WABA Watchdog"
   },
   "nav": {
     "skipToContent": "Langsung ke konten",
@@ -218,5 +219,68 @@
     "title": "Halaman tidak ditemukan",
     "body": "Halaman yang Anda cari tidak ada atau sudah dipindahkan.",
     "back": "Kembali ke beranda"
+  },
+  "legalPage": {
+    "lastUpdated": "Terakhir diperbarui: {date}",
+    "governingVersion": "Terjemahan ini disediakan untuk kemudahan. Versi bahasa Inggris adalah versi yang mengikat secara hukum dan berlaku jika terdapat perbedaan.",
+    "readEnglish": "Baca versi bahasa Inggris",
+    "onThisPage": "Di halaman ini",
+    "related": "Dokumen terkait",
+    "subprocessorTable": {
+      "caption": "Subprosesor WABA Watchdog",
+      "provider": "Penyedia",
+      "purpose": "Tujuan",
+      "data": "Data yang diproses",
+      "location": "Lokasi"
+    },
+    "cookieTable": {
+      "caption": "Cookie yang digunakan WABA Watchdog",
+      "name": "Cookie",
+      "provider": "Penyedia",
+      "purpose": "Tujuan",
+      "duration": "Durasi",
+      "category": "Jenis",
+      "necessary": "Benar-benar diperlukan",
+      "analytics": "Analitik"
+    }
+  },
+  "about": {
+    "title": "Tentang WABA Watchdog",
+    "description": "Alasan kami membangun WABA Watchdog, manfaatnya bagi tim yang mengirim pesan di WhatsApp, dan prinsip yang kami pegang.",
+    "lead": "Kami membantu bisnis yang mengirim pesan di WhatsApp melihat perubahan yang mahal sebelum muncul di tagihan.",
+    "storyTitle": "Mengapa kami membangunnya",
+    "storyBody1": "Meta dapat memindahkan template dari Utility ke Marketing kapan saja, dan harga baru berlaku untuk setiap pesan sejak saat itu. Pengeluaran bisa melonjak, pengiriman bisa menurun, dan rating kualitas bisa turun, sementara sebagian besar tim baru mengetahuinya beberapa minggu kemudian, saat tagihan datang.",
+    "storyBody2": "WABA Watchdog memantau WABA Anda sepanjang waktu dan memberi tahu Anda, dengan bahasa yang mudah dipahami, apa yang berubah, berapa biayanya, dan apa yang perlu dilakukan. Mendukung BSP mana pun dan dapat digunakan berdampingan dengan alat yang sudah Anda pakai.",
+    "principlesTitle": "Prinsip kami",
+    "advisoryTitle": "Hanya memberi saran",
+    "advisoryBody": "Kami menganalisis, memberi peringatan, dan menyarankan. Kami tidak pernah mengirim pesan, mengedit template, atau mengubah apa pun di akun Anda. Setiap keputusan tetap di tangan Anda.",
+    "privacyTitle": "Privasi sejak tahap desain",
+    "privacyBody": "Kami tidak pernah menyimpan isi pesan Anda. Token akses Meta dienkripsi, dan data mentah terhapus otomatis.",
+    "independentTitle": "Independen",
+    "independentBody": "Kami tidak berafiliasi dengan Meta maupun BSP mana pun, sehingga angka dan peringatan kami hanya berpihak kepada Anda.",
+    "clearTitle": "Angka yang jelas",
+    "clearBody": "Setiap estimasi menunjukkan cara perhitungannya, dan kami selalu menandai estimasi sebagai estimasi.",
+    "companyTitle": "Perusahaan",
+    "companyBody": "WABA Watchdog dibangun dan dioperasikan oleh {COMPANY_NAME}, {COMPANY_ADDRESS}.",
+    "ctaTitle": "Lihat apa yang ditunjukkan WABA Anda",
+    "ctaBody": "Mulai dengan paket Gratis atau coba Pro gratis selama {days} hari. Tanpa kartu.",
+    "cta": "Mulai gratis",
+    "contactCta": "Hubungi kami"
+  },
+  "contact": {
+    "title": "Kontak",
+    "description": "Cara menghubungi tim WABA Watchdog untuk pertanyaan sales, dukungan, privasi, dan legal.",
+    "lead": "Kami membaca setiap pesan dan membalas melalui email. Pilih topik yang paling sesuai agar pesan Anda sampai ke orang yang tepat.",
+    "salesTitle": "Sales dan paket",
+    "salesBody": "Pertanyaan tentang paket, harga Scale dan Enterprise, agensi, atau tagihan.",
+    "salesSubject": "Pertanyaan sales",
+    "supportTitle": "Dukungan produk",
+    "supportBody": "Bantuan untuk menghubungkan WABA, peringatan, estimasi pengeluaran, atau ruang kerja Anda. Sertakan nama ruang kerja Anda jika ada.",
+    "supportSubject": "Permintaan dukungan",
+    "privacyTitle": "Privasi dan legal",
+    "privacyBody": "Permintaan terkait pelindungan data, Perjanjian Pemrosesan Data, laporan keamanan, dan pemberitahuan hukum.",
+    "privacySubject": "Permintaan privasi atau legal",
+    "billingNote": "Untuk tanda terima pembayaran, pengembalian dana, dan tagihan, Anda juga dapat menghubungi Paddle, Merchant of Record kami, melalui tautan di email tanda terima Anda.",
+    "companyTitle": "Detail perusahaan"
   }
 }

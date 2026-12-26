@@ -1,0 +1,465 @@
+{
+  "terms": {
+    "title": "Điều khoản và điều kiện",
+    "description": "Các điều khoản áp dụng khi bạn sử dụng WABA Watchdog, bao gồm tính chất chỉ mang tính tư vấn của sản phẩm, việc thanh toán qua Paddle và giới hạn trách nhiệm.",
+    "intro": "Điều khoản và điều kiện này (sau đây gọi là \"Điều khoản\") điều chỉnh việc bạn truy cập và sử dụng WABA Watchdog, bao gồm trang web, ứng dụng web, cảnh báo và mọi tính năng liên quan (sau đây gọi chung là \"sản phẩm\"). Sản phẩm do {COMPANY_NAME} (\"chúng tôi\") cung cấp. Khi tạo tài khoản hoặc sử dụng sản phẩm, bạn đồng ý với các Điều khoản này.",
+    "sections": {
+      "acceptance": {
+        "heading": "1. Đối tượng được sử dụng sản phẩm",
+        "p1": "Sản phẩm dành cho doanh nghiệp. Bạn chỉ được sử dụng sản phẩm cho các mục đích liên quan đến hoạt động thương mại, kinh doanh hoặc nghề nghiệp của mình. Nếu bạn chấp nhận các Điều khoản này thay mặt cho một công ty hoặc tổ chức khác, bạn xác nhận rằng mình có thẩm quyền ràng buộc tổ chức đó, và khi đó \"bạn\" được hiểu là tổ chức đó.",
+        "p2": "Bạn phải từ đủ 18 tuổi trở lên và có năng lực giao kết hợp đồng ràng buộc theo pháp luật áp dụng đối với bạn."
+      },
+      "accounts": {
+        "heading": "2. Tài khoản và không gian làm việc",
+        "p1": "Bạn cần có tài khoản để sử dụng ứng dụng. Bạn đồng ý cung cấp thông tin chính xác, bảo mật thông tin đăng nhập và thông báo kịp thời cho chúng tôi qua {CONTACT_EMAIL} nếu nghi ngờ có truy cập trái phép. Bạn chịu trách nhiệm về mọi hoạt động trong không gian làm việc của mình.",
+        "p2": "Bạn chỉ được kết nối các WABA và tài sản Meta Business mà bạn sở hữu hoặc được ủy quyền quản lý. Bạn chịu trách nhiệm xin mọi quyền cần thiết để chúng tôi có thể đọc dữ liệu từ các tài sản đó."
+      },
+      "advisory": {
+        "heading": "3. Sản phẩm chỉ mang tính tư vấn",
+        "p1": "WABA Watchdog phân tích dữ liệu, gửi cảnh báo và đề xuất các bước tiếp theo. Sản phẩm không bao giờ tự thực hiện thao tác trên hệ thống của bạn. Cụ thể, sản phẩm không gửi tin nhắn WhatsApp, không tạm dừng chiến dịch, không chỉnh sửa, gửi duyệt hoặc xóa mẫu tin nhắn, không thay đổi cài đặt trong WhatsApp Manager hoặc tài khoản BSP của bạn, và không chuyển tiền thay cho bạn.",
+        "p2": "Chúng tôi chỉ yêu cầu quyền truy cập chỉ đọc ở mọi nơi Meta cho phép. Mọi hành động bạn thực hiện, kể cả hành động do hệ thống của chính bạn kích hoạt khi nhận webhook hành động, đều là quyết định và trách nhiệm của bạn.",
+        "p3": "Chi phí ước tính, dự báo phân loại lại, kết quả Lint, hướng dẫn xử lý, bản nháp Bộ hồ sơ kháng nghị và các kết quả khác chỉ là ước tính và đề xuất dựa trên dữ liệu chúng tôi có và trên bảng giá niêm yết của Meta. Các kết quả này có thể chưa đầy đủ hoặc chưa chính xác và không phải là tư vấn pháp lý, tài chính hay thuế. Hóa đơn từ Meta hoặc BSP của bạn mới là căn cứ chính thức về số tiền bạn phải thanh toán."
+      },
+      "meta": {
+        "heading": "4. Meta, WhatsApp và các bên thứ ba khác",
+        "p1": "WABA Watchdog là sản phẩm độc lập, không liên kết, không được Meta xác nhận hay bảo trợ. WhatsApp là nhãn hiệu của Meta Platforms, Inc.",
+        "p2": "Sản phẩm phụ thuộc vào giao diện và dữ liệu do Meta và các bên thứ ba khác cung cấp; các giao diện và dữ liệu này có thể thay đổi, bị hạn chế hoặc ngừng hoạt động mà không cần báo trước. Chúng tôi không chịu trách nhiệm về tính sẵn sàng, độ chính xác hoặc các quyết định của Meta, BSP của bạn hay bất kỳ bên thứ ba nào khác. Việc bạn sử dụng WhatsApp vẫn tuân theo các điều khoản và chính sách riêng của Meta."
+      },
+      "payments": {
+        "heading": "5. Gói dịch vụ, dùng thử và thanh toán",
+        "p1": "Một số tính năng yêu cầu gói trả phí. Nội dung gói, hạn mức và giá được hiển thị trên trang bảng giá và trong ứng dụng tại thời điểm mua. Thời gian dùng thử miễn phí theo thông tin hiển thị khi đăng ký và không yêu cầu phương thức thanh toán.",
+        "p2": "Quy trình đặt hàng của chúng tôi do đơn vị bán lại trực tuyến Paddle.com thực hiện. Paddle.com là Merchant of Record (bên bán hàng chính thức) đối với tất cả đơn hàng của chúng tôi. Paddle tiếp nhận mọi yêu cầu chăm sóc khách hàng liên quan đến thanh toán và xử lý việc trả hàng, hoàn tiền. Khi mua gói trả phí, bạn mua gói đó từ Paddle, và Điều khoản dành cho người mua của Paddle áp dụng cho giao dịch mua bên cạnh các Điều khoản này.",
+        "p3": "Gói trả phí tự động gia hạn vào cuối mỗi kỳ thanh toán (hằng tháng hoặc hằng năm) cho đến khi bị hủy. Giá có thể đã bao gồm hoặc chưa bao gồm thuế, theo thông tin hiển thị khi thanh toán; Paddle tính và thu thuế bán hàng và thuế giá trị gia tăng (VAT) theo quy định. Chúng tôi có thể thay đổi giá cho các kỳ thanh toán tiếp theo với thông báo trước ít nhất 30 ngày; mức giá mới áp dụng từ lần gia hạn kế tiếp của bạn.",
+        "p4": "Việc vượt hạn mức không bao giờ làm dừng hoạt động giám sát. Chúng tôi có thể đề nghị bạn chuyển sang gói phù hợp nếu mức sử dụng của bạn thường xuyên vượt quá gói hiện tại."
+      },
+      "cancellation": {
+        "heading": "6. Hủy gói và hoàn tiền",
+        "p1": "Bạn có thể hủy gói trả phí bất cứ lúc nào trong ứng dụng hoặc qua Paddle. Việc hủy có hiệu lực vào cuối kỳ thanh toán hiện tại và bạn vẫn được sử dụng các tính năng trả phí cho đến thời điểm đó. Việc hoàn tiền được quy định trong Chính sách hoàn tiền, là một phần của các Điều khoản này."
+      },
+      "acceptableUse": {
+        "heading": "7. Sử dụng được chấp nhận",
+        "p1": "Bạn phải sử dụng sản phẩm theo Chính sách sử dụng được chấp nhận, là một phần của các Điều khoản này, và tuân thủ mọi quy định pháp luật cũng như chính sách của Meta áp dụng đối với bạn. Chúng tôi có thể tạm ngừng quyền truy cập vi phạm chính sách này như quy định tại mục 13."
+      },
+      "data": {
+        "heading": "8. Dữ liệu và quyền riêng tư của bạn",
+        "p1": "Bạn giữ mọi quyền đối với dữ liệu mà bạn hoặc Meta cung cấp cho sản phẩm (\"Dữ liệu khách hàng\"). Bạn cấp cho chúng tôi quyền hạn chế để lưu trữ, xử lý và hiển thị Dữ liệu khách hàng chỉ nhằm mục đích cung cấp, bảo mật và hỗ trợ sản phẩm.",
+        "p2": "Chính sách quyền riêng tư của chúng tôi giải thích cách chúng tôi xử lý dữ liệu cá nhân. Khi chúng tôi xử lý dữ liệu cá nhân thay mặt bạn, Thỏa thuận xử lý dữ liệu sẽ được áp dụng và là một phần của các Điều khoản này. Chúng tôi không lưu trữ nội dung tin nhắn WhatsApp của bạn. Token truy cập Meta được mã hóa và không bao giờ hiển thị lại sau khi bạn lưu."
+      },
+      "ip": {
+        "heading": "9. Quyền sở hữu trí tuệ",
+        "p1": "Chúng tôi và các bên cấp phép của chúng tôi sở hữu sản phẩm, bao gồm phần mềm, thiết kế, hướng dẫn xử lý và tài liệu. Theo các Điều khoản này, chúng tôi cấp cho bạn quyền không độc quyền, không thể chuyển nhượng để sử dụng sản phẩm cho mục đích kinh doanh nội bộ trong thời gian đăng ký.",
+        "p2": "Nếu bạn gửi góp ý hoặc đề xuất cho chúng tôi, chúng tôi có thể sử dụng chúng mà không phát sinh nghĩa vụ nào đối với bạn."
+      },
+      "availability": {
+        "heading": "10. Tính sẵn sàng và thay đổi",
+        "p1": "Chúng tôi nỗ lực duy trì sản phẩm luôn sẵn sàng và chính xác, nhưng không bảo đảm sản phẩm hoạt động liên tục, không có lỗi hoặc phát hiện được mọi sự kiện. Chúng tôi có thể cải tiến, thay đổi hoặc gỡ bỏ tính năng. Nếu gỡ bỏ một tính năng trả phí quan trọng, chúng tôi sẽ thông báo trước và bạn có thể hủy gói để được hoàn lại khoản phí trả trước tương ứng với thời gian chưa sử dụng."
+      },
+      "disclaimer": {
+        "heading": "11. Tuyên bố miễn trừ",
+        "p1": "Trong phạm vi pháp luật cho phép, sản phẩm được cung cấp \"theo hiện trạng\" và \"tùy theo khả năng sẵn có\", không kèm bất kỳ bảo đảm nào dù rõ ràng hay ngụ ý, bao gồm bảo đảm về khả năng thương mại, sự phù hợp cho một mục đích cụ thể, tính chính xác và không vi phạm quyền. Không nội dung nào trong các Điều khoản này loại trừ những quyền mà pháp luật không cho phép loại trừ."
+      },
+      "liability": {
+        "heading": "12. Giới hạn trách nhiệm",
+        "p1": "Trong phạm vi pháp luật cho phép, không bên nào chịu trách nhiệm đối với thiệt hại gián tiếp, ngẫu nhiên, đặc biệt, hệ quả hoặc mang tính trừng phạt, hay đối với tổn thất về lợi nhuận, doanh thu, hoạt động kinh doanh, uy tín hoặc dữ liệu, kể cả khi đã được thông báo về khả năng xảy ra các thiệt hại đó.",
+        "p2": "Vì sản phẩm chỉ mang tính tư vấn, chúng tôi không chịu trách nhiệm đối với phí nhắn tin, các khoản phí hoặc tiền phạt từ Meta hay BSP của bạn, việc mẫu tin nhắn bị từ chối hoặc bị phân loại lại, các hạn chế đối với tài khoản, hoặc các quyết định bạn đưa ra dựa trên cảnh báo, ước tính hay đề xuất.",
+        "p3": "Trong phạm vi pháp luật cho phép, tổng trách nhiệm của chúng tôi phát sinh từ hoặc liên quan đến các Điều khoản này hoặc sản phẩm được giới hạn ở số tiền bạn đã thanh toán cho sản phẩm trong 12 tháng trước sự kiện làm phát sinh khiếu nại, hoặc 100 USD nếu bạn chưa thanh toán khoản nào.",
+        "p4": "Các giới hạn này không áp dụng đối với trách nhiệm mà pháp luật không cho phép giới hạn, chẳng hạn trách nhiệm do gian lận, sơ suất nghiêm trọng hoặc cố ý vi phạm."
+      },
+      "termination": {
+        "heading": "13. Tạm ngừng và chấm dứt",
+        "p1": "Bạn có thể ngừng sử dụng sản phẩm và đóng tài khoản bất cứ lúc nào. Chúng tôi có thể tạm ngừng hoặc chấm dứt quyền truy cập của bạn nếu bạn vi phạm nghiêm trọng các Điều khoản này hoặc Chính sách sử dụng được chấp nhận, nếu pháp luật yêu cầu, hoặc nếu việc sử dụng của bạn gây ra rủi ro bảo mật. Trong trường hợp hợp lý, chúng tôi sẽ thông báo trước và cho bạn cơ hội khắc phục.",
+        "p2": "Sau khi chấm dứt, chúng tôi xóa Dữ liệu khách hàng như mô tả trong Chính sách quyền riêng tư và Thỏa thuận xử lý dữ liệu. Các mục mà theo bản chất cần tiếp tục có hiệu lực sau khi chấm dứt, bao gồm các mục 3, 9, 11, 12 và 15, sẽ vẫn có hiệu lực."
+      },
+      "indemnity": {
+        "heading": "14. Bồi hoàn",
+        "p1": "Bạn đồng ý bảo vệ và bồi hoàn cho chúng tôi trước các khiếu nại của bên thứ ba phát sinh từ Dữ liệu khách hàng của bạn, từ việc bạn vi phạm các Điều khoản này hoặc Chính sách sử dụng được chấp nhận, hoặc từ hoạt động nhắn tin của bạn trên WhatsApp."
+      },
+      "law": {
+        "heading": "15. Luật điều chỉnh và giải quyết tranh chấp",
+        "p1": "Các Điều khoản này được điều chỉnh bởi pháp luật của {GOVERNING_LAW}, không xét đến các quy tắc xung đột pháp luật. Tòa án tại {VENUE} có thẩm quyền riêng biệt đối với mọi tranh chấp phát sinh từ hoặc liên quan đến các Điều khoản này hoặc sản phẩm, trừ khi quy định pháp luật bắt buộc cho phép bạn khởi kiện tại nơi khác.",
+        "p2": "Trước khi bắt đầu thủ tục chính thức, vui lòng liên hệ với chúng tôi qua {CONTACT_EMAIL} để hai bên cố gắng giải quyết vấn đề một cách thiện chí trong vòng 30 ngày."
+      },
+      "changes": {
+        "heading": "16. Thay đổi các Điều khoản",
+        "p1": "Chúng tôi có thể cập nhật các Điều khoản này theo thời gian. Ngày của phiên bản mới nhất được hiển thị ở đầu trang này; đối với các thay đổi quan trọng, chúng tôi sẽ thông báo cho bạn qua email hoặc trong ứng dụng ít nhất 30 ngày trước khi có hiệu lực. Nếu bạn tiếp tục sử dụng sản phẩm sau ngày đó, các Điều khoản cập nhật sẽ được áp dụng."
+      },
+      "general": {
+        "heading": "17. Điều khoản chung",
+        "p1": "Các Điều khoản này cùng với các tài liệu được dẫn chiếu tạo thành toàn bộ thỏa thuận giữa bạn và chúng tôi về sản phẩm. Nếu một điều khoản bị xác định là không thể thi hành, các điều khoản còn lại vẫn giữ nguyên hiệu lực. Việc chúng tôi không thực thi một quyền không có nghĩa là từ bỏ quyền đó. Bạn không được chuyển nhượng các Điều khoản này khi chưa có sự đồng ý của chúng tôi; chúng tôi có thể chuyển nhượng trong trường hợp sáp nhập, mua lại hoặc bán tài sản.",
+        "p2": "Các Điều khoản này có thể được dịch sang các ngôn ngữ khác. Bản tiếng Anh là bản có giá trị pháp lý ràng buộc và được ưu tiên áp dụng so với mọi bản dịch."
+      },
+      "contact": {
+        "heading": "18. Liên hệ",
+        "p1": "{COMPANY_NAME}, {COMPANY_ADDRESS}. Email: {CONTACT_EMAIL}."
+      }
+    }
+  },
+  "privacy": {
+    "title": "Chính sách quyền riêng tư",
+    "description": "WABA Watchdog thu thập những dữ liệu cá nhân nào, vì sao, lưu giữ trong bao lâu, ai xử lý thay cho chúng tôi và bạn có những quyền gì.",
+    "intro": "Chính sách quyền riêng tư này giải thích cách {COMPANY_NAME} (\"chúng tôi\") thu thập và sử dụng dữ liệu cá nhân khi bạn truy cập trang web hoặc sử dụng WABA Watchdog. Chúng tôi thu thập ít dữ liệu nhất có thể: chúng tôi không lưu trữ nội dung tin nhắn WhatsApp của bạn.",
+    "sections": {
+      "roles": {
+        "heading": "1. Bên chịu trách nhiệm",
+        "p1": "{COMPANY_NAME}, {COMPANY_ADDRESS}, là bên kiểm soát dữ liệu đối với dữ liệu cá nhân của khách truy cập trang web và người dùng tài khoản. Đối với dữ liệu về hoạt động WhatsApp mà bạn hoặc Meta gửi đến sản phẩm, chúng tôi là bên xử lý dữ liệu thay mặt bạn, như quy định trong Thỏa thuận xử lý dữ liệu.",
+        "p2": "Đối với các câu hỏi hoặc yêu cầu về quyền riêng tư, vui lòng liên hệ {PRIVACY_EMAIL}. Đại diện của chúng tôi tại Liên minh châu Âu là: {EU_REPRESENTATIVE}."
+      },
+      "collect": {
+        "heading": "2. Dữ liệu chúng tôi thu thập",
+        "p1": "Dữ liệu tài khoản: họ tên, địa chỉ email, phương thức đăng nhập, tên không gian làm việc, ngôn ngữ, múi giờ, đơn vị tiền tệ của không gian làm việc và các cài đặt bạn chọn.",
+        "p2": "Dữ liệu kết nối Meta: mã định danh của các WABA, số điện thoại và tài sản Meta Business của bạn, cùng token truy cập bạn cung cấp. Token được mã hóa bằng AES-256-GCM trước khi lưu trữ, không bao giờ được gửi lại trình duyệt của bạn và chỉ hiển thị bốn ký tự cuối.",
+        "p3": "Siêu dữ liệu tin nhắn: với mỗi tin nhắn, chúng tôi nhận từ Meta mã định danh tin nhắn, trạng thái gửi, dấu thời gian, danh mục, thông tin giá và mã lỗi. Chúng tôi chỉ dùng số điện thoại của người nhận để xác định quốc gia của người nhận, làm cơ sở tính chi phí ước tính.",
+        "p4": "Không lưu nội dung tin nhắn: chúng tôi không lưu trữ văn bản hoặc tệp đa phương tiện trong tin nhắn WhatsApp của bạn. Nếu webhook từ Meta có chứa nội dung tin nhắn, chúng tôi sẽ loại bỏ nội dung đó trước khi lưu trữ.",
+        "p5": "Dữ liệu mẫu tin nhắn: tên, ngôn ngữ, danh mục, xếp hạng chất lượng và nội dung văn bản của các mẫu tin nhắn, bao gồm cả các phiên bản trước, để chúng tôi có thể phát hiện việc phân loại lại, chạy Lint và tạo Bộ hồ sơ kháng nghị.",
+        "p6": "Dữ liệu thanh toán: Paddle, Merchant of Record (bên bán hàng chính thức) của chúng tôi, xử lý thông tin thanh toán. Chúng tôi nhận thông tin về gói, trạng thái đăng ký, quốc gia và số tham chiếu hóa đơn, không bao giờ nhận số thẻ đầy đủ của bạn.",
+        "p7": "Dữ liệu sử dụng và thiết bị: các trang đã xem, tính năng đã dùng, vị trí gần đúng dựa trên địa chỉ IP, loại trình duyệt và thiết bị, cùng báo cáo lỗi. Công cụ phân tích chỉ chạy sau khi bạn đồng ý, như giải thích trong Chính sách cookie."
+      },
+      "use": {
+        "heading": "3. Cách chúng tôi sử dụng dữ liệu và cơ sở pháp lý",
+        "ul": {
+          "contract": "Để cung cấp sản phẩm: giám sát, cảnh báo, chi phí ước tính, Lint, Bộ hồ sơ kháng nghị và hỗ trợ (thực hiện hợp đồng).",
+          "billing": "Để quản lý gói, thời gian dùng thử và thanh toán với Paddle (thực hiện hợp đồng và nghĩa vụ pháp lý như lưu giữ hồ sơ thuế).",
+          "security": "Để bảo đảm an toàn cho sản phẩm, ngăn chặn lạm dụng và khắc phục lỗi (lợi ích hợp pháp của chúng tôi).",
+          "email": "Để gửi email dịch vụ như cảnh báo, thông báo bảo mật và thay đổi đối với các chính sách này (thực hiện hợp đồng).",
+          "analytics": "Để hiểu cách trang web và ứng dụng được sử dụng và cải thiện chúng (sự đồng ý của bạn, có thể rút lại bất cứ lúc nào).",
+          "law": "Để tuân thủ nghĩa vụ pháp lý và đáp ứng các yêu cầu hợp pháp."
+        },
+        "p1": "Chúng tôi không bán dữ liệu cá nhân và không sử dụng Dữ liệu khách hàng của bạn để huấn luyện mô hình AI."
+      },
+      "ai": {
+        "heading": "4. Tính năng AI",
+        "p1": "Tính năng rà soát Lint và soạn nháp Bộ hồ sơ kháng nghị sử dụng mô hình ngôn ngữ lớn của {LLM_PROVIDER}. Với các tính năng này, chúng tôi gửi nội dung văn bản của mẫu tin nhắn và thông tin danh mục liên quan, không bao giờ gửi nội dung tin nhắn hay token truy cập. Chúng tôi sử dụng nhà cung cấp này theo các điều khoản không cho phép họ dùng dữ liệu chúng tôi gửi để huấn luyện mô hình."
+      },
+      "retention": {
+        "heading": "5. Thời gian lưu giữ dữ liệu",
+        "ul": {
+          "raw": "Dữ liệu webhook gốc từ Meta: 30 ngày.",
+          "dedupe": "Khóa phát hiện trùng lặp: 7 ngày.",
+          "billing": "Trạng thái tính phí theo từng tin nhắn: 35 ngày.",
+          "history": "Lịch sử danh mục, bản lưu mẫu tin nhắn, cảnh báo và tổng chi phí theo ngày: trong suốt thời gian không gian làm việc của bạn còn tồn tại.",
+          "logs": "Nhật ký ứng dụng: 14 ngày. Báo cáo lỗi: theo thời hạn lưu giữ của Sentry, tối đa 90 ngày.",
+          "account": "Dữ liệu tài khoản và không gian làm việc: trong thời gian tài khoản của bạn còn hoạt động. Khi bạn xóa không gian làm việc, chúng tôi xóa dữ liệu của không gian làm việc đó trong vòng 30 ngày, trừ những hồ sơ mà pháp luật yêu cầu phải lưu giữ (ví dụ hóa đơn)."
+        }
+      },
+      "sharing": {
+        "heading": "6. Các bên chúng tôi chia sẻ dữ liệu",
+        "p1": "Chúng tôi sử dụng các nhà cung cấp dịch vụ đáng tin cậy (đơn vị xử lý phụ) để lưu trữ và vận hành sản phẩm, ví dụ cho lưu trữ đám mây, đăng nhập, thanh toán, gửi email, theo dõi lỗi và phân tích. Các đơn vị này chỉ xử lý dữ liệu theo chỉ dẫn của chúng tôi và theo các hợp đồng bảo vệ dữ liệu. Danh sách hiện hành, kèm mục đích và địa điểm xử lý, có tại trang Đơn vị xử lý phụ.",
+        "p2": "Chúng tôi cũng có thể tiết lộ dữ liệu nếu pháp luật yêu cầu, để bảo vệ quyền của chúng tôi hoặc người dùng, hoặc trong khuôn khổ một giao dịch sáp nhập hay mua lại; khi đó chính sách này tiếp tục được áp dụng."
+      },
+      "transfers": {
+        "heading": "7. Chuyển dữ liệu ra nước ngoài",
+        "p1": "Các nhà cung cấp của chúng tôi có thể xử lý dữ liệu bên ngoài quốc gia của bạn, bao gồm tại Hoa Kỳ. Khi dữ liệu từ Khu vực Kinh tế châu Âu, Vương quốc Anh hoặc Thụy Sĩ được chuyển đến một quốc gia chưa có quyết định về mức độ bảo vệ tương xứng, chúng tôi áp dụng Điều khoản hợp đồng mẫu của Ủy ban châu Âu hoặc một cơ chế chuyển dữ liệu hợp pháp khác."
+      },
+      "security": {
+        "heading": "8. Bảo mật",
+        "p1": "Chúng tôi bảo vệ dữ liệu bằng mã hóa khi truyền và khi lưu trữ, mã hóa token Meta ở cấp ứng dụng, phân tách chặt chẽ giữa các không gian làm việc, cấp quyền truy cập tối thiểu và giám sát. Không có hệ thống nào an toàn tuyệt đối; nếu xảy ra sự cố vi phạm ảnh hưởng đến dữ liệu cá nhân của bạn, chúng tôi sẽ thông báo cho bạn và cơ quan có thẩm quyền theo quy định của pháp luật."
+      },
+      "rights": {
+        "heading": "9. Quyền của bạn",
+        "p1": "Tùy theo nơi bạn sinh sống, bao gồm theo GDPR của EU và Vương quốc Anh, LGPD của Brazil và các luật tương tự, bạn có thể có quyền:",
+        "ul": {
+          "access": "truy cập dữ liệu cá nhân chúng tôi lưu giữ về bạn và nhận một bản sao;",
+          "rectify": "chỉnh sửa dữ liệu không chính xác;",
+          "erase": "yêu cầu chúng tôi xóa dữ liệu của bạn;",
+          "restrict": "hạn chế hoặc phản đối một số hoạt động xử lý, bao gồm hoạt động xử lý dựa trên lợi ích hợp pháp;",
+          "port": "nhận dữ liệu của bạn ở định dạng có thể chuyển giao;",
+          "withdraw": "rút lại sự đồng ý bất cứ lúc nào, mà không ảnh hưởng đến hoạt động xử lý trước đó;",
+          "complain": "khiếu nại với cơ quan bảo vệ dữ liệu có thẩm quyền."
+        },
+        "p2": "Để thực hiện các quyền này, vui lòng gửi email đến {PRIVACY_EMAIL}. Chúng tôi sẽ phản hồi trong vòng một tháng. Nếu yêu cầu của bạn liên quan đến dữ liệu do một khách hàng của chúng tôi kiểm soát, chúng tôi sẽ chuyển yêu cầu đến khách hàng đó."
+      },
+      "children": {
+        "heading": "10. Trẻ em",
+        "p1": "Sản phẩm dành cho doanh nghiệp và không hướng đến trẻ em. Chúng tôi không cố ý thu thập dữ liệu của bất kỳ ai dưới 16 tuổi."
+      },
+      "changes": {
+        "heading": "11. Thay đổi",
+        "p1": "Chúng tôi sẽ đăng mọi bản cập nhật trên trang này kèm ngày \"Cập nhật lần cuối\" mới và thông báo cho người dùng tài khoản về các thay đổi quan trọng qua email hoặc trong ứng dụng."
+      }
+    }
+  },
+  "refund": {
+    "title": "Chính sách hoàn tiền",
+    "description": "Khi nào bạn được hoàn tiền cho gói đăng ký WABA Watchdog và cách yêu cầu hoàn tiền qua Paddle.",
+    "intro": "Chúng tôi muốn bạn thật sự yên tâm trước khi thanh toán. Mọi tài khoản đều có thể dùng thử miễn phí các tính năng trả phí mà không cần phương thức thanh toán. Nếu gói trả phí vẫn chưa phù hợp với bạn, chính sách này giải thích khi nào bạn được hoàn tiền.",
+    "sections": {
+      "window": {
+        "heading": "1. Bảo đảm hoàn tiền trong {REFUND_DAYS} ngày",
+        "p1": "Bạn có thể yêu cầu hoàn toàn bộ số tiền trong vòng {REFUND_DAYS} ngày kể từ ngày bị tính phí cho một gói đăng ký mới hoặc cho lần gia hạn hằng năm. Bạn không cần nêu lý do.",
+        "p2": "Chính sách này áp dụng cho gói hằng tháng và hằng năm, cho việc nâng cấp gói và cho các WABA bổ sung trong gói Agency."
+      },
+      "renewals": {
+        "heading": "2. Gia hạn hằng tháng và kỳ sử dụng dở dang",
+        "p1": "Các lần gia hạn hằng tháng sau lần thanh toán đầu tiên không được hoàn tiền cho kỳ đã bắt đầu, nhưng bạn có thể hủy bất cứ lúc nào để không bị tính phí cho kỳ tiếp theo. Khi bạn hủy, gói vẫn hoạt động đến hết kỳ bạn đã thanh toán.",
+        "p2": "Khi nâng cấp, phần chênh lệch giá được tính theo tỷ lệ thời gian còn lại. Khi hạ cấp, mức giá mới áp dụng từ lần gia hạn kế tiếp và không hoàn tiền một phần, trừ khi còn trong thời hạn {REFUND_DAYS} ngày nêu trên."
+      },
+      "exceptions": {
+        "heading": "3. Các trường hợp hoàn tiền khác",
+        "p1": "Chúng tôi cũng hoàn lại phần chưa sử dụng của kỳ đã trả trước nếu chúng tôi gỡ bỏ một tính năng trả phí quan trọng, nếu sản phẩm không khả dụng trong thời gian dài do lỗi của chúng tôi, hoặc khi pháp luật yêu cầu. Các quyền theo luật định của bạn với tư cách người tiêu dùng (nếu có) không bị ảnh hưởng."
+      },
+      "abuse": {
+        "heading": "4. Trường hợp chúng tôi có thể từ chối hoàn tiền",
+        "p1": "Chúng tôi có thể từ chối hoàn tiền trong trường hợp gian lận, lạm dụng hoàn tiền (ví dụ liên tục mua rồi yêu cầu hoàn tiền), hoặc nếu tài khoản của bạn bị chấm dứt do vi phạm Điều khoản hoặc Chính sách sử dụng được chấp nhận."
+      },
+      "how": {
+        "heading": "5. Cách yêu cầu hoàn tiền",
+        "p1": "Paddle là Merchant of Record (bên bán hàng chính thức) của chúng tôi và xử lý mọi khoản hoàn tiền. Để yêu cầu hoàn tiền, hãy trả lời email biên nhận từ Paddle, truy cập paddle.net để tìm đơn hàng của bạn, hoặc gửi email cho chúng tôi qua {CONTACT_EMAIL} kèm địa chỉ email đã dùng để mua. Chúng tôi sẽ xác nhận trong vòng 2 ngày làm việc.",
+        "p2": "Khoản hoàn tiền được chấp thuận sẽ được Paddle trả về phương thức thanh toán ban đầu, thường trong vòng 5 đến 10 ngày làm việc tùy theo ngân hàng của bạn. Thuế đã thu được hoàn lại cùng với tiền gói. Khi hoàn tiền, gói trả phí liên quan sẽ kết thúc và không gian làm việc chuyển sang gói Miễn phí; dữ liệu của bạn vẫn được giữ nguyên."
+      },
+      "chargebacks": {
+        "heading": "6. Bồi hoàn qua ngân hàng (chargeback)",
+        "p1": "Vui lòng liên hệ với chúng tôi trước khi khiếu nại giao dịch với ngân hàng. Thông thường chúng tôi sẽ giải quyết vấn đề nhanh hơn, và yêu cầu bồi hoàn qua ngân hàng có thể khiến tài khoản bị tạm ngừng trong thời gian xem xét khiếu nại."
+      }
+    }
+  },
+  "cookies": {
+    "title": "Chính sách cookie",
+    "description": "WABA Watchdog sử dụng những cookie và công nghệ tương tự nào, vì sao, và cách bạn kiểm soát chúng.",
+    "intro": "Chính sách cookie này giải thích cách {COMPANY_NAME} sử dụng cookie và các công nghệ tương tự, chẳng hạn bộ nhớ cục bộ (local storage), trên trang web và trong ứng dụng. Chính sách này cần được đọc cùng với Chính sách quyền riêng tư.",
+    "sections": {
+      "what": {
+        "heading": "1. Cookie là gì",
+        "p1": "Cookie là các tệp văn bản nhỏ mà trang web lưu trong trình duyệt của bạn. Các công nghệ tương tự, như bộ nhớ cục bộ và pixel, hoạt động theo cách gần giống. Một số do chúng tôi đặt (cookie của bên thứ nhất) và một số do các nhà cung cấp chúng tôi sử dụng đặt (cookie của bên thứ ba)."
+      },
+      "consent": {
+        "heading": "2. Sự đồng ý của bạn",
+        "p1": "Cookie thiết yếu luôn hoạt động vì trang web và ứng dụng không thể vận hành nếu thiếu chúng. Cookie phân tích chỉ được sử dụng sau khi bạn đồng ý qua biểu ngữ xin phép của chúng tôi. Trước khi bạn đồng ý, không có tập lệnh phân tích nào được tải, và Google Analytics chạy ở Chế độ đồng ý (Consent Mode) với quyền lưu trữ bị từ chối.",
+        "p2": "Bạn có thể thay đổi hoặc rút lại lựa chọn bất cứ lúc nào qua liên kết \"Cài đặt cookie\" ở chân mỗi trang. Việc rút lại sự đồng ý không ảnh hưởng đến hoạt động xử lý đã diễn ra trước đó."
+      },
+      "cookieTable": {
+        "heading": "3. Các cookie chúng tôi sử dụng",
+        "p1": "Bảng dưới đây liệt kê các cookie chính theo nhà cung cấp. Nhà cung cấp có thể thay đổi tên hoặc thời hạn của cookie; chính sách riêng của họ, được liên kết từ trang Đơn vị xử lý phụ, có thông tin mới nhất."
+      },
+      "control": {
+        "heading": "4. Kiểm soát cookie trong trình duyệt",
+        "p1": "Hầu hết trình duyệt cho phép bạn chặn hoặc xóa cookie trong phần cài đặt. Nếu bạn chặn cookie thiết yếu, bạn sẽ không thể đăng nhập ứng dụng và thanh toán. Google cũng cung cấp tiện ích bổ sung cho trình duyệt để từ chối Google Analytics."
+      },
+      "changes": {
+        "heading": "5. Thay đổi và liên hệ",
+        "p1": "Chúng tôi cập nhật chính sách này khi thêm hoặc bỏ một nhà cung cấp. Mọi câu hỏi xin gửi đến: {PRIVACY_EMAIL}."
+      }
+    }
+  },
+  "dpa": {
+    "title": "Thỏa thuận xử lý dữ liệu",
+    "description": "Các điều khoản theo đó WABA Watchdog xử lý dữ liệu cá nhân thay mặt khách hàng doanh nghiệp, phù hợp với Điều 28 GDPR.",
+    "intro": "Thỏa thuận xử lý dữ liệu này (\"DPA\") là một phần của Điều khoản và điều kiện giữa {COMPANY_NAME} (\"Bên xử lý dữ liệu\", \"chúng tôi\") và khách hàng sử dụng WABA Watchdog (\"Bên kiểm soát dữ liệu\", \"bạn\"). Thỏa thuận áp dụng khi chúng tôi thay mặt bạn xử lý dữ liệu cá nhân thuộc phạm vi điều chỉnh của Quy định chung về bảo vệ dữ liệu của EU hoặc Vương quốc Anh (\"GDPR\") hoặc các luật bảo vệ dữ liệu tương tự. Thỏa thuận tự động có hiệu lực khi bạn chấp nhận Điều khoản, không cần ký riêng. Nếu bạn cần bản có chữ ký của chúng tôi, vui lòng gửi email đến {PRIVACY_EMAIL}.",
+    "sections": {
+      "scope": {
+        "heading": "1. Phạm vi và thời hạn",
+        "p1": "Chúng tôi chỉ xử lý dữ liệu cá nhân để cung cấp sản phẩm như mô tả trong Điều khoản và tài liệu sản phẩm, trong suốt thời gian bạn sử dụng sản phẩm và cho đến khi dữ liệu được xóa theo mục 10. Phụ lục 1 mô tả hoạt động xử lý; Phụ lục 2 mô tả các biện pháp bảo mật của chúng tôi."
+      },
+      "instructions": {
+        "heading": "2. Chỉ dẫn",
+        "p1": "Chúng tôi chỉ xử lý dữ liệu cá nhân theo chỉ dẫn bằng văn bản của bạn, bao gồm Điều khoản, DPA này và cấu hình sản phẩm do bạn thiết lập, trừ khi pháp luật có yêu cầu khác. Trong trường hợp đó, chúng tôi sẽ thông báo cho bạn trước khi xử lý, trừ khi pháp luật cấm việc thông báo. Chúng tôi sẽ báo cho bạn nếu cho rằng một chỉ dẫn vi phạm pháp luật về bảo vệ dữ liệu.",
+        "p2": "Bạn chịu trách nhiệm bảo đảm có cơ sở pháp lý cho hoạt động xử lý, bao gồm đối với dữ liệu mà Meta gửi cho chúng tôi về tin nhắn và người nhận của bạn, và chịu trách nhiệm cung cấp mọi thông báo mà người nhận của bạn cần được nhận."
+      },
+      "confidentiality": {
+        "heading": "3. Bảo mật thông tin",
+        "p1": "Mọi người được chúng tôi cho phép xử lý dữ liệu cá nhân đều có nghĩa vụ bảo mật và chỉ được truy cập trong phạm vi cần thiết cho vai trò của mình."
+      },
+      "security": {
+        "heading": "4. An toàn dữ liệu",
+        "p1": "Chúng tôi áp dụng các biện pháp kỹ thuật và tổ chức phù hợp để bảo vệ dữ liệu cá nhân, có xét đến trình độ công nghệ hiện tại, chi phí triển khai và các rủi ro liên quan. Các biện pháp tại Phụ lục 2 là mức tối thiểu; chúng tôi có thể cập nhật các biện pháp này miễn là mức độ bảo vệ tổng thể không bị giảm."
+      },
+      "subprocessors": {
+        "heading": "5. Đơn vị xử lý phụ",
+        "p1": "Bạn ủy quyền chung cho chúng tôi sử dụng các đơn vị xử lý phụ được liệt kê trên trang Đơn vị xử lý phụ. Chúng tôi áp đặt lên từng đơn vị xử lý phụ các nghĩa vụ bảo vệ dữ liệu không kém hơn các nghĩa vụ trong DPA này và vẫn chịu trách nhiệm về việc thực hiện của họ.",
+        "p2": "Chúng tôi sẽ thông báo cho bạn về mọi đơn vị xử lý phụ mới hoặc thay thế ít nhất 30 ngày trước, qua email hoặc trong ứng dụng. Bạn có thể phản đối trong thời hạn đó với lý do hợp lý liên quan đến bảo vệ dữ liệu. Nếu không thể giải quyết phản đối, bạn có thể chấm dứt phần sản phẩm bị ảnh hưởng và được hoàn lại khoản phí trả trước tương ứng với thời gian chưa sử dụng."
+      },
+      "rights": {
+        "heading": "6. Yêu cầu của chủ thể dữ liệu",
+        "p1": "Căn cứ vào tính chất của hoạt động xử lý, chúng tôi sẽ hỗ trợ bạn, thông qua các tính năng của sản phẩm hoặc bằng cách khác, trong việc đáp ứng yêu cầu thực hiện quyền của các cá nhân. Nếu nhận được yêu cầu như vậy trực tiếp, chúng tôi sẽ chuyển cho bạn không chậm trễ và sẽ không tự phản hồi trừ khi được bạn cho phép."
+      },
+      "breach": {
+        "heading": "7. Vi phạm dữ liệu cá nhân",
+        "p1": "Chúng tôi sẽ thông báo cho bạn không chậm trễ, và trong mọi trường hợp trong vòng 48 giờ, kể từ khi biết về sự cố vi phạm dữ liệu cá nhân ảnh hưởng đến dữ liệu của bạn. Thông báo sẽ bao gồm các thông tin bạn cần một cách hợp lý để thực hiện nghĩa vụ của mình, và chúng tôi sẽ thực hiện các bước hợp lý để ngăn chặn và khắc phục sự cố."
+      },
+      "assistance": {
+        "heading": "8. Hỗ trợ và lưu giữ hồ sơ",
+        "p1": "Chúng tôi sẽ hỗ trợ hợp lý trong việc đánh giá tác động xử lý dữ liệu và tham vấn trước với cơ quan giám sát liên quan đến sản phẩm, đồng thời lưu giữ hồ sơ hoạt động xử lý theo quy định của pháp luật."
+      },
+      "audits": {
+        "heading": "9. Kiểm toán",
+        "p1": "Chúng tôi sẽ cung cấp các thông tin cần thiết để chứng minh việc tuân thủ DPA này. Bạn có thể kiểm toán việc tuân thủ của chúng tôi mỗi năm một lần, với thông báo bằng văn bản trước ít nhất 30 ngày, trước hết bằng cách xem xét tài liệu của chúng tôi và câu trả lời cho một bảng câu hỏi bảo mật hợp lý. Nếu như vậy chưa đủ, hoặc khi cơ quan giám sát yêu cầu, việc kiểm toán tại chỗ có thể được thực hiện trong giờ làm việc, do bạn chịu chi phí và tuân thủ nghĩa vụ bảo mật."
+      },
+      "deletion": {
+        "heading": "10. Xóa và trả lại dữ liệu",
+        "p1": "Khi bạn xóa không gian làm việc hoặc gói đăng ký của bạn kết thúc, bạn có thể xuất dữ liệu từ sản phẩm. Sau đó chúng tôi xóa dữ liệu cá nhân trong vòng 30 ngày, trừ khi pháp luật yêu cầu chúng tôi phải lưu giữ. Dữ liệu được lưu trữ với cơ chế tự động hết hạn sẽ bị xóa sớm hơn, như nêu tại Phụ lục 1."
+      },
+      "transfers": {
+        "heading": "11. Chuyển dữ liệu ra nước ngoài",
+        "p1": "Khi dữ liệu cá nhân thuộc phạm vi điều chỉnh của GDPR được chuyển đến một quốc gia chưa có quyết định về mức độ bảo vệ tương xứng, Điều khoản hợp đồng mẫu do Ủy ban châu Âu ban hành (Mô-đun 2 từ bên kiểm soát dữ liệu đến bên xử lý dữ liệu, và Mô-đun 3 từ bên xử lý dữ liệu đến bên xử lý dữ liệu khi áp dụng) được đưa vào DPA này bằng cách dẫn chiếu, cùng với Phụ lục chuyển dữ liệu quốc tế của Vương quốc Anh đối với dữ liệu từ Vương quốc Anh. Đối với các điều khoản này, luật điều chỉnh và tòa án có thẩm quyền là của một quốc gia thành viên EU được chọn trong Điều khoản, hoặc của Ireland nếu không có lựa chọn nào."
+      },
+      "liability": {
+        "heading": "12. Trách nhiệm và thứ tự ưu tiên",
+        "p1": "Trách nhiệm của mỗi bên theo DPA này tuân theo các giới hạn trong Điều khoản, trong phạm vi pháp luật cho phép. Nếu DPA này mâu thuẫn với Điều khoản, DPA này được ưu tiên áp dụng đối với hoạt động xử lý dữ liệu cá nhân. Nếu DPA này mâu thuẫn với Điều khoản hợp đồng mẫu, Điều khoản hợp đồng mẫu được ưu tiên áp dụng."
+      },
+      "annex1": {
+        "heading": "Phụ lục 1: Mô tả hoạt động xử lý",
+        "ul": {
+          "subjects": "Chủ thể dữ liệu: người dùng sản phẩm của bạn; người nhận tin nhắn WhatsApp của bạn; các đầu mối liên hệ của bạn được nêu tên trong mẫu tin nhắn (nếu có).",
+          "categories": "Loại dữ liệu: họ tên và địa chỉ email của người dùng; mã định danh WABA, số điện thoại và tài sản Meta Business; số điện thoại người nhận (lưu trong dữ liệu gốc tối đa 30 ngày, sau đó chỉ giữ quốc gia được suy ra); mã định danh tin nhắn, trạng thái, dấu thời gian, dữ liệu giá và dữ liệu lỗi; nội dung văn bản và lịch sử của mẫu tin nhắn. Không có ý định xử lý nội dung tin nhắn và dữ liệu cá nhân nhạy cảm.",
+          "nature": "Tính chất và mục đích: thu thập dữ liệu từ Meta qua truy vấn API định kỳ và webhook, phát hiện việc phân loại lại và các bất thường, tính chi phí ước tính, gửi cảnh báo, chạy Lint và chuẩn bị Bộ hồ sơ kháng nghị.",
+          "retention": "Thời gian lưu giữ: dữ liệu gốc 30 ngày; khóa phát hiện trùng lặp 7 ngày; trạng thái tính phí theo từng tin nhắn 35 ngày; lịch sử danh mục, bản lưu mẫu tin nhắn, cảnh báo và tổng chi phí theo ngày trong suốt thời gian tồn tại của không gian làm việc; xóa trong vòng 30 ngày sau khi không gian làm việc bị xóa."
+        }
+      },
+      "annex2": {
+        "heading": "Phụ lục 2: Biện pháp kỹ thuật và tổ chức",
+        "ul": {
+          "encryption": "Mã hóa dữ liệu khi truyền (TLS) và khi lưu trữ; token truy cập Meta được mã hóa thêm bằng AES-256-GCM, gắn với không gian làm việc và kết nối, có luân chuyển khóa.",
+          "isolation": "Phân tách logic dữ liệu của từng không gian làm việc, được thực thi ở tầng truy cập dữ liệu.",
+          "access": "Cấp quyền truy cập tối thiểu cho nhân sự và hệ thống, xác thực đa yếu tố cho quyền truy cập quản trị và bảo vệ các công cụ quản trị.",
+          "secrets": "Thông tin bí mật được lưu trong kho tham số được quản lý, không bao giờ nằm trong mã nguồn hoặc nhật ký.",
+          "minimization": "Tối thiểu hóa dữ liệu: không lưu nội dung tin nhắn, thời gian lưu giữ tự động ngắn đối với dữ liệu gốc, chỉ dùng quyền Meta chỉ đọc khi có thể.",
+          "monitoring": "Ghi nhật ký và giám sát lỗi cũng như sự kiện bảo mật, cập nhật thư viện phụ thuộc định kỳ và sao lưu dữ liệu quan trọng.",
+          "vendors": "Thẩm định các đơn vị xử lý phụ và ký kết điều khoản bảo vệ dữ liệu bằng văn bản với từng đơn vị."
+        }
+      }
+    }
+  },
+  "acceptableUse": {
+    "title": "Chính sách sử dụng được chấp nhận",
+    "description": "Những việc bạn được và không được làm với WABA Watchdog.",
+    "intro": "Chính sách sử dụng được chấp nhận này là một phần của Điều khoản và điều kiện. Chính sách nhằm giữ cho sản phẩm an toàn và ổn định với mọi khách hàng. Nếu không chắc một việc có được phép hay không, vui lòng hỏi chúng tôi qua {CONTACT_EMAIL}.",
+    "sections": {
+      "lawful": {
+        "heading": "1. Sử dụng sản phẩm hợp pháp",
+        "p1": "Bạn phải sử dụng sản phẩm tuân thủ mọi quy định pháp luật hiện hành, bao gồm luật về bảo vệ dữ liệu, bảo vệ người tiêu dùng và chống thư rác, cũng như Điều khoản WhatsApp Business, Chính sách nhắn tin WhatsApp Business và Chính sách thương mại của Meta."
+      },
+      "prohibited": {
+        "heading": "2. Hành vi bị cấm",
+        "p1": "Bạn không được:",
+        "ul": {
+          "unauthorized": "kết nối các WABA, số điện thoại hoặc tài sản Meta Business mà bạn không được ủy quyền quản lý;",
+          "spam": "sử dụng sản phẩm để hỗ trợ gửi tin rác, tin nhắn không được yêu cầu hoặc tin nhắn đến những người chưa đồng ý nhận;",
+          "evasion": "sử dụng Lint, hướng dẫn xử lý hoặc các tính năng khác để ngụy trang nội dung Marketing thành Utility hoặc bằng cách khác lách các quy tắc danh mục hay biện pháp thực thi của Meta;",
+          "illegal": "xử lý dữ liệu bất hợp pháp, hoặc sử dụng sản phẩm liên quan đến hàng hóa, dịch vụ hay nội dung bất hợp pháp;",
+          "security": "dò quét, thăm dò hoặc kiểm thử lỗ hổng của sản phẩm, hoặc phá vỡ hay vượt qua cơ chế bảo mật hoặc xác thực của sản phẩm, trừ khi thông qua quy trình công bố lỗ hổng phối hợp đã được chúng tôi chấp thuận;",
+          "load": "gây quá tải hoặc làm gián đoạn sản phẩm, hoặc truy cập sản phẩm bằng phương tiện tự động ngoài các giao diện chúng tôi cung cấp;",
+          "reverse": "sao chép, bán lại, cấp phép lại hoặc dịch ngược sản phẩm, hoặc sử dụng sản phẩm để xây dựng sản phẩm cạnh tranh;",
+          "entitlements": "lách hạn mức của gói, ví dụ tạo nhiều không gian làm việc hoặc tài khoản để kéo dài thời gian dùng thử miễn phí;",
+          "share": "chia sẻ thông tin đăng nhập tài khoản hoặc token Meta với người không được ủy quyền;",
+          "sensitive": "tải dữ liệu cá nhân nhạy cảm, chẳng hạn dữ liệu sức khỏe, vào các trường văn bản tự do."
+        }
+      },
+      "reporting": {
+        "heading": "3. Báo cáo hành vi lạm dụng",
+        "p1": "Nếu phát hiện hành vi lạm dụng sản phẩm hoặc lỗ hổng bảo mật, vui lòng báo cho chúng tôi qua {CONTACT_EMAIL}. Chúng tôi trân trọng việc công bố lỗ hổng có trách nhiệm."
+      },
+      "enforcement": {
+        "heading": "4. Thực thi",
+        "p1": "Nếu bạn vi phạm chính sách này, chúng tôi có thể cảnh cáo, hạn chế tính năng, tạm ngừng hoặc chấm dứt tài khoản của bạn như quy định trong Điều khoản. Trong trường hợp hợp lý, chúng tôi sẽ liên hệ với bạn trước để bạn khắc phục. Chúng tôi có thể báo cáo hoạt động bất hợp pháp cho cơ quan có thẩm quyền."
+      }
+    }
+  },
+  "subprocessors": {
+    "title": "Đơn vị xử lý phụ",
+    "description": "Các nhà cung cấp dịch vụ bên thứ ba xử lý dữ liệu cá nhân cho WABA Watchdog, kèm mục đích và địa điểm xử lý.",
+    "intro": "Để vận hành WABA Watchdog, {COMPANY_NAME} sử dụng các nhà cung cấp dịch vụ dưới đây. Mỗi đơn vị chỉ xử lý dữ liệu cá nhân để cung cấp dịch vụ cho chúng tôi và theo một thỏa thuận xử lý dữ liệu bằng văn bản.",
+    "sections": {
+      "subprocessorTable": {
+        "heading": "Các đơn vị xử lý phụ hiện tại",
+        "p1": "Các nhà cung cấp dịch vụ phân tích chỉ nhận dữ liệu từ những khách truy cập đã đồng ý."
+      },
+      "changes": {
+        "heading": "Thay đổi danh sách",
+        "p1": "Chúng tôi sẽ cập nhật trang này và thông báo cho khách hàng qua email hoặc trong ứng dụng ít nhất 30 ngày trước khi một đơn vị xử lý phụ mới bắt đầu xử lý dữ liệu cá nhân, như quy định trong Thỏa thuận xử lý dữ liệu. Câu hỏi hoặc phản đối xin gửi đến: {PRIVACY_EMAIL}."
+      }
+    },
+    "items": {
+      "aws": {
+        "purpose": "Lưu trữ đám mây, cơ sở dữ liệu và xử lý phía máy chủ",
+        "data": "Toàn bộ dữ liệu sản phẩm",
+        "location": "{AWS_REGION}"
+      },
+      "ses": {
+        "purpose": "Gửi email của sản phẩm, bao gồm cảnh báo",
+        "data": "Địa chỉ email, nội dung email",
+        "location": "{AWS_REGION}"
+      },
+      "cloudflare": {
+        "purpose": "Lưu trữ trang web và ứng dụng, bảo mật mạng, proxy API",
+        "data": "Địa chỉ IP, siêu dữ liệu yêu cầu",
+        "location": "Mạng biên toàn cầu"
+      },
+      "clerk": {
+        "purpose": "Đăng nhập và quản lý tài khoản người dùng",
+        "data": "Họ tên, địa chỉ email, dữ liệu đăng nhập",
+        "location": "Hoa Kỳ"
+      },
+      "paddle": {
+        "purpose": "Merchant of Record (bên bán hàng chính thức): thanh toán, xử lý giao dịch, hóa đơn, thuế",
+        "data": "Thông tin thanh toán, dữ liệu giao dịch, quốc gia",
+        "location": "Vương quốc Anh, Hoa Kỳ"
+      },
+      "llm": {
+        "purpose": "Rà soát Lint và soạn nháp Bộ hồ sơ kháng nghị với sự hỗ trợ của AI",
+        "data": "Nội dung văn bản của mẫu tin nhắn và dữ liệu danh mục (không có nội dung tin nhắn)",
+        "location": "{LLM_PROVIDER_LOCATION}"
+      },
+      "sentry": {
+        "purpose": "Giám sát lỗi cho trang web, ứng dụng và hệ thống phía máy chủ",
+        "data": "Báo cáo lỗi, siêu dữ liệu kỹ thuật, ID người dùng",
+        "location": "Hoa Kỳ"
+      },
+      "ga": {
+        "purpose": "Phân tích trang web và ứng dụng (khi có sự đồng ý)",
+        "data": "Dữ liệu sử dụng, dữ liệu thiết bị, ID ẩn danh",
+        "location": "Hoa Kỳ"
+      },
+      "posthog": {
+        "purpose": "Phân tích sản phẩm (khi có sự đồng ý)",
+        "data": "Dữ liệu sử dụng, dữ liệu thiết bị, ID ẩn danh",
+        "location": "{POSTHOG_REGION}"
+      },
+      "clarity": {
+        "purpose": "Phân tích phiên truy cập và bản đồ nhiệt (khi có sự đồng ý)",
+        "data": "Dữ liệu sử dụng, dữ liệu thiết bị, tương tác trên trang đã được che",
+        "location": "Hoa Kỳ"
+      }
+    }
+  },
+  "cookieItems": {
+    "consent": {
+      "purpose": "Ghi nhớ lựa chọn cookie của bạn",
+      "duration": "12 tháng"
+    },
+    "clerkSession": {
+      "purpose": "Duy trì trạng thái đăng nhập ứng dụng",
+      "duration": "Theo phiên đến 7 ngày"
+    },
+    "clerkClient": {
+      "purpose": "Xác thực trình duyệt của bạn với nhà cung cấp dịch vụ đăng nhập",
+      "duration": "Tối đa 1 năm"
+    },
+    "paddle": {
+      "purpose": "Vận hành trang thanh toán an toàn và ngăn chặn gian lận",
+      "duration": "Do Paddle thiết lập"
+    },
+    "ga": {
+      "purpose": "Phân biệt khách truy cập để đo lường mức độ sử dụng",
+      "duration": "2 năm"
+    },
+    "gaSession": {
+      "purpose": "Lưu trạng thái của một lượt truy cập",
+      "duration": "2 năm"
+    },
+    "posthog": {
+      "purpose": "ID ẩn danh dùng để đo lường mức độ sử dụng sản phẩm",
+      "duration": "1 năm"
+    },
+    "clck": {
+      "purpose": "Lưu ID người dùng Clarity và các tùy chọn",
+      "duration": "1 năm"
+    },
+    "clsk": {
+      "purpose": "Gộp các lượt xem trang thành một bản ghi phiên",
+      "duration": "1 ngày"
+    },
+    "muid": {
+      "purpose": "Nhận diện trình duyệt trên các dịch vụ của Microsoft",
+      "duration": "1 năm"
+    }
+  }
+}

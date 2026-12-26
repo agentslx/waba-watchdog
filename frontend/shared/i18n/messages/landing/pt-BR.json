@@ -2,7 +2,8 @@
   "meta": {
     "title": "WABA Watchdog: identifique a reclassificação de modelos do WhatsApp antes da fatura",
     "description": "Receba um alerta quando a Meta muda um modelo do WhatsApp de Utility para Marketing, quando o gasto dispara ou a entrega cai. Funciona com qualquer BSP. Plano gratuito e 14 dias de Pro.",
-    "ogImageAlt": "Alerta do WABA Watchdog mostrando um modelo reclassificado de Utility para Marketing"
+    "ogImageAlt": "Alerta do WABA Watchdog mostrando um modelo reclassificado de Utility para Marketing",
+    "pageTitle": "{page} | WABA Watchdog"
   },
   "nav": {
     "skipToContent": "Pular para o conteúdo",
@@ -218,5 +219,68 @@
     "title": "Página não encontrada",
     "body": "A página que você procura não existe ou mudou de endereço.",
     "back": "Voltar para a página inicial"
+  },
+  "legalPage": {
+    "lastUpdated": "Última atualização: {date}",
+    "governingVersion": "Esta tradução é fornecida para sua conveniência. A versão em inglês é a juridicamente vinculante e prevalece em caso de divergência.",
+    "readEnglish": "Ler a versão em inglês",
+    "onThisPage": "Nesta página",
+    "related": "Documentos relacionados",
+    "subprocessorTable": {
+      "caption": "Suboperadores do WABA Watchdog",
+      "provider": "Fornecedor",
+      "purpose": "Finalidade",
+      "data": "Dados tratados",
+      "location": "Localização"
+    },
+    "cookieTable": {
+      "caption": "Cookies usados pelo WABA Watchdog",
+      "name": "Cookie",
+      "provider": "Fornecedor",
+      "purpose": "Finalidade",
+      "duration": "Duração",
+      "category": "Tipo",
+      "necessary": "Estritamente necessário",
+      "analytics": "Análise"
+    }
+  },
+  "about": {
+    "title": "Sobre o WABA Watchdog",
+    "description": "Por que criamos o WABA Watchdog, o que ele faz pelos times que enviam mensagens no WhatsApp e os princípios por trás dele.",
+    "lead": "Ajudamos empresas que enviam mensagens no WhatsApp a enxergar mudanças caras antes que cheguem à fatura.",
+    "storyTitle": "Por que criamos",
+    "storyBody1": "A Meta pode mudar um modelo de Utility para Marketing a qualquer momento, e o novo preço passa a valer para todas as mensagens a partir de então. O gasto pode disparar, a entrega pode cair e as classificações de qualidade podem piorar, e a maioria dos times só descobre semanas depois, quando a fatura chega.",
+    "storyBody2": "O WABA Watchdog acompanha suas WABAs 24 horas por dia e explica, em linguagem simples, o que mudou, quanto custa e o que fazer em seguida. Funciona com qualquer BSP e ao lado das ferramentas que você já usa.",
+    "principlesTitle": "No que acreditamos",
+    "advisoryTitle": "Apenas recomendações",
+    "advisoryBody": "Analisamos, alertamos e sugerimos. Nunca enviamos mensagens, editamos modelos ou alteramos nada nas suas contas. A decisão é sempre sua.",
+    "privacyTitle": "Privacidade desde a concepção",
+    "privacyBody": "Nunca armazenamos o conteúdo das suas mensagens. Os tokens de acesso da Meta são criptografados, e os dados brutos expiram automaticamente.",
+    "independentTitle": "Independentes",
+    "independentBody": "Não temos afiliação com a Meta nem com nenhum BSP, então nossos números e alertas respondem somente a você.",
+    "clearTitle": "Números claros",
+    "clearBody": "Toda estimativa mostra como foi calculada, e sempre identificamos estimativas como estimativas.",
+    "companyTitle": "A empresa",
+    "companyBody": "O WABA Watchdog é desenvolvido e operado por {COMPANY_NAME}, {COMPANY_ADDRESS}.",
+    "ctaTitle": "Veja o que suas WABAs estão dizendo",
+    "ctaBody": "Comece no plano Grátis ou experimente o Pro grátis por {days} dias. Sem cartão.",
+    "cta": "Comece grátis",
+    "contactCta": "Fale conosco"
+  },
+  "contact": {
+    "title": "Contato",
+    "description": "Como falar com o time do WABA Watchdog sobre vendas, suporte, privacidade e questões jurídicas.",
+    "lead": "Lemos todas as mensagens e respondemos por e-mail. Escolha o assunto mais adequado para que sua mensagem chegue à pessoa certa.",
+    "salesTitle": "Vendas e planos",
+    "salesBody": "Dúvidas sobre planos, preços do Scale e do Enterprise, agências ou faturas.",
+    "salesSubject": "Dúvida comercial",
+    "supportTitle": "Suporte ao produto",
+    "supportBody": "Ajuda para conectar uma WABA, com alertas, gasto estimado ou seu espaço de trabalho. Informe o nome do seu espaço de trabalho, se já tiver um.",
+    "supportSubject": "Solicitação de suporte",
+    "privacyTitle": "Privacidade e jurídico",
+    "privacyBody": "Solicitações sobre proteção de dados, o Acordo de Processamento de Dados, relatos de segurança e notificações jurídicas.",
+    "privacySubject": "Solicitação de privacidade ou jurídica",
+    "billingNote": "Para recibos de pagamento, reembolsos e faturas, você também pode falar com a Paddle, nossa comerciante registrada (Merchant of Record), pelo link no seu e-mail de recibo.",
+    "companyTitle": "Dados da empresa"
   }
 }

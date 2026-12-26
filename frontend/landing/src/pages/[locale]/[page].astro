@@ -1,0 +1,17 @@
+---
+// Info and legal pages of every non-default locale: /<locale>/<page>/.
+import type { GetStaticPaths } from "astro";
+import InfoPage from "../../components/InfoPage.astro";
+import { DEFAULT_LOCALE, LANDING_LOCALES, type LandingLocale } from "../../lib/i18n.ts";
+import { ALL_PAGES, type InfoPage as Slug } from "../../lib/links.ts";
+
+export const getStaticPaths = (() =>
+  LANDING_LOCALES.filter((l) => l !== DEFAULT_LOCALE).flatMap((locale) =>
+    ALL_PAGES.map((page) => ({ params: { locale, page } })),
+  )) satisfies GetStaticPaths;
+
+const locale = Astro.params.locale as LandingLocale;
+const page = Astro.params.page as Slug;
+---
+
+<InfoPage locale={locale} page={page} />

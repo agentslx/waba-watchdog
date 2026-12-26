@@ -1,0 +1,465 @@
+{
+  "terms": {
+    "title": "Termos e Condições",
+    "description": "Os termos que se aplicam ao uso do WABA Watchdog, incluindo a natureza exclusivamente consultiva do produto, os pagamentos pela Paddle e os limites de responsabilidade.",
+    "intro": "Estes Termos e Condições (os \"Termos\") regem o seu acesso e uso do WABA Watchdog, incluindo o site, o aplicativo web, os alertas e quaisquer recursos relacionados (em conjunto, o \"produto\"). O produto é fornecido por {COMPANY_NAME} (\"nós\" ou \"nosso\"). Ao criar uma conta ou usar o produto, você concorda com estes Termos.",
+    "sections": {
+      "acceptance": {
+        "heading": "1. Quem pode usar o produto",
+        "p1": "O produto é destinado a empresas. Você só pode usá-lo para fins relacionados à sua atividade comercial, empresarial ou profissional. Se você aceitar estes Termos em nome de uma empresa ou outra organização, declara ter poderes para vinculá-la, e \"você\" passa a se referir a essa organização.",
+        "p2": "Você deve ter pelo menos 18 anos e capacidade para celebrar um contrato vinculante de acordo com as leis aplicáveis a você."
+      },
+      "accounts": {
+        "heading": "2. Contas e espaços de trabalho",
+        "p1": "É necessário ter uma conta para usar o aplicativo. Você se compromete a fornecer informações corretas, manter seus dados de acesso em segurança e nos avisar prontamente pelo {CONTACT_EMAIL} se suspeitar de acesso não autorizado. Você é responsável pela atividade no seu espaço de trabalho.",
+        "p2": "Você só pode conectar WABAs e ativos do Meta Business que sejam seus ou que você esteja autorizado a gerenciar. Cabe a você obter as permissões necessárias para que possamos ler os dados desses ativos."
+      },
+      "advisory": {
+        "heading": "3. O produto é apenas consultivo",
+        "p1": "O WABA Watchdog analisa dados, envia alertas e sugere próximos passos. Ele nunca executa ações nos seus sistemas. Em especial, o produto não envia mensagens do WhatsApp, não pausa campanhas, não edita, envia para aprovação ou exclui modelos, não altera configurações no WhatsApp Manager ou na sua conta do BSP e não movimenta dinheiro em seu nome.",
+        "p2": "Solicitamos acesso somente leitura sempre que a Meta oferece essa opção. Qualquer ação que você realize, inclusive ações disparadas pelos seus próprios sistemas em resposta a um webhook de ação, é decisão e responsabilidade sua.",
+        "p3": "O gasto estimado, as previsões de reclassificação, os resultados do Lint, os guias de ação, os rascunhos do pacote de recurso e os demais resultados são estimativas e sugestões baseadas nos dados disponíveis para nós e nas tarifas de tabela da Meta. Eles podem estar incompletos ou imprecisos e não constituem aconselhamento jurídico, financeiro ou tributário. As faturas da Meta ou do seu BSP são o registro oficial do valor devido."
+      },
+      "meta": {
+        "heading": "4. Meta, WhatsApp e outros terceiros",
+        "p1": "O WABA Watchdog é um produto independente, sem afiliação, endosso ou patrocínio da Meta. WhatsApp é uma marca registrada da Meta Platforms, Inc.",
+        "p2": "O produto depende de interfaces e dados fornecidos pela Meta e por outros terceiros, que podem mudar, ser limitados ou deixar de funcionar sem aviso prévio. Não nos responsabilizamos pela disponibilidade, precisão ou decisões da Meta, do seu BSP ou de qualquer outro terceiro. O seu uso do WhatsApp continua sujeito aos termos e políticas da própria Meta."
+      },
+      "payments": {
+        "heading": "5. Planos, testes e pagamentos",
+        "p1": "Alguns recursos exigem um plano pago. O conteúdo, os limites e os preços de cada plano são exibidos na nossa página de preços e no aplicativo no momento da compra. Os testes grátis duram o período informado no cadastro e não exigem forma de pagamento.",
+        "p2": "Nosso processo de pedidos é conduzido pela nossa revendedora online Paddle.com. A Paddle.com é a comerciante registrada (Merchant of Record) de todos os nossos pedidos. A Paddle presta todo o atendimento ao cliente relacionado a pagamentos e processa as devoluções. Ao contratar um plano pago, você o compra da Paddle, e os Termos do Comprador da Paddle se aplicam à compra, além destes Termos.",
+        "p3": "Os planos pagos são renovados automaticamente ao final de cada período de cobrança (mensal ou anual) até serem cancelados. Os preços podem incluir ou não impostos, conforme exibido no checkout; a Paddle calcula e recolhe os impostos sobre vendas e o IVA aplicáveis. Podemos alterar os preços de períodos de cobrança futuros mediante aviso com pelo menos 30 dias de antecedência; a alteração vale a partir da sua próxima renovação.",
+        "p4": "Ultrapassar um limite nunca interrompe o monitoramento. Podemos pedir que você passe para um plano adequado se o seu uso ultrapassar de forma recorrente o plano atual."
+      },
+      "cancellation": {
+        "heading": "6. Cancelamento e reembolsos",
+        "p1": "Você pode cancelar um plano pago a qualquer momento no aplicativo ou pela Paddle. O cancelamento produz efeito ao final do período de cobrança em curso, e você mantém o acesso aos recursos pagos até lá. Os reembolsos estão descritos na nossa Política de Reembolso, que faz parte destes Termos."
+      },
+      "acceptableUse": {
+        "heading": "7. Uso aceitável",
+        "p1": "Você deve usar o produto de acordo com a nossa Política de Uso Aceitável, que faz parte destes Termos, e com todas as leis e políticas da Meta aplicáveis a você. Podemos suspender o acesso que a viole, conforme descrito na seção 13."
+      },
+      "data": {
+        "heading": "8. Seus dados e privacidade",
+        "p1": "Você mantém todos os direitos sobre os dados que você ou a Meta fornecem ao produto (\"Dados do Cliente\"). Você nos concede um direito limitado de hospedar, tratar e exibir os Dados do Cliente exclusivamente para fornecer, proteger e dar suporte ao produto.",
+        "p2": "Nossa Política de Privacidade explica como tratamos dados pessoais. Quando tratamos dados pessoais em seu nome, aplica-se o nosso Acordo de Processamento de Dados, que faz parte destes Termos. Não armazenamos o conteúdo das suas mensagens do WhatsApp. Os tokens de acesso da Meta são criptografados e nunca mais exibidos depois que você os salva."
+      },
+      "ip": {
+        "heading": "9. Propriedade intelectual",
+        "p1": "Nós e nossos licenciantes somos titulares do produto, incluindo software, design, guias de ação e documentação. Observados estes Termos, concedemos a você o direito não exclusivo e intransferível de usar o produto para fins internos do seu negócio durante a sua assinatura.",
+        "p2": "Se você nos enviar comentários ou sugestões, poderemos usá-los sem qualquer obrigação para com você."
+      },
+      "availability": {
+        "heading": "10. Disponibilidade e alterações",
+        "p1": "Trabalhamos para manter o produto disponível e preciso, mas não garantimos que ele funcionará sem interrupções ou erros, nem que todos os eventos serão detectados. Podemos aprimorar, alterar ou remover recursos. Se removermos um recurso pago relevante, avisaremos com antecedência, e você poderá cancelar e receber o reembolso proporcional dos valores pagos antecipadamente referentes ao período não utilizado."
+      },
+      "disclaimer": {
+        "heading": "11. Isenção de garantias",
+        "p1": "Na medida permitida por lei, o produto é fornecido \"no estado em que se encontra\" e \"conforme disponível\", sem garantias de qualquer tipo, expressas ou implícitas, incluindo garantias de comerciabilidade, adequação a uma finalidade específica, precisão e não violação. Nada nestes Termos exclui direitos que não possam ser excluídos por lei."
+      },
+      "liability": {
+        "heading": "12. Limitação de responsabilidade",
+        "p1": "Na medida permitida por lei, nenhuma das partes será responsável por danos indiretos, incidentais, especiais, consequenciais ou punitivos, nem por lucros cessantes ou perda de receita, negócios, reputação ou dados, ainda que tenha sido avisada da possibilidade de tais danos.",
+        "p2": "Como o produto é apenas consultivo, não somos responsáveis por cobranças de mensagens, tarifas ou penalidades da Meta ou do seu BSP, por rejeições ou reclassificações de modelos, por restrições de conta, nem por decisões que você tome com base em alertas, estimativas ou sugestões.",
+        "p3": "Na medida permitida por lei, nossa responsabilidade total decorrente destes Termos ou do produto, ou a eles relacionada, fica limitada ao valor que você pagou pelo produto nos 12 meses anteriores ao evento que deu origem à reclamação, ou a USD 100 caso você não tenha pago nada.",
+        "p4": "Esses limites não se aplicam à responsabilidade que não pode ser limitada por lei, como a responsabilidade por fraude, culpa grave ou dolo."
+      },
+      "termination": {
+        "heading": "13. Suspensão e rescisão",
+        "p1": "Você pode deixar de usar o produto e encerrar sua conta a qualquer momento. Podemos suspender ou encerrar o seu acesso se você violar de forma relevante estes Termos ou a Política de Uso Aceitável, se a lei exigir ou se o seu uso gerar um risco de segurança. Quando for razoável, avisaremos antes e daremos a oportunidade de corrigir o problema.",
+        "p2": "Após a rescisão, excluímos os Dados do Cliente conforme descrito na nossa Política de Privacidade e no Acordo de Processamento de Dados. As seções que, por sua natureza, devam subsistir à rescisão, incluindo as seções 3, 9, 11, 12 e 15, continuarão em vigor."
+      },
+      "indemnity": {
+        "heading": "14. Indenização",
+        "p1": "Você concorda em nos defender e indenizar contra reclamações de terceiros decorrentes dos seus Dados do Cliente, da sua violação destes Termos ou da Política de Uso Aceitável, ou das suas práticas de envio de mensagens no WhatsApp."
+      },
+      "law": {
+        "heading": "15. Lei aplicável e resolução de disputas",
+        "p1": "Estes Termos são regidos pelas leis de {GOVERNING_LAW}, sem considerar as regras de conflito de leis. Os tribunais de {VENUE} têm competência exclusiva para qualquer disputa decorrente destes Termos ou do produto, ou a eles relacionada, salvo se a legislação imperativa lhe garantir o direito de apresentar uma reclamação em outro foro.",
+        "p2": "Antes de iniciar um procedimento formal, entre em contato conosco pelo {CONTACT_EMAIL} para que possamos tentar resolver a questão de forma amigável em até 30 dias."
+      },
+      "changes": {
+        "heading": "16. Alterações destes Termos",
+        "p1": "Podemos atualizar estes Termos periodicamente. Mostraremos a data da versão mais recente no topo desta página e, em caso de alterações relevantes, avisaremos você por e-mail ou no aplicativo com pelo menos 30 dias de antecedência da entrada em vigor. Se você continuar usando o produto após essa data, os Termos atualizados serão aplicáveis."
+      },
+      "general": {
+        "heading": "17. Disposições gerais",
+        "p1": "Estes Termos, juntamente com os documentos a que se referem, constituem o acordo integral entre você e nós sobre o produto. Se alguma disposição for considerada inexequível, as demais continuarão em vigor. A falta de exercício de um direito de nossa parte não constitui renúncia. Você não pode ceder estes Termos sem o nosso consentimento; podemos cedê-los em caso de fusão, aquisição ou venda de ativos.",
+        "p2": "Estes Termos podem ser traduzidos para outros idiomas. A versão em inglês é a juridicamente vinculante e prevalece sobre qualquer tradução."
+      },
+      "contact": {
+        "heading": "18. Contato",
+        "p1": "{COMPANY_NAME}, {COMPANY_ADDRESS}. E-mail: {CONTACT_EMAIL}."
+      }
+    }
+  },
+  "privacy": {
+    "title": "Política de Privacidade",
+    "description": "Quais dados pessoais o WABA Watchdog coleta, por quê, por quanto tempo os mantemos, quem os trata em nosso nome e quais são os seus direitos.",
+    "intro": "Esta Política de Privacidade explica como {COMPANY_NAME} (\"nós\") coleta e usa dados pessoais quando você visita o nosso site ou usa o WABA Watchdog. Coletamos o mínimo possível: não armazenamos o conteúdo das suas mensagens do WhatsApp.",
+    "sections": {
+      "roles": {
+        "heading": "1. Quem é o responsável",
+        "p1": "{COMPANY_NAME}, {COMPANY_ADDRESS}, é o controlador dos dados pessoais de visitantes do site e usuários de contas. Para os dados sobre a sua atividade no WhatsApp que você ou a Meta enviam ao produto, atuamos como operador em seu nome, conforme previsto no nosso Acordo de Processamento de Dados.",
+        "p2": "Para dúvidas ou solicitações sobre privacidade, escreva para {PRIVACY_EMAIL}. Nosso representante na União Europeia é: {EU_REPRESENTATIVE}."
+      },
+      "collect": {
+        "heading": "2. Dados que coletamos",
+        "p1": "Dados da conta: seu nome, endereço de e-mail, método de login, nome do espaço de trabalho, idioma, fuso horário e moeda do espaço de trabalho, além das configurações que você escolher.",
+        "p2": "Dados de conexão com a Meta: identificadores das suas WABAs, números de telefone e ativos do Meta Business, além do token de acesso que você fornecer. Os tokens são criptografados com AES-256-GCM antes do armazenamento, nunca são enviados de volta ao seu navegador e são exibidos apenas pelos quatro últimos caracteres.",
+        "p3": "Metadados de mensagens: para cada mensagem, recebemos da Meta identificadores, status de entrega, data e hora, categoria, informações de preço e códigos de erro. Usamos o número de telefone do destinatário apenas para identificar o país dele, que é a base do gasto estimado.",
+        "p4": "Nenhum conteúdo de mensagens: não armazenamos o texto nem a mídia das suas mensagens do WhatsApp. Se um webhook da Meta incluir conteúdo de mensagem, nós o removemos antes do armazenamento.",
+        "p5": "Dados dos modelos: nome, idioma, categoria, classificação de qualidade e texto dos seus modelos, incluindo versões anteriores, para que possamos detectar reclassificações, executar o Lint e montar pacotes de recurso.",
+        "p6": "Dados de cobrança: a Paddle, nossa comerciante registrada (Merchant of Record), cuida dos dados de pagamento. Recebemos o seu plano, o status da assinatura, o país e as referências das faturas, nunca o número completo do seu cartão.",
+        "p7": "Dados de uso e do dispositivo: páginas visitadas, recursos usados, localização aproximada a partir do endereço IP, tipo de navegador e dispositivo e relatórios de erro. As ferramentas de análise só são ativadas após o seu consentimento, conforme explicado na nossa Política de Cookies."
+      },
+      "use": {
+        "heading": "3. Como usamos os dados e nossas bases legais",
+        "ul": {
+          "contract": "Para fornecer o produto: monitoramento, alertas, gasto estimado, Lint, pacotes de recurso e suporte (execução de contrato).",
+          "billing": "Para gerenciar planos, testes e pagamentos com a Paddle (execução de contrato e cumprimento de obrigações legais, como registros fiscais).",
+          "security": "Para manter o produto seguro, prevenir abusos e corrigir erros (nosso legítimo interesse).",
+          "email": "Para enviar e-mails do serviço, como alertas, avisos de segurança e alterações destas políticas (execução de contrato).",
+          "analytics": "Para entender como o site e o aplicativo são usados e melhorá-los (seu consentimento, que pode ser revogado a qualquer momento).",
+          "law": "Para cumprir obrigações legais e atender a solicitações legítimas de autoridades."
+        },
+        "p1": "Não vendemos dados pessoais e não usamos os seus Dados do Cliente para treinar modelos de IA."
+      },
+      "ai": {
+        "heading": "4. Recursos de IA",
+        "p1": "A revisão Lint e os rascunhos do pacote de recurso usam um modelo de linguagem de grande porte da {LLM_PROVIDER}. Para esses recursos, enviamos o texto do modelo em questão e as informações de categoria, nunca o conteúdo de mensagens ou tokens de acesso. Usamos o fornecedor sob termos que não permitem que ele treine modelos com os dados que enviamos."
+      },
+      "retention": {
+        "heading": "5. Por quanto tempo mantemos os dados",
+        "ul": {
+          "raw": "Payloads brutos de webhook da Meta: 30 dias.",
+          "dedupe": "Chaves de detecção de duplicidade: 7 dias.",
+          "billing": "Estado de cobrança por mensagem: 35 dias.",
+          "history": "Histórico de categorias, snapshots de modelos, alertas e totais diários de gasto: enquanto o seu espaço de trabalho existir.",
+          "logs": "Logs da aplicação: 14 dias. Relatórios de erro: conforme a política de retenção do Sentry, por até 90 dias.",
+          "account": "Dados da conta e do espaço de trabalho: enquanto a sua conta estiver ativa. Quando você exclui o seu espaço de trabalho, excluímos os dados dele em até 30 dias, exceto os registros que a lei nos obriga a manter (por exemplo, faturas)."
+        }
+      },
+      "sharing": {
+        "heading": "6. Com quem compartilhamos dados",
+        "p1": "Contamos com prestadores de serviço de confiança (suboperadores) para hospedar e operar o produto, por exemplo para hospedagem em nuvem, login, pagamentos, envio de e-mails, rastreamento de erros e análise de uso. Eles tratam os dados apenas conforme as nossas instruções e sob contratos que os protegem. A lista atualizada, com finalidade e localização, está na nossa página de Suboperadores.",
+        "p2": "Também podemos divulgar dados quando exigido por lei, para proteger os nossos direitos ou os dos usuários, ou no contexto de uma fusão ou aquisição, caso em que esta política continua a se aplicar."
+      },
+      "transfers": {
+        "heading": "7. Transferências internacionais",
+        "p1": "Nossos fornecedores podem tratar dados fora do seu país, inclusive nos Estados Unidos. Quando dados do Espaço Econômico Europeu, do Reino Unido ou da Suíça são transferidos para um país sem decisão de adequação, adotamos as Cláusulas Contratuais Padrão da Comissão Europeia ou outro mecanismo de transferência válido."
+      },
+      "security": {
+        "heading": "8. Segurança",
+        "p1": "Protegemos os dados com criptografia em trânsito e em repouso, criptografia em nível de aplicação dos tokens da Meta, separação rigorosa entre espaços de trabalho, acesso com privilégio mínimo e monitoramento. Nenhum sistema é perfeitamente seguro; se um incidente de segurança afetar os seus dados pessoais, informaremos você e as autoridades conforme exigido por lei."
+      },
+      "rights": {
+        "heading": "9. Seus direitos",
+        "p1": "Dependendo de onde você mora, inclusive nos termos do GDPR da União Europeia e do Reino Unido, da LGPD do Brasil e de leis semelhantes, você pode ter o direito de:",
+        "ul": {
+          "access": "acessar os dados pessoais que mantemos sobre você e receber uma cópia;",
+          "rectify": "corrigir dados incorretos;",
+          "erase": "solicitar a exclusão dos seus dados;",
+          "restrict": "limitar ou se opor a determinados tratamentos, incluindo os baseados em legítimo interesse;",
+          "port": "receber os seus dados em formato portável;",
+          "withdraw": "revogar o consentimento a qualquer momento, sem afetar o tratamento realizado anteriormente;",
+          "complain": "apresentar reclamação à autoridade de proteção de dados competente."
+        },
+        "p2": "Para exercer esses direitos, escreva para {PRIVACY_EMAIL}. Responderemos em até um mês. Se a sua solicitação envolver dados controlados por um dos nossos clientes, nós a encaminharemos a esse cliente."
+      },
+      "children": {
+        "heading": "10. Crianças e adolescentes",
+        "p1": "O produto é destinado a empresas e não é direcionado a crianças. Não coletamos intencionalmente dados de menores de 16 anos."
+      },
+      "changes": {
+        "heading": "11. Alterações",
+        "p1": "Publicaremos qualquer atualização nesta página com uma nova data de \"Última atualização\" e avisaremos os usuários de contas sobre alterações relevantes por e-mail ou no aplicativo."
+      }
+    }
+  },
+  "refund": {
+    "title": "Política de Reembolso",
+    "description": "Quando você pode obter o reembolso de uma assinatura do WABA Watchdog e como solicitá-lo pela Paddle.",
+    "intro": "Queremos que você tenha segurança antes de pagar. Toda conta pode experimentar os recursos pagos com um teste grátis, sem informar forma de pagamento. Se mesmo assim um plano pago não for o ideal para você, esta política explica quando você pode receber o seu dinheiro de volta.",
+    "sections": {
+      "window": {
+        "heading": "1. Garantia de reembolso de {REFUND_DAYS} dias",
+        "p1": "Você pode solicitar o reembolso integral em até {REFUND_DAYS} dias a partir da data da cobrança de uma nova assinatura ou de uma renovação anual. Sem perguntas: você não precisa informar o motivo.",
+        "p2": "Isso vale para planos mensais e anuais, para upgrades e para WABAs adicionais no plano Agency."
+      },
+      "renewals": {
+        "heading": "2. Renovações mensais e períodos parciais",
+        "p1": "As renovações mensais após o primeiro pagamento não são reembolsadas pelo período já iniciado, mas você pode cancelar a qualquer momento para evitar a próxima cobrança. Ao cancelar, o seu plano continua ativo até o fim do período pago.",
+        "p2": "No upgrade, a diferença de preço é cobrada de forma proporcional. No downgrade, o novo preço vale a partir da próxima renovação e não há reembolso parcial, exceto dentro do prazo de {REFUND_DAYS} dias indicado acima."
+      },
+      "exceptions": {
+        "heading": "3. Outros reembolsos",
+        "p1": "Também reembolsamos a parte não utilizada de um período pago antecipadamente se removermos um recurso pago relevante, se o produto ficar indisponível por um período prolongado por nossa culpa ou quando a lei assim exigir. Seus direitos legais como consumidor, se houver, não são afetados."
+      },
+      "abuse": {
+        "heading": "4. Quando podemos recusar um reembolso",
+        "p1": "Podemos recusar um reembolso em casos de fraude, abuso de reembolsos (por exemplo, compras e pedidos de reembolso repetidos) ou se a sua conta tiver sido encerrada por violação dos nossos Termos ou da Política de Uso Aceitável."
+      },
+      "how": {
+        "heading": "5. Como solicitar um reembolso",
+        "p1": "A Paddle é a nossa comerciante registrada (Merchant of Record) e processa todos os reembolsos. Para solicitar um, responda ao e-mail de recibo da Paddle, acesse paddle.net para localizar o seu pedido ou escreva para {CONTACT_EMAIL} informando o endereço de e-mail usado na compra. Confirmaremos em até 2 dias úteis.",
+        "p2": "Os reembolsos aprovados são devolvidos pela Paddle na forma de pagamento original, normalmente em 5 a 10 dias úteis, dependendo do seu banco. Os impostos cobrados são reembolsados junto com o preço. Quando um reembolso é emitido, o plano pago correspondente é encerrado e o espaço de trabalho passa para o plano Grátis; os seus dados são mantidos."
+      },
+      "chargebacks": {
+        "heading": "6. Chargebacks",
+        "p1": "Entre em contato conosco antes de abrir uma contestação com o seu banco. Normalmente resolvemos a questão mais rápido, e um chargeback pode suspender a conta enquanto a contestação é analisada."
+      }
+    }
+  },
+  "cookies": {
+    "title": "Política de Cookies",
+    "description": "Quais cookies e tecnologias semelhantes o WABA Watchdog usa, por quê e como controlá-los.",
+    "intro": "Esta Política de Cookies explica como {COMPANY_NAME} usa cookies e tecnologias semelhantes, como o armazenamento local, no nosso site e no aplicativo. Ela deve ser lida em conjunto com a nossa Política de Privacidade.",
+    "sections": {
+      "what": {
+        "heading": "1. O que são cookies",
+        "p1": "Cookies são pequenos arquivos de texto que um site armazena no seu navegador. Tecnologias semelhantes, como o armazenamento local e pixels, funcionam de forma parecida. Alguns são definidos por nós (cookies próprios) e outros pelos fornecedores que utilizamos (cookies de terceiros)."
+      },
+      "consent": {
+        "heading": "2. Seu consentimento",
+        "p1": "Os cookies estritamente necessários ficam sempre ativos, pois o site e o aplicativo não funcionam sem eles. Os cookies de análise só são usados depois que você concorda no nosso banner de consentimento. Até lá, nenhum script de análise é carregado, e o Google Analytics funciona no Modo de Consentimento com o armazenamento negado.",
+        "p2": "Você pode alterar ou revogar a sua escolha a qualquer momento pelo link \"Configurações de cookies\" no rodapé de todas as páginas. A revogação do consentimento não afeta o tratamento realizado anteriormente."
+      },
+      "cookieTable": {
+        "heading": "3. Cookies que usamos",
+        "p1": "A tabela lista os principais cookies por fornecedor. Os fornecedores podem alterar os nomes ou a duração dos cookies; as políticas deles, com links na nossa página de Suboperadores, trazem os detalhes mais recentes."
+      },
+      "control": {
+        "heading": "4. Como controlar cookies no navegador",
+        "p1": "A maioria dos navegadores permite bloquear ou excluir cookies nas configurações. Se você bloquear os cookies estritamente necessários, o login no aplicativo e o checkout não funcionarão. O Google também oferece um complemento de navegador para desativar o Google Analytics."
+      },
+      "changes": {
+        "heading": "5. Alterações e contato",
+        "p1": "Atualizamos esta política quando adicionamos ou removemos um fornecedor. Dúvidas: {PRIVACY_EMAIL}."
+      }
+    }
+  },
+  "dpa": {
+    "title": "Acordo de Processamento de Dados",
+    "description": "Os termos sob os quais o WABA Watchdog trata dados pessoais em nome de clientes empresariais, em conformidade com o Artigo 28 do GDPR.",
+    "intro": "Este Acordo de Processamento de Dados (\"DPA\") faz parte dos Termos e Condições celebrados entre {COMPANY_NAME} (\"Operador\" ou \"nós\") e o cliente que usa o WABA Watchdog (\"Controlador\" ou \"você\"). Ele se aplica quando tratamos, em seu nome, dados pessoais sujeitos ao Regulamento Geral sobre a Proteção de Dados da União Europeia ou do Reino Unido (\"GDPR\") ou a leis de proteção de dados semelhantes. Ele se aplica automaticamente quando você aceita os Termos, sem necessidade de assinatura separada. Se precisar de uma cópia assinada por nós, escreva para {PRIVACY_EMAIL}.",
+    "sections": {
+      "scope": {
+        "heading": "1. Objeto e duração",
+        "p1": "Tratamos dados pessoais apenas para fornecer o produto conforme descrito nos Termos e na documentação, enquanto você usar o produto e até que os dados sejam excluídos nos termos da seção 10. O Anexo 1 descreve o tratamento; o Anexo 2 descreve as nossas medidas de segurança."
+      },
+      "instructions": {
+        "heading": "2. Instruções",
+        "p1": "Tratamos dados pessoais apenas conforme as suas instruções documentadas, que são os Termos, este DPA e a configuração que você faz no produto, salvo se a lei exigir o contrário. Nesse caso, informaremos você antes do tratamento, a menos que a lei o proíba. Avisaremos você se entendermos que uma instrução viola a legislação de proteção de dados.",
+        "p2": "Você é responsável por ter uma base legal para o tratamento, inclusive para os dados que a Meta nos envia sobre as suas mensagens e destinatários, e por fornecer os avisos exigidos aos seus destinatários."
+      },
+      "confidentiality": {
+        "heading": "3. Confidencialidade",
+        "p1": "Todas as pessoas que autorizamos a tratar dados pessoais estão sujeitas a obrigações de confidencialidade e têm acesso apenas na medida necessária para a sua função."
+      },
+      "security": {
+        "heading": "4. Segurança",
+        "p1": "Adotamos medidas técnicas e organizacionais adequadas para proteger os dados pessoais, considerando o estado da técnica, os custos de implementação e os riscos envolvidos. As medidas do Anexo 2 são um mínimo; podemos atualizá-las desde que o nível geral de proteção não diminua."
+      },
+      "subprocessors": {
+        "heading": "5. Suboperadores",
+        "p1": "Você nos concede autorização geral para contratar os suboperadores listados na nossa página de Suboperadores. Impomos a cada suboperador obrigações de proteção de dados que não sejam menos protetivas do que as deste DPA e continuamos responsáveis pelo desempenho deles.",
+        "p2": "Avisaremos você sobre qualquer suboperador novo ou substituto com pelo menos 30 dias de antecedência, por e-mail ou no aplicativo. Você pode se opor por motivos razoáveis de proteção de dados dentro desse prazo. Se não conseguirmos resolver a objeção, você poderá rescindir a parte afetada do produto e receber o reembolso proporcional dos valores pagos antecipadamente."
+      },
+      "rights": {
+        "heading": "6. Solicitações dos titulares",
+        "p1": "Considerando a natureza do tratamento, auxiliaremos você, por meio dos recursos do produto ou de outra forma, a responder às solicitações de titulares que desejem exercer os seus direitos. Se recebermos uma solicitação desse tipo diretamente, nós a encaminharemos a você sem demora injustificada e não responderemos por conta própria, a menos que você nos autorize."
+      },
+      "breach": {
+        "heading": "7. Incidentes com dados pessoais",
+        "p1": "Notificaremos você sem demora injustificada e, em qualquer caso, em até 48 horas após tomarmos conhecimento de um incidente de segurança que afete os seus dados pessoais. A notificação incluirá as informações de que você razoavelmente precisa para cumprir as suas próprias obrigações, e adotaremos medidas razoáveis para conter e remediar o incidente."
+      },
+      "assistance": {
+        "heading": "8. Assistência e registros",
+        "p1": "Prestaremos assistência razoável em avaliações de impacto sobre a proteção de dados e em consultas prévias às autoridades de controle relacionadas ao produto, e manteremos os registros das operações de tratamento exigidos por lei."
+      },
+      "audits": {
+        "heading": "9. Auditorias",
+        "p1": "Disponibilizaremos as informações necessárias para demonstrar o cumprimento deste DPA. Você pode auditar a nossa conformidade uma vez por ano, mediante aviso por escrito com pelo menos 30 dias de antecedência, começando pela análise da nossa documentação e das respostas a um questionário de segurança razoável. Quando isso não for suficiente, ou quando uma autoridade de controle exigir, poderá ser realizada uma auditoria presencial em horário comercial, às suas custas e sob confidencialidade."
+      },
+      "deletion": {
+        "heading": "10. Exclusão e devolução",
+        "p1": "Quando você exclui um espaço de trabalho ou a sua assinatura termina, você pode exportar os seus dados do produto. Em seguida, excluímos os dados pessoais em até 30 dias, a menos que a lei nos obrigue a mantê-los. Os dados armazenados com expiração automática são excluídos antes, conforme o Anexo 1."
+      },
+      "transfers": {
+        "heading": "11. Transferências internacionais",
+        "p1": "Quando dados pessoais sujeitos ao GDPR são transferidos para um país sem decisão de adequação, as Cláusulas Contratuais Padrão adotadas pela Comissão Europeia (Módulo 2, de controlador para operador, e Módulo 3, de operador para operador, quando aplicável) são incorporadas a este DPA por referência, juntamente com o Adendo de Transferência Internacional de Dados do Reino Unido quando se tratar de dados do Reino Unido. Para as cláusulas, a lei aplicável e o foro são os de um Estado-membro da UE escolhido nos Termos ou, se nenhum for escolhido, os da Irlanda."
+      },
+      "liability": {
+        "heading": "12. Responsabilidade e prevalência",
+        "p1": "A responsabilidade de cada parte nos termos deste DPA está sujeita às limitações previstas nos Termos, na medida permitida por lei. Em caso de conflito entre este DPA e os Termos, este DPA prevalece no que se refere ao tratamento de dados pessoais. Em caso de conflito com as Cláusulas Contratuais Padrão, prevalecem as cláusulas."
+      },
+      "annex1": {
+        "heading": "Anexo 1: Descrição do tratamento",
+        "ul": {
+          "subjects": "Titulares dos dados: os seus usuários do produto; os destinatários das suas mensagens do WhatsApp; os seus contatos mencionados nos modelos, se houver.",
+          "categories": "Categorias de dados: nomes e endereços de e-mail dos usuários; identificadores de WABAs, números de telefone e ativos do Meta Business; números de telefone dos destinatários (mantidos nos payloads brutos por até 30 dias e, depois, apenas o país derivado); identificadores de mensagens, status, data e hora, dados de preço e de erros; texto e histórico dos modelos. Não se pretende tratar conteúdo de mensagens nem dados pessoais sensíveis.",
+          "nature": "Natureza e finalidade: coleta de dados da Meta por consulta periódica à API e por webhooks, detecção de reclassificações e anomalias, cálculo do gasto estimado, envio de alertas, execução do Lint e preparação de pacotes de recurso.",
+          "retention": "Retenção: payloads brutos, 30 dias; chaves de detecção de duplicidade, 7 dias; estado de cobrança por mensagem, 35 dias; histórico de categorias, snapshots de modelos, alertas e totais diários de gasto, durante toda a existência do espaço de trabalho; exclusão em até 30 dias após a exclusão do espaço de trabalho."
+        }
+      },
+      "annex2": {
+        "heading": "Anexo 2: Medidas técnicas e organizacionais",
+        "ul": {
+          "encryption": "Criptografia dos dados em trânsito (TLS) e em repouso; tokens de acesso da Meta também criptografados com AES-256-GCM, vinculados ao espaço de trabalho e à conexão, com rotação de chaves.",
+          "isolation": "Separação lógica dos dados de cada espaço de trabalho, aplicada na camada de acesso a dados.",
+          "access": "Acesso com privilégio mínimo para equipe e sistemas, autenticação multifator para acesso administrativo e ferramentas administrativas protegidas.",
+          "secrets": "Segredos mantidos em um repositório gerenciado de parâmetros, nunca no código-fonte ou em logs.",
+          "minimization": "Minimização de dados: nenhum conteúdo de mensagens armazenado, retenção automática curta para dados brutos e permissões somente leitura na Meta quando disponíveis.",
+          "monitoring": "Registro e monitoramento de erros e eventos de segurança, atualizações regulares de dependências e backups dos dados críticos.",
+          "vendors": "Due diligence dos suboperadores e cláusulas escritas de proteção de dados com cada um deles."
+        }
+      }
+    }
+  },
+  "acceptableUse": {
+    "title": "Política de Uso Aceitável",
+    "description": "O que você pode e não pode fazer com o WABA Watchdog.",
+    "intro": "Esta Política de Uso Aceitável faz parte dos nossos Termos e Condições. Ela existe para manter o produto seguro e confiável para todos os clientes. Se tiver dúvida se algo é permitido, pergunte pelo {CONTACT_EMAIL}.",
+    "sections": {
+      "lawful": {
+        "heading": "1. Use o produto de forma lícita",
+        "p1": "Você deve usar o produto em conformidade com todas as leis aplicáveis, incluindo as de proteção de dados, defesa do consumidor e combate a spam, e com os Termos do WhatsApp Business, a Política de Mensagens do WhatsApp Business e a Política Comercial da Meta."
+      },
+      "prohibited": {
+        "heading": "2. Usos proibidos",
+        "p1": "Você não pode:",
+        "ul": {
+          "unauthorized": "conectar WABAs, números de telefone ou ativos do Meta Business que você não esteja autorizado a gerenciar;",
+          "spam": "usar o produto para apoiar spam, mensagens não solicitadas ou mensagens para pessoas que não deram opt-in;",
+          "evasion": "usar o Lint, os guias de ação ou outros recursos para disfarçar conteúdo Marketing como Utility ou, de qualquer outra forma, burlar as regras de categoria da Meta ou a sua fiscalização;",
+          "illegal": "tratar dados ilícitos ou usar o produto em conexão com produtos, serviços ou conteúdos ilegais;",
+          "security": "sondar, escanear ou testar vulnerabilidades do produto, ou violar ou contornar a sua segurança ou autenticação, exceto por meio de uma divulgação coordenada acordada conosco;",
+          "load": "sobrecarregar ou interromper o produto, ou acessá-lo por meios automatizados que não sejam as interfaces que disponibilizamos;",
+          "reverse": "copiar, revender, sublicenciar ou fazer engenharia reversa do produto, ou usá-lo para criar um produto concorrente;",
+          "entitlements": "burlar os limites do plano, por exemplo criando vários espaços de trabalho ou contas para estender um teste grátis;",
+          "share": "compartilhar as credenciais da sua conta ou tokens da Meta com pessoas não autorizadas;",
+          "sensitive": "inserir dados pessoais sensíveis, como dados de saúde, em campos de texto livre."
+        }
+      },
+      "reporting": {
+        "heading": "3. Como denunciar uso indevido",
+        "p1": "Se você souber de algum uso indevido do produto ou de uma vulnerabilidade de segurança, informe pelo {CONTACT_EMAIL}. Agradecemos a divulgação responsável."
+      },
+      "enforcement": {
+        "heading": "4. Medidas de aplicação",
+        "p1": "Se você violar esta política, podemos advertir você, restringir recursos, suspender ou encerrar a sua conta, conforme descrito nos Termos. Quando for razoável, entraremos em contato antes para que você possa corrigir o problema. Podemos comunicar atividades ilegais às autoridades competentes."
+      }
+    }
+  },
+  "subprocessors": {
+    "title": "Suboperadores",
+    "description": "Os prestadores de serviço terceirizados que tratam dados pessoais para o WABA Watchdog, com a finalidade e a localização de cada um.",
+    "intro": "Para operar o WABA Watchdog, {COMPANY_NAME} utiliza os prestadores de serviço abaixo. Cada um trata dados pessoais apenas para nos prestar o seu serviço e sob um acordo escrito de processamento de dados.",
+    "sections": {
+      "subprocessorTable": {
+        "heading": "Suboperadores atuais",
+        "p1": "Os fornecedores de análise recebem dados apenas de visitantes que deram consentimento."
+      },
+      "changes": {
+        "heading": "Alterações nesta lista",
+        "p1": "Atualizaremos esta página e avisaremos os clientes por e-mail ou no aplicativo com pelo menos 30 dias de antecedência antes que um novo suboperador comece a tratar dados pessoais, conforme descrito no nosso Acordo de Processamento de Dados. Dúvidas ou objeções: {PRIVACY_EMAIL}."
+      }
+    },
+    "items": {
+      "aws": {
+        "purpose": "Hospedagem em nuvem, banco de dados e processamento de backend",
+        "data": "Todos os dados do produto",
+        "location": "{AWS_REGION}"
+      },
+      "ses": {
+        "purpose": "Envio de e-mails do produto, incluindo alertas",
+        "data": "Endereços de e-mail, conteúdo dos e-mails",
+        "location": "{AWS_REGION}"
+      },
+      "cloudflare": {
+        "purpose": "Hospedagem do site e do aplicativo, segurança de rede, proxy de API",
+        "data": "Endereços IP, metadados de requisições",
+        "location": "Rede global de borda"
+      },
+      "clerk": {
+        "purpose": "Login e gerenciamento de contas de usuário",
+        "data": "Nomes, endereços de e-mail, dados de login",
+        "location": "Estados Unidos"
+      },
+      "paddle": {
+        "purpose": "Comerciante registrada (Merchant of Record): checkout, pagamentos, faturas, impostos",
+        "data": "Dados de cobrança, dados de pagamento, país",
+        "location": "Reino Unido, Estados Unidos"
+      },
+      "llm": {
+        "purpose": "Revisão Lint com IA e rascunhos do pacote de recurso",
+        "data": "Texto dos modelos e dados de categoria (sem conteúdo de mensagens)",
+        "location": "{LLM_PROVIDER_LOCATION}"
+      },
+      "sentry": {
+        "purpose": "Monitoramento de erros do site, do aplicativo e do backend",
+        "data": "Relatórios de erro, metadados técnicos, ID do usuário",
+        "location": "Estados Unidos"
+      },
+      "ga": {
+        "purpose": "Análise de uso do site e do aplicativo (com consentimento)",
+        "data": "Dados de uso, dados do dispositivo, IDs pseudonimizados",
+        "location": "Estados Unidos"
+      },
+      "posthog": {
+        "purpose": "Análise de uso do produto (com consentimento)",
+        "data": "Dados de uso, dados do dispositivo, IDs pseudonimizados",
+        "location": "{POSTHOG_REGION}"
+      },
+      "clarity": {
+        "purpose": "Análise de sessões e mapas de calor (com consentimento)",
+        "data": "Dados de uso, dados do dispositivo, interações com a página mascaradas",
+        "location": "Estados Unidos"
+      }
+    }
+  },
+  "cookieItems": {
+    "consent": {
+      "purpose": "Guarda as suas escolhas de cookies",
+      "duration": "12 meses"
+    },
+    "clerkSession": {
+      "purpose": "Mantém você conectado ao aplicativo",
+      "duration": "Da sessão até 7 dias"
+    },
+    "clerkClient": {
+      "purpose": "Autentica o seu navegador junto ao provedor de login",
+      "duration": "Até 1 ano"
+    },
+    "paddle": {
+      "purpose": "Executa o checkout seguro e previne fraudes",
+      "duration": "Definida pela Paddle"
+    },
+    "ga": {
+      "purpose": "Distingue os visitantes para medir o uso",
+      "duration": "2 anos"
+    },
+    "gaSession": {
+      "purpose": "Mantém o estado de uma visita",
+      "duration": "2 anos"
+    },
+    "posthog": {
+      "purpose": "ID pseudonimizado usado para medir o uso do produto",
+      "duration": "1 ano"
+    },
+    "clck": {
+      "purpose": "Armazena o ID de usuário e as preferências do Clarity",
+      "duration": "1 ano"
+    },
+    "clsk": {
+      "purpose": "Agrupa as visualizações de página em uma única gravação de sessão",
+      "duration": "1 dia"
+    },
+    "muid": {
+      "purpose": "Identifica o navegador nos serviços da Microsoft",
+      "duration": "1 ano"
+    }
+  }
+}

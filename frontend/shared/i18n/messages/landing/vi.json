@@ -2,7 +2,8 @@
   "meta": {
     "title": "WABA Watchdog: phát hiện mẫu tin nhắn WhatsApp bị phân loại lại trước khi nhận hóa đơn",
     "description": "Nhận cảnh báo khi Meta chuyển mẫu tin nhắn WhatsApp từ Utility sang Marketing, khi chi phí tăng vọt hoặc tỷ lệ gửi thành công giảm. Dùng được với mọi BSP. Có gói miễn phí và 14 ngày dùng thử gói Pro.",
-    "ogImageAlt": "Cảnh báo của WABA Watchdog cho thấy một mẫu tin nhắn bị phân loại lại từ Utility sang Marketing"
+    "ogImageAlt": "Cảnh báo của WABA Watchdog cho thấy một mẫu tin nhắn bị phân loại lại từ Utility sang Marketing",
+    "pageTitle": "{page} | WABA Watchdog"
   },
   "nav": {
     "skipToContent": "Chuyển đến nội dung",
@@ -218,5 +219,68 @@
     "title": "Không tìm thấy trang",
     "body": "Trang bạn đang tìm không tồn tại hoặc đã được chuyển sang địa chỉ khác.",
     "back": "Quay lại trang chủ"
+  },
+  "legalPage": {
+    "lastUpdated": "Cập nhật lần cuối: {date}",
+    "governingVersion": "Bản dịch này chỉ nhằm mục đích tham khảo. Bản tiếng Anh là bản có giá trị pháp lý ràng buộc và được ưu tiên áp dụng khi có bất kỳ khác biệt nào.",
+    "readEnglish": "Đọc bản tiếng Anh",
+    "onThisPage": "Trên trang này",
+    "related": "Tài liệu liên quan",
+    "subprocessorTable": {
+      "caption": "Các đơn vị xử lý phụ của WABA Watchdog",
+      "provider": "Nhà cung cấp",
+      "purpose": "Mục đích",
+      "data": "Dữ liệu được xử lý",
+      "location": "Địa điểm"
+    },
+    "cookieTable": {
+      "caption": "Các cookie WABA Watchdog sử dụng",
+      "name": "Cookie",
+      "provider": "Nhà cung cấp",
+      "purpose": "Mục đích",
+      "duration": "Thời hạn",
+      "category": "Loại",
+      "necessary": "Thiết yếu",
+      "analytics": "Phân tích"
+    }
+  },
+  "about": {
+    "title": "Giới thiệu về WABA Watchdog",
+    "description": "Lý do chúng tôi xây dựng WABA Watchdog, những gì sản phẩm mang lại cho các đội ngũ gửi tin trên WhatsApp và các nguyên tắc chúng tôi theo đuổi.",
+    "lead": "Chúng tôi giúp doanh nghiệp gửi tin trên WhatsApp nhận ra những thay đổi tốn kém trước khi chúng xuất hiện trên hóa đơn.",
+    "storyTitle": "Vì sao chúng tôi xây dựng sản phẩm",
+    "storyBody1": "Meta có thể chuyển một mẫu tin nhắn từ Utility sang Marketing bất cứ lúc nào, và mức giá mới áp dụng cho mọi tin nhắn kể từ đó. Chi phí có thể tăng vọt, tỷ lệ gửi thành công có thể giảm, xếp hạng chất lượng có thể tụt, và phần lớn đội ngũ chỉ phát hiện ra vài tuần sau, khi hóa đơn đến.",
+    "storyBody2": "WABA Watchdog giám sát các WABA của bạn suốt ngày đêm và cho bạn biết bằng ngôn ngữ dễ hiểu điều gì đã thay đổi, tốn bao nhiêu và cần làm gì tiếp theo. Sản phẩm dùng được với mọi BSP và hoạt động song song với các công cụ bạn đang dùng.",
+    "principlesTitle": "Những giá trị chúng tôi theo đuổi",
+    "advisoryTitle": "Chỉ tư vấn",
+    "advisoryBody": "Chúng tôi phân tích, cảnh báo và đề xuất. Chúng tôi không bao giờ gửi tin nhắn, chỉnh sửa mẫu tin nhắn hay thay đổi bất cứ điều gì trong tài khoản của bạn. Mọi quyết định đều do bạn đưa ra.",
+    "privacyTitle": "Bảo vệ quyền riêng tư ngay từ thiết kế",
+    "privacyBody": "Chúng tôi không bao giờ lưu trữ nội dung tin nhắn của bạn. Token truy cập Meta được mã hóa và dữ liệu gốc tự động hết hạn.",
+    "independentTitle": "Độc lập",
+    "independentBody": "Chúng tôi không liên kết với Meta hay bất kỳ BSP nào, vì vậy số liệu và cảnh báo của chúng tôi chỉ phục vụ lợi ích của bạn.",
+    "clearTitle": "Số liệu minh bạch",
+    "clearBody": "Mỗi con số ước tính đều cho thấy cách tính, và chúng tôi luôn ghi rõ đâu là số ước tính.",
+    "companyTitle": "Về công ty",
+    "companyBody": "WABA Watchdog do {COMPANY_NAME}, {COMPANY_ADDRESS} xây dựng và vận hành.",
+    "ctaTitle": "Xem các WABA của bạn đang báo hiệu điều gì",
+    "ctaBody": "Bắt đầu với gói Miễn phí hoặc dùng thử miễn phí gói Pro trong {days} ngày. Không cần thẻ.",
+    "cta": "Bắt đầu miễn phí",
+    "contactCta": "Liên hệ với chúng tôi"
+  },
+  "contact": {
+    "title": "Liên hệ",
+    "description": "Cách liên hệ đội ngũ WABA Watchdog về bán hàng, hỗ trợ, quyền riêng tư và các vấn đề pháp lý.",
+    "lead": "Chúng tôi đọc mọi tin nhắn và phản hồi qua email. Hãy chọn chủ đề phù hợp nhất để tin nhắn của bạn đến đúng người phụ trách.",
+    "salesTitle": "Bán hàng và gói dịch vụ",
+    "salesBody": "Câu hỏi về các gói, giá gói Scale và Enterprise, agency hoặc hóa đơn.",
+    "salesSubject": "Câu hỏi về bán hàng",
+    "supportTitle": "Hỗ trợ sản phẩm",
+    "supportBody": "Hỗ trợ kết nối WABA, cảnh báo, chi phí ước tính hoặc không gian làm việc. Vui lòng ghi kèm tên không gian làm việc nếu bạn đã có.",
+    "supportSubject": "Yêu cầu hỗ trợ",
+    "privacyTitle": "Quyền riêng tư và pháp lý",
+    "privacyBody": "Yêu cầu về bảo vệ dữ liệu, Thỏa thuận xử lý dữ liệu, báo cáo bảo mật và thông báo pháp lý.",
+    "privacySubject": "Yêu cầu về quyền riêng tư hoặc pháp lý",
+    "billingNote": "Đối với biên nhận thanh toán, hoàn tiền và hóa đơn, bạn cũng có thể liên hệ Paddle, Merchant of Record (bên bán hàng chính thức) của chúng tôi, qua liên kết trong email biên nhận.",
+    "companyTitle": "Thông tin công ty"
   }
 }

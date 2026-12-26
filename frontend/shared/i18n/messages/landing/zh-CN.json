@@ -2,7 +2,8 @@
   "meta": {
     "title": "WABA Watchdog：在账单到来前发现 WhatsApp 模板被重新分类",
     "description": "当 Meta 将 WhatsApp 模板从 Utility 改为 Marketing、支出激增或送达率下降时，第一时间收到告警。兼容任意 BSP。提供免费版及 14 天专业版试用。",
-    "ogImageAlt": "WABA Watchdog 告警：模板已从 Utility 重新分类为 Marketing"
+    "ogImageAlt": "WABA Watchdog 告警：模板已从 Utility 重新分类为 Marketing",
+    "pageTitle": "{page} | WABA Watchdog"
   },
   "nav": {
     "skipToContent": "跳至内容",
@@ -218,5 +219,68 @@
     "title": "页面未找到",
     "body": "您要访问的页面不存在或已移动。",
     "back": "返回首页"
+  },
+  "legalPage": {
+    "lastUpdated": "最后更新：{date}",
+    "governingVersion": "本译文仅为方便阅读而提供。英文版本为具有法律约束力的版本，如有任何差异，以英文版本为准。",
+    "readEnglish": "阅读英文版本",
+    "onThisPage": "本页内容",
+    "related": "相关文件",
+    "subprocessorTable": {
+      "caption": "WABA Watchdog 的子处理方",
+      "provider": "服务提供商",
+      "purpose": "用途",
+      "data": "处理的数据",
+      "location": "所在地"
+    },
+    "cookieTable": {
+      "caption": "WABA Watchdog 使用的 Cookie",
+      "name": "Cookie",
+      "provider": "服务提供商",
+      "purpose": "用途",
+      "duration": "有效期",
+      "category": "类型",
+      "necessary": "严格必要",
+      "analytics": "分析"
+    }
+  },
+  "about": {
+    "title": "关于 WABA Watchdog",
+    "description": "我们为什么打造 WABA Watchdog，它能为使用 WhatsApp 发送消息的团队做些什么，以及我们秉持的原则。",
+    "lead": "我们帮助使用 WhatsApp 发送消息的企业，在代价高昂的变化体现在账单上之前及时发现。",
+    "storyTitle": "我们为什么打造它",
+    "storyBody1": "Meta 可以随时将模板从 Utility 改为 Marketing，新价格将适用于此后的每一条消息。支出可能激增，送达率可能下降，质量评级也可能下滑，而大多数团队要到几周后账单到来时才会发现。",
+    "storyBody2": "WABA Watchdog 全天候监控您的 WABA，用通俗易懂的语言告诉您发生了什么变化、会产生多少费用以及下一步该怎么做。它兼容任意 BSP，并可与您现有的工具协同使用。",
+    "principlesTitle": "我们的原则",
+    "advisoryTitle": "仅提供建议",
+    "advisoryBody": "我们负责分析、告警和建议，绝不会发送消息、编辑模板或更改您账户中的任何内容。一切决定都由您做出。",
+    "privacyTitle": "隐私至上的设计",
+    "privacyBody": "我们绝不存储您的消息内容。Meta 访问令牌经过加密，原始数据会自动过期删除。",
+    "independentTitle": "独立运营",
+    "independentBody": "我们与 Meta 及任何 BSP 均无关联，因此我们的数据和告警只对您负责。",
+    "clearTitle": "数据清晰透明",
+    "clearBody": "每一项估算都会说明计算方式，我们也始终明确标注哪些是估算值。",
+    "companyTitle": "公司信息",
+    "companyBody": "WABA Watchdog 由 {COMPANY_NAME}（{COMPANY_ADDRESS}）开发和运营。",
+    "ctaTitle": "看看您的 WABA 正在告诉您什么",
+    "ctaBody": "从免费版开始，或免费试用专业版 {days} 天，无需信用卡。",
+    "cta": "免费开始",
+    "contactCta": "联系我们"
+  },
+  "contact": {
+    "title": "联系我们",
+    "description": "如何就销售、支持、隐私和法律问题联系 WABA Watchdog 团队。",
+    "lead": "我们会阅读每一条消息，并通过电子邮件回复。请选择最符合的主题，以便您的消息送达合适的负责人。",
+    "salesTitle": "销售与方案",
+    "salesBody": "有关方案、规模版和企业版定价、代理商合作或发票的问题。",
+    "salesSubject": "销售咨询",
+    "supportTitle": "产品支持",
+    "supportBody": "在连接 WABA、告警、预估支出或工作区方面需要帮助。如已有工作区，请注明工作区名称。",
+    "supportSubject": "支持请求",
+    "privacyTitle": "隐私与法律",
+    "privacyBody": "数据保护请求、数据处理协议、安全漏洞报告及法律通知。",
+    "privacySubject": "隐私或法律请求",
+    "billingNote": "如需付款收据、退款或发票，您也可以通过收据邮件中的链接联系我们的记录商户（Merchant of Record）Paddle。",
+    "companyTitle": "公司信息"
   }
 }

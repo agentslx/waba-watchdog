@@ -1,7 +1,7 @@
 ---
-// Footer. Info and legal pages are built in ticket 14; links point at their final paths.
-import { getTranslator, homePath, type LandingLocale, type LandingMessages, type MessageKey } from "../lib/i18n.ts";
-import { type InfoPage, INFO_PAGES, LEGAL_PAGES, pageUrl } from "../lib/links.ts";
+// Footer: product anchors, info pages (About, Contact) and every legal page.
+import { getTranslator, homePath, type LandingLocale } from "../lib/i18n.ts";
+import { INFO_PAGES, LEGAL_PAGES, pageLabel, pageUrl } from "../lib/links.ts";
 import Logo from "./Logo.astro";
 
 interface Props {
@@ -9,17 +9,6 @@ interface Props {
 }
 const { locale } = Astro.props;
 const t = getTranslator(locale);
-const LABEL: Record<InfoPage, MessageKey<LandingMessages>> = {
-  about: "footer.about",
-  contact: "footer.contact",
-  terms: "footer.terms",
-  privacy: "footer.privacy",
-  refund: "footer.refund",
-  cookies: "footer.cookies",
-  dpa: "footer.dpa",
-  "acceptable-use": "footer.acceptableUse",
-  subprocessors: "footer.subprocessors",
-};
 const home = homePath(locale);
 const productLinks = [
   { href: `${home}#features`, label: t("nav.features") },
@@ -28,8 +17,8 @@ const productLinks = [
 ];
 const columns = [
   { title: t("footer.product"), links: productLinks },
-  { title: t("footer.company"), links: INFO_PAGES.map((p) => ({ href: pageUrl(locale, p), label: t(LABEL[p]) })) },
-  { title: t("footer.legal"), links: LEGAL_PAGES.map((p) => ({ href: pageUrl(locale, p), label: t(LABEL[p]) })) },
+  { title: t("footer.company"), links: INFO_PAGES.map((p) => ({ href: pageUrl(locale, p), label: t(pageLabel(p)) })) },
+  { title: t("footer.legal"), links: LEGAL_PAGES.map((p) => ({ href: pageUrl(locale, p), label: t(pageLabel(p)) })) },
 ];
 const year = new Date().getFullYear();
 ---

@@ -1,0 +1,190 @@
+---
+// One legal document in one locale: readable long-form column (65ch, 1.75 leading),
+// sticky table of contents on large screens, "Last updated", English-governs notice.
+import { formatDate } from "@waba/i18n/format";
+import { DEFAULT_LOCALE, getTranslator, homePath, type LandingLocale } from "../lib/i18n.ts";
+import { getLegalTranslator, LEGAL_DOCS, legalDoc, type LegalSlug } from "../lib/legal.ts";
+import { LEGAL_LAST_UPDATED } from "../lib/legal-config.ts";
+import { COOKIES, SUBPROCESSORS } from "../lib/legal-tables.ts";
+import { pageLabel, pageUrl } from "../lib/links.ts";
+import Layout from "../layouts/Layout.astro";
+import Footer from "./Footer.astro";
+import Header from "./Header.astro";
+import Icon from "./Icon.astro";
+import RichText from "./RichText.astro";
+
+interface Props {
+  locale: LandingLocale;
+  slug: LegalSlug;
+}
+const { locale, slug } = Astro.props;
+const t = getTranslator(locale);
+const lt = getLegalTranslator(locale);
+const doc = legalDoc(locale, slug);
+const path = `${slug}/`;
+const updated = formatDate(locale, LEGAL_LAST_UPDATED, "UTC");
+const related = (Object.keys(LEGAL_DOCS) as LegalSlug[]).filter((s) => s !== slug);
+const cell = "border-b border-border px-3 py-3 align-top";
+---
+
+<Layout locale={locale} title={t("meta.pageTitle", { page: doc.title })} description={doc.description} path={path}>
+  <Header locale={locale} path={path} />
+  <main id="main" tabindex="-1" class="mx-auto max-w-content px-4 py-12 sm:px-6 lg:py-16">
+    <div class="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-16">
+      <aside class="hidden lg:block">
+        <nav aria-label={t("legalPage.onThisPage")} class="sticky top-24">
+          <p class="caption-3 uppercase tracking-wide text-muted-foreground">{t("legalPage.onThisPage")}</p>
+          <ol class="mt-3 space-y-1 border-s border-border">
+            {
+              doc.sections.map((s) => (
+                <li>
+                  <a
+                    href={`#${s.id}`}
+                    class="-ms-px block border-s border-transparent py-1 ps-3 body-6 text-muted-foreground transition-colors duration-300 hover:border-foreground hover:text-foreground"
+                  >
+                    {s.heading}
+                  </a>
+                </li>
+              ))
+            }
+          </ol>
+        </nav>
+      </aside>
+
+      <article class="min-w-0 max-w-prose" data-legal-doc={slug}>
+        <header class="border-b border-border pb-8">
+          <h1 class="heading-3 text-foreground">{doc.title}</h1>
+          <p class="mt-3 body-6 text-muted-foreground">
+            <time datetime={LEGAL_LAST_UPDATED} data-testid="last-updated">{t("legalPage.lastUpdated", { date: updated })}</time>
+          </p>
+          {
+            locale !== DEFAULT_LOCALE && (
+              <div class="mt-6 flex gap-3 rounded-md border border-border bg-surface-muted p-4" data-testid="governing-version">
+                <Icon name="info" class="mt-0.5 size-5 text-info" />
+                <p class="body-6 text-foreground">
+                  {t("legalPage.governingVersion")}{" "}
+                  <a href={pageUrl(DEFAULT_LOCALE, slug)} hreflang="en" class="font-medium text-primary underline underline-offset-2 hover:text-primary-hover">
+                    {t("legalPage.readEnglish")}
+                  </a>
+                </p>
+              </div>
+            )
+          }
+          <p class="mt-6 body-lg text-muted-foreground"><RichText text={doc.intro} /></p>
+        </header>
+
+        {
+          doc.sections.map((s) => (
+            <section id={s.id} aria-labelledby={`${s.id}-title`} class="mt-10">
+              <h2 id={`${s.id}-title`} class="heading-6 text-foreground">{s.heading}</h2>
+              {s.blocks.map((b) =>
+                b.kind === "p" ? (
+                  <p class="mt-4 body-2 text-foreground">
+                    <RichText text={b.text} />
+                  </p>
+                ) : (
+                  <ul class="mt-4 list-disc space-y-2 ps-6 body-2 text-foreground marker:text-muted-foreground">
+                    {b.items.map((item) => (
+                      <li>
+                        <RichText text={item} />
+                      </li>
+                    ))}
+                  </ul>
+                ),
+              )}
+              {s.id === "subprocessorTable" && (
+                <div class="mt-6 overflow-x-auto rounded-md border border-border">
+                  <table class="w-full min-w-[40rem] border-collapse text-start body-6" data-testid="subprocessor-table">
+                    <caption class="sr-only">{t("legalPage.subprocessorTable.caption")}</caption>
+                    <thead class="bg-surface-muted text-start title-4 text-foreground">
+                      <tr>
+                        <th scope="col" class={`${cell} text-start`}>{t("legalPage.subprocessorTable.provider")}</th>
+                        <th scope="col" class={`${cell} text-start`}>{t("legalPage.subprocessorTable.purpose")}</th>
+                        <th scope="col" class={`${cell} text-start`}>{t("legalPage.subprocessorTable.data")}</th>
+                        <th scope="col" class={`${cell} text-start`}>{t("legalPage.subprocessorTable.location")}</th>
+                      </tr>
+                    </thead>
+                    <tbody class="text-foreground">
+                      {SUBPROCESSORS.map((p) => (
+                        <tr>
+                          <th scope="row" class={`${cell} text-start font-medium`}>
+                            {p.url ? (
+                              <a href={p.url} rel="noopener" class="text-primary underline underline-offset-2 hover:text-primary-hover">
+                                {p.name}
+                              </a>
+                            ) : (
+                              p.name
+                            )}
+                          </th>
+                          <td class={cell}>{lt(`subprocessors.items.${p.id}.purpose`)}</td>
+                          <td class={cell}>{lt(`subprocessors.items.${p.id}.data`)}</td>
+                          <td class={cell}>{lt(`subprocessors.items.${p.id}.location`)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {s.id === "cookieTable" && (
+                <div class="mt-6 overflow-x-auto rounded-md border border-border">
+                  <table class="w-full min-w-[40rem] border-collapse text-start body-6" data-testid="cookie-table">
+                    <caption class="sr-only">{t("legalPage.cookieTable.caption")}</caption>
+                    <thead class="bg-surface-muted title-4 text-foreground">
+                      <tr>
+                        <th scope="col" class={`${cell} text-start`}>{t("legalPage.cookieTable.name")}</th>
+                        <th scope="col" class={`${cell} text-start`}>{t("legalPage.cookieTable.provider")}</th>
+                        <th scope="col" class={`${cell} text-start`}>{t("legalPage.cookieTable.purpose")}</th>
+                        <th scope="col" class={`${cell} text-start`}>{t("legalPage.cookieTable.duration")}</th>
+                        <th scope="col" class={`${cell} text-start`}>{t("legalPage.cookieTable.category")}</th>
+                      </tr>
+                    </thead>
+                    <tbody class="text-foreground">
+                      {COOKIES.map((c) => (
+                        <tr>
+                          <th scope="row" class={`${cell} text-start font-mono font-normal`}>
+                            <bdi>{c.name}</bdi>
+                          </th>
+                          <td class={cell}>{c.provider}</td>
+                          <td class={cell}>{lt(`cookieItems.${c.id}.purpose`)}</td>
+                          <td class={cell}>{lt(`cookieItems.${c.id}.duration`)}</td>
+                          <td class={cell}>
+                            {c.category === "necessary"
+                              ? t("legalPage.cookieTable.necessary")
+                              : t("legalPage.cookieTable.analytics")}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          ))
+        }
+
+        <nav aria-label={t("legalPage.related")} class="mt-16 border-t border-border pt-8">
+          <h2 class="title-3 text-foreground">{t("legalPage.related")}</h2>
+          <ul class="mt-4 grid gap-2 sm:grid-cols-2">
+            {
+              related.map((r) => (
+                <li>
+                  <a
+                    href={pageUrl(locale, r)}
+                    class="flex min-h-11 items-center justify-between gap-2 rounded-md border border-border bg-surface px-4 body-6 text-foreground transition-colors duration-300 hover:bg-surface-muted"
+                  >
+                    {t(pageLabel(r))}
+                    <Icon name="arrowRight" class="size-4 text-muted-foreground" mirror />
+                  </a>
+                </li>
+              ))
+            }
+          </ul>
+          <p class="mt-6">
+            <a href={homePath(locale)} class="body-6 text-muted-foreground hover:text-foreground hover:underline">{t("notFound.back")}</a>
+          </p>
+        </nav>
+      </article>
+    </div>
+  </main>
+  <Footer locale={locale} />
+</Layout>

@@ -84,6 +84,14 @@
   text-wrap: pretty;
 }
 
+/* Long-form reading (legal and info pages): base size, relaxed 1.75 leading (ui-ux-pro-max: 1.5 to 1.75). */
+@utility body-2 {
+  font-size: var(--text-base);
+  line-height: 1.75;
+  font-weight: var(--font-weight-normal);
+  text-wrap: pretty;
+}
+
 @utility body-lg {
   font-size: var(--text-lg);
   line-height: var(--text-lg--line-height);
