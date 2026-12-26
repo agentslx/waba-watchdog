@@ -223,12 +223,14 @@
       },
       "consent": {
         "heading": "2. Persetujuan Anda",
-        "p1": "Cookie yang benar-benar diperlukan selalu aktif karena situs dan aplikasi tidak dapat berfungsi tanpanya. Cookie analitik hanya digunakan setelah Anda menyetujuinya melalui banner persetujuan kami. Sebelum Anda menyetujuinya, tidak ada skrip analitik yang dimuat, dan Google Analytics berjalan dalam Consent Mode dengan penyimpanan ditolak.",
-        "p2": "Anda dapat mengubah atau menarik pilihan Anda kapan saja melalui tautan \"Pengaturan cookie\" di footer setiap halaman. Penarikan persetujuan tidak memengaruhi pemrosesan yang telah dilakukan sebelumnya."
+        "p1": "Cookie dan penyimpanan yang benar-benar diperlukan selalu aktif karena situs web dan aplikasi tidak dapat berfungsi tanpanya. Cookie analitik dan teknologi serupa (Google Analytics, Microsoft Clarity, dan PostHog) hanya digunakan setelah Anda mengizinkannya, baik melalui \"Terima semua\" di banner persetujuan kami maupun dengan mengaktifkan Analitik di preferensi cookie. Sebelum itu, tidak ada satu pun skrip tersebut yang dimuat, dan tidak ada data yang disimpan di browser Anda atau dikirim ke penyedia tersebut. Setelah Anda memberikan persetujuan, Google Analytics dan Microsoft Clarity menerima sinyal persetujuan yang hanya mengizinkan penyimpanan untuk analitik; penyimpanan untuk iklan selalu tetap ditolak.",
+        "p2": "Kami mencatat pilihan Anda, termasuk penolakan, di local storage browser Anda dengan kunci waba_consent. Data ini bukan cookie dan tidak dikirim ke server kami bersama permintaan Anda. Isinya hanya pilihan Anda dan tanggal Anda membuatnya. Kami menyimpannya selama 12 bulan; setelah itu, atau jika kami mengubah kebijakan ini dengan cara yang memerlukan persetujuan baru, kami akan meminta persetujuan Anda kembali.",
+        "p3": "Situs web dan aplikasi kami berjalan di subdomain yang berbeda, dan browser menyimpan data masing-masing secara terpisah. Karena itu, persetujuan Anda diminta secara terpisah di situs web dan di aplikasi, dan pilihan yang Anda buat di salah satunya tidak berlaku untuk yang lain.",
+        "p4": "Anda dapat mengubah atau menarik pilihan Anda kapan saja melalui tautan \"Pengaturan cookie\" di footer setiap halaman situs web dan aplikasi, yang akan membuka kembali preferensi cookie. Saat Anda menarik persetujuan, kami menghentikan alat analitik dan menghapus cookie serta entri local storage yang dipasangnya di domain kami. Cookie yang dipasang Microsoft di domainnya sendiri (lihat tabel) tidak dapat kami hapus; Anda dapat menghapusnya melalui pengaturan browser. Penarikan persetujuan tidak memengaruhi pemrosesan yang telah dilakukan sebelumnya."
       },
       "cookieTable": {
         "heading": "3. Cookie yang kami gunakan",
-        "p1": "Tabel berikut mencantumkan cookie utama berdasarkan penyedia. Penyedia dapat mengubah nama atau durasi cookie; kebijakan mereka sendiri, yang tautannya tersedia di halaman Subprosesor kami, memuat detail terbaru."
+        "p1": "Tabel berikut mencantumkan cookie dan entri local storage yang kami gunakan, berdasarkan penyedia. Nama yang diakhiri * mewakili sekelompok nama dengan akhiran khusus dari penyedia, seperti ID properti atau ID proyek. Durasi yang tercantum adalah durasi default yang dipublikasikan penyedia dalam dokumentasinya; browser dapat mempersingkatnya, dan penyedia dapat mengubah nama atau durasi. Kebijakan mereka sendiri, yang tautannya tersedia di halaman Subprosesor kami, memuat detail terbaru."
       },
       "control": {
         "heading": "4. Mengendalikan cookie di browser Anda",
@@ -422,7 +424,7 @@
   },
   "cookieItems": {
     "consent": {
-      "purpose": "Mengingat pilihan cookie Anda",
+      "purpose": "Mengingat pilihan persetujuan Anda (local storage, bukan cookie)",
       "duration": "12 bulan"
     },
     "clerkSession": {
@@ -446,8 +448,8 @@
       "duration": "2 tahun"
     },
     "posthog": {
-      "purpose": "ID pseudonim untuk mengukur penggunaan produk",
-      "duration": "1 tahun"
+      "purpose": "ID pseudonim dan status sesi untuk mengukur penggunaan produk (cookie dan local storage)",
+      "duration": "Cookie: 1 tahun; local storage: hingga Anda menarik persetujuan atau menghapusnya"
     },
     "clck": {
       "purpose": "Menyimpan ID pengguna dan preferensi Clarity",
@@ -458,8 +460,12 @@
       "duration": "1 hari"
     },
     "muid": {
-      "purpose": "Mengidentifikasi browser di berbagai layanan Microsoft",
+      "purpose": "Mengidentifikasi browser di berbagai layanan Microsoft (pihak ketiga, di domain Microsoft)",
       "duration": "1 tahun"
+    },
+    "clarityOther": {
+      "purpose": "Membantu Clarity mengenali browser yang kembali berkunjung dan menyinkronkan ID Microsoft (pihak ketiga, di domain Microsoft)",
+      "duration": "Hingga 1 tahun (ditentukan oleh Microsoft)"
     }
   }
 }

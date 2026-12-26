@@ -223,12 +223,14 @@
       },
       "consent": {
         "heading": "2. Your consent",
-        "p1": "Strictly necessary cookies are always active because the site and app cannot work without them. Analytics cookies are used only after you agree in our consent banner. Until you do, no analytics scripts load, and Google Analytics runs in Consent Mode with storage denied.",
-        "p2": "You can change or withdraw your choice at any time with the \"Cookie settings\" link in the footer of every page. Withdrawing consent does not affect processing that took place before."
+        "p1": "Strictly necessary cookies and storage are always active because the website and the app cannot work without them. Analytics cookies and similar technologies (Google Analytics, Microsoft Clarity and PostHog) are used only after you allow them, either with \"Accept all\" in our consent banner or by enabling Analytics in the cookie preferences. Until then, none of these scripts is loaded, and nothing is stored in your browser or sent to these providers. Once you consent, Google Analytics and Microsoft Clarity receive a consent signal that allows analytics storage only; advertising storage always remains denied.",
+        "p2": "We record your choice, including a refusal, in your browser's local storage under the key waba_consent. It is not a cookie and is not sent to our servers with your requests. It contains only your choices and the date you made them. We keep it for 12 months; after that, or if we change this policy in a way that requires new consent, we ask you again.",
+        "p3": "Our website and our app run on separate subdomains, and browsers keep the storage of each one separate. You are therefore asked for your consent separately on the website and in the app, and a choice made on one does not apply to the other.",
+        "p4": "You can change or withdraw your choice at any time with the \"Cookie settings\" link in the footer of every page of the website and the app, which reopens the cookie preferences. When you withdraw consent, we stop the analytics tools and delete the cookies and local storage entries they set on our domain. We cannot delete cookies that Microsoft sets on its own domains (see the table); you can remove them in your browser settings. Withdrawing consent does not affect processing that took place before."
       },
       "cookieTable": {
         "heading": "3. Cookies we use",
-        "p1": "The table lists the main cookies by provider. Providers can change cookie names or durations; their own policies, linked from our Subprocessors page, have the latest details."
+        "p1": "The table lists the cookies and local storage entries we use, by provider. A name ending in * stands for a group of names with a provider-specific suffix, such as a property or project ID. Durations are the defaults the providers publish in their documentation; browsers may shorten them, and providers can change names or durations. Their own policies, linked from our Subprocessors page, have the latest details."
       },
       "control": {
         "heading": "4. Controlling cookies in your browser",
@@ -422,7 +424,7 @@
   },
   "cookieItems": {
     "consent": {
-      "purpose": "Remembers your cookie choices",
+      "purpose": "Remembers your consent choice (local storage, not a cookie)",
       "duration": "12 months"
     },
     "clerkSession": {
@@ -446,8 +448,8 @@
       "duration": "2 years"
     },
     "posthog": {
-      "purpose": "Pseudonymous ID used to measure product usage",
-      "duration": "1 year"
+      "purpose": "Pseudonymous ID and session state used to measure product usage (cookie and local storage)",
+      "duration": "Cookie: 1 year; local storage: until you withdraw consent or clear it"
     },
     "clck": {
       "purpose": "Stores the Clarity user ID and preferences",
@@ -458,8 +460,12 @@
       "duration": "1 day"
     },
     "muid": {
-      "purpose": "Identifies the browser across Microsoft services",
+      "purpose": "Identifies the browser across Microsoft services (third-party, on Microsoft domains)",
       "duration": "1 year"
+    },
+    "clarityOther": {
+      "purpose": "Help Clarity recognize returning browsers and keep the Microsoft ID in sync (third-party, on Microsoft domains)",
+      "duration": "Up to 1 year (set by Microsoft)"
     }
   }
 }

@@ -25,7 +25,7 @@ export const SUBPROCESSORS: readonly Subprocessor[] = [
 ];
 
 export interface CookieRow {
-  id: "consent" | "clerkSession" | "clerkClient" | "paddle" | "ga" | "gaSession" | "posthog" | "clck" | "clsk" | "muid";
+  id: "consent" | "clerkSession" | "clerkClient" | "paddle" | "ga" | "gaSession" | "posthog" | "clck" | "clsk" | "muid" | "clarityOther";
   /** Cookie or storage key name as set in the browser. */
   name: string;
   provider: string;
@@ -33,15 +33,18 @@ export interface CookieRow {
 }
 
 export const COOKIES: readonly CookieRow[] = [
-  // Name is decided by the consent banner (ticket 15); update it here if it differs.
+  // localStorage key, not a cookie: CONSENT_STORAGE_KEY in @waba/analytics (kept CONSENT_MAX_AGE_DAYS).
   { id: "consent", name: "waba_consent", provider: "WABA Watchdog", category: "necessary" },
   { id: "clerkSession", name: "__session, __client_uat", provider: "Clerk", category: "necessary" },
   { id: "clerkClient", name: "__client", provider: "Clerk", category: "necessary" },
   { id: "paddle", name: "paddle_*", provider: "Paddle", category: "necessary" },
+  // Lifetimes: GA4 support.google.com/analytics/answer/11397207, PostHog posthog.com/docs/libraries/js/persistence,
+  // Clarity learn.microsoft.com/clarity/setup-and-installation/clarity-cookies.
   { id: "ga", name: "_ga", provider: "Google Analytics", category: "analytics" },
-  { id: "gaSession", name: "_ga_<container-id>", provider: "Google Analytics", category: "analytics" },
-  { id: "posthog", name: "ph_<project-key>_posthog", provider: "PostHog", category: "analytics" },
+  { id: "gaSession", name: "_ga_*", provider: "Google Analytics", category: "analytics" },
+  { id: "posthog", name: "ph_*", provider: "PostHog", category: "analytics" },
   { id: "clck", name: "_clck", provider: "Microsoft Clarity", category: "analytics" },
   { id: "clsk", name: "_clsk", provider: "Microsoft Clarity", category: "analytics" },
   { id: "muid", name: "MUID", provider: "Microsoft Clarity", category: "analytics" },
+  { id: "clarityOther", name: "CLID, ANONCHK, MR, SM", provider: "Microsoft Clarity", category: "analytics" },
 ];

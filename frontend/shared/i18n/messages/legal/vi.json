@@ -223,12 +223,14 @@
       },
       "consent": {
         "heading": "2. Sự đồng ý của bạn",
-        "p1": "Cookie thiết yếu luôn hoạt động vì trang web và ứng dụng không thể vận hành nếu thiếu chúng. Cookie phân tích chỉ được sử dụng sau khi bạn đồng ý qua biểu ngữ xin phép của chúng tôi. Trước khi bạn đồng ý, không có tập lệnh phân tích nào được tải, và Google Analytics chạy ở Chế độ đồng ý (Consent Mode) với quyền lưu trữ bị từ chối.",
-        "p2": "Bạn có thể thay đổi hoặc rút lại lựa chọn bất cứ lúc nào qua liên kết \"Cài đặt cookie\" ở chân mỗi trang. Việc rút lại sự đồng ý không ảnh hưởng đến hoạt động xử lý đã diễn ra trước đó."
+        "p1": "Cookie và bộ nhớ thiết yếu luôn hoạt động vì trang web và ứng dụng không thể vận hành nếu thiếu chúng. Cookie phân tích và các công nghệ tương tự (Google Analytics, Microsoft Clarity và PostHog) chỉ được sử dụng sau khi bạn cho phép, bằng cách chọn \"Chấp nhận tất cả\" trên biểu ngữ xin phép của chúng tôi hoặc bật mục Phân tích trong phần tùy chọn cookie. Trước đó, không tập lệnh nào trong số này được tải, và không dữ liệu nào được lưu trong trình duyệt của bạn hay gửi đến các nhà cung cấp này. Sau khi bạn đồng ý, Google Analytics và Microsoft Clarity nhận được tín hiệu đồng ý chỉ cho phép lưu trữ phục vụ phân tích; quyền lưu trữ phục vụ quảng cáo luôn bị từ chối.",
+        "p2": "Chúng tôi ghi nhận lựa chọn của bạn, kể cả khi bạn từ chối, trong bộ nhớ cục bộ (local storage) của trình duyệt với khóa waba_consent. Đây không phải là cookie và không được gửi đến máy chủ của chúng tôi kèm theo các yêu cầu của bạn. Dữ liệu này chỉ gồm các lựa chọn của bạn và ngày bạn đưa ra lựa chọn. Chúng tôi lưu giữ dữ liệu này trong 12 tháng; sau thời hạn đó, hoặc khi chúng tôi thay đổi chính sách này theo cách cần có sự đồng ý mới, chúng tôi sẽ hỏi lại bạn.",
+        "p3": "Trang web và ứng dụng của chúng tôi chạy trên các tên miền phụ khác nhau, và trình duyệt lưu dữ liệu của từng tên miền riêng biệt. Vì vậy, bạn sẽ được hỏi ý kiến đồng ý riêng trên trang web và trong ứng dụng, và lựa chọn bạn đưa ra ở nơi này không áp dụng cho nơi kia.",
+        "p4": "Bạn có thể thay đổi hoặc rút lại lựa chọn bất cứ lúc nào qua liên kết \"Cài đặt cookie\" ở chân mỗi trang của trang web và ứng dụng; liên kết này mở lại phần tùy chọn cookie. Khi bạn rút lại sự đồng ý, chúng tôi dừng các công cụ phân tích và xóa các cookie cũng như các mục bộ nhớ cục bộ mà chúng đã đặt trên tên miền của chúng tôi. Chúng tôi không thể xóa các cookie do Microsoft đặt trên tên miền của chính Microsoft (xem bảng); bạn có thể xóa chúng trong phần cài đặt trình duyệt. Việc rút lại sự đồng ý không ảnh hưởng đến hoạt động xử lý đã diễn ra trước đó."
       },
       "cookieTable": {
         "heading": "3. Các cookie chúng tôi sử dụng",
-        "p1": "Bảng dưới đây liệt kê các cookie chính theo nhà cung cấp. Nhà cung cấp có thể thay đổi tên hoặc thời hạn của cookie; chính sách riêng của họ, được liên kết từ trang Đơn vị xử lý phụ, có thông tin mới nhất."
+        "p1": "Bảng dưới đây liệt kê, theo từng nhà cung cấp, các cookie và mục bộ nhớ cục bộ chúng tôi sử dụng. Tên kết thúc bằng * đại diện cho một nhóm tên có hậu tố riêng của nhà cung cấp, chẳng hạn ID thuộc tính hoặc ID dự án. Thời hạn trong bảng là giá trị mặc định do nhà cung cấp công bố trong tài liệu của họ; trình duyệt có thể rút ngắn thời hạn này, và nhà cung cấp có thể thay đổi tên hoặc thời hạn. Chính sách riêng của họ, được liên kết từ trang Đơn vị xử lý phụ, có thông tin mới nhất."
       },
       "control": {
         "heading": "4. Kiểm soát cookie trong trình duyệt",
@@ -422,7 +424,7 @@
   },
   "cookieItems": {
     "consent": {
-      "purpose": "Ghi nhớ lựa chọn cookie của bạn",
+      "purpose": "Ghi nhớ lựa chọn đồng ý của bạn (bộ nhớ cục bộ, không phải cookie)",
       "duration": "12 tháng"
     },
     "clerkSession": {
@@ -446,8 +448,8 @@
       "duration": "2 năm"
     },
     "posthog": {
-      "purpose": "ID ẩn danh dùng để đo lường mức độ sử dụng sản phẩm",
-      "duration": "1 năm"
+      "purpose": "ID ẩn danh và trạng thái phiên dùng để đo lường mức độ sử dụng sản phẩm (cookie và bộ nhớ cục bộ)",
+      "duration": "Cookie: 1 năm; bộ nhớ cục bộ: đến khi bạn rút lại sự đồng ý hoặc tự xóa"
     },
     "clck": {
       "purpose": "Lưu ID người dùng Clarity và các tùy chọn",
@@ -458,8 +460,12 @@
       "duration": "1 ngày"
     },
     "muid": {
-      "purpose": "Nhận diện trình duyệt trên các dịch vụ của Microsoft",
+      "purpose": "Nhận diện trình duyệt trên các dịch vụ của Microsoft (bên thứ ba, trên tên miền Microsoft)",
       "duration": "1 năm"
+    },
+    "clarityOther": {
+      "purpose": "Giúp Clarity nhận ra trình duyệt quay lại và đồng bộ ID Microsoft (bên thứ ba, trên tên miền Microsoft)",
+      "duration": "Tối đa 1 năm (do Microsoft thiết lập)"
     }
   }
 }
