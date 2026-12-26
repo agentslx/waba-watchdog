@@ -3,6 +3,9 @@
 //! - `billing_plan`: Plan state per Workspace (key: workspace id). Sparse
 //!   index `trials_by_end` holds only rows with a running trial, sorted by
 //!   end time, for the expiry job.
+//!   Holds the last provider Subscription snapshot (nested).
+//! - `billing_webhook_event`: provider webhook ids already handled (dedupe),
+//!   kept 30 days (TTL).
 //! - `billing_usage_gauges`: current counts per Workspace (WABAs, Phone
 //!   Numbers, Members). Key: workspace id.
 //! - `billing_usage_month`: monthly counters (monitored Estimated Spend,
@@ -30,6 +33,46 @@ pub struct PlanStateRow {
     pub changed_at: i64,
     /// `trial_started` | `trial_ended` | `plan_changed`.
     pub last_reason: String,
+    #[serde(default)]
+    pub subscription: Option<SubscriptionRow>,
+}
+
+/// Provider Subscription snapshot (Paddle ids are strings).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SubscriptionRow {
+    pub id: String,
+    pub customer_id: String,
+    /// Plan id.
+    pub plan: String,
+    /// `monthly` | `annual`.
+    pub cycle: String,
+    /// `trialing` | `active` | `past_due` | `paused` | `canceled`.
+    pub status: String,
+    pub wabas: u32,
+    pub current_period_ends_at: Option<i64>,
+    pub cancel_at_period_end: bool,
+    /// Provider event time, Unix ms.
+    pub event_at_ms: i64,
+}
+
+/// How long a handled webhook id is remembered (provider retries stop well
+/// before that).
+pub const WEBHOOK_EVENT_RETENTION_SECS: i64 = 30 * 86_400;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WebhookEventRow {
+    pub event_id: String,
+    pub received_at: i64,
+}
+
+impl Entity for WebhookEventRow {
+    const TABLE: &'static str = "billing_webhook_event";
+    fn key(&self) -> Key {
+        Key::single(&self.event_id)
+    }
+    fn expires_at(&self) -> Option<i64> {
+        Some(self.received_at + WEBHOOK_EVENT_RETENTION_SECS)
+    }
 }
 
 /// Sort key that orders by time as text (fixed width) and stays unique.

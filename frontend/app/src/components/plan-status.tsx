@@ -1,16 +1,18 @@
 "use client";
 
-// Header Plan badge and the trial banner. Both render nothing until billing is
-// loaded, and nothing at all when it failed (billing never blocks the app).
+// Header Plan badge, the trial banner and the past-due banner. They render nothing
+// until billing is loaded, and nothing at all when it failed (billing never blocks
+// the app).
 import { formatDate } from "@waba/i18n";
 import { Badge, cn } from "@waba/ui";
-import { CircleAlert, Clock } from "lucide-react";
+import { CircleAlert, Clock, TriangleAlert } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useId } from "react";
 import { Link } from "@/i18n/navigation";
 import { useOptionalAccount } from "@/lib/account";
 import { useBilling } from "@/lib/billing";
-import { pricingUrl } from "@/lib/plan-links";
+import { PRICING_PATH } from "@/lib/plan-links";
+import { ManageBillingButton } from "./manage-billing";
 
 /** From this many days left the banner uses the warning tone. */
 const WARN_DAYS = 3;
@@ -67,12 +69,39 @@ export function TrialBanner() {
             })}
           </p>
         </div>
-        <a
-          href={pricingUrl(locale)}
+        <Link
+          href={PRICING_PATH}
           className="inline-flex min-h-9 items-center rounded-md border border-border-strong bg-surface px-3 font-medium text-foreground hover:bg-surface-muted"
         >
           {t("comparePlans")}
-        </a>
+        </Link>
+      </section>
+    </div>
+  );
+}
+
+/** A renewal payment failed: the Plan stays while Paddle retries; ask to fix the payment method. */
+export function PastDueBanner() {
+  const t = useTranslations("plan.pastDueBanner");
+  const tp = useTranslations("plan");
+  const billing = useBilling();
+  const titleId = useId();
+  if (billing?.status !== "ready" || billing.billing.subscription?.status !== "past_due") return null;
+  const { plan } = billing.billing.subscription;
+  return (
+    <div className="mx-auto max-w-content px-4 pt-4 lg:px-8">
+      <section
+        aria-labelledby={titleId}
+        className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-warning bg-warning-subtle p-3 text-sm"
+      >
+        <TriangleAlert aria-hidden="true" className="size-5 shrink-0 text-warning" />
+        <div className="min-w-0 flex-1 basis-56">
+          <p id={titleId} className="font-semibold text-foreground">
+            {t("title")}
+          </p>
+          <p className="text-foreground">{t("body", { plan: tp(`names.${plan}`) })}</p>
+        </div>
+        <ManageBillingButton label={t("action")} />
       </section>
     </div>
   );

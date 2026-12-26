@@ -1,7 +1,9 @@
 //! Plan catalog: which Entitlements each Plan grants. Must equal the app
 //! catalog (`frontend/shared/plans`, checked by `tests/catalog.rs`).
 //! Source: docs/design.md section 9, docs/research/pricing-strategy.md.
-//! Prices live with the payment provider and `@waba/plans`, not here.
+//! Prices live with the payment provider (Paddle price ids in config) and
+//! `@waba/plans`, not here; only the Agency WABA tiers are needed here (they
+//! decide the WABA Entitlement and the Paddle quantities).
 
 use shared_entities::entitlements::{Entitlements, Feature, Limit, Limits, PlanId};
 
@@ -11,6 +13,13 @@ pub const TRIAL_DAYS: i64 = 14;
 pub const TRIAL_PLAN: PlanId = PlanId::Pro;
 /// Plan a Workspace falls back to without a purchase.
 pub const DEFAULT_PLAN: PlanId = PlanId::Free;
+
+/// WABAs included in the Agency base price.
+pub const AGENCY_INCLUDED_WABAS: u32 = 10;
+/// From this WABA on, an extra WABA costs the lower bulk price.
+pub const AGENCY_BULK_FROM: u32 = 51;
+/// Most WABAs one self-serve Agency checkout may buy (more: contact sales).
+pub const AGENCY_MAX_WABAS: u32 = 1000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlanDef {
@@ -152,4 +161,9 @@ pub fn entitlements_of(plan: PlanId) -> Entitlements {
         .find(|p| p.id == plan)
         .map(|p| p.entitlements)
         .expect("every PlanId is in the catalog")
+}
+
+/// Plans bought in the app (not Free, not "contact us").
+pub fn self_serve(plan: PlanId) -> bool {
+    plan != DEFAULT_PLAN && catalog().iter().any(|p| p.id == plan && !p.contact_only)
 }

@@ -4,6 +4,7 @@
 use shared_entities::entitlements::{Entitlements, PlanId};
 
 use crate::domain::entities::plan_state::{PlanState, Trial};
+use crate::domain::entities::subscription::PaidSubscription;
 use crate::domain::entities::usage::{OverLimit, Usage, month_of};
 use crate::domain::repositories::{StorageError, UsageRepository};
 
@@ -18,6 +19,7 @@ pub struct PlanSummary {
     pub entitlements: Entitlements,
     pub usage: Usage,
     pub over_limit: OverLimit,
+    pub subscription: Option<PaidSubscription>,
 }
 
 pub async fn current_plan(
@@ -38,5 +40,6 @@ pub async fn current_plan(
         over_limit: OverLimit::of(&usage, &entitlements.limits),
         entitlements,
         usage,
+        subscription: state.subscription.clone(),
     })
 }

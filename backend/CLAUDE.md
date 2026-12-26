@@ -185,7 +185,8 @@ infra_runtime::App::new("billing", router).on_events(..).on_schedule(Arc::new(Jo
 - Keep a local copy from `entitlements.changed` (full snapshot, keep the latest `changed_at`), or read `GET /billing/internal/workspaces/{id}` with header `x-internal-token` (secret `internal_api_token`). 404 = no Plan yet: treat as Free.
 - Exceeding an Entitlement never blocks monitoring or Alerts: expose "over limit" only.
 - Usage counts live in `billing` tables (`UsageGaugesRow`, `MonthlyUsageRow`); the domain owning a fact reports it (by event, added with that ticket).
-- The Plan catalog in `billing::domain::entities::plan` must equal `frontend/shared/plans` (`tests/catalog.rs` reads `frontend/shared/plans/catalog.json`).
+- The Plan catalog in `billing::domain::entities::plan` must equal `frontend/shared/plans` (`tests/catalog.rs` reads `frontend/shared/plans/catalog.json`, Agency WABA tiers included).
+- Payments (`infra-payments`, features `memory`, `paddle`): only `billing` uses it, through its `PaymentGateway` port. Paddle is the source of truth for Subscriptions; `billing` keeps the newest snapshot by provider event time (out-of-order safe) and dedupes webhooks by event id. Setup, env and secrets: `docs/runbooks/paddle-setup.md`. Seam 1 replays `features/billing/tests/fixtures/paddle_webhooks/*.json` signed with the fake secret (`signature_header`).
 
 ## Tests
 

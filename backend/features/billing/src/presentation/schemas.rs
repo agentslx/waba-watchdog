@@ -1,8 +1,10 @@
-//! Response types of the `billing` API (snake_case JSON).
+//! Request and response types of the `billing` API (snake_case JSON).
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use shared_entities::entitlements::{Entitlements, PlanId};
 
+use crate::domain::entities::subscription::{Cycle, PaidSubscription, SubscriptionStatus};
+use crate::domain::repositories::{CheckoutSession, Payer};
 use crate::domain::usecases::current_plan::PlanSummary;
 
 #[derive(Serialize)]
@@ -50,6 +52,117 @@ pub struct PlanResponse {
     pub usage: UsageBody,
     pub over_limit: OverLimitBody,
     pub any_over_limit: bool,
+    /// Last Subscription from the payment provider (also once canceled).
+    pub subscription: Option<SubscriptionBody>,
+}
+
+#[derive(Serialize)]
+pub struct SubscriptionBody {
+    pub plan: PlanId,
+    pub cycle: Cycle,
+    pub status: SubscriptionStatus,
+    /// 1, or on Agency the WABAs bought.
+    pub wabas: u32,
+    pub current_period_ends_at: Option<i64>,
+    pub cancel_at_period_end: bool,
+}
+
+impl From<PaidSubscription> for SubscriptionBody {
+    fn from(s: PaidSubscription) -> Self {
+        SubscriptionBody {
+            plan: s.plan,
+            cycle: s.cycle,
+            status: s.status,
+            wabas: s.wabas,
+            current_period_ends_at: s.current_period_ends_at,
+            cancel_at_period_end: s.cancel_at_period_end,
+        }
+    }
+}
+
+/// `POST /billing/checkout`.
+#[derive(Deserialize)]
+pub struct CheckoutBody {
+    pub plan: PlanId,
+    pub cycle: Cycle,
+    /// Agency only: total WABAs (default 10).
+    pub wabas: Option<u32>,
+    /// App locale (`en`, `pt-BR`, ...).
+    pub locale: String,
+    pub discount_code: Option<String>,
+}
+
+/// `POST /billing/subscription`.
+#[derive(Deserialize)]
+pub struct ChangePlanBody {
+    pub plan: PlanId,
+    pub cycle: Cycle,
+    pub wabas: Option<u32>,
+}
+
+#[derive(Serialize)]
+pub struct CheckoutItemBody {
+    pub price_id: String,
+    pub quantity: u32,
+}
+
+#[derive(Serialize)]
+pub struct CustomDataBody {
+    pub workspace_id: String,
+}
+
+#[derive(Serialize)]
+#[serde(untagged)]
+pub enum CustomerBody {
+    Id { id: String },
+    Email { email: String },
+}
+
+/// Arguments for `Paddle.Checkout.open` (camelCased by the app).
+#[derive(Serialize)]
+pub struct CheckoutResponse {
+    pub items: Vec<CheckoutItemBody>,
+    pub custom_data: CustomDataBody,
+    pub customer: CustomerBody,
+    pub discount_code: Option<String>,
+    /// Paddle checkout language; `null` = browser default.
+    pub locale: Option<String>,
+    pub success_url: String,
+}
+
+impl From<CheckoutSession> for CheckoutResponse {
+    fn from(c: CheckoutSession) -> Self {
+        CheckoutResponse {
+            items: c
+                .items
+                .into_iter()
+                .map(|i| CheckoutItemBody {
+                    price_id: i.price_id,
+                    quantity: i.quantity,
+                })
+                .collect(),
+            custom_data: CustomDataBody {
+                workspace_id: c.workspace_id,
+            },
+            customer: match c.payer {
+                Payer::CustomerId(id) => CustomerBody::Id { id },
+                Payer::Email(email) => CustomerBody::Email { email },
+            },
+            discount_code: c.discount_code,
+            locale: c.locale,
+            success_url: c.success_url,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct PortalResponse {
+    pub url: String,
+}
+
+#[derive(Serialize)]
+pub struct WebhookAck {
+    pub status: &'static str,
 }
 
 impl From<PlanSummary> for PlanResponse {
@@ -76,6 +189,7 @@ impl From<PlanSummary> for PlanResponse {
                 members: s.usage.members,
             },
             any_over_limit: o.any(),
+            subscription: s.subscription.map(SubscriptionBody::from),
             over_limit: OverLimitBody {
                 wabas: o.wabas,
                 phone_numbers: o.phone_numbers,

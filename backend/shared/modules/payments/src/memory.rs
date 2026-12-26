@@ -1,5 +1,7 @@
-//! In-memory fake provider. Webhook bodies are the JSON of [`WebhookEvent`],
-//! signed with a fake keyed hash (not cryptographic: tests only).
+//! In-memory fake provider. Price ids are `pri_fake_<plan>_<cycle>` (one
+//! item, quantity as requested). Webhook bodies are the JSON of
+//! [`WebhookEvent`], signed with a fake keyed hash (not cryptographic: tests
+//! only).
 
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -8,8 +10,9 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 
 use crate::{
-    Checkout, CheckoutRequest, CustomerId, Error, PaymentProvider, PortalSession, Subscription,
-    SubscriptionId, WebhookEvent, WebhookRequest,
+    Checkout, CheckoutCustomer, CheckoutItem, CheckoutRequest, CustomerId, Error, PaymentProvider,
+    PortalSession, SELF_SERVE_PLANS, Subscription, SubscriptionChange, SubscriptionId,
+    WebhookEvent, WebhookRequest,
 };
 
 const FAKE_SECRET: &str = "fake-webhook-secret";
@@ -63,19 +66,49 @@ fn signature(body: &str) -> String {
     format!("fake-v1={:016x}", h.finish())
 }
 
+fn check(plan: &str, quantity: u32) -> Result<(), Error> {
+    if !SELF_SERVE_PLANS.contains(&plan) {
+        return Err(Error::Invalid(format!("plan {plan} is not self-serve")));
+    }
+    if quantity == 0 {
+        return Err(Error::Invalid("quantity must be at least 1".to_owned()));
+    }
+    Ok(())
+}
+
 #[async_trait]
 impl PaymentProvider for MemoryPayments {
-    async fn create_checkout(&self, request: &CheckoutRequest) -> Result<Checkout, Error> {
-        if request.quantity == 0 {
-            return Err(Error::Invalid("quantity must be at least 1".to_owned()));
-        }
-        let mut inner = self.lock();
-        inner.checkouts.push(request.clone());
-        let id = format!("chk_fake_{}", inner.checkouts.len());
+    fn create_checkout(&self, request: &CheckoutRequest) -> Result<Checkout, Error> {
+        check(&request.plan, request.quantity)?;
+        self.lock().checkouts.push(request.clone());
         Ok(Checkout {
-            url: format!("https://checkout.fake.example/{id}"),
-            id,
+            items: vec![CheckoutItem {
+                price_id: format!("pri_fake_{}_{}", request.plan, request.cycle.as_str()),
+                quantity: request.quantity,
+            }],
+            workspace_id: request.workspace_id.clone(),
+            customer: match &request.customer_id {
+                Some(id) => CheckoutCustomer::Id(id.clone()),
+                None => CheckoutCustomer::Email(request.customer_email.clone()),
+            },
+            discount_code: request.discount_code.clone(),
+            locale: Some(request.locale.clone()),
+            success_url: request.return_url.clone(),
         })
+    }
+
+    async fn change_subscription(
+        &self,
+        id: &SubscriptionId,
+        change: &SubscriptionChange,
+    ) -> Result<Subscription, Error> {
+        check(&change.plan, change.quantity)?;
+        let mut inner = self.lock();
+        let s = inner.subscriptions.get_mut(id).ok_or(Error::NotFound)?;
+        s.plan = change.plan.clone();
+        s.cycle = change.cycle;
+        s.quantity = change.quantity;
+        Ok(s.clone())
     }
 
     async fn customer_portal(&self, customer: &CustomerId) -> Result<PortalSession, Error> {

@@ -58,7 +58,7 @@ describe("trial banner and Plan badge", () => {
     expect(banner).toHaveTextContent("The trial ends on Jan 9, 2027. Monitoring and Alerts continue afterwards on Free.");
     expect(within(banner).getByRole("link", { name: "Compare Plans" })).toHaveAttribute(
       "href",
-      "https://waba-watchdog.pages.dev/#pricing",
+      "/plan/pricing",
     );
     expect(screen.getByRole("link", { name: "Current Plan: Pro trial. View Plan details" })).toHaveAttribute("href", "/plan");
   });
@@ -70,7 +70,7 @@ describe("trial banner and Plan badge", () => {
     const banner = await screen.findByRole("region", { name: "Queda 1 día de tu prueba de Pro" });
     expect(within(banner).getByRole("link", { name: "Comparar planes" })).toHaveAttribute(
       "href",
-      "https://waba-watchdog.pages.dev/es-419/#pricing",
+      "/plan/pricing",
     );
   });
 
@@ -147,7 +147,7 @@ describe("Plan page", () => {
     expect(within(prompt).queryByText(/Members/)).not.toBeInTheDocument();
     expect(within(prompt).getByRole("link", { name: "Upgrade" })).toHaveAttribute(
       "href",
-      "https://waba-watchdog.pages.dev/#pricing",
+      "/plan/pricing",
     );
     expect(screen.getAllByText("Over the limit")).toHaveLength(2);
   });

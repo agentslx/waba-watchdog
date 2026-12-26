@@ -1,15 +1,16 @@
-// Links and ids shared by the Plan badge, trial banner and Plan page.
+// Links and ids shared by the Plan badge, banners, Plan page and pricing page.
 import { DEFAULT_LOCALE } from "@waba/i18n";
 import { type FeatureId, PLANS } from "@waba/plans";
 import { config } from "./config";
 
-/**
- * Pricing section of the landing site (en at `/`, others at `/<locale>/`).
- * Ticket 10 replaces it with the in-app checkout.
- */
-export function pricingUrl(locale: string, siteUrl = config.siteUrl): string {
-  const path = locale === DEFAULT_LOCALE ? "/" : `/${locale}/`;
-  return `${siteUrl}${path}#pricing`;
+/** In-app pricing and checkout (locale-aware `Link` href). */
+export const PRICING_PATH = "/plan/pricing";
+
+const sitePath = (locale: string) => (locale === DEFAULT_LOCALE ? "/" : `/${locale}/`);
+
+/** Contact page of the landing site ("Contact sales" for Scale and Enterprise). */
+export function contactUrl(locale: string, siteUrl = config.siteUrl): string {
+  return `${siteUrl}${sitePath(locale)}contact/`;
 }
 
 const KNOWN_FEATURES = new Set<string>(PLANS.flatMap((p) => p.features));

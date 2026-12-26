@@ -41,3 +41,13 @@ describe("resolveConfig", () => {
     expect(resolveConfig({ NEXT_PUBLIC_SITE_URL: "https://wabawatchdog.com/" }).siteUrl).toBe("https://wabawatchdog.com");
   });
 });
+
+describe("Paddle checkout config", () => {
+  it("has no checkout without a client token and defaults to the sandbox", () => {
+    expect(resolveConfig({}).paddleClientToken).toBeUndefined();
+    expect(resolveConfig({}).paddleEnvironment).toBe("sandbox");
+    const live = resolveConfig({ NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: " live_abc ", NEXT_PUBLIC_PADDLE_ENV: "Production" });
+    expect(live.paddleClientToken).toBe("live_abc");
+    expect(live.paddleEnvironment).toBe("production");
+  });
+});

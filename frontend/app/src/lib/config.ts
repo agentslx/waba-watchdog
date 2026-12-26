@@ -9,6 +9,8 @@
 // NEXT_PUBLIC_BILLING_API_URL (default NEXT_PUBLIC_API_URL, else http://localhost:8083);
 // NEXT_PUBLIC_AUTH_API_URL (default NEXT_PUBLIC_API_URL, else http://localhost:8085).
 // Landing site: NEXT_PUBLIC_SITE_URL (default https://waba-watchdog.pages.dev).
+// Paddle.js checkout: NEXT_PUBLIC_PADDLE_CLIENT_TOKEN (client-side token, test_... / live_...;
+// unset = checkout unavailable) and NEXT_PUBLIC_PADDLE_ENV (sandbox, the default, or production).
 
 export type AuthMode = "email" | "dev";
 
@@ -22,6 +24,9 @@ export interface AppConfig {
   authApiUrl: string;
   /** Public landing site (pricing section, Plan comparison). */
   siteUrl: string;
+  /** Paddle.js client-side token; undefined = checkout unavailable. */
+  paddleClientToken?: string;
+  paddleEnvironment: "sandbox" | "production";
 }
 
 const PROD_ENVS = ["prod", "production"];
@@ -41,7 +46,9 @@ export function resolveConfig(env: Record<string, string | undefined>): AppConfi
   const billingApiUrl = stripSlash(env.NEXT_PUBLIC_BILLING_API_URL?.trim() || apiOrigin || "http://localhost:8083");
   const authApiUrl = stripSlash(env.NEXT_PUBLIC_AUTH_API_URL?.trim() || apiOrigin || "http://localhost:8085");
   const siteUrl = stripSlash(env.NEXT_PUBLIC_SITE_URL?.trim() || "https://waba-watchdog.pages.dev");
-  return { authMode, apiUrl, billingApiUrl, authApiUrl, siteUrl };
+  const paddleClientToken = env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN?.trim() || undefined;
+  const paddleEnvironment = env.NEXT_PUBLIC_PADDLE_ENV?.trim().toLowerCase() === "production" ? "production" : "sandbox";
+  return { authMode, apiUrl, billingApiUrl, authApiUrl, siteUrl, paddleClientToken, paddleEnvironment };
 }
 
 // Each NEXT_PUBLIC_* must be referenced literally for Next.js to inline it.
@@ -52,4 +59,6 @@ export const config: AppConfig = resolveConfig({
   NEXT_PUBLIC_BILLING_API_URL: process.env.NEXT_PUBLIC_BILLING_API_URL,
   NEXT_PUBLIC_AUTH_API_URL: process.env.NEXT_PUBLIC_AUTH_API_URL,
   NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
+  NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN,
+  NEXT_PUBLIC_PADDLE_ENV: process.env.NEXT_PUBLIC_PADDLE_ENV,
 });

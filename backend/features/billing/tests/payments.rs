@@ -1,0 +1,448 @@
+//! Seam 1: Paddle checkout, webhooks and customer portal. Webhooks are the
+//! recorded-shape fixtures in `tests/fixtures/paddle_webhooks`, signed with
+//! the fake secret at the fake clock's time; the Paddle API is wiremock.
+
+mod common;
+
+use common::{ANN, APP_URL, BEN, T0, TestApp, app};
+use infra_clock::DAY;
+use serde_json::{Value, json};
+use shared_entities::entitlements::{ChangeReason, EntitlementsChanged, PlanId, event_types};
+use wiremock::matchers::{method, path};
+use wiremock::{Mock, ResponseTemplate};
+
+const WS: &str = "ws_ann";
+const SUB: &str = "sub_01jfakesubscriptionann0000";
+const CUSTOMER: &str = "ctm_01jfakecustomerann00000000";
+
+/// 2027-01-02T09:00:00Z, about when the first fixture happened.
+const PURCHASE: i64 = T0 + DAY + 9 * 3600;
+
+async fn signed_in() -> TestApp {
+    let app = app().await;
+    app.workspace_of(ANN, WS, T0).await;
+    app.clock.set(PURCHASE);
+    app
+}
+
+fn changes(app: &TestApp) -> Vec<EntitlementsChanged> {
+    app.bus
+        .published_of(event_types::ENTITLEMENTS_CHANGED)
+        .into_iter()
+        .map(|e| e.decode().unwrap())
+        .collect()
+}
+
+/// Sets the clock to just after `fixture` happened, then delivers it.
+async fn deliver(app: &TestApp, fixture: &str) -> Value {
+    let body: Value = serde_json::from_str(&TestApp::fixture(fixture)).unwrap();
+    let at = infra_payments::paddle::parse_rfc3339_ms(body["occurred_at"].as_str().unwrap())
+        .unwrap()
+        / 1000;
+    app.clock.set(at + 2);
+    let res = app.paddle(fixture).await;
+    assert_eq!(res.status, 200, "{fixture}: {}", res.body);
+    res.body
+}
+
+#[tokio::test]
+async fn first_payment_moves_the_workspace_to_the_paid_plan_and_ends_the_trial() {
+    let app = signed_in().await;
+    app.billing(ANN).await; // trial running
+
+    let res = deliver(&app, "subscription_created_pro_monthly").await;
+    assert_eq!(res, json!({"status": "processed"}));
+
+    let b = app.billing(ANN).await.body;
+    assert_eq!(b["plan"], "pro");
+    assert_eq!(b["base_plan"], "pro");
+    assert_eq!(b["trial"], Value::Null);
+    assert_eq!(b["trial_ended_at"], PURCHASE);
+    assert_eq!(
+        b["subscription"],
+        json!({
+            "plan": "pro", "cycle": "monthly", "status": "active", "wabas": 1,
+            // 2027-02-02T09:00:00Z
+            "current_period_ends_at": 1_801_558_800, "cancel_at_period_end": false
+        })
+    );
+    let last = changes(&app).pop().unwrap();
+    assert_eq!(last.reason, ChangeReason::PlanChanged);
+    assert_eq!(last.plan, PlanId::Pro);
+    assert_eq!(last.base_plan, PlanId::Pro);
+    assert_eq!(last.trial_ends_at, None);
+    assert_eq!(last.changed_at, PURCHASE);
+}
+
+#[tokio::test]
+async fn a_bad_missing_or_stale_signature_is_refused_and_changes_nothing() {
+    let app = signed_in().await;
+    app.billing(ANN).await;
+    let before = changes(&app).len();
+    let body = TestApp::fixture("subscription_created_pro_monthly");
+
+    let forged = infra_payments::paddle::signature_header("pdl_ntfset_wrong", PURCHASE, &body);
+    let res = app.paddle_signed(body.clone(), Some(&forged)).await;
+    assert_eq!(
+        (res.status, res.body["code"].clone()),
+        (401, json!("invalid_signature"))
+    );
+    assert_eq!(app.paddle_signed(body.clone(), None).await.status, 401);
+    let stale =
+        infra_payments::paddle::signature_header(common::PADDLE_SECRET, PURCHASE - 301, &body);
+    assert_eq!(
+        app.paddle_signed(body.clone(), Some(&stale)).await.status,
+        401
+    );
+    let tampered = body.replace("ws_ann", "ws_ben");
+    let sig = infra_payments::paddle::signature_header(common::PADDLE_SECRET, PURCHASE, &body);
+    assert_eq!(app.paddle_signed(tampered, Some(&sig)).await.status, 401);
+
+    assert_eq!(app.billing(ANN).await.body["base_plan"], "free");
+    assert_eq!(changes(&app).len(), before);
+}
+
+#[tokio::test]
+async fn a_redelivered_event_is_processed_once() {
+    let app = signed_in().await;
+    deliver(&app, "subscription_created_pro_monthly").await;
+    let after_first = changes(&app).len();
+
+    let again = deliver(&app, "subscription_created_pro_monthly").await;
+
+    assert_eq!(again, json!({"status": "duplicate"}));
+    assert_eq!(changes(&app).len(), after_first);
+}
+
+#[tokio::test]
+async fn an_older_event_arriving_late_does_not_undo_a_newer_one() {
+    let app = signed_in().await;
+    deliver(&app, "subscription_created_pro_monthly").await;
+    deliver(&app, "subscription_canceled").await;
+    let published = changes(&app).len();
+
+    // past_due (Feb 2) arrives after canceled (Feb 16).
+    let res = deliver(&app, "subscription_past_due").await;
+
+    assert_eq!(res, json!({"status": "ignored"}));
+    let b = app.billing(ANN).await.body;
+    assert_eq!(b["plan"], "free");
+    assert_eq!(b["subscription"]["status"], "canceled");
+    assert_eq!(changes(&app).len(), published);
+}
+
+#[tokio::test]
+async fn created_arriving_after_updated_keeps_the_update() {
+    let app = signed_in().await;
+    deliver(&app, "subscription_updated_upgrade_agency_annual").await;
+    deliver(&app, "subscription_created_pro_monthly").await;
+
+    let b = app.billing(ANN).await.body;
+    assert_eq!(b["plan"], "agency");
+    assert_eq!(b["subscription"]["cycle"], "annual");
+}
+
+#[tokio::test]
+async fn upgrade_to_agency_grants_the_bought_wabas() {
+    let app = signed_in().await;
+    deliver(&app, "subscription_created_pro_monthly").await;
+
+    deliver(&app, "subscription_updated_upgrade_agency_annual").await;
+
+    let b = app.billing(ANN).await.body;
+    assert_eq!(b["plan"], "agency");
+    assert_eq!(b["subscription"]["wabas"], 12);
+    assert_eq!(b["entitlements"]["limits"]["wabas"], 12);
+    assert_eq!(b["entitlements"]["limits"]["phone_numbers"], "unlimited");
+    let last = changes(&app).pop().unwrap();
+    assert_eq!(last.plan, PlanId::Agency);
+    assert_eq!(
+        last.entitlements.limits.wabas,
+        shared_entities::entitlements::Limit::Count(12)
+    );
+}
+
+#[tokio::test]
+async fn downgrade_to_starter_lowers_the_entitlements() {
+    let app = signed_in().await;
+    deliver(&app, "subscription_updated_upgrade_agency_annual").await;
+
+    deliver(&app, "subscription_updated_downgrade_starter").await;
+
+    let b = app.billing(ANN).await.body;
+    assert_eq!(b["plan"], "starter");
+    assert_eq!(b["entitlements"]["limits"]["wabas"], 1);
+    assert_eq!(changes(&app).pop().unwrap().plan, PlanId::Starter);
+}
+
+#[tokio::test]
+async fn cancel_at_period_end_keeps_the_plan_until_paddle_cancels() {
+    let app = signed_in().await;
+    deliver(&app, "subscription_created_pro_monthly").await;
+    let published = changes(&app).len();
+
+    deliver(&app, "subscription_updated_cancel_scheduled").await;
+
+    let b = app.billing(ANN).await.body;
+    assert_eq!(b["plan"], "pro");
+    assert_eq!(b["subscription"]["cancel_at_period_end"], true);
+    // Entitlements did not change: nothing announced.
+    assert_eq!(changes(&app).len(), published);
+
+    deliver(&app, "subscription_canceled").await;
+    let b = app.billing(ANN).await.body;
+    assert_eq!(b["plan"], "free");
+    assert_eq!(b["base_plan"], "free");
+    assert_eq!(b["subscription"]["status"], "canceled");
+    let last = changes(&app).pop().unwrap();
+    assert_eq!(last.plan, PlanId::Free);
+    assert_eq!(last.reason, ChangeReason::PlanChanged);
+}
+
+#[tokio::test]
+async fn past_due_keeps_access_and_flags_the_subscription() {
+    let app = signed_in().await;
+    deliver(&app, "subscription_created_pro_monthly").await;
+    let published = changes(&app).len();
+
+    deliver(&app, "subscription_past_due").await;
+
+    let b = app.billing(ANN).await.body;
+    assert_eq!(b["plan"], "pro");
+    assert_eq!(b["subscription"]["status"], "past_due");
+    assert_eq!(changes(&app).len(), published);
+}
+
+#[tokio::test]
+async fn transaction_events_and_unknown_workspaces_are_acknowledged_only() {
+    let app = signed_in().await;
+    app.billing(ANN).await;
+    for fixture in [
+        "transaction_completed",
+        "transaction_payment_failed",
+        "subscription_created_without_workspace",
+    ] {
+        assert_eq!(
+            deliver(&app, fixture).await,
+            json!({"status": "ignored"}),
+            "{fixture}"
+        );
+    }
+    assert_eq!(app.billing(ANN).await.body["base_plan"], "free");
+}
+
+#[tokio::test]
+async fn a_signed_but_unreadable_webhook_is_a_bad_request() {
+    let app = signed_in().await;
+    let res = app.paddle_body("{\"event_id\":1}".to_owned()).await;
+    assert_eq!(
+        (res.status, res.body["code"].clone()),
+        (400, json!("invalid_body"))
+    );
+}
+
+#[tokio::test]
+async fn checkout_prices_the_plan_for_paddle_js() {
+    let app = signed_in().await;
+
+    let res = app
+        .post(
+            "/billing/checkout",
+            ANN,
+            json!({"plan": "agency", "cycle": "annual", "wabas": 60, "locale": "zh-CN"}),
+        )
+        .await;
+
+    assert_eq!(res.status, 200, "{}", res.body);
+    assert_eq!(
+        res.body,
+        json!({
+            "items": [
+                {"price_id": "pri_agency_y", "quantity": 1},
+                {"price_id": "pri_extra_y", "quantity": 40},
+                {"price_id": "pri_bulk_y", "quantity": 10}
+            ],
+            "custom_data": {"workspace_id": WS},
+            "customer": {"email": "ann@acme.example"},
+            "discount_code": null,
+            "locale": "zh-Hans",
+            "success_url": format!("{APP_URL}/zh-CN/plan/?checkout=success")
+        })
+    );
+}
+
+#[tokio::test]
+async fn checkout_refuses_free_contact_plans_and_bad_waba_counts() {
+    let app = signed_in().await;
+    for (body, code) in [
+        (
+            json!({"plan": "free", "cycle": "monthly", "locale": "en"}),
+            "invalid_plan",
+        ),
+        (
+            json!({"plan": "scale", "cycle": "monthly", "locale": "en"}),
+            "invalid_plan",
+        ),
+        (
+            json!({"plan": "gold", "cycle": "monthly", "locale": "en"}),
+            "invalid_body",
+        ),
+        (
+            json!({"plan": "agency", "cycle": "monthly", "wabas": 9, "locale": "en"}),
+            "invalid_quantity",
+        ),
+        (
+            json!({"plan": "agency", "cycle": "monthly", "wabas": 1001, "locale": "en"}),
+            "invalid_quantity",
+        ),
+    ] {
+        let res = app.post("/billing/checkout", ANN, body.clone()).await;
+        assert_eq!(res.body["code"], code, "{body}");
+        assert!(res.status == 422 || res.status == 400, "{body}");
+    }
+}
+
+#[tokio::test]
+async fn with_a_live_subscription_checkout_is_refused_and_reuses_the_customer_after_cancel() {
+    let app = signed_in().await;
+    deliver(&app, "subscription_created_pro_monthly").await;
+    let body = json!({"plan": "starter", "cycle": "monthly", "locale": "en"});
+
+    let res = app.post("/billing/checkout", ANN, body.clone()).await;
+    assert_eq!(
+        (res.status, res.body["code"].clone()),
+        (409, json!("subscription_exists"))
+    );
+
+    deliver(&app, "subscription_canceled").await;
+    let res = app.post("/billing/checkout", ANN, body).await;
+    assert_eq!(res.status, 200);
+    assert_eq!(res.body["customer"], json!({"id": CUSTOMER}));
+}
+
+#[tokio::test]
+async fn portal_opens_paddles_customer_portal_for_the_workspace_customer() {
+    let app = signed_in().await;
+    let res = app.post("/billing/portal", ANN, json!({})).await;
+    assert_eq!(
+        (res.status, res.body["code"].clone()),
+        (404, json!("no_subscription"))
+    );
+
+    deliver(&app, "subscription_created_pro_monthly").await;
+    Mock::given(method("POST"))
+        .and(path(format!("/customers/{CUSTOMER}/portal-sessions")))
+        .respond_with(ResponseTemplate::new(201).set_body_json(json!({
+            "data": {"id": "cpls_01fake", "customer_id": CUSTOMER, "urls": {
+                "general": {"overview": "https://sandbox-customer-portal.paddle.com/cpl_fake?token=pga_fake"},
+                "subscriptions": []
+            }}
+        })))
+        .mount(&app.paddle_api)
+        .await;
+    let res = app.post("/billing/portal", ANN, json!({})).await;
+    assert_eq!(res.status, 200);
+    assert_eq!(
+        res.body,
+        json!({"url": "https://sandbox-customer-portal.paddle.com/cpl_fake?token=pga_fake"})
+    );
+}
+
+#[tokio::test]
+async fn portal_reports_paddle_outages() {
+    let app = signed_in().await;
+    deliver(&app, "subscription_created_pro_monthly").await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(502))
+        .mount(&app.paddle_api)
+        .await;
+    let res = app.post("/billing/portal", ANN, json!({})).await;
+    assert_eq!(
+        (res.status, res.body["code"].clone()),
+        (503, json!("payments_unavailable"))
+    );
+}
+
+#[tokio::test]
+async fn changing_plan_updates_paddle_and_the_entitlements_right_away() {
+    let app = signed_in().await;
+    let res = app
+        .post(
+            "/billing/subscription",
+            ANN,
+            json!({"plan": "pro", "cycle": "annual"}),
+        )
+        .await;
+    assert_eq!(
+        (res.status, res.body["code"].clone()),
+        (409, json!("no_subscription"))
+    );
+
+    deliver(&app, "subscription_created_pro_monthly").await;
+    let mut agency: Value = serde_json::from_str(&TestApp::fixture(
+        "subscription_updated_upgrade_agency_annual",
+    ))
+    .unwrap();
+    Mock::given(method("PATCH"))
+        .and(path(format!("/subscriptions/{SUB}")))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(json!({"data": agency["data"].take()})),
+        )
+        .expect(1)
+        .mount(&app.paddle_api)
+        .await;
+
+    let res = app
+        .post(
+            "/billing/subscription",
+            ANN,
+            json!({"plan": "agency", "cycle": "annual", "wabas": 12}),
+        )
+        .await;
+
+    assert_eq!(res.status, 200, "{}", res.body);
+    assert_eq!(res.body["plan"], "agency");
+    assert_eq!(res.body["entitlements"]["limits"]["wabas"], 12);
+    assert_eq!(changes(&app).pop().unwrap().plan, PlanId::Agency);
+}
+
+#[tokio::test]
+async fn changing_to_the_current_plan_is_refused() {
+    let app = signed_in().await;
+    deliver(&app, "subscription_created_pro_monthly").await;
+    let res = app
+        .post(
+            "/billing/subscription",
+            ANN,
+            json!({"plan": "pro", "cycle": "monthly"}),
+        )
+        .await;
+    assert_eq!(
+        (res.status, res.body["code"].clone()),
+        (422, json!("already_on_plan"))
+    );
+}
+
+#[tokio::test]
+async fn billing_routes_need_a_signed_in_user() {
+    let app = signed_in().await;
+    for uri in [
+        "/billing/checkout",
+        "/billing/portal",
+        "/billing/subscription",
+    ] {
+        let res = app
+            .request(
+                "POST",
+                uri,
+                &[("content-type", "application/json")],
+                "{}".to_owned(),
+            )
+            .await;
+        assert_eq!(res.status, 401, "{uri}");
+    }
+    // Another user's Workspace is not touched by ann's purchase.
+    app.workspace_of(BEN, "ws_ben", T0).await;
+    deliver(&app, "subscription_created_pro_monthly").await;
+    assert_eq!(app.billing(BEN).await.body["base_plan"], "free");
+}

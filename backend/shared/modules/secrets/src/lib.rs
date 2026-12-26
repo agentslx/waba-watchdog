@@ -38,6 +38,10 @@ pub mod names {
     pub const AUTH_VERIFICATION_KEYS: &str = "auth_verification_keys";
     /// HMAC key for email login codes, base64 of >= 32 random bytes (`auth` feature only).
     pub const AUTH_CODE_KEY: &str = "auth_code_key";
+    /// Paddle API key (`pdl_sdbx_apikey_...` / `pdl_live_apikey_...`).
+    pub const PADDLE_API_KEY: &str = "paddle_api_key";
+    /// Secret of the Paddle notification destination (`pdl_ntfset_...`).
+    pub const PADDLE_WEBHOOK_SECRET: &str = "paddle_webhook_secret";
 }
 
 #[async_trait]

@@ -1,0 +1,108 @@
+# Paddle setup (human steps)
+
+Payments run on Paddle Billing (ADR-0006, Paddle is Merchant of Record) behind `infra-payments` (backend, feature `paddle`) and Paddle.js (app, overlay checkout). Do this once in a **sandbox** account for `dev`, and again in the **live** account for `prod`. Sandbox and live are separate accounts with separate ids, keys and secrets.
+
+Local work does not need Paddle: without `PAYMENTS_PROVIDER=paddle` the `billing` Lambda uses the in-memory fake (`MemoryPayments`). The fake cannot open a real checkout; use a sandbox account for a full local test (section 7).
+
+## How it fits together
+
+1. The pricing page (`/<locale>/plan/pricing/`) calls `POST /billing/checkout`. The backend checks the Plan, picks the Paddle price ids from `PADDLE_PRICE_IDS`, and returns the Paddle.js arguments: items, `customData.workspace_id`, customer email (or the existing Paddle customer id), checkout locale, success URL.
+2. The app opens the Paddle.js overlay with those arguments (client-side token).
+3. Paddle sends webhooks to `POST /billing/webhooks/paddle`. The backend checks `Paddle-Signature`, drops redeliveries by event id, keeps the newest Subscription snapshot by `occurred_at`, sets the Plan and Entitlements, and publishes `entitlements.changed`.
+4. Plan changes of a live Subscription go through `POST /billing/subscription` (Paddle API `PATCH /subscriptions/{id}`, prorated immediately). Cancel, payment method and invoices are in the Paddle customer portal (`POST /billing/portal`).
+
+Status mapping: `active` / `trialing` = the Subscription's Plan; `past_due` = Plan kept, banner "payment failed"; scheduled cancel = Plan kept until the period end; `canceled` / `paused` = Free. A purchase ends a running trial.
+
+## 1. Account
+
+1. Sandbox: https://sandbox-vendors.paddle.com/signup (no approval needed).
+2. Live: https://vendors.paddle.com/signup. Live needs account verification (identity check) and **domain approval**: the app domain must show product, pricing, Terms, Refund Policy and Privacy Policy (landing pages, ticket 14). Each checkout domain is approved separately.
+3. **Checkout -> Checkout settings**: set the **Default payment link** to the app origin (for example `https://app.<domain>/`). Paddle requires it before any checkout opens.
+4. **Checkout -> Checkout settings -> Approved domains** (live): add the app domain.
+
+## 2. Products and prices (must match `@waba/plans`)
+
+Create three products: **WABA Watchdog Starter**, **WABA Watchdog Pro**, **WABA Watchdog Agency** (tax category *Standard digital goods / SaaS*). Then these ten prices, all USD, tax mode *account setting*, no trial (our trial runs without a card in the app):
+
+| Key in `PADDLE_PRICE_IDS` | Product | Amount | Billing cycle | Quantity min / max |
+|---|---|---|---|---|
+| `starter_monthly` | Starter | 19.00 | every 1 month | 1 / 1 |
+| `starter_annual` | Starter | 190.00 | every 1 year | 1 / 1 |
+| `pro_monthly` | Pro | 49.00 | every 1 month | 1 / 1 |
+| `pro_annual` | Pro | 490.00 | every 1 year | 1 / 1 |
+| `agency_monthly` | Agency (base, 10 WABAs) | 149.00 | every 1 month | 1 / 1 |
+| `agency_annual` | Agency (base, 10 WABAs) | 1490.00 | every 1 year | 1 / 1 |
+| `agency_extra_waba_monthly` | Agency, extra WABA (11th to 50th) | 9.00 | every 1 month | 1 / 40 |
+| `agency_extra_waba_annual` | Agency, extra WABA (11th to 50th) | 90.00 | every 1 year | 1 / 40 |
+| `agency_bulk_waba_monthly` | Agency, extra WABA (51st on) | 6.00 | every 1 month | 1 / 950 |
+| `agency_bulk_waba_annual` | Agency, extra WABA (51st on) | 60.00 | every 1 year | 1 / 950 |
+
+Paddle has no tiered prices, so the Agency tiers are two per-WABA prices sold as quantities. For `N` WABAs the backend sends: base x1, extra x`min(N, 50) - 10`, bulk x`N - 50` (lines with 0 left out). Annual = 10 months (2 months free). These numbers come from `frontend/shared/plans/src/catalog.ts` (`extraWaba`) and `billing::domain::entities::plan` (`AGENCY_INCLUDED_WABAS`, `AGENCY_BULK_FROM`, `AGENCY_MAX_WABAS`); `tests/catalog.rs` fails if the two disagree. **When a price changes, change the catalog and Paddle together.** Existing subscribers keep their old price until you migrate them.
+
+Regional prices (ticket 34) are added later as price overrides per country.
+
+Copy each price id (`pri_...`) into one line:
+
+```
+PADDLE_PRICE_IDS=starter_monthly=pri_...,starter_annual=pri_...,pro_monthly=pri_...,pro_annual=pri_...,agency_monthly=pri_...,agency_annual=pri_...,agency_extra_waba_monthly=pri_...,agency_extra_waba_annual=pri_...,agency_bulk_waba_monthly=pri_...,agency_bulk_waba_annual=pri_...
+```
+
+All ten keys are required; the Lambda refuses to start otherwise.
+
+## 3. API key
+
+**Developer tools -> Authentication -> API keys -> New API key**. Permissions: *Subscriptions* read + write, *Customer portal sessions* write, *Customers* read. Key looks like `pdl_sdbx_apikey_...` (sandbox) or `pdl_live_apikey_...`. Store it as secret `paddle_api_key` (below). Never commit it.
+
+## 4. Client-side token (app)
+
+**Developer tools -> Authentication -> Client-side tokens -> New**. Looks like `test_...` (sandbox) or `live_...`. It is public (it goes into the static build) but only opens checkouts.
+
+## 5. Webhook destination (notification destination)
+
+**Developer tools -> Notifications -> New destination**:
+
+- Type **URL**, URL `https://<api origin>/billing/webhooks/paddle` (dev: the `billing` Lambda URL or the edge Worker origin).
+- Usage type **Platform** (all events), API version **1**.
+- Events: `subscription.created`, `subscription.updated`, `subscription.activated`, `subscription.canceled`, `subscription.past_due`, `subscription.paused`, `subscription.resumed`, `subscription.trialing`, `transaction.completed`, `transaction.payment_failed`. Every `subscription.*` event carries the full Subscription; transaction events are only acknowledged.
+- Save, then copy the **secret key** (`pdl_ntfset_...`) into secret `paddle_webhook_secret`.
+
+The endpoint answers 200 for processed, duplicate and ignored events, 401 for a bad or stale signature, 400 for a signed body it cannot read (for example a price that is not in `PADDLE_PRICE_IDS`: add it, then replay the event from the dashboard), 5xx on storage errors (Paddle retries).
+
+## 6. Configuration
+
+Backend (`billing` Lambda; Pulumi entry in ticket 16):
+
+| Name | Kind | Value |
+|---|---|---|
+| `PAYMENTS_PROVIDER` | env | `paddle` (required when `APP_ENV=prod`) |
+| `PADDLE_ENV` | env | `sandbox` (dev) or `production` (prod) |
+| `PADDLE_PRICE_IDS` | env | section 2 |
+| `PADDLE_SIGNATURE_TOLERANCE_SECS` | env | optional, default 300 (allowed clock difference of the signature `ts`) |
+| `APP_URL` | env | app origin, for the checkout success URL `/<locale>/plan/?checkout=success` |
+| `CORS_ALLOWED_ORIGINS` | env | app origin (POST is allowed for the checkout routes) |
+| `paddle_api_key` | secret | SSM `<SSM_PREFIX>/paddle_api_key` (env `PADDLE_API_KEY` locally) |
+| `paddle_webhook_secret` | secret | SSM `<SSM_PREFIX>/paddle_webhook_secret` (env `PADDLE_WEBHOOK_SECRET` locally) |
+
+App (build time): `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN` (section 4), `NEXT_PUBLIC_PADDLE_ENV` (`sandbox` default, or `production`). Without a token the pricing page shows "Checkout is not available".
+
+## 7. Test in the sandbox
+
+1. Run `make dev-workspace` and, in another shell:
+   `PAYMENTS_PROVIDER=paddle PADDLE_ENV=sandbox PADDLE_PRICE_IDS=... PADDLE_API_KEY=... PADDLE_WEBHOOK_SECRET=... make dev-billing`.
+2. Expose `:8083` for webhooks, for example `cloudflared tunnel --url http://localhost:8083`, and point a sandbox notification destination at `<tunnel>/billing/webhooks/paddle`.
+3. `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN=test_... make fe-dev`, open `/en/plan/pricing/`, buy Pro with a Paddle test card (`4242 4242 4242 4242`, any future expiry, CVC `100`; `4000 0027 6000 3184` asks for 3-D Secure).
+4. Check: the Plan badge shows Pro, `/plan` shows the Subscription and "Manage billing" opens the portal. In the portal, cancel: the Plan stays until the period end. Use **Developer tools -> Simulations** to send `subscription.past_due` and `subscription.canceled`.
+5. Redelivery: **Notifications -> event -> Replay**: the endpoint answers `{"status":"duplicate"}`.
+
+## 8. Going live
+
+1. Live account verified, domain approved, default payment link set (section 1).
+2. Recreate the products and prices in the live account (ids differ from sandbox), new API key, client-side token and notification destination.
+3. Put the live values into the `prod` stack: `PADDLE_ENV=production`, live `PADDLE_PRICE_IDS`, SSM `paddle_api_key` and `paddle_webhook_secret`; build the app with the `live_...` token and `NEXT_PUBLIC_PADDLE_ENV=production`.
+4. Make one real purchase with your own card on Starter monthly, check the webhook delivered (Notifications log) and the Plan changed, then refund it in the Paddle dashboard.
+5. Payouts: **Business account -> Payouts**: wire (USD, SWIFT) or Payoneer; set a threshold high enough to keep the $15 wire fee rare (see `docs/research/payments-vendors.md`).
+
+## Rotating secrets
+
+- API key: create a new key, update SSM `paddle_api_key`, redeploy (or wait for a cold start), then revoke the old key.
+- Webhook secret: Paddle may send several `h1` values while a secret rotates; the backend accepts any match. Update SSM `paddle_webhook_secret` right after rotating in the dashboard.

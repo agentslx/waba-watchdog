@@ -3,11 +3,15 @@ use infra_db::{Db, Error as DbError, Query, Range};
 use shared_entities::entitlements::{ChangeReason, PlanId};
 
 use crate::data::datasources::db_datasource::{
-    MonthlyUsageRow, PlanStateRow, TRIALS_BY_END, TRIALS_PARTITION, UsageGaugesRow, plan_key,
+    MonthlyUsageRow, PlanStateRow, SubscriptionRow, TRIALS_BY_END, TRIALS_PARTITION,
+    UsageGaugesRow, WebhookEventRow, plan_key,
 };
 use crate::domain::entities::plan_state::{PlanState, Trial};
+use crate::domain::entities::subscription::{Cycle, PaidSubscription, SubscriptionStatus};
 use crate::domain::entities::usage::Usage;
-use crate::domain::repositories::{Change, PlanStateRepository, StorageError, UsageRepository};
+use crate::domain::repositories::{
+    Change, PlanStateRepository, ProcessedEvents, StorageError, UsageRepository,
+};
 
 /// Retries of a read-modify-write when another write won the race.
 const VERSION_RETRIES: usize = 3;
@@ -28,6 +32,66 @@ fn reason_str(r: ChangeReason) -> &'static str {
     }
 }
 
+pub fn cycle_str(c: Cycle) -> &'static str {
+    match c {
+        Cycle::Monthly => "monthly",
+        Cycle::Annual => "annual",
+    }
+}
+
+pub fn status_str(s: SubscriptionStatus) -> &'static str {
+    match s {
+        SubscriptionStatus::Trialing => "trialing",
+        SubscriptionStatus::Active => "active",
+        SubscriptionStatus::PastDue => "past_due",
+        SubscriptionStatus::Paused => "paused",
+        SubscriptionStatus::Canceled => "canceled",
+    }
+}
+
+fn to_subscription_row(s: &PaidSubscription) -> SubscriptionRow {
+    SubscriptionRow {
+        id: s.id.clone(),
+        customer_id: s.customer_id.clone(),
+        plan: s.plan.as_str().to_owned(),
+        cycle: cycle_str(s.cycle).to_owned(),
+        status: status_str(s.status).to_owned(),
+        wabas: s.wabas,
+        current_period_ends_at: s.current_period_ends_at,
+        cancel_at_period_end: s.cancel_at_period_end,
+        event_at_ms: s.event_at_ms,
+    }
+}
+
+fn to_subscription(r: SubscriptionRow) -> Result<PaidSubscription, StorageError> {
+    let cycle = match r.cycle.as_str() {
+        "monthly" => Cycle::Monthly,
+        "annual" => Cycle::Annual,
+        _ => return Err(corrupt("subscription cycle")),
+    };
+    let status = [
+        SubscriptionStatus::Trialing,
+        SubscriptionStatus::Active,
+        SubscriptionStatus::PastDue,
+        SubscriptionStatus::Paused,
+        SubscriptionStatus::Canceled,
+    ]
+    .into_iter()
+    .find(|s| status_str(*s) == r.status)
+    .ok_or_else(|| corrupt("subscription status"))?;
+    Ok(PaidSubscription {
+        plan: PlanId::parse(&r.plan).ok_or_else(|| corrupt("subscription plan"))?,
+        id: r.id,
+        customer_id: r.customer_id,
+        cycle,
+        status,
+        wabas: r.wabas,
+        current_period_ends_at: r.current_period_ends_at,
+        cancel_at_period_end: r.cancel_at_period_end,
+        event_at_ms: r.event_at_ms,
+    })
+}
+
 fn to_row(s: &PlanState) -> PlanStateRow {
     PlanStateRow {
         workspace_id: s.workspace_id.clone(),
@@ -38,6 +102,7 @@ fn to_row(s: &PlanState) -> PlanStateRow {
         trial_ended_at: s.trial_ended_at,
         changed_at: s.changed_at,
         last_reason: reason_str(s.last_reason).to_owned(),
+        subscription: s.subscription.as_ref().map(to_subscription_row),
     }
 }
 
@@ -58,7 +123,9 @@ fn to_state(r: PlanStateRow) -> Result<PlanState, StorageError> {
         "plan_changed" => ChangeReason::PlanChanged,
         _ => return Err(corrupt("change reason")),
     };
+    let subscription = r.subscription.map(to_subscription).transpose()?;
     Ok(PlanState {
+        subscription,
         base_plan: plan(&r.base_plan)?,
         workspace_id: r.workspace_id,
         trial,
@@ -197,5 +264,38 @@ impl UsageRepository for DbUsageRepository {
                 .map(|m| m.llm_lints.max(0) as u64)
                 .unwrap_or(0),
         })
+    }
+}
+
+pub struct DbProcessedEvents {
+    db: Db,
+}
+
+impl DbProcessedEvents {
+    pub fn new(db: Db) -> Self {
+        Self { db }
+    }
+}
+
+#[async_trait]
+impl ProcessedEvents for DbProcessedEvents {
+    async fn claim(&self, event_id: &str, now: i64) -> Result<bool, StorageError> {
+        let row = WebhookEventRow {
+            event_id: event_id.to_owned(),
+            received_at: now,
+        };
+        match self.db.table::<WebhookEventRow>().put_if_absent(&row).await {
+            Ok(_) => Ok(true),
+            Err(DbError::ConditionFailed) => Ok(false),
+            Err(e) => Err(storage(e)),
+        }
+    }
+
+    async fn release(&self, event_id: &str) -> Result<(), StorageError> {
+        self.db
+            .table::<WebhookEventRow>()
+            .delete(&infra_db::Key::single(event_id))
+            .await
+            .map_err(storage)
     }
 }

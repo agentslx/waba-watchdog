@@ -9,7 +9,7 @@ import { useOptionalAccount } from "@/lib/account";
 import { useAuth } from "@/lib/auth/context";
 import { CookieSettingsButton } from "./consent";
 import { LanguageSwitcher } from "./language-switcher";
-import { PlanBadge, TrialBanner } from "./plan-status";
+import { PastDueBanner, PlanBadge, TrialBanner } from "./plan-status";
 import { RtlToggle } from "./rtl-toggle";
 
 const NAV_ITEMS = [
@@ -146,6 +146,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </header>
 
       <TrialBanner />
+      <PastDueBanner />
 
       <main id="main" className="mx-auto max-w-content px-4 py-6 lg:px-8">
         {children}

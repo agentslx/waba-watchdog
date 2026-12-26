@@ -7,12 +7,19 @@
 //
 // Billing: GET /billing returns a running 14-day Pro trial unless a test sets
 // another state with `setBilling` (see `trialBilling`, `endedTrialBilling`) or
-// makes the call fail with `failBilling`.
+// makes the call fail with `failBilling`. Payments (Paddle via the billing API):
+// POST /billing/checkout prices like the backend (fake price ids `pri_<plan>_<cycle>`,
+// Agency extra/bulk WABA lines) and records the order; POST /billing/subscription
+// switches a live Subscription (see `subscribedBilling`); POST /billing/portal returns
+// a fake Paddle portal URL (`PORTAL_URL`) or 404 `no_subscription`.
 import { isDisposable, MockAuthApi, type TokenClaims } from "@waba/auth/testing";
 import { APP_LOCALES } from "@waba/i18n";
-import { getPlan, type PlanId, TRIAL_DAYS, TRIAL_PLAN } from "@waba/plans";
+import { type BillingCycle, getPlan, type PlanId, TRIAL_DAYS, TRIAL_PLAN } from "@waba/plans";
 import { http, HttpResponse } from "msw";
-import type { Account, Billing } from "../src/lib/api";
+import type { Account, Billing, CheckoutSession, PlanOrder, Subscription } from "../src/lib/api";
+
+/** Fake Paddle customer portal session URL. */
+export const PORTAL_URL = "https://sandbox-customer-portal.paddle.com/cpl_fake?token=pga_fake";
 
 const DAY = 86_400;
 /** 2026-12-26 00:00 UTC, the day the seeded Workspaces are created. */
@@ -56,6 +63,7 @@ export function trialBilling(workspaceId: string, daysLeft = TRIAL_DAYS): Billin
     usage: { period: "2026-12", wabas: 0, phone_numbers: 0, monitored_spend_usd: 0, llm_lints: 0, members: 1 },
     over_limit: NOT_OVER,
     any_over_limit: false,
+    subscription: null,
   };
 }
 
@@ -76,6 +84,44 @@ export function planBilling(workspaceId: string, plan: PlanId): Billing {
   return { ...trialBilling(workspaceId), plan, base_plan: plan, trial: null, entitlements: entitlements(plan) };
 }
 
+/** 2027-02-02 09:00 UTC, the end of the current paid period. */
+export const PERIOD_END = 1_801_558_800;
+
+/** A paid Subscription on `plan` (status active unless given), renewing on PERIOD_END. */
+export function subscribedBilling(
+  plan: PlanId,
+  cycle: BillingCycle = "monthly",
+  overrides: Partial<Subscription> = {},
+): (workspaceId: string) => Billing {
+  return (workspaceId) => {
+    const subscription: Subscription = {
+      plan,
+      cycle,
+      status: "active",
+      wabas: plan === "agency" ? 10 : 1,
+      current_period_ends_at: PERIOD_END,
+      cancel_at_period_end: false,
+      ...overrides,
+    };
+    const access = ["trialing", "active", "past_due"].includes(subscription.status);
+    const base = access ? plan : "free";
+    return { ...planBilling(workspaceId, base), trial_ended_at: TRIAL_START, subscription };
+  };
+}
+
+function priceItems({ plan, cycle, wabas = 1 }: PlanOrder): CheckoutSession["items"] {
+  const items = [{ price_id: `pri_${plan}_${cycle}`, quantity: 1 }];
+  if (plan === "agency") {
+    const extra = Math.max(0, Math.min(wabas, 50) - 10);
+    const bulk = Math.max(0, wabas - 50);
+    if (extra) items.push({ price_id: `pri_extra_${cycle}`, quantity: extra });
+    if (bulk) items.push({ price_id: `pri_bulk_${cycle}`, quantity: bulk });
+  }
+  return items;
+}
+
+const PAID = ["starter", "pro", "agency"];
+
 const error = (status: number, code: string) => HttpResponse.json({ code }, { status });
 
 function decodeDevToken(header: string | null): TokenClaims | null {
@@ -95,6 +141,9 @@ export class MockApi {
   readonly accounts = new Map<string, Account>();
   private readonly billings = new Map<string, Billing>();
   private billingFailure: { status: number; code: string } | null = null;
+  /** Orders sent to POST /billing/checkout and POST /billing/subscription, in order. */
+  readonly checkouts: (PlanOrder & { locale: string })[] = [];
+  readonly planChanges: PlanOrder[] = [];
 
   /** Sets the billing state of `email`'s Workspace (default: `trialBilling`). */
   setBilling(email: string, billing: (workspaceId: string) => Billing): void {
@@ -188,6 +237,45 @@ export class MockApi {
         }
         const id = account.workspace.id;
         return HttpResponse.json(this.billings.get(id) ?? trialBilling(id));
+      }),
+      http.post("*/billing/checkout", async ({ request }) => {
+        const account = this.authed(request);
+        if (account instanceof Response) return account;
+        const order = (await request.json()) as PlanOrder & { locale: string };
+        if (!PAID.includes(order.plan)) return error(422, "invalid_plan");
+        if (order.plan === "agency" && (order.wabas ?? 10) < 10) return error(422, "invalid_quantity");
+        const id = account.workspace.id;
+        const sub = this.billings.get(id)?.subscription;
+        if (sub && sub.status !== "canceled" && sub.status !== "paused") return error(409, "subscription_exists");
+        this.checkouts.push(order);
+        const session: CheckoutSession = {
+          items: priceItems(order),
+          custom_data: { workspace_id: id },
+          customer: { email: account.user.email },
+          discount_code: null,
+          locale: { en: "en", "es-419": "es", "pt-BR": "pt-BR", "zh-CN": "zh-Hans" }[order.locale] ?? null,
+          success_url: `http://localhost:4310/${order.locale}/plan/?checkout=success`,
+        };
+        return HttpResponse.json(session);
+      }),
+      http.post("*/billing/subscription", async ({ request }) => {
+        const account = this.authed(request);
+        if (account instanceof Response) return account;
+        const order = (await request.json()) as PlanOrder;
+        const id = account.workspace.id;
+        const current = this.billings.get(id);
+        const sub = current?.subscription;
+        if (!current || !sub || sub.status === "canceled") return error(409, "no_subscription");
+        this.planChanges.push(order);
+        const next = subscribedBilling(order.plan, order.cycle, { ...sub, plan: order.plan, cycle: order.cycle, wabas: order.wabas ?? 1 })(id);
+        this.billings.set(id, next);
+        return HttpResponse.json(next);
+      }),
+      http.post("*/billing/portal", ({ request }) => {
+        const account = this.authed(request);
+        if (account instanceof Response) return account;
+        if (!this.billings.get(account.workspace.id)?.subscription) return error(404, "no_subscription");
+        return HttpResponse.json({ url: PORTAL_URL });
       }),
     ];
   }

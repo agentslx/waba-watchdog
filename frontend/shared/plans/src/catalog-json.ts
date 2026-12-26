@@ -22,6 +22,18 @@ export function catalogJson(): string {
       contact_only: plan.pricing.kind === "contact",
       limits: Object.fromEntries(LIMIT_KEYS.map((k): [string, LimitValue] => [snake(k), plan.limits[k]])),
       features: plan.features.map(snake),
+      // Agency WABA tiers: the backend sets the Paddle quantities and the WABA Entitlement from them.
+      ...(plan.pricing.kind === "fixed" && plan.pricing.extraWaba
+        ? {
+            extra_waba: {
+              included: plan.pricing.extraWaba.included,
+              monthly_usd: plan.pricing.extraWaba.monthlyUsd,
+              bulk_from: plan.pricing.extraWaba.bulkFrom,
+              bulk_monthly_usd: plan.pricing.extraWaba.bulkMonthlyUsd,
+              max: plan.pricing.extraWaba.max,
+            },
+          }
+        : {}),
     })),
   };
   return `${JSON.stringify(catalog, null, 2)}\n`;

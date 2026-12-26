@@ -1,6 +1,7 @@
 //! Seam-1 harness: the `billing` Lambda over an in-memory db, an in-memory
 //! bus, a fake clock, a fake token verifier and a fake `workspace` API
-//! (wiremock) that answers `GET /workspace` for the caller.
+//! (wiremock) that answers `GET /workspace` for the caller, and Paddle with a
+//! fake webhook secret against a wiremock Paddle API.
 #![allow(dead_code)]
 
 use std::sync::Arc;
@@ -13,6 +14,7 @@ use infra_auth::{User, UserId};
 use infra_clock::{DAY, FakeClock};
 use infra_db::Db;
 use infra_event_bus::{Envelope, MemoryBus};
+use infra_payments::paddle::{Paddle, PaddleConfig, PriceBook, signature_header};
 use infra_runtime::testing::{invoke_lambda, schedule_event, send, sns_event};
 use serde_json::{Value, json};
 use shared_entities::workspace::{VERSION, WorkspaceCreated, event_types};
@@ -22,6 +24,14 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 pub const ANN: &str = "token-ann";
 pub const BEN: &str = "token-ben";
 pub const INTERNAL_TOKEN: &str = "fake-internal-token";
+/// Fake Paddle values (fixtures use these price ids).
+pub const PADDLE_SECRET: &str = "pdl_ntfset_fake_secret";
+pub const PADDLE_KEY: &str = "pdl_sdbx_apikey_fake";
+pub const PADDLE_PRICES: &str = "starter_monthly=pri_starter_m,starter_annual=pri_starter_y,\
+pro_monthly=pri_pro_m,pro_annual=pri_pro_y,agency_monthly=pri_agency_m,agency_annual=pri_agency_y,\
+agency_extra_waba_monthly=pri_extra_m,agency_extra_waba_annual=pri_extra_y,\
+agency_bulk_waba_monthly=pri_bulk_m,agency_bulk_waba_annual=pri_bulk_y";
+pub const APP_URL: &str = "https://app.example";
 
 /// 2027-01-01T00:00:00Z
 pub const T0: i64 = 1_798_761_600;
@@ -31,6 +41,7 @@ pub struct TestApp {
     pub bus: MemoryBus,
     pub clock: FakeClock,
     pub workspace_api: MockServer,
+    pub paddle_api: MockServer,
     billing: billing::Billing,
 }
 
@@ -49,6 +60,16 @@ pub async fn app() -> TestApp {
     let bus = MemoryBus::new();
     let clock = FakeClock::at(T0);
     let workspace_api = MockServer::start().await;
+    let paddle_api = MockServer::start().await;
+    let paddle = Paddle::new(PaddleConfig {
+        api_base: paddle_api.uri(),
+        api_key: PADDLE_KEY.to_owned(),
+        webhook_secret: PADDLE_SECRET.to_owned(),
+        prices: PriceBook::parse(PADDLE_PRICES).unwrap(),
+        agency: billing::config::agency_tiers(),
+        tolerance_secs: 300,
+        clock: Arc::new(clock.clone()),
+    });
     let billing = billing::app(Config {
         db: db.clone(),
         verifier: Arc::new(verifier),
@@ -57,12 +78,15 @@ pub async fn app() -> TestApp {
         workspace_api_url: workspace_api.uri(),
         internal_token: Some(INTERNAL_TOKEN.to_owned()),
         cors_origins: vec!["http://localhost:3000".to_owned()],
+        payments: Arc::new(paddle),
+        app_url: APP_URL.to_owned(),
     });
     TestApp {
         db,
         bus,
         clock,
         workspace_api,
+        paddle_api,
         billing,
     }
 }
@@ -101,11 +125,21 @@ impl TestApp {
     }
 
     pub async fn get(&self, uri: &str, headers: &[(&str, &str)]) -> Res {
-        let mut req = Request::builder().method("GET").uri(uri);
+        self.request("GET", uri, headers, String::new()).await
+    }
+
+    pub async fn request(
+        &self,
+        method: &str,
+        uri: &str,
+        headers: &[(&str, &str)],
+        body: String,
+    ) -> Res {
+        let mut req = Request::builder().method(method).uri(uri);
         for (k, v) in headers {
             req = req.header(*k, *v);
         }
-        let res = send(self.billing.router(), req.body(Body::empty()).unwrap()).await;
+        let res = send(self.billing.router(), req.body(Body::from(body)).unwrap()).await;
         Res {
             status: res.status.as_u16(),
             body: serde_json::from_str(&res.body).unwrap_or(Value::String(res.body)),
@@ -115,6 +149,50 @@ impl TestApp {
     /// `GET /billing` as the user with `token`.
     pub async fn billing(&self, token: &str) -> Res {
         self.get("/billing", &[("authorization", &format!("Bearer {token}"))])
+            .await
+    }
+
+    /// `POST <uri>` with a JSON body as the user with `token`.
+    pub async fn post(&self, uri: &str, token: &str, body: Value) -> Res {
+        let auth = format!("Bearer {token}");
+        self.request(
+            "POST",
+            uri,
+            &[
+                ("authorization", &auth),
+                ("content-type", "application/json"),
+            ],
+            body.to_string(),
+        )
+        .await
+    }
+
+    /// A recorded-shape Paddle webhook body from `tests/fixtures/paddle_webhooks`.
+    pub fn fixture(name: &str) -> String {
+        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/paddle_webhooks")
+            .join(format!("{name}.json"));
+        std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()))
+    }
+
+    /// Delivers `body` as Paddle does, signed now with the fake secret.
+    pub async fn paddle_body(&self, body: String) -> Res {
+        use infra_clock::Clock;
+        let sig = signature_header(PADDLE_SECRET, self.clock.now(), &body);
+        self.paddle_signed(body, Some(&sig)).await
+    }
+
+    /// Delivers the fixture `name`, signed now.
+    pub async fn paddle(&self, name: &str) -> Res {
+        self.paddle_body(Self::fixture(name)).await
+    }
+
+    pub async fn paddle_signed(&self, body: String, signature: Option<&str>) -> Res {
+        let mut headers = vec![("content-type", "application/json")];
+        if let Some(s) = signature {
+            headers.push(("paddle-signature", s));
+        }
+        self.request("POST", "/billing/webhooks/paddle", &headers, body)
             .await
     }
 

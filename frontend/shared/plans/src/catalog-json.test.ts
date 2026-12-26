@@ -31,4 +31,9 @@ describe("catalog.json", () => {
     expect(plans[3]!.limits.phone_numbers).toBe("unlimited");
     expect(plans[5]!.limits.members).toBe("custom");
   });
+
+  it("carries the Agency WABA tiers for the Paddle quantities", () => {
+    const agency = JSON.parse(catalogJson()).plans[3];
+    expect(agency.extra_waba).toEqual({ included: 10, monthly_usd: 9, bulk_from: 51, bulk_monthly_usd: 6, max: 1000 });
+  });
 });

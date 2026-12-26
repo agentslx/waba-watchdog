@@ -1,12 +1,18 @@
-//! A Workspace's Plan: base Plan (Free until a purchase, ticket 10) plus an
-//! optional trial. The effective Plan is the trial Plan while the trial
-//! runs. Expiry is computed from the clock on every read, so a late
-//! expiry job never grants extra trial days; the job only records the end
-//! and announces it.
+//! A Workspace's Plan: base Plan (Free, or the Plan of a paid
+//! Subscription) plus an optional trial. The effective Plan is the trial
+//! Plan while the trial runs. Expiry is computed from the clock on every
+//! read, so a late expiry job never grants extra trial days; the job only
+//! records the end and announces it.
+//!
+//! Subscription snapshots come from the payment provider in any order; the
+//! newest by provider time wins (see [`PlanState::apply_subscription`]).
 
-use shared_entities::entitlements::{ChangeReason, Entitlements, EntitlementsChanged, PlanId};
+use shared_entities::entitlements::{
+    ChangeReason, Entitlements, EntitlementsChanged, Limit, PlanId,
+};
 
-use super::plan::{DEFAULT_PLAN, TRIAL_DAYS, TRIAL_PLAN, entitlements_of};
+use super::plan::{AGENCY_INCLUDED_WABAS, DEFAULT_PLAN, TRIAL_DAYS, TRIAL_PLAN, entitlements_of};
+use super::subscription::PaidSubscription;
 
 pub const DAY: i64 = 86_400;
 
@@ -37,6 +43,22 @@ pub struct PlanState {
     /// When the effective Plan last changed (Unix seconds).
     pub changed_at: i64,
     pub last_reason: ChangeReason,
+    /// Last Subscription snapshot from the provider (kept after cancel: its
+    /// customer opens the portal and buys again).
+    pub subscription: Option<PaidSubscription>,
+}
+
+/// What a Subscription snapshot did to the state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Applied {
+    /// Older than (or the same as) what is stored, or about a replaced
+    /// Subscription: nothing changed.
+    Ignored,
+    /// Stored; the Entitlements stay the same (e.g. past due, cancel at
+    /// period end).
+    Recorded,
+    /// Stored, and the Plan or Entitlements changed: announce it.
+    PlanChanged,
 }
 
 impl PlanState {
@@ -53,7 +75,77 @@ impl PlanState {
             trial_ended_at: None,
             changed_at: created_at,
             last_reason: ChangeReason::TrialStarted,
+            subscription: None,
         }
+    }
+
+    /// State for a Workspace first seen through a payment (no trial).
+    pub fn free(workspace_id: &str, now: i64) -> Self {
+        PlanState {
+            workspace_id: workspace_id.to_owned(),
+            base_plan: DEFAULT_PLAN,
+            trial: None,
+            trial_ended_at: None,
+            changed_at: now,
+            last_reason: ChangeReason::PlanChanged,
+            subscription: None,
+        }
+    }
+
+    /// The stored Subscription if it is paying (or past due).
+    pub fn live_subscription(&self) -> Option<&PaidSubscription> {
+        self.subscription.as_ref().filter(|s| s.grants_access())
+    }
+
+    /// Takes a provider snapshot. Rules:
+    /// - Same Subscription: only a newer snapshot counts (events arrive out
+    ///   of order); an equal time with other facts counts too (later
+    ///   arrival wins).
+    /// - Another Subscription: it replaces a live one only if it is live
+    ///   itself and newer; it always replaces an ended one.
+    /// - Paying or past due: base Plan = the Subscription's Plan (past due
+    ///   keeps access while the provider retries). Paused or canceled: Free.
+    /// - A paid Plan ends a running trial at the payment time.
+    pub fn apply_subscription(&mut self, sub: &PaidSubscription) -> Applied {
+        if let Some(current) = &self.subscription {
+            let newer = sub.event_at_ms >= current.event_at_ms;
+            let take = if current.id == sub.id {
+                newer && !current.same_as(sub)
+            } else {
+                !current.grants_access() || (sub.grants_access() && newer)
+            };
+            if !take {
+                return Applied::Ignored;
+            }
+        }
+        let at = sub.event_at_ms.div_euclid(1000);
+        let before = (
+            self.effective_plan(at),
+            self.base_plan,
+            self.entitlements(at),
+        );
+        self.subscription = Some(sub.clone());
+        self.base_plan = if sub.grants_access() {
+            sub.plan
+        } else {
+            DEFAULT_PLAN
+        };
+        if self.base_plan != DEFAULT_PLAN
+            && let Some(trial) = self.trial.take()
+        {
+            self.trial_ended_at = Some(at.min(trial.ends_at));
+        }
+        let after = (
+            self.effective_plan(at),
+            self.base_plan,
+            self.entitlements(at),
+        );
+        if before == after {
+            return Applied::Recorded;
+        }
+        self.changed_at = at;
+        self.last_reason = ChangeReason::PlanChanged;
+        Applied::PlanChanged
     }
 
     /// The trial if it still runs at `now`.
@@ -90,8 +182,20 @@ impl PlanState {
         }
     }
 
+    /// Entitlements of the effective Plan; on a paid Agency Subscription
+    /// the WABA limit is the number bought.
     pub fn entitlements(&self, now: i64) -> Entitlements {
-        entitlements_of(self.effective_plan(now))
+        let plan = self.effective_plan(now);
+        let mut entitlements = entitlements_of(plan);
+        if plan == PlanId::Agency
+            && self.running_trial(now).is_none()
+            && let Some(s) = self
+                .live_subscription()
+                .filter(|s| s.plan == PlanId::Agency)
+        {
+            entitlements.limits.wabas = Limit::Count(u64::from(s.wabas.max(AGENCY_INCLUDED_WABAS)));
+        }
+        entitlements
     }
 
     /// Snapshot for `entitlements.changed`, as of the last change.
