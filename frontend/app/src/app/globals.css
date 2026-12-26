@@ -1,0 +1,6 @@
+@import "@waba/ui/fonts.css";
+@import "@waba/config/tailwind.css";
+@import "@waba/ui/tokens.css";
+
+/* Workspace packages are symlinked under node_modules, which Tailwind skips. */
+@source "../../../shared/ui/src";

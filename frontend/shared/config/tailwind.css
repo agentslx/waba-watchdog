@@ -1,0 +1,49 @@
+/*
+ * Shared Tailwind v4 preset. Import it first, then the design tokens:
+ *   @import "@waba/config/tailwind.css";
+ *   @import "@waba/ui/tokens.css";
+ *   @source "<path to>/shared/ui/src";
+ * Logical properties only (ms/me, ps/pe, start/end, border-s/e, text-start/end).
+ */
+@import "tailwindcss";
+
+/* Dark mode follows a class on <html>, so it can be toggled later. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: 1.5;
+  }
+
+  /* Visible focus ring on every interactive element (WCAG 2.2). */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  /* IDs, phone numbers, template names stay LTR inside RTL text. */
+  bdi,
+  .ltr-isolate {
+    unicode-bidi: isolate;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

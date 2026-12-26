@@ -1,0 +1,64 @@
+{
+  "meta": {
+    "title": "WABA Watchdog",
+    "description": "独立监控您的 WhatsApp Business 账户：模板重新分类、支出与送达质量。"
+  },
+  "common": {
+    "appName": "WABA Watchdog",
+    "skipToContent": "跳至主要内容",
+    "openNavigation": "打开导航",
+    "closeNavigation": "关闭导航",
+    "advisoryNote": "WABA Watchdog 仅提供分析与建议，绝不会更改您的 WhatsApp 配置。"
+  },
+  "nav": {
+    "label": "主导航",
+    "dashboard": "概览",
+    "alerts": "告警",
+    "templates": "模板",
+    "settings": "设置"
+  },
+  "languageSwitcher": {
+    "label": "语言"
+  },
+  "devTools": {
+    "rtlPreview": "RTL 预览",
+    "rtlPreviewHint": "仅限开发环境：以从右到左的方向显示布局。"
+  },
+  "dashboard": {
+    "title": "概览",
+    "description": "查看受监控的 WABA、预估支出和未处理告警的总体情况。",
+    "kpi": {
+      "monitoredWabas": "受监控的 WABA",
+      "openAlerts": "未处理告警",
+      "estimatedSpendToday": "今日预估支出",
+      "templatesAtRisk": "存在风险的模板"
+    },
+    "emptyTitle": "尚未连接任何 WABA",
+    "emptyBody": "连接 Meta 应用后，即可开始监控您的模板、支出和送达质量。"
+  },
+  "alerts": {
+    "title": "告警",
+    "description": "此处列出重新分类、频次上限导致的发送失败激增、质量下降以及预算超支。",
+    "emptyTitle": "暂无未处理告警",
+    "emptyBody": "规则触发后，告警会显示在此处，并发送到您的通知渠道。"
+  },
+  "templates": {
+    "title": "模板",
+    "description": "跟踪每个模板的类别，及早发现从 Utility 到 Marketing 的重新分类。",
+    "categoriesTitle": "类别",
+    "categories": {
+      "marketing": "Marketing",
+      "utility": "Utility",
+      "authentication": "Authentication",
+      "service": "Service"
+    },
+    "emptyTitle": "暂无模板",
+    "emptyBody": "连接第一个 WABA 后，模板将显示在此处。"
+  },
+  "settings": {
+    "title": "设置",
+    "description": "管理您的工作区、Meta 应用连接、通知渠道和预算。",
+    "emptyTitle": "设置功能即将推出",
+    "emptyBody": "工作区设置将在后续版本中提供。"
+  }
+}

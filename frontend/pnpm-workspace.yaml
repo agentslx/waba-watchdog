@@ -1,0 +1,13 @@
+packages:
+  - shared/*
+  - app
+  # Added by later tickets: admin (Vite + React), landing (Astro).
+  - admin
+  - landing
+
+# Native deps ship prebuilt binaries; their install scripts are not needed.
+allowBuilds:
+  "@parcel/watcher": false
+  "@swc/core": false
+  sharp: false
+  unrs-resolver: false

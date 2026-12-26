@@ -1,0 +1,64 @@
+{
+  "meta": {
+    "title": "WABA Watchdog",
+    "description": "Monitoramento independente das suas contas do WhatsApp Business: reclassificação de modelos, gastos e qualidade de entrega."
+  },
+  "common": {
+    "appName": "WABA Watchdog",
+    "skipToContent": "Pular para o conteúdo principal",
+    "openNavigation": "Abrir navegação",
+    "closeNavigation": "Fechar navegação",
+    "advisoryNote": "O WABA Watchdog apenas analisa e recomenda. Ele nunca faz alterações na sua configuração do WhatsApp."
+  },
+  "nav": {
+    "label": "Navegação principal",
+    "dashboard": "Painel",
+    "alerts": "Alertas",
+    "templates": "Modelos",
+    "settings": "Configurações"
+  },
+  "languageSwitcher": {
+    "label": "Idioma"
+  },
+  "devTools": {
+    "rtlPreview": "Prévia RTL",
+    "rtlPreviewHint": "Somente em desenvolvimento: exibe o layout da direita para a esquerda."
+  },
+  "dashboard": {
+    "title": "Painel",
+    "description": "Uma visão geral das suas WABAs monitoradas, do gasto estimado e dos alertas em aberto.",
+    "kpi": {
+      "monitoredWabas": "WABAs monitoradas",
+      "openAlerts": "Alertas em aberto",
+      "estimatedSpendToday": "Gasto estimado hoje",
+      "templatesAtRisk": "Modelos em risco"
+    },
+    "emptyTitle": "Nenhuma WABA conectada ainda",
+    "emptyBody": "Conecte um app da Meta para começar a monitorar seus modelos, gastos e qualidade de entrega."
+  },
+  "alerts": {
+    "title": "Alertas",
+    "description": "Reclassificações, picos de falhas por limite de frequência, quedas de qualidade e orçamentos excedidos aparecem aqui.",
+    "emptyTitle": "Nenhum alerta em aberto",
+    "emptyBody": "Quando uma regra é acionada, o alerta aparece aqui e é enviado aos seus canais."
+  },
+  "templates": {
+    "title": "Modelos",
+    "description": "Acompanhe a categoria de cada modelo e identifique com antecedência uma reclassificação de Utility para Marketing.",
+    "categoriesTitle": "Categorias",
+    "categories": {
+      "marketing": "Marketing",
+      "utility": "Utility",
+      "authentication": "Authentication",
+      "service": "Service"
+    },
+    "emptyTitle": "Nenhum modelo ainda",
+    "emptyBody": "Os modelos aparecerão aqui depois que você conectar sua primeira WABA."
+  },
+  "settings": {
+    "title": "Configurações",
+    "description": "Gerencie seu espaço de trabalho, as conexões de apps da Meta, os canais e os orçamentos.",
+    "emptyTitle": "As configurações estarão disponíveis em breve",
+    "emptyBody": "As configurações do espaço de trabalho estarão disponíveis em uma próxima versão."
+  }
+}

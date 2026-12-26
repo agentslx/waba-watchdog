@@ -19,7 +19,7 @@ Single-context: root `CONTEXT.md` + `docs/adr/`. See `docs/agents/domain.md`.
 ## Global rules
 
 - **Glossary.** Use `CONTEXT.md` terms in code, docs, tests and UI. Avoid the listed synonyms.
-- **Commands.** `make dev`, `make test`, `make lint` (fmt + clippy `-D warnings` + layer check). CI runs `make lint` and `make test`; both must pass before commit.
+- **Commands.** `make dev`, `make test`, `make lint` (fmt + clippy `-D warnings` + layer check). CI runs `make lint` and `make test`; both must pass before commit. Frontend: `make fe-lint`, `make fe-test`, `make fe-e2e` (rules in `frontend/CLAUDE.md`).
 - **Layers (backend).** Each feature: `presentation` -> `domain` <- `data`. `domain` (and `shared/entities`) depends on no infra crate (`infra-*`), no web/AWS crate, no I/O, and not on its own `data`/`presentation`/`config`. Repository traits live in `domain`, impls in `data`. Enforced by `backend/scripts/check-layers.sh`. Details: `backend/CLAUDE.md`.
 - **Infra modules.** Every infra concern is one crate `backend/shared/modules/<name>` (package `infra-<name>`) holding the trait and all impls; impls behind cargo features. Features never call AWS SDKs directly (ADR-0001).
 - **Storage (ADR-0002).** One DynamoDB table, reached only through the per-entity tables API. Allowed: get by key, query partition + sort range, query declared index, conditional put, atomic add, transaction (<=100 items). No scans, no free filters. `PK`/`SK`/`GSI*` and entity prefixes exist only inside the DynamoDB impl; never in feature code or tests. Children keyed under their parent.
