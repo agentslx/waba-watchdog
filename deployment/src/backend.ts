@@ -34,6 +34,11 @@ export interface BackendArgs {
   table: { deletionProtection: boolean; pointInTimeRecovery: boolean };
   /** Account-wide monthly cost budget; omitted = no budget in this stack. */
   budget?: { email: string; limitUsd: number };
+  /**
+   * Sentry for every Lambda (`infra-observability`): `SENTRY_DSN`,
+   * `SENTRY_ENVIRONMENT` (= `APP_ENV`), `SENTRY_RELEASE`. Omitted = off.
+   */
+  sentry?: { dsn: string; release?: string };
 }
 
 export interface BackendOutputs {
@@ -203,6 +208,13 @@ export function createBackend(args: BackendArgs): BackendOutputs {
       ...(tableAccess !== "none" ? { DYNAMODB_TABLE: table.name } : {}),
       ...(d.publishes ? { EVENT_BUS_TOPIC_ARN: topic.arn } : {}),
       ...(d.secrets?.length ? { SSM_PREFIX: args.ssmPrefix } : {}),
+      ...(args.sentry
+        ? {
+            SENTRY_DSN: args.sentry.dsn,
+            SENTRY_ENVIRONMENT: args.ctx.appEnv,
+            ...(args.sentry.release ? { SENTRY_RELEASE: args.sentry.release } : {}),
+          }
+        : {}),
       ...(d.env?.(args.ctx) ?? {}),
     };
 

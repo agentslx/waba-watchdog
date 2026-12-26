@@ -19,6 +19,10 @@ features/<domain>/        package `<domain>`: one crate, one binary = one Lambda
 
 Local ports (`PORT` overrides): ingest 8081, workspace 8082, billing 8083, admin 8084. Next features take 8085, 8086, ...
 
+## Observability (`infra-observability`)
+
+`let _observability = infra_observability::init();` first in `main` (keep the guard). JSON logs to stdout; with `SENTRY_DSN` set (Pulumi), `tracing::error!` and panics go to Sentry, `warn!`/`info!` become breadcrumbs. Errors only (no tracing, sessions, logs). Every event passes `scrub` (emails, tokens, phone numbers, query strings, cookies, bodies removed; user = id only), but still never log PII on purpose. Tags: `SENTRY_ENVIRONMENT` (default `APP_ENV`), `SENTRY_RELEASE`.
+
 ## Layer rule
 
 `domain` must not name `infra_*`, `axum`, `lambda_*`, `tokio`, `tower*`, `hyper`, `reqwest`, `aws_*`, `std::{env,fs,net}`, or `crate::{data,presentation,config}`. `tracing`, `serde`, `thiserror`, `async-trait` are fine. `scripts/check-layers.sh` greps for these (part of `make lint`); it works because every infra crate has the `infra-` prefix, so never name an infra crate otherwise. Keep tests out of `src/domain/` (put them in `tests/`), since test code would need tokio.

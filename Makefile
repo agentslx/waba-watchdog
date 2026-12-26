@@ -142,7 +142,7 @@ DEPLOY_ENV += PULUMI_CONFIG_PASSPHRASE_FILE=$(HOME)/.config/waba-watchdog/pulumi
 endif
 DEPLOY := cd deployment && $(DEPLOY_ENV)
 
-.PHONY: deploy-init deploy-install deploy-lint deploy-test deploy-build deploy-preview deploy smoke deploy-destroy
+.PHONY: deploy-init deploy-install deploy-lint deploy-test deploy-build deploy-preview deploy deploy-pages smoke deploy-destroy
 
 deploy-install:
 	cd deployment && pnpm install --frozen-lockfile
@@ -167,9 +167,17 @@ deploy-build: edge-build
 deploy-preview: deploy-build
 	$(DEPLOY) pulumi preview --stack $(STACK)
 
-## Build + deploy one stack: make deploy STACK=dev
+## Build + deploy one stack: make deploy STACK=dev (or STACK=prod).
+## Order: backend -> edge Worker -> Pages projects + Access (one `pulumi up`),
+## then the frontend builds are uploaded to Pages.
 deploy: deploy-build
 	$(DEPLOY) pulumi up --stack $(STACK)
+	$(MAKE) deploy-pages STACK=$(STACK)
+
+## Build app/admin/landing with the stack's public env and upload them to
+## Cloudflare Pages (`wrangler pages deploy`). ONLY=app,admin limits the sites.
+deploy-pages:
+	$(DEPLOY) pnpm deploy:pages --stack $(STACK) $(if $(ONLY),--only $(ONLY))
 
 ## Signed SigV4 request to every Function URL of the stack.
 smoke:

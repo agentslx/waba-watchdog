@@ -9,6 +9,7 @@
   "scripts": {
     "build:lambdas": "tsx scripts/build-lambdas.ts",
     "smoke": "tsx scripts/smoke.ts",
+    "deploy:pages": "tsx scripts/deploy-pages.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

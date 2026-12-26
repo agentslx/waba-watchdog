@@ -17,6 +17,7 @@
     "@clerk/react": "^6.22.4",
     "@waba/analytics": "workspace:*",
     "@waba/i18n": "workspace:*",
+    "@waba/monitoring": "workspace:*",
     "@waba/plans": "workspace:*",
     "@waba/ui": "workspace:*",
     "lucide-react": "^1.0.0",

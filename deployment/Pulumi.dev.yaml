@@ -22,3 +22,33 @@ config:
   # api.<domain> once a zone exists (else workers.dev only):
   # waba-watchdog:edgeHostname: api-dev.<domain>
   # waba-watchdog:cloudflareZoneId: <zone id>
+  # One one-time PIN login per Cloudflare account: dev creates it, prod reuses it.
+  waba-watchdog:accessCreateOtpLogin: true
+  # Public API URL = the edge Worker. workers.dev needs the account's
+  # workers.dev subdomain (dashboard: Workers & Pages > Overview, "<name>.workers.dev"):
+  # waba-watchdog:cloudflareWorkersSubdomain: <name>
+  # (or waba-watchdog:apiUrl: https://... to override)
+  # ---- Pages (app, admin, landing) + Cloudflare Access on admin (ticket 18).
+  # Created with the edge once cloudflareAccountId is set. Comma separated:
+  # waba-watchdog:adminEmails: you@example.com
+  # Project names (= <name>.pages.dev) default to waba-watchdog-dev-app, waba-watchdog-dev-admin, waba-watchdog-dev;
+  # override if taken:
+  # waba-watchdog:pagesProjectNames: {app: ..., admin: ..., landing: ...}
+  # ---- Sentry (errors only). DSNs are public (not secrets); unset = off.
+  # waba-watchdog:sentryDsnBackend: https://<key>@o<org>.ingest.<region>.sentry.io/<project>
+  # waba-watchdog:sentryDsnApp: ...
+  # waba-watchdog:sentryDsnAdmin: ...
+  # waba-watchdog:sentryDsnLanding: ...
+  # ---- Analytics (public build env of app + landing; unset = off).
+  # waba-watchdog:ga4MeasurementId: G-XXXXXXX
+  # waba-watchdog:posthogKey: phc_...
+  # waba-watchdog:posthogHost: https://eu.i.posthog.com
+  # waba-watchdog:clarityProjectId: ...
+  # waba-watchdog:googleSiteVerification: ...
+  # Extra public build env per site (e.g. the auth client key). Never secrets:
+  # these are inlined into the JS bundles.
+  # waba-watchdog:appBuildEnv: {NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_...}
+  # waba-watchdog:adminBuildEnv: {VITE_CLERK_PUBLISHABLE_KEY: pk_test_...}
+  # waba-watchdog:landingBuildEnv: {}
+  # billing internal read token (secret, required):
+  # waba-watchdog:internalApiToken: <pulumi config set --secret internalApiToken "$(openssl rand -hex 32)">

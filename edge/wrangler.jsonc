@@ -14,9 +14,11 @@
     "ROUTES": [
       { "prefix": "/webhooks/meta/", "domain": "ingest", "origin": "http://localhost:8081" },
       { "prefix": "/workspace", "domain": "workspace", "origin": "http://localhost:8082" },
-      { "prefix": "/workspace/email-check", "domain": "workspace", "origin": "http://localhost:8082", "rateLimit": true }
+      { "prefix": "/workspace/email-check", "domain": "workspace", "origin": "http://localhost:8082", "rateLimit": true },
+      { "prefix": "/billing", "domain": "billing", "origin": "http://localhost:8083" },
+      { "prefix": "/admin", "domain": "admin", "origin": "http://localhost:8084" }
     ],
-    "CORS_ALLOWED_ORIGINS": "http://localhost:3000,http://localhost:3001"
+    "CORS_ALLOWED_ORIGINS": "http://localhost:3000,http://localhost:3001,http://localhost:5173"
   },
   // Workers Rate Limiting binding (all plans). Counted per Cloudflare
   // location, so it is a cheap abuse brake, not an exact quota.
