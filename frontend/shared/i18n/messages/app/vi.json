@@ -15,6 +15,7 @@
     "dashboard": "Tổng quan",
     "alerts": "Cảnh báo",
     "templates": "Mẫu tin nhắn",
+    "plan": "Gói dịch vụ",
     "settings": "Cài đặt"
   },
   "languageSwitcher": {
@@ -117,5 +118,72 @@
     "submitSettings": "Lưu thay đổi",
     "saving": "Đang lưu…",
     "saved": "Đã lưu thay đổi."
+  },
+  "plan": {
+    "title": "Gói dịch vụ",
+    "description": "Gói dịch vụ, thời gian dùng thử và mức sử dụng từng hạn mức của bạn. Vượt hạn mức không bao giờ làm gián đoạn việc giám sát hay cảnh báo.",
+    "names": {
+      "free": "Miễn phí",
+      "starter": "Starter",
+      "pro": "Pro",
+      "agency": "Agency",
+      "scale": "Scale",
+      "enterprise": "Enterprise"
+    },
+    "badgeTrial": "Dùng thử {plan}",
+    "badgeLabel": "Gói hiện tại: {plan}. Xem chi tiết gói",
+    "trialDaysLeft": "{days, plural, =0 {Hôm nay là ngày cuối dùng thử gói {plan}} other {Còn # ngày dùng thử gói {plan}}}",
+    "trialEnds": "Thời gian dùng thử kết thúc vào {date}. Sau đó, việc giám sát và cảnh báo vẫn tiếp tục trên gói {basePlan}.",
+    "comparePlans": "So sánh các gói",
+    "upgrade": "Nâng cấp gói",
+    "loadFailed": "Không thể tải thông tin gói dịch vụ của bạn.",
+    "current": {
+      "title": "Gói hiện tại",
+      "trialActive": "Bạn đang dùng thử gói {plan} đến {date}. Sau đó, không gian làm việc sẽ chuyển sang gói {basePlan} nếu bạn không nâng cấp.",
+      "trialEnded": "Thời gian dùng thử gói {plan} đã kết thúc vào {date}. Không gian làm việc hiện dùng gói {basePlan}; việc giám sát và cảnh báo vẫn tiếp tục.",
+      "trialStatus": "Đang dùng thử",
+      "trialEndedStatus": "Đã hết dùng thử"
+    },
+    "usage": {
+      "title": "Mức sử dụng tháng này",
+      "period": "Tính cho {month}. Lịch sử được lưu theo thời hạn mà gói của bạn bao gồm.",
+      "wabas": "WABA",
+      "phoneNumbers": "Số điện thoại",
+      "monitoredSpend": "Chi phí ước tính được giám sát",
+      "llmLints": "Lượt Lint bằng AI",
+      "members": "Thành viên",
+      "history": "Lịch sử",
+      "historyDays": "{count, plural, other {# ngày}}",
+      "ofLimit": "{used} / {limit}",
+      "used": "Đã dùng {used}",
+      "unlimited": "Không giới hạn",
+      "custom": "Tùy chỉnh",
+      "notIncluded": "Không có trong gói của bạn",
+      "overLimit": "Vượt hạn mức"
+    },
+    "overLimit": {
+      "title": "Mức sử dụng của bạn đã vượt hạn mức của gói",
+      "body": "Không có gì bị tạm dừng: việc giám sát và cảnh báo vẫn diễn ra bình thường. Hãy nâng cấp lên gói phù hợp với mức sử dụng của bạn.",
+      "item": "{entitlement}: {used} / {limit}"
+    },
+    "featuresTitle": "Bao gồm trong gói của bạn",
+    "features": {
+      "reclassificationAlerts": "Cảnh báo phân loại lại",
+      "qualityAlerts": "Cảnh báo xếp hạng chất lượng",
+      "spendTracking": "Chi phí ước tính theo thời gian thực",
+      "budgetAlerts": "Cảnh báo ngân sách theo ngày",
+      "frequencyCapAlerts": "Cảnh báo giới hạn tần suất",
+      "lint": "Lint mẫu tin nhắn theo bộ quy tắc chuẩn",
+      "llmLint": "Lint mẫu tin nhắn có AI rà soát",
+      "allChannels": "Kênh Slack, Discord, Telegram và email",
+      "actionWebhook": "Webhook hành động",
+      "appealPack": "Bộ hồ sơ kháng nghị",
+      "bspReconciliation": "Đối soát BSP",
+      "clientWorkspaces": "Không gian làm việc riêng cho từng khách hàng, định tuyến cảnh báo riêng",
+      "whiteLabelReports": "Báo cáo cho khách hàng mang thương hiệu của bạn",
+      "customRules": "Quy tắc và ngưỡng tùy chỉnh",
+      "sso": "SSO",
+      "sla": "SLA và hỗ trợ riêng"
+    }
   }
 }

@@ -6,6 +6,7 @@ const PAGES = [
   { path: "", section: "dashboard" },
   { path: "alerts/", section: "alerts" },
   { path: "templates/", section: "templates" },
+  { path: "plan/", section: "plan" },
   { path: "settings/", section: "settings" },
 ] as const;
 
@@ -29,7 +30,8 @@ for (const locale of APP_LOCALES) {
         await expect(page.locator("html")).toHaveAttribute("lang", locale);
         await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(m[section].title);
-        await expect(page.getByRole("link", { name: m.nav[section] })).toHaveAttribute("aria-current", "page");
+        const nav = page.getByRole("navigation", { name: m.nav.label });
+        await expect(nav.getByRole("link", { name: m.nav[section], exact: true })).toHaveAttribute("aria-current", "page");
         await expectNoHorizontalScroll(page);
       }
     });

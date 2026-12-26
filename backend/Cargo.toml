@@ -19,6 +19,8 @@ infra-secrets = { path = "shared/modules/secrets" }
 infra-cipher = { path = "shared/modules/cipher" }
 infra-event-bus = { path = "shared/modules/event-bus" }
 infra-auth = { path = "shared/modules/auth" }
+infra-clock = { path = "shared/modules/clock" }
+infra-payments = { path = "shared/modules/payments" }
 
 # External crates
 aes-gcm = "0.10.3"

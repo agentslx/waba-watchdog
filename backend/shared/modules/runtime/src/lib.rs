@@ -11,9 +11,13 @@
 //! handler and every other payload to the router, so one Lambda serves both.
 //! Without a handler the HTTP path is exactly `lambda_http::run(router)`.
 //! Locally there is no SNS: events reach a handler only through an
-//! in-process `MemoryBus::subscribe`. Schedule events (EventBridge
-//! Scheduler) can be added the same way (`on_schedule` + one more arm in
-//! the dispatcher).
+//! in-process `MemoryBus::subscribe`.
+//!
+//! Schedule events: [`App::on_schedule`] registers a [`ScheduleHandler`].
+//! On Lambda the dispatcher sends EventBridge Scheduler invocations (target
+//! input `{"schedule": "<job>"}`) and scheduled-rule events (`detail-type`
+//! `Scheduled Event`, job = rule name) to it. Locally nothing fires on a
+//! schedule; tests use `testing::invoke_lambda(&app, schedule_event(..))`.
 
 mod lambda;
 #[cfg(feature = "testing")]
@@ -21,9 +25,10 @@ pub mod testing;
 
 use std::sync::Arc;
 
+use async_trait::async_trait;
 use axum::Router;
 use axum::http::Request;
-use infra_event_bus::EventHandler;
+use infra_event_bus::{EventHandler, HandlerError};
 use tower_http::trace::{DefaultOnResponse, TraceLayer};
 use tracing::Level;
 
@@ -35,6 +40,21 @@ pub struct App {
     router: Router,
     local_port: u16,
     events: Option<Arc<dyn EventHandler>>,
+    schedule: Option<Arc<dyn ScheduleHandler>>,
+}
+
+/// One scheduled invocation. `name` says which job to run, so one Lambda
+/// can own several schedules.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScheduleEvent {
+    pub name: String,
+}
+
+/// Runs scheduled jobs. Must be idempotent (a schedule can fire twice, and a
+/// failed run is retried); returning `Err` fails the invocation.
+#[async_trait]
+pub trait ScheduleHandler: Send + Sync {
+    async fn handle(&self, event: ScheduleEvent) -> Result<(), HandlerError>;
 }
 
 impl App {
@@ -44,6 +64,7 @@ impl App {
             router,
             local_port: 8080,
             events: None,
+            schedule: None,
         }
     }
 
@@ -57,6 +78,12 @@ impl App {
     /// handler must be idempotent; returning `Err` makes SNS/Lambda retry.
     pub fn on_events(mut self, handler: Arc<dyn EventHandler>) -> Self {
         self.events = Some(handler);
+        self
+    }
+
+    /// Receives schedule events (EventBridge Scheduler targets this Lambda).
+    pub fn on_schedule(mut self, handler: Arc<dyn ScheduleHandler>) -> Self {
+        self.schedule = Some(handler);
         self
     }
 
@@ -78,11 +105,13 @@ impl App {
             tracing::info!(
                 app = self.name,
                 events = self.events.is_some(),
+                schedule = self.schedule.is_some(),
                 "starting on AWS Lambda"
             );
-            match self.events {
-                None => lambda_http::run(router).await,
-                Some(events) => lambda::run(router, events).await,
+            if self.events.is_none() && self.schedule.is_none() {
+                lambda_http::run(router).await
+            } else {
+                lambda::run(router, self.events, self.schedule).await
             }
         } else {
             let host = std::env::var("HOST").unwrap_or_else(|_| "127.0.0.1".to_owned());

@@ -9,6 +9,7 @@ use axum::http::Request;
 use infra_auth::testing::FakeTokenVerifier;
 use infra_auth::{User, UserId};
 use infra_db::Db;
+use infra_event_bus::MemoryBus;
 use infra_runtime::testing::send;
 use serde_json::Value;
 use workspace::config::Config;
@@ -20,6 +21,7 @@ pub const DISPOSABLE: &str = "token-disposable";
 
 pub struct TestApp {
     pub db: Db,
+    pub bus: MemoryBus,
     router: axum::Router,
 }
 
@@ -32,12 +34,14 @@ pub fn app() -> TestApp {
         .with(UNVERIFIED, user("user_unv", "unv@acme.example", false))
         .with(DISPOSABLE, user("user_tmp", "x@mailinator.com", true));
     let db = Db::memory();
+    let bus = MemoryBus::new();
     let router = workspace::app(Config {
         db: db.clone(),
         verifier: Arc::new(verifier),
+        bus: Arc::new(bus.clone()),
         cors_origins: vec!["http://localhost:3000".to_owned()],
     });
-    TestApp { db, router }
+    TestApp { db, bus, router }
 }
 
 pub struct Res {

@@ -1,7 +1,8 @@
-// Client for the `workspace` API. Contract: backend/features/workspace (see
+// Client for the `workspace` and `billing` APIs. Contract: backend/features/workspace (see
 // .scratch/waba-watchdog-mvp/issues/07-signup-workspace.md, Comments).
 // Errors carry a stable `code` that the UI translates under `errors.*`.
 import type { AppLocale } from "@waba/i18n";
+import type { PlanId } from "@waba/plans";
 import { config } from "./config";
 
 export interface Account {
@@ -14,6 +15,40 @@ export interface Account {
     onboarding_completed: boolean;
     created_at: number;
   };
+}
+
+/** A number, or "unlimited" / "custom" where the Plan has no fixed cap. */
+export type LimitValue = number | "unlimited" | "custom";
+
+/** Entitlement limits that have a usage counter. `history_days` has none. */
+export type MeteredEntitlement = "wabas" | "phone_numbers" | "monitored_spend_usd" | "llm_lints_per_month" | "members";
+
+/** `GET /billing` (`billing` Lambda): Plan, trial, Entitlements and usage of the Workspace. */
+export interface Billing {
+  workspace_id: string;
+  /** Effective Plan (the trial Plan while a trial runs). */
+  plan: PlanId;
+  /** Plan without the trial. */
+  base_plan: PlanId;
+  trial: { plan: PlanId; started_at: number; ends_at: number; days_left: number } | null;
+  /** Unix seconds; set once the trial has ended. */
+  trial_ended_at: number | null;
+  entitlements: {
+    limits: Record<MeteredEntitlement | "history_days", LimitValue>;
+    /** snake_case feature ids (`reclassification_alerts`, ...). */
+    features: string[];
+  };
+  /** Current calendar month (UTC, "YYYY-MM"); spend in USD. */
+  usage: {
+    period: string;
+    wabas: number;
+    phone_numbers: number;
+    monitored_spend_usd: number;
+    llm_lints: number;
+    members: number;
+  };
+  over_limit: Record<MeteredEntitlement, boolean>;
+  any_over_limit: boolean;
 }
 
 export interface WorkspacePatch {
@@ -50,13 +85,19 @@ export class ApiError extends Error {
 const isKnownCode = (code: unknown): code is ApiErrorCode =>
   typeof code === "string" && (API_ERROR_CODES as readonly string[]).includes(code);
 
-async function request<T>(method: string, path: string, token: string | null, body?: unknown): Promise<T> {
+async function request<T>(
+  method: string,
+  path: string,
+  token: string | null,
+  body?: unknown,
+  baseUrl: string = config.apiUrl,
+): Promise<T> {
   const headers: Record<string, string> = {};
   if (token) headers.authorization = `Bearer ${token}`;
   if (body !== undefined) headers["content-type"] = "application/json";
   let res: Response;
   try {
-    res = await fetch(`${config.apiUrl}${path}`, {
+    res = await fetch(`${baseUrl}${path}`, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -84,3 +125,7 @@ export const updateLanguage = (token: string, language: AppLocale) =>
 /** Resolves when the address may sign up; throws `disposable_email` / `invalid_email`. */
 export const checkEmail = (email: string) =>
   request<{ allowed: true }>("POST", "/workspace/email-check", null, { email });
+
+/** Plan, trial and Entitlement usage. Exceeding an Entitlement never blocks anything. */
+export const getBilling = (token: string) =>
+  request<Billing>("GET", "/billing", token, undefined, config.billingApiUrl);

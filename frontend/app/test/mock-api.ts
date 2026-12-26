@@ -2,9 +2,76 @@
 // (msw/node) and Playwright (@msw/playwright). Mirrors the backend contract:
 // GET /workspace provisions, PATCH /workspace, PATCH /workspace/me,
 // POST /workspace/email-check, error bodies {"code": ...}.
+//
+// Billing: GET /billing returns a running 14-day Pro trial unless a test sets
+// another state with `setBilling` (see `trialBilling`, `endedTrialBilling`) or
+// makes the call fail with `failBilling`.
 import { APP_LOCALES } from "@waba/i18n";
+import { getPlan, type PlanId, TRIAL_DAYS, TRIAL_PLAN } from "@waba/plans";
 import { http, HttpResponse } from "msw";
-import type { Account } from "../src/lib/api";
+import type { Account, Billing } from "../src/lib/api";
+
+const DAY = 86_400;
+/** 2026-12-26 00:00 UTC, the day the seeded Workspaces are created. */
+const TRIAL_START = 1_798_243_200;
+
+const snake = (id: string) => id.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+
+function entitlements(id: PlanId): Billing["entitlements"] {
+  const { limits, features } = getPlan(id);
+  return {
+    limits: {
+      wabas: limits.wabas,
+      phone_numbers: limits.phoneNumbers,
+      monitored_spend_usd: limits.monitoredSpendUsd,
+      history_days: limits.historyDays,
+      llm_lints_per_month: limits.llmLintsPerMonth,
+      members: limits.members,
+    },
+    features: features.map(snake),
+  };
+}
+
+const NOT_OVER: Billing["over_limit"] = {
+  wabas: false,
+  phone_numbers: false,
+  monitored_spend_usd: false,
+  llm_lints_per_month: false,
+  members: false,
+};
+
+/** A running Pro trial with `daysLeft` days to go, nothing used yet but the owner. */
+export function trialBilling(workspaceId: string, daysLeft = TRIAL_DAYS): Billing {
+  const startedAt = TRIAL_START - (TRIAL_DAYS - daysLeft) * DAY;
+  return {
+    workspace_id: workspaceId,
+    plan: TRIAL_PLAN,
+    base_plan: "free",
+    trial: { plan: TRIAL_PLAN, started_at: startedAt, ends_at: startedAt + TRIAL_DAYS * DAY, days_left: daysLeft },
+    trial_ended_at: null,
+    entitlements: entitlements(TRIAL_PLAN),
+    usage: { period: "2026-12", wabas: 0, phone_numbers: 0, monitored_spend_usd: 0, llm_lints: 0, members: 1 },
+    over_limit: NOT_OVER,
+    any_over_limit: false,
+  };
+}
+
+/** The trial ended (on 2027-01-09) and the Workspace is back on Free. */
+export function endedTrialBilling(workspaceId: string): Billing {
+  return {
+    ...trialBilling(workspaceId),
+    plan: "free",
+    trial: null,
+    trial_ended_at: TRIAL_START + TRIAL_DAYS * DAY,
+    entitlements: entitlements("free"),
+    usage: { period: "2027-01", wabas: 0, phone_numbers: 0, monitored_spend_usd: 0, llm_lints: 0, members: 1 },
+  };
+}
+
+/** A Workspace on `plan` without trial. */
+export function planBilling(workspaceId: string, plan: PlanId): Billing {
+  return { ...trialBilling(workspaceId), plan, base_plan: plan, trial: null, entitlements: entitlements(plan) };
+}
 
 /** A few disposable domains (the backend embeds the full list). */
 const DISPOSABLE = ["mailinator.com", "10minutemail.com", "guerrillamail.com"];
@@ -26,6 +93,20 @@ function decodeDevToken(header: string | null): { sub: string; email: string; ro
 
 export class MockApi {
   readonly accounts = new Map<string, Account>();
+  private readonly billings = new Map<string, Billing>();
+  private billingFailure: { status: number; code: string } | null = null;
+
+  /** Sets the billing state of `email`'s Workspace (default: `trialBilling`). */
+  setBilling(email: string, billing: (workspaceId: string) => Billing): void {
+    const account = this.account(email);
+    if (!account) throw new Error(`seed ${email} first`);
+    this.billings.set(account.workspace.id, billing(account.workspace.id));
+  }
+
+  /** Makes every GET /billing fail (e.g. 500 `generic`, 0 = network error); `null` heals it. */
+  failBilling(status: number | null = 500, code = "generic"): void {
+    this.billingFailure = status === null ? null : { status, code };
+  }
 
   /** Pre-creates an account (e.g. an already onboarded user). */
   seed(email: string, overrides: { onboarded?: boolean; language?: Account["user"]["language"] } = {}): Account {
@@ -94,6 +175,16 @@ export class MockApi {
         if (!locale) return error(422, "invalid_language");
         account.user.language = locale;
         return HttpResponse.json(account);
+      }),
+      http.get("*/billing", ({ request }) => {
+        const account = this.authed(request);
+        if (account instanceof Response) return account;
+        if (this.billingFailure) {
+          if (this.billingFailure.status === 0) return HttpResponse.error();
+          return error(this.billingFailure.status, this.billingFailure.code);
+        }
+        const id = account.workspace.id;
+        return HttpResponse.json(this.billings.get(id) ?? trialBilling(id));
       }),
       http.post("*/workspace/email-check", async ({ request }) => {
         const { email } = (await request.json()) as { email: string };

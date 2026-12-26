@@ -7,15 +7,21 @@
 //! - `DYNAMODB_TABLE`: physical table (AWS). `DYNAMODB_ENDPOINT`: DynamoDB
 //!   Local (creates the table). Neither set: in-memory store (data is lost
 //!   on restart; local dev only, refused when `APP_ENV=prod`).
+//! - `EVENT_BUS_TOPIC_ARN`: SNS topic for `workspace.created`; unset: in-memory
+//!   bus (events stay in this process).
 //! - `CORS_ALLOWED_ORIGINS`: comma separated app origins
 //!   (default `http://localhost:3000`).
 
+use std::sync::Arc;
+
 use infra_auth::SharedVerifier;
 use infra_db::Db;
+use infra_event_bus::{EventBus, MemoryBus};
 
 pub struct Config {
     pub db: Db,
     pub verifier: SharedVerifier,
+    pub bus: Arc<dyn EventBus>,
     pub cors_origins: Vec<String>,
 }
 
@@ -45,9 +51,14 @@ impl Config {
             .map(|o| o.trim().trim_end_matches('/').to_owned())
             .filter(|o| !o.is_empty())
             .collect();
+        let bus: Arc<dyn EventBus> = match std::env::var("EVENT_BUS_TOPIC_ARN") {
+            Ok(topic_arn) => Arc::new(infra_event_bus::sns::SnsBus::from_env(topic_arn).await),
+            Err(_) => Arc::new(MemoryBus::new()),
+        };
         Ok(Config {
             db,
             verifier,
+            bus,
             cors_origins,
         })
     }

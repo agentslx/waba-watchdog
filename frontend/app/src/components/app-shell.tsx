@@ -1,19 +1,21 @@
 "use client";
 
 import { cn } from "@waba/ui";
-import { Bell, FileText, LayoutDashboard, LogOut, Menu, Settings, ShieldCheck, X } from "lucide-react";
+import { Bell, CreditCard, FileText, LayoutDashboard, LogOut, Menu, Settings, ShieldCheck, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useOptionalAccount } from "@/lib/account";
 import { useAuth } from "@/lib/auth/context";
 import { LanguageSwitcher } from "./language-switcher";
+import { PlanBadge, TrialBanner } from "./plan-status";
 import { RtlToggle } from "./rtl-toggle";
 
 const NAV_ITEMS = [
   { href: "/", key: "dashboard", icon: LayoutDashboard },
   { href: "/alerts", key: "alerts", icon: Bell },
   { href: "/templates", key: "templates", icon: FileText },
+  { href: "/plan", key: "plan", icon: CreditCard },
   { href: "/settings", key: "settings", icon: Settings },
 ] as const;
 
@@ -136,10 +138,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         </span>
         <div className="ms-auto flex min-w-0 items-center gap-3">
           {process.env.NODE_ENV === "development" ? <RtlToggle /> : null}
+          <PlanBadge />
           <LanguageSwitcher />
           <UserMenu />
         </div>
       </header>
+
+      <TrialBanner />
 
       <main id="main" className="mx-auto max-w-content px-4 py-6 lg:px-8">
         {children}

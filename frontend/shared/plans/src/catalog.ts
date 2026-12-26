@@ -180,6 +180,9 @@ export const ANNUAL_MONTHS_PAID = 10;
 /** Length of the Pro trial every new Workspace gets (no card). */
 export const TRIAL_DAYS = 14;
 
+/** The Plan a trial gives (a new Workspace falls back to Free when it ends). */
+export const TRIAL_PLAN: PlanId = "pro";
+
 export function getPlan(id: PlanId): Plan {
   const plan = PLANS.find((p) => p.id === id);
   if (!plan) throw new Error(`unknown plan ${id}`);

@@ -15,6 +15,7 @@
     "dashboard": "Panel",
     "alerts": "Alertas",
     "templates": "Plantillas",
+    "plan": "Plan",
     "settings": "Configuración"
   },
   "languageSwitcher": {
@@ -117,5 +118,72 @@
     "submitSettings": "Guardar cambios",
     "saving": "Guardando…",
     "saved": "Tus cambios se guardaron."
+  },
+  "plan": {
+    "title": "Plan",
+    "description": "Tu plan, la prueba y cuánto usas de cada límite. Superar un límite nunca detiene el monitoreo ni las alertas.",
+    "names": {
+      "free": "Gratis",
+      "starter": "Starter",
+      "pro": "Pro",
+      "agency": "Agency",
+      "scale": "Scale",
+      "enterprise": "Enterprise"
+    },
+    "badgeTrial": "Prueba {plan}",
+    "badgeLabel": "Plan actual: {plan}. Ver los detalles del plan",
+    "trialDaysLeft": "{days, plural, =0 {Último día de tu prueba de {plan}} one {Queda # día de tu prueba de {plan}} other {Quedan # días de tu prueba de {plan}}}",
+    "trialEnds": "La prueba termina el {date}. Después, el monitoreo y las alertas continúan en el plan {basePlan}.",
+    "comparePlans": "Comparar planes",
+    "upgrade": "Mejorar plan",
+    "loadFailed": "No se pudieron cargar los detalles de tu plan.",
+    "current": {
+      "title": "Plan actual",
+      "trialActive": "Tienes una prueba de {plan} hasta el {date}. Después, tu espacio de trabajo pasa al plan {basePlan}, salvo que mejores tu plan.",
+      "trialEnded": "Tu prueba de {plan} terminó el {date}. Tu espacio de trabajo ahora está en el plan {basePlan}; el monitoreo y las alertas continúan.",
+      "trialStatus": "Prueba",
+      "trialEndedStatus": "Prueba finalizada"
+    },
+    "usage": {
+      "title": "Uso de este mes",
+      "period": "Contabilizado para {month}. El historial se conserva durante el periodo que incluye tu plan.",
+      "wabas": "WABA",
+      "phoneNumbers": "Números de teléfono",
+      "monitoredSpend": "Gasto estimado monitoreado",
+      "llmLints": "Revisiones Lint con IA",
+      "members": "Miembros",
+      "history": "Historial",
+      "historyDays": "{count, plural, one {# día} other {# días}}",
+      "ofLimit": "{used} de {limit}",
+      "used": "{used} en uso",
+      "unlimited": "Ilimitado",
+      "custom": "Personalizado",
+      "notIncluded": "No incluido en tu plan",
+      "overLimit": "Límite superado"
+    },
+    "overLimit": {
+      "title": "Tu uso supera lo que incluye tu plan",
+      "body": "No se pausa nada: el monitoreo y las alertas siguen funcionando con normalidad. Mejora a un plan que cubra tu uso.",
+      "item": "{entitlement}: {used} de {limit}"
+    },
+    "featuresTitle": "Incluido en tu plan",
+    "features": {
+      "reclassificationAlerts": "Alertas de reclasificación",
+      "qualityAlerts": "Alertas de calificación de calidad",
+      "spendTracking": "Gasto estimado en vivo",
+      "budgetAlerts": "Alertas de presupuesto diario",
+      "frequencyCapAlerts": "Alertas de límite de frecuencia",
+      "lint": "Lint de plantillas con reglas estándar",
+      "llmLint": "Lint de plantillas con revisión por IA",
+      "allChannels": "Canales de Slack, Discord, Telegram y correo electrónico",
+      "actionWebhook": "Webhook de acción",
+      "appealPack": "Paquete de apelación",
+      "bspReconciliation": "Conciliación con el BSP",
+      "clientWorkspaces": "Un espacio de trabajo por cliente con su propio envío de alertas",
+      "whiteLabelReports": "Informes para clientes con tu propia marca",
+      "customRules": "Reglas y umbrales personalizados",
+      "sso": "SSO",
+      "sla": "SLA y soporte dedicado"
+    }
   }
 }

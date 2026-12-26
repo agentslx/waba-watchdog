@@ -186,6 +186,9 @@ importers:
       '@waba/i18n':
         specifier: workspace:*
         version: link:../shared/i18n
+      '@waba/plans':
+        specifier: workspace:*
+        version: link:../shared/plans
       '@waba/ui':
         specifier: workspace:*
         version: link:../shared/ui
@@ -386,6 +389,9 @@ importers:
 
   shared/plans:
     devDependencies:
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.5
       '@waba/config':
         specifier: workspace:*
         version: link:../config

@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use shared_entities::workspace::WorkspaceCreated;
 use shared_entities::{User, UserId};
 
 use crate::domain::entities::account::{Account, Language};
@@ -37,4 +38,10 @@ pub trait AccountRepository: Send + Sync {
 
     async fn save_language(&self, user_id: &UserId, language: Language)
     -> Result<(), StorageError>;
+}
+
+/// Announces Workspace lifecycle facts to other domains (event bus).
+#[async_trait]
+pub trait WorkspaceEvents: Send + Sync {
+    async fn workspace_created(&self, event: &WorkspaceCreated) -> Result<(), StorageError>;
 }

@@ -12,14 +12,18 @@ use lambda_http::{Adapter, Context, LambdaEvent, service_fn};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::Error;
+use crate::{Error, ScheduleEvent, ScheduleHandler};
 
-pub(crate) async fn run(router: Router, events: Arc<dyn EventHandler>) -> Result<(), Error> {
-    let events = Some(events);
+pub(crate) async fn run(
+    router: Router,
+    events: Option<Arc<dyn EventHandler>>,
+    schedule: Option<Arc<dyn ScheduleHandler>>,
+) -> Result<(), Error> {
     lambda_http::lambda_runtime::run(service_fn(move |event: LambdaEvent<Value>| {
         let router = router.clone();
         let events = events.clone();
-        async move { dispatch(router, events, event.payload, event.context).await }
+        let schedule = schedule.clone();
+        async move { dispatch(router, events, schedule, event.payload, event.context).await }
     }))
     .await
 }
@@ -29,9 +33,21 @@ pub(crate) async fn run(router: Router, events: Arc<dyn EventHandler>) -> Result
 pub(crate) async fn dispatch(
     router: Router,
     events: Option<Arc<dyn EventHandler>>,
+    schedule: Option<Arc<dyn ScheduleHandler>>,
     payload: Value,
     context: Context,
 ) -> Result<Value, Error> {
+    if let Some(name) = schedule_name(&payload) {
+        let schedule = schedule.ok_or("schedule event but no schedule handler registered")?;
+        schedule
+            .handle(ScheduleEvent { name: name.clone() })
+            .await
+            .map_err(|e| {
+                tracing::error!(job = %name, error = %e, "scheduled job failed");
+                e
+            })?;
+        return Ok(Value::Null);
+    }
     if is_sns(&payload) {
         let events = events.ok_or("SNS event but no event handler registered")?;
         let event: SnsEvent = serde_json::from_value(payload)?;
@@ -54,6 +70,21 @@ pub(crate) async fn dispatch(
         .await
         .map_err(|never| match never {})?;
     Ok(serde_json::to_value(response)?)
+}
+
+/// Job name of a schedule event: Scheduler target input `{"schedule": ..}`,
+/// or the rule name of an EventBridge `Scheduled Event`.
+fn schedule_name(payload: &Value) -> Option<String> {
+    if payload.get("requestContext").is_none()
+        && let Some(name) = payload["schedule"].as_str()
+    {
+        return Some(name.to_owned());
+    }
+    if payload["detail-type"] == "Scheduled Event" && payload["source"] == "aws.events" {
+        let rule = payload["resources"][0].as_str().unwrap_or_default();
+        return Some(rule.rsplit('/').next().unwrap_or(rule).to_owned());
+    }
+    None
 }
 
 fn is_sns(payload: &Value) -> bool {
