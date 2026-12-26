@@ -1,14 +1,32 @@
-//! Runtime config, read from env in `main.rs`. Tests build it directly.
+//! Runtime config, read from env in `main.rs` / the seed command.
+//! Secrets are not config: they come from `infra-secrets` (see `Infra`).
 
 pub struct Config {
-    /// Token Meta must echo in `hub.verify_token` (`META_WEBHOOK_VERIFY_TOKEN`).
-    pub verify_token: String,
+    pub db: DbConfig,
 }
+
+pub enum DbConfig {
+    /// In-process store (default locally; lost on restart).
+    Memory,
+    /// `DYNAMODB_ENDPOINT` set (e.g. `make db`): DynamoDB Local.
+    DynamoDbLocal { endpoint: String, table: String },
+    /// `DYNAMODB_TABLE` set (AWS): the real single table.
+    DynamoDb { table: String },
+}
+
+const LOCAL_TABLE: &str = "waba-watchdog-local";
 
 impl Config {
     pub fn from_env() -> Result<Self, String> {
-        let verify_token = std::env::var("META_WEBHOOK_VERIFY_TOKEN")
-            .map_err(|_| "META_WEBHOOK_VERIFY_TOKEN is not set".to_owned())?;
-        Ok(Self { verify_token })
+        let var = |name| std::env::var(name).ok().filter(|v: &String| !v.is_empty());
+        let db = match (var("DYNAMODB_TABLE"), var("DYNAMODB_ENDPOINT")) {
+            (table, Some(endpoint)) => DbConfig::DynamoDbLocal {
+                endpoint,
+                table: table.unwrap_or_else(|| LOCAL_TABLE.to_owned()),
+            },
+            (Some(table), None) => DbConfig::DynamoDb { table },
+            (None, None) => DbConfig::Memory,
+        };
+        Ok(Self { db })
     }
 }

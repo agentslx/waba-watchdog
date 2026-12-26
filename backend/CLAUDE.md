@@ -8,9 +8,9 @@ Rust Cargo workspace. Rules in root `CLAUDE.md` apply. Run everything from the r
 shared/entities/          package `shared-entities`: entities used by several features (domain code)
 shared/modules/<name>/    package `infra-<name>`: trait + impls (impls behind cargo features)
 features/<domain>/        package `<domain>`: one crate, one binary = one Lambda
-  src/main.rs             init observability, read Config, `infra_runtime::App::new(..).run()`
-  src/lib.rs              `pub fn app(config) -> Router`: composition root (wires data impls into state)
-  src/config.rs           env config (`Config::from_env`); tests build `Config` directly
+  src/main.rs             init observability, `Config::from_env`, `Infra::from_config`, `infra_runtime::App::new(..).run()`
+  src/lib.rs              `pub struct Infra` (db, cipher, ...) + `pub fn app(Infra) -> Router`: composition root
+  src/config.rs           env config (`Config::from_env`, no secrets); tests build `Infra` directly
   src/presentation/       lambda_handler.rs (router + handlers), schemas.rs (request/response types)
   src/domain/             usecases/<usecase>.rs, entities/<entity>.rs, repositories.rs (traits)
   src/data/               repository_impl.rs, datasources/<x>_datasource.rs (db, cache, meta_api)
@@ -65,6 +65,24 @@ db.transact(Transaction::new().put_if_absent(&a).add(&seed, "micros", 5)).await?
 - Expired items (TTL) are gone for every read and condition, in both impls.
 - Contract suite: `shared/modules/db/tests/contract.rs`. Add a case there for any new behavior. DynamoDB run: `make db test-dynamodb` (skipped unless `DYNAMODB_ENDPOINT` is set; CI runs it).
 
+## Secrets and credential encryption (`infra-secrets`, `infra-cipher`)
+
+Only in the composition root and `data/`. Domain code sees plain values.
+
+```rust
+let secrets = infra_secrets::from_env().await;        // SSM if SSM_PREFIX is set (feature `ssm`), else env
+let keys = secrets.get(infra_secrets::names::CIPHER_MASTER_KEYS).await?; // env CIPHER_MASTER_KEYS / SSM <prefix>/cipher_master_keys
+let cipher: Arc<dyn Cipher> = Arc::new(Keyring::parse(&keys)?); // "2:<b64 32B>,1:<b64 32B>"; seals with highest version
+
+let aad = Aad::new(&[workspace_id, connection_id, "app_secret"]); // bind to row + field
+let sealed: Sealed = cipher.seal(secret.as_bytes(), &aad)?;  // store `Sealed` (key_version + base64) in the row
+let plain = cipher.open(&sealed, &aad)?;                      // fails on wrong AAD/key/tampering
+```
+
+- Scheme: AES-256-GCM envelope (random data key per value, wrapped by the master key; details in `shared/modules/cipher/src/lib.rs`). Rotation: prepend a new version to the keyring; old values still open. Re-seal to retire a key.
+- Tests: `Keyring::parse` with a fake key, `infra_secrets::MemorySecrets`. Local dev: `make` exports a fake `CIPHER_MASTER_KEYS`.
+- Never log secrets, tokens, or `Sealed` values. Tokens are never returned to clients (last 4 chars only).
+
 ## Add a feature
 
 1. Copy the `features/ingest` shape: package name = domain name = binary name (so `cargo lambda build --release --arm64 -p <domain>` makes its `bootstrap`).
@@ -80,6 +98,7 @@ db.transact(Transaction::new().put_if_absent(&a).add(&seed, "micros", 5)).await?
 
 ## Tests
 
-- Seam 1: `features/<domain>/tests/*.rs` build the router with `<domain>::app(Config { .. })` (in-memory infra) and call `infra_runtime::testing::{get, send}` (dev-dependency `infra-runtime` with `features = ["testing"]`). Assert on status and body only.
+- Seam 1: `features/<domain>/tests/*.rs` build the router with `<domain>::app(Infra { db: Db::memory(), .. })` and call `infra_runtime::testing::{get, send}` (dev-dependency `infra-runtime` with `features = ["testing"]`). Assert on status and body, and on stored state read through the tables API (the feature's `pub` row types), never raw key layouts.
+- Meta webhook fixtures: `features/ingest/tests/fixtures/meta_webhooks/*.json`. They are signed in tests with the fake App Secret. Replay them to a server with `backend/scripts/replay-webhooks.sh`.
 - Seam 2: dense domain logic, test-first, in `tests/`, calling `domain::usecases` directly.
 - Shared fakes (in-memory db, bus, fake clock) live in their module crate behind a feature, not in features.

@@ -1,4 +1,4 @@
-//! Repository implementations over datasources (`datasources/` is added with
-//! the first real datasource: db, cache, Meta API).
+//! Repository implementations over datasources (db; later cache, Meta API).
 
+pub mod datasources;
 pub mod repository_impl;

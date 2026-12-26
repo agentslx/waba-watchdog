@@ -1,0 +1,69 @@
+//! Seam-1 harness: in-memory db, test keyring, one seeded Meta App Connection.
+
+#![allow(dead_code)]
+
+use std::sync::Arc;
+
+use axum::Router;
+use infra_cipher::Keyring;
+use infra_db::Db;
+use ingest::Infra;
+use ingest::data::repository_impl::NewConnection;
+
+/// Fake values, test only.
+pub const APP_SECRET: &str = "fake-app-secret-for-tests";
+pub const WORKSPACE_ID: &str = "ws-test";
+const TEST_KEYRING: &str = "1:AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=";
+
+pub struct Harness {
+    pub db: Db,
+    pub infra: Infra,
+    pub connection_id: String,
+    pub verify_token: String,
+}
+
+impl Harness {
+    pub async fn new() -> Self {
+        let db = Db::memory();
+        let infra = Infra {
+            db: db.clone(),
+            cipher: Arc::new(Keyring::parse(TEST_KEYRING).unwrap()),
+        };
+        let created = infra
+            .connections()
+            .create(NewConnection {
+                workspace_id: WORKSPACE_ID.to_owned(),
+                app_id: "fake-app-id".to_owned(),
+                app_secret: APP_SECRET.to_owned(),
+                system_user_token: None,
+            })
+            .await
+            .unwrap();
+        Harness {
+            db,
+            infra,
+            connection_id: created.connection_id,
+            verify_token: created.verify_token,
+        }
+    }
+
+    pub fn app(&self) -> Router {
+        ingest::app(self.infra.clone())
+    }
+
+    /// A second connection in the same store, with its own secret.
+    pub async fn add_connection(&self, app_secret: &str) -> (String, String) {
+        let created = self
+            .infra
+            .connections()
+            .create(NewConnection {
+                workspace_id: "ws-other".to_owned(),
+                app_id: "fake-app-id-2".to_owned(),
+                app_secret: app_secret.to_owned(),
+                system_user_token: Some("fake-system-user-token".to_owned()),
+            })
+            .await
+            .unwrap();
+        (created.connection_id, created.verify_token)
+    }
+}

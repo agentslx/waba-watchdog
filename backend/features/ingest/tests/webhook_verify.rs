@@ -1,21 +1,23 @@
-//! Seam 1: Meta webhook GET verification through the `ingest` router.
+//! Seam 1: Meta webhook GET verification, per Meta App Connection.
 
+mod common;
+
+use common::Harness;
 use infra_runtime::testing::get;
-use ingest::config::Config;
 
-const TOKEN: &str = "test-verify-token";
-
-fn app() -> axum::Router {
-    ingest::app(Config {
-        verify_token: TOKEN.to_owned(),
-    })
+fn verify_uri(connection_id: &str, mode: &str, token: &str) -> String {
+    format!(
+        "/webhooks/meta/{connection_id}?hub.mode={mode}&hub.verify_token={token}&hub.challenge=1158201444"
+    )
 }
 
 #[tokio::test]
-async fn echoes_challenge_when_mode_is_subscribe_and_token_matches() {
+async fn echoes_challenge_when_token_matches_the_connection() {
+    let h = Harness::new().await;
+
     let res = get(
-        app(),
-        "/webhook?hub.mode=subscribe&hub.verify_token=test-verify-token&hub.challenge=1158201444",
+        h.app(),
+        &verify_uri(&h.connection_id, "subscribe", &h.verify_token),
     )
     .await;
 
@@ -25,21 +27,35 @@ async fn echoes_challenge_when_mode_is_subscribe_and_token_matches() {
 
 #[tokio::test]
 async fn rejects_with_403_when_token_does_not_match() {
-    let res = get(
-        app(),
-        "/webhook?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=1158201444",
-    )
-    .await;
+    let h = Harness::new().await;
+
+    let res = get(h.app(), &verify_uri(&h.connection_id, "subscribe", "wrong")).await;
 
     assert_eq!(res.status, 403);
     assert_eq!(res.body, "");
 }
 
 #[tokio::test]
-async fn rejects_with_403_when_mode_is_not_subscribe() {
+async fn rejects_another_connections_token() {
+    let h = Harness::new().await;
+    let (_, other_token) = h.add_connection("fake-other-secret").await;
+
     let res = get(
-        app(),
-        "/webhook?hub.mode=unsubscribe&hub.verify_token=test-verify-token&hub.challenge=1158201444",
+        h.app(),
+        &verify_uri(&h.connection_id, "subscribe", &other_token),
+    )
+    .await;
+
+    assert_eq!(res.status, 403);
+}
+
+#[tokio::test]
+async fn rejects_with_403_when_mode_is_not_subscribe() {
+    let h = Harness::new().await;
+
+    let res = get(
+        h.app(),
+        &verify_uri(&h.connection_id, "unsubscribe", &h.verify_token),
     )
     .await;
 
@@ -48,22 +64,29 @@ async fn rejects_with_403_when_mode_is_not_subscribe() {
 
 #[tokio::test]
 async fn rejects_with_403_when_parameters_are_missing() {
-    let res = get(app(), "/webhook?hub.challenge=1158201444").await;
+    let h = Harness::new().await;
+
+    let res = get(
+        h.app(),
+        &format!(
+            "/webhooks/meta/{}?hub.challenge=1158201444",
+            h.connection_id
+        ),
+    )
+    .await;
 
     assert_eq!(res.status, 403);
 }
 
 #[tokio::test]
-async fn rejects_everything_when_configured_token_is_empty() {
-    let app = ingest::app(Config {
-        verify_token: String::new(),
-    });
+async fn unknown_connection_is_404() {
+    let h = Harness::new().await;
 
     let res = get(
-        app,
-        "/webhook?hub.mode=subscribe&hub.verify_token=&hub.challenge=1158201444",
+        h.app(),
+        &verify_uri("no-such-connection", "subscribe", &h.verify_token),
     )
     .await;
 
-    assert_eq!(res.status, 403);
+    assert_eq!(res.status, 404);
 }
