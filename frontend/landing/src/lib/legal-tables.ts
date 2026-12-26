@@ -5,7 +5,7 @@
 import { LEGAL_VALUES } from "./legal-config.ts";
 
 export interface Subprocessor {
-  id: "aws" | "ses" | "cloudflare" | "paddle" | "llm" | "sentry" | "ga" | "posthog" | "clarity";
+  id: "aws" | "ses" | "google" | "cloudflare" | "paddle" | "llm" | "sentry" | "ga" | "posthog" | "clarity";
   name: string;
   /** Provider's privacy page. */
   url?: string;
@@ -14,6 +14,8 @@ export interface Subprocessor {
 export const SUBPROCESSORS: readonly Subprocessor[] = [
   { id: "aws", name: "Amazon Web Services, Inc.", url: "https://aws.amazon.com/privacy/" },
   { id: "ses", name: "Amazon Web Services, Inc. (Amazon SES)", url: "https://aws.amazon.com/privacy/" },
+  // Optional "Continue with Google" (ticket 44): we receive email, email_verified and the Google account id (sub).
+  { id: "google", name: "Google LLC (Sign in with Google)", url: "https://policies.google.com/privacy" },
   { id: "cloudflare", name: "Cloudflare, Inc.", url: "https://www.cloudflare.com/privacypolicy/" },
   { id: "paddle", name: "Paddle.com Market Ltd", url: "https://www.paddle.com/legal/privacy" },
   { id: "llm", name: LEGAL_VALUES.LLM_PROVIDER },
@@ -24,7 +26,7 @@ export const SUBPROCESSORS: readonly Subprocessor[] = [
 ];
 
 export interface CookieRow {
-  id: "consent" | "session" | "paddle" | "ga" | "gaSession" | "posthog" | "clck" | "clsk" | "muid" | "clarityOther";
+  id: "consent" | "session" | "oidc" | "paddle" | "ga" | "gaSession" | "posthog" | "clck" | "clsk" | "muid" | "clarityOther";
   /** Cookie or storage key name as set in the browser. */
   name: string;
   provider: string;
@@ -36,6 +38,8 @@ export const COOKIES: readonly CookieRow[] = [
   { id: "consent", name: "waba_consent", provider: "WABA Watchdog", category: "necessary" },
   // Refresh cookie of our own sign-in (backend `auth` Lambda): HttpOnly, Path=/auth.
   { id: "session", name: "waba_refresh", provider: "WABA Watchdog", category: "necessary" },
+  // Google sign-in state (ticket 44): HttpOnly, Path=/auth/oidc, 10 min, login-CSRF check on the callback.
+  { id: "oidc", name: "waba_oidc", provider: "WABA Watchdog", category: "necessary" },
   { id: "paddle", name: "paddle_*", provider: "Paddle", category: "necessary" },
   // Lifetimes: GA4 support.google.com/analytics/answer/11397207, PostHog posthog.com/docs/libraries/js/persistence,
   // Clarity learn.microsoft.com/clarity/setup-and-installation/clarity-cookies.

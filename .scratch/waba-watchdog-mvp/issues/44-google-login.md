@@ -34,6 +34,6 @@ Tests: `features/auth/tests/google_login.rs` (18, fake provider = wiremock disco
 Human steps: per stack a Google Cloud project, consent screen (External, scopes openid/email, publish for prod), Web client with redirect URI `<apiUrl>/auth/oidc/google/callback`; `pulumi config set googleClientId ...` and `--secret oidcGoogleClientSecret ...`; `make deploy`.
 
 Open:
-- Legal: cookie table (`landing/src/lib/legal-tables.ts`) does not list `waba_oidc` yet, and the privacy policy should name Google as a sign-in provider (we receive email + Google user id). Needs texts in 6 legal locales + lawyer review.
+- Legal: cookie table (`landing/src/lib/legal-tables.ts`) does not list `waba_oidc` yet, and the privacy policy should name Google as a sign-in provider (we receive email + Google user id). Needs texts in 6 legal locales + lawyer review. -> Done in "docs(legal): Google sign-in and auth cookies" (6 locales, `waba_oidc` row, Google subprocessor row, Privacy 2 paragraph); lawyer review still open in `frontend/landing/LEGAL_REVIEW.md`.
 - Same-site note of 43 applies: before a custom domain the refresh cookie needs `authCookieSameSite: None`.
 - Linking trusts Google's `email_verified` (true for Gmail and Google Workspace). Other providers added later must be checked for the same guarantee before enabling email linking for them.

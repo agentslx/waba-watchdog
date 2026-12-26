@@ -107,6 +107,7 @@
       "collect": {
         "heading": "2. Data we collect",
         "p1": "Account data: your name, email address, sign-in method, Workspace name, language, time zone and Workspace Currency, and the settings you choose.",
+        "pGoogle": "Sign-in with Google (optional): if you choose \"Continue with Google\", Google LLC confirms your identity and sends us your email address, whether Google has verified that address, and your Google account ID. We use this data only to sign you in and to link the sign-in to your account. We do not receive your Google password or any other data from your Google account. Google processes your sign-in under its own privacy policy.",
         "p2": "Meta connection data: identifiers of your WABAs, Phone Numbers and Meta Business assets, and the access token you provide. Tokens are encrypted with AES-256-GCM before storage, are never sent back to your browser and are shown only as their last four characters.",
         "p3": "Message metadata: for each message we receive message identifiers, delivery statuses, timestamps, Category, pricing information and error codes from Meta. We use the recipient's phone number only to work out the recipient's country, which drives Estimated Spend.",
         "p4": "No message content: we do not store the text or media of your WhatsApp messages. If a webhook from Meta includes message content, we remove it before storage.",
@@ -380,6 +381,11 @@
         "data": "Email addresses, email content",
         "location": "{AWS_REGION}"
       },
+      "google": {
+        "purpose": "Optional sign-in with a Google account (\"Continue with Google\")",
+        "data": "Email address, email verification status, Google account ID",
+        "location": "United States"
+      },
       "cloudflare": {
         "purpose": "Website and app hosting, network security, API proxy",
         "data": "IP addresses, request metadata",
@@ -425,6 +431,10 @@
     "session": {
       "purpose": "Keeps you signed in to the app (HttpOnly, sent only to our sign-in endpoints)",
       "duration": "Up to 30 days"
+    },
+    "oidc": {
+      "purpose": "Keeps the state of a sign-in with Google and protects it against forged requests (HttpOnly, sent only to our sign-in endpoints)",
+      "duration": "10 minutes"
     },
     "paddle": {
       "purpose": "Runs the secure checkout and prevents fraud",

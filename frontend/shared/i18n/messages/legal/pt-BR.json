@@ -107,6 +107,7 @@
       "collect": {
         "heading": "2. Dados que coletamos",
         "p1": "Dados da conta: seu nome, endereço de e-mail, método de login, nome do espaço de trabalho, idioma, fuso horário e moeda do espaço de trabalho, além das configurações que você escolher.",
+        "pGoogle": "Login com o Google (opcional): se você escolher \"Continuar com o Google\", o Google LLC confirma a sua identidade e nos envia o seu endereço de e-mail, a informação de que o Google verificou ou não esse endereço e o ID da sua conta do Google. Usamos esses dados apenas para fazer o seu login e vinculá-lo à sua conta. Não recebemos a sua senha do Google nem qualquer outro dado da sua conta do Google. O Google trata o seu login de acordo com a própria política de privacidade.",
         "p2": "Dados de conexão com a Meta: identificadores das suas WABAs, números de telefone e ativos do Meta Business, além do token de acesso que você fornecer. Os tokens são criptografados com AES-256-GCM antes do armazenamento, nunca são enviados de volta ao seu navegador e são exibidos apenas pelos quatro últimos caracteres.",
         "p3": "Metadados de mensagens: para cada mensagem, recebemos da Meta identificadores, status de entrega, data e hora, categoria, informações de preço e códigos de erro. Usamos o número de telefone do destinatário apenas para identificar o país dele, que é a base do gasto estimado.",
         "p4": "Nenhum conteúdo de mensagens: não armazenamos o texto nem a mídia das suas mensagens do WhatsApp. Se um webhook da Meta incluir conteúdo de mensagem, nós o removemos antes do armazenamento.",
@@ -380,6 +381,11 @@
         "data": "Endereços de e-mail, conteúdo dos e-mails",
         "location": "{AWS_REGION}"
       },
+      "google": {
+        "purpose": "Login opcional com uma conta do Google (\"Continuar com o Google\")",
+        "data": "Endereço de e-mail, status de verificação do e-mail, ID da conta do Google",
+        "location": "Estados Unidos"
+      },
       "cloudflare": {
         "purpose": "Hospedagem do site e do aplicativo, segurança de rede, proxy de API",
         "data": "Endereços IP, metadados de requisições",
@@ -425,6 +431,10 @@
     "session": {
       "purpose": "Mantém você conectado ao aplicativo (HttpOnly, enviado apenas aos nossos serviços de login)",
       "duration": "Até 30 dias"
+    },
+    "oidc": {
+      "purpose": "Mantém o estado de um login com o Google e o protege contra solicitações forjadas (HttpOnly, enviado apenas aos nossos serviços de login)",
+      "duration": "10 minutos"
     },
     "paddle": {
       "purpose": "Executa o checkout seguro e previne fraudes",

@@ -107,6 +107,7 @@
       "collect": {
         "heading": "2. Datos que recopilamos",
         "p1": "Datos de la cuenta: su nombre, dirección de correo electrónico, método de inicio de sesión, nombre del espacio de trabajo, idioma, zona horaria y moneda del espacio de trabajo, y la configuración que elija.",
+        "pGoogle": "Inicio de sesión con Google (opcional): si elige \"Continuar con Google\", Google LLC confirma su identidad y nos envía su dirección de correo electrónico, la indicación de si Google ha verificado esa dirección y el ID de su cuenta de Google. Usamos estos datos únicamente para iniciar su sesión y vincular ese inicio de sesión con su cuenta. No recibimos su contraseña de Google ni ningún otro dato de su cuenta de Google. Google trata su inicio de sesión conforme a su propia política de privacidad.",
         "p2": "Datos de conexión con Meta: identificadores de sus WABA, números de teléfono y activos de Meta Business, y el token de acceso que nos proporcione. Los tokens se cifran con AES-256-GCM antes de almacenarse, nunca se devuelven a su navegador y solo se muestran sus últimos cuatro caracteres.",
         "p3": "Metadatos de los mensajes: por cada mensaje recibimos de Meta los identificadores del mensaje, los estados de entrega, las marcas de tiempo, la categoría, la información de precios y los códigos de error. Usamos el número de teléfono del destinatario únicamente para determinar su país, del que depende el gasto estimado.",
         "p4": "Sin contenido de mensajes: no almacenamos el texto ni los archivos multimedia de sus mensajes de WhatsApp. Si un webhook de Meta incluye contenido de mensajes, lo eliminamos antes de almacenarlo.",
@@ -380,6 +381,11 @@
         "data": "Direcciones de correo electrónico, contenido de los correos",
         "location": "{AWS_REGION}"
       },
+      "google": {
+        "purpose": "Inicio de sesión opcional con una cuenta de Google (\"Continuar con Google\")",
+        "data": "Dirección de correo electrónico, estado de verificación del correo, ID de la cuenta de Google",
+        "location": "Estados Unidos"
+      },
       "cloudflare": {
         "purpose": "Alojamiento del sitio web y de la aplicación, seguridad de red, proxy de la API",
         "data": "Direcciones IP, metadatos de las solicitudes",
@@ -425,6 +431,10 @@
     "session": {
       "purpose": "Mantiene su sesión iniciada en la aplicación (HttpOnly, se envía solo a nuestros servicios de inicio de sesión)",
       "duration": "Hasta 30 días"
+    },
+    "oidc": {
+      "purpose": "Conserva el estado de un inicio de sesión con Google y lo protege contra solicitudes falsificadas (HttpOnly, se envía solo a nuestros servicios de inicio de sesión)",
+      "duration": "10 minutos"
     },
     "paddle": {
       "purpose": "Hace funcionar el proceso de pago seguro y previene el fraude",

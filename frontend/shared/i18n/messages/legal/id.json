@@ -107,6 +107,7 @@
       "collect": {
         "heading": "2. Data yang kami kumpulkan",
         "p1": "Data akun: nama, alamat email, metode login, nama ruang kerja, bahasa, zona waktu, dan mata uang ruang kerja Anda, serta pengaturan yang Anda pilih.",
+        "pGoogle": "Login dengan Google (opsional): jika Anda memilih \"Lanjutkan dengan Google\", Google LLC mengonfirmasi identitas Anda dan mengirimkan kepada kami alamat email Anda, keterangan apakah Google telah memverifikasi alamat tersebut, serta ID akun Google Anda. Kami menggunakan data ini hanya untuk memproses login Anda dan menautkannya ke akun Anda. Kami tidak menerima kata sandi Google Anda maupun data lain dari akun Google Anda. Google memproses login Anda berdasarkan kebijakan privasinya sendiri.",
         "p2": "Data koneksi Meta: pengenal WABA, nomor telepon, dan aset Meta Business Anda, serta token akses yang Anda berikan. Token dienkripsi dengan AES-256-GCM sebelum disimpan, tidak pernah dikirim kembali ke browser Anda, dan hanya ditampilkan berupa empat karakter terakhirnya.",
         "p3": "Metadata pesan: untuk setiap pesan, kami menerima pengenal pesan, status pengiriman, stempel waktu, kategori, informasi harga, dan kode error dari Meta. Kami menggunakan nomor telepon penerima hanya untuk menentukan negara penerima, yang menjadi dasar estimasi pengeluaran.",
         "p4": "Tanpa isi pesan: kami tidak menyimpan teks atau media pesan WhatsApp Anda. Jika webhook dari Meta memuat isi pesan, kami menghapusnya sebelum disimpan.",
@@ -380,6 +381,11 @@
         "data": "Alamat email, isi email",
         "location": "{AWS_REGION}"
       },
+      "google": {
+        "purpose": "Login opsional dengan akun Google (\"Lanjutkan dengan Google\")",
+        "data": "Alamat email, status verifikasi email, ID akun Google",
+        "location": "Amerika Serikat"
+      },
       "cloudflare": {
         "purpose": "Hosting situs web dan aplikasi, keamanan jaringan, proxy API",
         "data": "Alamat IP, metadata permintaan",
@@ -425,6 +431,10 @@
     "session": {
       "purpose": "Menjaga Anda tetap login di aplikasi (HttpOnly, hanya dikirim ke layanan login kami)",
       "duration": "Hingga 30 hari"
+    },
+    "oidc": {
+      "purpose": "Menyimpan status login dengan Google dan melindunginya dari permintaan palsu (HttpOnly, hanya dikirim ke layanan login kami)",
+      "duration": "10 menit"
     },
     "paddle": {
       "purpose": "Menjalankan checkout yang aman dan mencegah penipuan",
