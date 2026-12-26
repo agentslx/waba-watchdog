@@ -10,6 +10,9 @@
 //! - `paddle`: [`paddle::Paddle`], Paddle Billing (API v1, Paddle.js overlay
 //!   checkout, `Paddle-Signature` webhooks).
 //!
+//! Discounts (ticket 11): create, update, archive, read by id or code. The
+//! provider is the source of truth; callers keep copies for display only.
+//!
 //! Contract suite: `tests/contract.rs` (Seam 3), run against both impls
 //! (Paddle against wiremock). Paddle specifics: `tests/paddle.rs`.
 
@@ -52,6 +55,7 @@ macro_rules! string_id {
 
 string_id!(CustomerId);
 string_id!(SubscriptionId);
+string_id!(DiscountId);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -86,6 +90,9 @@ pub struct CheckoutRequest {
     /// Existing provider customer, if the Workspace already has one.
     pub customer_id: Option<CustomerId>,
     pub discount_code: Option<String>,
+    /// A discount applied by id (no code shown to the buyer), e.g. the
+    /// founding-member offer. At most one of `discount_code` / `discount_id`.
+    pub discount_id: Option<DiscountId>,
     /// App locale tag (`vi`, `pt-BR`) for the checkout UI.
     pub locale: String,
     /// Where the provider sends the user back.
@@ -116,6 +123,8 @@ pub struct Checkout {
     pub workspace_id: String,
     pub customer: CheckoutCustomer,
     pub discount_code: Option<String>,
+    /// Paddle.js `discountId`.
+    pub discount_id: Option<DiscountId>,
     /// Checkout UI language in the provider's codes; `None` = browser default.
     pub locale: Option<String>,
     /// Where the provider sends the user after paying.
@@ -162,6 +171,90 @@ pub struct Subscription {
     /// Unix seconds.
     pub current_period_ends_at: Option<i64>,
     pub cancel_at_period_end: bool,
+    /// Discount on the Subscription (Paddle `discount.id`), if any.
+    #[serde(default)]
+    pub discount_id: Option<DiscountId>,
+}
+
+/// How much a discount takes off.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DiscountAmount {
+    /// Whole percent, 1..=100 (Paddle fractions are rounded on read).
+    Percent(u32),
+    /// Fixed amount in the currency's lowest unit (cents), ISO 4217 code.
+    Flat { cents: u64, currency: String },
+}
+
+/// One Plan and billing cycle a discount is restricted to. The impl maps it
+/// to provider price ids (Agency: base and per-WABA prices of that cycle).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PlanPrice {
+    /// Our Plan id (`starter`, `pro`, `agency`).
+    pub plan: &'static str,
+    pub cycle: BillingCycle,
+}
+
+impl PlanPrice {
+    /// `None` when `plan` is not self-serve.
+    pub fn new(plan: &str, cycle: BillingCycle) -> Option<Self> {
+        SELF_SERVE_PLANS
+            .into_iter()
+            .find(|p| *p == plan)
+            .map(|plan| PlanPrice { plan, cycle })
+    }
+}
+
+/// What to create or set on a discount (all fields are written).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DiscountDraft {
+    /// Redeemable code (`[A-Za-z0-9]{1,32}`, case-insensitive). `None`: the
+    /// provider makes a random one; apply it by id instead.
+    pub code: Option<String>,
+    /// Internal description (1..=500 chars), never shown to buyers.
+    pub description: String,
+    pub amount: DiscountAmount,
+    /// `false`: first payment only.
+    pub recur: bool,
+    /// With `recur`: number of billing periods; `None` = every renewal.
+    pub recurring_intervals: Option<u32>,
+    /// Total redemptions across all buyers; `None` = unlimited.
+    pub usage_limit: Option<u32>,
+    /// Empty = every price.
+    pub restrict_to: Vec<PlanPrice>,
+    /// Unix seconds; `None` = never.
+    pub expires_at: Option<i64>,
+    /// Free-text internal note kept with the discount (custom data).
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DiscountStatus {
+    Active,
+    /// Unusable (our "expire").
+    Archived,
+}
+
+/// A discount as the provider holds it (source of truth).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Discount {
+    pub id: DiscountId,
+    pub status: DiscountStatus,
+    pub code: Option<String>,
+    pub description: String,
+    pub amount: DiscountAmount,
+    pub recur: bool,
+    pub recurring_intervals: Option<u32>,
+    pub usage_limit: Option<u32>,
+    pub restrict_to: Vec<PlanPrice>,
+    pub expires_at: Option<i64>,
+    pub note: Option<String>,
+    /// Completed transactions that used it (counted by the provider).
+    pub times_used: u32,
+    /// Unix seconds.
+    pub created_at: i64,
+    pub updated_at: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -205,6 +298,9 @@ pub enum Error {
     Invalid(String),
     #[error("not found")]
     NotFound,
+    /// The value must be unique and is taken (a discount code).
+    #[error("conflict: {0}")]
+    Conflict(String),
     /// Missing, wrong or stale signature: answer 401, never process.
     #[error("invalid webhook signature")]
     InvalidSignature,
@@ -236,4 +332,28 @@ pub trait PaymentProvider: Send + Sync {
 
     /// Checks the signature over the exact body, then parses it. No I/O.
     fn verify_webhook(&self, request: &WebhookRequest) -> Result<WebhookEvent, Error>;
+
+    /// Creates a discount usable at checkout. `Conflict` when the code is
+    /// taken.
+    async fn create_discount(&self, draft: &DiscountDraft) -> Result<Discount, Error>;
+
+    /// Replaces every field of a discount (status unchanged).
+    async fn update_discount(
+        &self,
+        id: &DiscountId,
+        draft: &DiscountDraft,
+    ) -> Result<Discount, Error>;
+
+    /// Makes a discount unusable (status `Archived`). Idempotent.
+    async fn archive_discount(&self, id: &DiscountId) -> Result<Discount, Error>;
+
+    async fn get_discount(&self, id: &DiscountId) -> Result<Option<Discount>, Error>;
+
+    /// The discount with `code` (case-insensitive), active or archived.
+    async fn find_discount(&self, code: &str) -> Result<Option<Discount>, Error>;
+}
+
+/// `[A-Za-z0-9]{1,32}`: what the provider accepts as a code.
+pub fn valid_discount_code(code: &str) -> bool {
+    (1..=32).contains(&code.len()) && code.bytes().all(|b| b.is_ascii_alphanumeric())
 }

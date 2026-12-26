@@ -15,6 +15,7 @@ use infra_clock::{DAY, FakeClock};
 use infra_db::Db;
 use infra_event_bus::{Envelope, MemoryBus};
 use infra_payments::paddle::{Paddle, PaddleConfig, PriceBook, signature_header};
+use infra_payments::{MemoryPayments, PaymentProvider};
 use infra_runtime::testing::{invoke_lambda, schedule_event, send, sns_event};
 use serde_json::{Value, json};
 use shared_entities::workspace::{VERSION, WorkspaceCreated, event_types};
@@ -23,6 +24,7 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 
 pub const ANN: &str = "token-ann";
 pub const BEN: &str = "token-ben";
+pub const CAROL: &str = "token-carol";
 /// Platform admin (role `admin`).
 pub const OP: &str = "token-op";
 pub const INTERNAL_TOKEN: &str = "fake-internal-token";
@@ -47,7 +49,36 @@ pub struct TestApp {
     billing: billing::Billing,
 }
 
+/// The Lambda with Paddle (wiremock API).
 pub async fn app() -> TestApp {
+    let clock = FakeClock::at(T0);
+    let paddle_api = MockServer::start().await;
+    let paddle = Paddle::new(PaddleConfig {
+        api_base: paddle_api.uri(),
+        api_key: PADDLE_KEY.to_owned(),
+        webhook_secret: PADDLE_SECRET.to_owned(),
+        prices: PriceBook::parse(PADDLE_PRICES).unwrap(),
+        agency: billing::config::agency_tiers(),
+        tolerance_secs: 300,
+        clock: Arc::new(clock.clone()),
+    });
+    build(Arc::new(paddle), paddle_api, clock).await
+}
+
+/// The Lambda with the in-memory payments fake (discounts, webhooks signed
+/// by the fake); returns the fake for setup and assertions.
+pub async fn app_with_fake_payments() -> (TestApp, MemoryPayments) {
+    let clock = FakeClock::at(T0);
+    let fake = MemoryPayments::with_clock(Arc::new(clock.clone()));
+    let unused = MockServer::start().await;
+    (build(Arc::new(fake.clone()), unused, clock).await, fake)
+}
+
+async fn build(
+    payments: Arc<dyn PaymentProvider>,
+    paddle_api: MockServer,
+    clock: FakeClock,
+) -> TestApp {
     let user = |id: &str, email: &str| User::new(UserId::new(id), email, true, vec![]);
     let verifier = FakeTokenVerifier::new()
         .with(
@@ -57,6 +88,10 @@ pub async fn app() -> TestApp {
         .with(
             BEN,
             user("8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0b02", "ben@agency.example"),
+        )
+        .with(
+            CAROL,
+            user("8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0c03", "carol@shop.example"),
         )
         .with(
             OP,
@@ -69,18 +104,7 @@ pub async fn app() -> TestApp {
         );
     let db = Db::memory();
     let bus = MemoryBus::new();
-    let clock = FakeClock::at(T0);
     let workspace_api = MockServer::start().await;
-    let paddle_api = MockServer::start().await;
-    let paddle = Paddle::new(PaddleConfig {
-        api_base: paddle_api.uri(),
-        api_key: PADDLE_KEY.to_owned(),
-        webhook_secret: PADDLE_SECRET.to_owned(),
-        prices: PriceBook::parse(PADDLE_PRICES).unwrap(),
-        agency: billing::config::agency_tiers(),
-        tolerance_secs: 300,
-        clock: Arc::new(clock.clone()),
-    });
     let billing = billing::app(Config {
         db: db.clone(),
         verifier: Arc::new(verifier),
@@ -89,7 +113,7 @@ pub async fn app() -> TestApp {
         workspace_api_url: workspace_api.uri(),
         internal_token: Some(INTERNAL_TOKEN.to_owned()),
         cors_origins: vec!["http://localhost:3000".to_owned()],
-        payments: Arc::new(paddle),
+        payments,
         app_url: APP_URL.to_owned(),
     });
     TestApp {

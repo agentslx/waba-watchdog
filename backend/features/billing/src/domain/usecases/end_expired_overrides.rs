@@ -46,7 +46,7 @@ pub async fn end_expired_overrides(
                         actor: None,
                         action: "billing.override.expired",
                         target: o.target.as_string(),
-                        workspace_id: s.workspace_id.clone(),
+                        workspace_id: Some(s.workspace_id.clone()),
                         before: o.audit_json(),
                         after: Value::Null,
                         reason: Some(o.reason),

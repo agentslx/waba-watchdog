@@ -1,36 +1,68 @@
 //! In-memory fake provider. Price ids are `pri_fake_<plan>_<cycle>` (one
 //! item, quantity as requested). Webhook bodies are the JSON of
 //! [`WebhookEvent`], signed with a fake keyed hash (not cryptographic: tests
-//! only).
+//! only). Discounts get ids `dsc_fake_<n>`; codes are unique ignoring case;
+//! a discount made without a code gets `FAKE<n>`. `times_used` only moves
+//! with [`MemoryPayments::redeem_discount`].
 
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
+use infra_clock::{SharedClock, SystemClock};
 
 use crate::{
-    Checkout, CheckoutCustomer, CheckoutItem, CheckoutRequest, CustomerId, Error, PaymentProvider,
-    PortalSession, SELF_SERVE_PLANS, Subscription, SubscriptionChange, SubscriptionId,
-    WebhookEvent, WebhookRequest,
+    Checkout, CheckoutCustomer, CheckoutItem, CheckoutRequest, CustomerId, Discount, DiscountDraft,
+    DiscountId, DiscountStatus, Error, PaymentProvider, PortalSession, SELF_SERVE_PLANS,
+    Subscription, SubscriptionChange, SubscriptionId, WebhookEvent, WebhookRequest,
 };
 
 const FAKE_SECRET: &str = "fake-webhook-secret";
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct MemoryPayments {
     inner: Arc<Mutex<Inner>>,
+    clock: SharedClock,
+}
+
+impl Default for MemoryPayments {
+    fn default() -> Self {
+        Self::with_clock(Arc::new(SystemClock))
+    }
 }
 
 #[derive(Default)]
 struct Inner {
     checkouts: Vec<CheckoutRequest>,
     subscriptions: HashMap<SubscriptionId, Subscription>,
+    /// In creation order.
+    discounts: Vec<Discount>,
 }
 
 impl MemoryPayments {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Discount times come from `clock`.
+    pub fn with_clock(clock: SharedClock) -> Self {
+        MemoryPayments {
+            inner: Arc::default(),
+            clock,
+        }
+    }
+
+    /// A completed purchase used discount `id` (`times_used` + 1).
+    pub fn redeem_discount(&self, id: &DiscountId) {
+        if let Some(d) = self.lock().discounts.iter_mut().find(|d| &d.id == id) {
+            d.times_used += 1;
+        }
+    }
+
+    /// Every discount, oldest first.
+    pub fn discounts(&self) -> Vec<Discount> {
+        self.lock().discounts.clone()
     }
 
     /// Adds or replaces a Subscription (and so its customer).
@@ -92,6 +124,7 @@ impl PaymentProvider for MemoryPayments {
                 None => CheckoutCustomer::Email(request.customer_email.clone()),
             },
             discount_code: request.discount_code.clone(),
+            discount_id: request.discount_id.clone(),
             locale: Some(request.locale.clone()),
             success_url: request.return_url.clone(),
         })
@@ -135,5 +168,144 @@ impl PaymentProvider for MemoryPayments {
             _ => return Err(Error::InvalidSignature),
         }
         serde_json::from_str(&request.body).map_err(|e| Error::Malformed(e.to_string()))
+    }
+
+    async fn create_discount(&self, draft: &DiscountDraft) -> Result<Discount, Error> {
+        check_draft(draft)?;
+        let now = self.clock.now();
+        let mut inner = self.lock();
+        if let Some(code) = &draft.code
+            && taken(&inner.discounts, code, None)
+        {
+            return Err(Error::Conflict(format!("code {code} is taken")));
+        }
+        let n = inner.discounts.len() + 1;
+        let d = Discount {
+            id: DiscountId::new(format!("dsc_fake_{n}")),
+            status: DiscountStatus::Active,
+            code: Some(draft.code.clone().unwrap_or_else(|| format!("FAKE{n}"))),
+            times_used: 0,
+            created_at: now,
+            updated_at: now,
+            ..fields(draft)
+        };
+        inner.discounts.push(d.clone());
+        Ok(d)
+    }
+
+    async fn update_discount(
+        &self,
+        id: &DiscountId,
+        draft: &DiscountDraft,
+    ) -> Result<Discount, Error> {
+        check_draft(draft)?;
+        let now = self.clock.now();
+        let mut inner = self.lock();
+        if let Some(code) = &draft.code
+            && taken(&inner.discounts, code, Some(id))
+        {
+            return Err(Error::Conflict(format!("code {code} is taken")));
+        }
+        let d = inner
+            .discounts
+            .iter_mut()
+            .find(|d| &d.id == id)
+            .ok_or(Error::NotFound)?;
+        *d = Discount {
+            id: d.id.clone(),
+            status: d.status,
+            code: draft.code.clone().or_else(|| d.code.clone()),
+            times_used: d.times_used,
+            created_at: d.created_at,
+            updated_at: now,
+            ..fields(draft)
+        };
+        Ok(d.clone())
+    }
+
+    async fn archive_discount(&self, id: &DiscountId) -> Result<Discount, Error> {
+        let now = self.clock.now();
+        let mut inner = self.lock();
+        let d = inner
+            .discounts
+            .iter_mut()
+            .find(|d| &d.id == id)
+            .ok_or(Error::NotFound)?;
+        if d.status != DiscountStatus::Archived {
+            d.status = DiscountStatus::Archived;
+            d.updated_at = now;
+        }
+        Ok(d.clone())
+    }
+
+    async fn get_discount(&self, id: &DiscountId) -> Result<Option<Discount>, Error> {
+        Ok(self.lock().discounts.iter().find(|d| &d.id == id).cloned())
+    }
+
+    async fn find_discount(&self, code: &str) -> Result<Option<Discount>, Error> {
+        Ok(self
+            .lock()
+            .discounts
+            .iter()
+            .find(|d| {
+                d.code
+                    .as_deref()
+                    .is_some_and(|c| c.eq_ignore_ascii_case(code))
+            })
+            .cloned())
+    }
+}
+
+fn taken(discounts: &[Discount], code: &str, except: Option<&DiscountId>) -> bool {
+    discounts.iter().any(|d| {
+        Some(&d.id) != except
+            && d.code
+                .as_deref()
+                .is_some_and(|c| c.eq_ignore_ascii_case(code))
+    })
+}
+
+fn check_draft(d: &DiscountDraft) -> Result<(), Error> {
+    if d.code
+        .as_deref()
+        .is_some_and(|c| !crate::valid_discount_code(c))
+    {
+        return Err(Error::Invalid(
+            "discount code must be 1-32 letters or digits".to_owned(),
+        ));
+    }
+    if d.description.is_empty() || d.description.chars().count() > 500 {
+        return Err(Error::Invalid(
+            "description must be 1-500 characters".to_owned(),
+        ));
+    }
+    match &d.amount {
+        crate::DiscountAmount::Percent(p) if !(1..=100).contains(p) => {
+            Err(Error::Invalid("percent must be 1-100".to_owned()))
+        }
+        crate::DiscountAmount::Flat { cents: 0, .. } => {
+            Err(Error::Invalid("amount must be positive".to_owned()))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// The drafted fields; identity, status and counters are set by the caller.
+fn fields(d: &DiscountDraft) -> Discount {
+    Discount {
+        id: DiscountId::new(""),
+        status: DiscountStatus::Active,
+        code: d.code.clone(),
+        description: d.description.clone(),
+        amount: d.amount.clone(),
+        recur: d.recur,
+        recurring_intervals: if d.recur { d.recurring_intervals } else { None },
+        usage_limit: d.usage_limit,
+        restrict_to: d.restrict_to.clone(),
+        expires_at: d.expires_at,
+        note: d.note.clone(),
+        times_used: 0,
+        created_at: 0,
+        updated_at: 0,
     }
 }

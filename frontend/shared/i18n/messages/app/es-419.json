@@ -129,7 +129,11 @@
     "checkout_unavailable": "El pago no está disponible en este momento. Inténtalo más tarde o comunícate con soporte.",
     "oidc_cancelled": "Se canceló el inicio de sesión con Google. Puedes intentarlo de nuevo o usar tu correo electrónico.",
     "oidc_unverified_email": "El correo electrónico de esta cuenta de Google no está verificado. Verifícalo en Google o inicia sesión con un código por correo.",
-    "oidc_failed": "No pudimos iniciar tu sesión con Google. Inténtalo de nuevo o usa tu correo electrónico."
+    "oidc_failed": "No pudimos iniciar tu sesión con Google. Inténtalo de nuevo o usa tu correo electrónico.",
+    "discount_code_invalid": "Este código de descuento no es válido. Revisa que esté bien escrito e inténtalo de nuevo.",
+    "discount_code_expired": "Este código de descuento ya venció.",
+    "discount_code_used_up": "Este código de descuento alcanzó su límite de usos.",
+    "discount_code_not_applicable": "Este código de descuento no aplica a este plan o período de facturación."
   },
   "onboarding": {
     "title": "Configura tu espacio de trabajo",
@@ -253,7 +257,8 @@
       "title": "No pudimos procesar tu pago",
       "body": "Tu plan {plan} sigue activo mientras Paddle vuelve a intentar el cobro. Actualiza tu método de pago para no perderlo.",
       "action": "Actualizar método de pago"
-    }
+    },
+    "foundingMember": "Miembro fundador: {percent} de descuento de por vida en tu plan anual."
   },
   "pricing": {
     "title": "Planes y precios",
@@ -294,6 +299,15 @@
     "contactTitle": "Scale y Enterprise",
     "contactBody": "Límites de gasto más altos, reglas personalizadas, SSO, SLA y DPA. Cuéntanos sobre tu operación y te enviaremos una cotización.",
     "contactCta": "Hablar con ventas",
-    "taxNote": "Los precios están en USD. Paddle es nuestro revendedor y Merchant of Record: procesa el pago, emite las facturas y agrega los impuestos que correspondan al pagar."
+    "taxNote": "Los precios están en USD. Paddle es nuestro revendedor y Merchant of Record: procesa el pago, emite las facturas y agrega los impuestos que correspondan al pagar.",
+    "discountToggle": "¿Tienes un código de descuento?",
+    "discountLabel": "Código de descuento",
+    "discountHint": "Validamos el código cuando eliges un plan. Paddle muestra el precio con descuento al pagar.",
+    "discountFormat": "Usa solo letras y números, hasta 32 caracteres.",
+    "discountRemove": "Quitar código",
+    "discountReplacesFounding": "Un código de descuento reemplaza el precio de miembro fundador.",
+    "foundingBadge": "Precio de miembro fundador",
+    "foundingNote": "{percent} de descuento de por vida para nuestros primeros 100 clientes con plan anual.",
+    "foundingBilledYearly": "{amount} facturados al año en lugar de {listAmount}"
   }
 }

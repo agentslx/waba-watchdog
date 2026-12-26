@@ -53,6 +53,17 @@ export interface Billing {
   any_over_limit: boolean;
   /** Last paid Subscription from Paddle (kept once canceled), or null. */
   subscription: Subscription | null;
+  /** Founding-member offer: a lifetime discount on annual Plans for the first paying Workspaces. */
+  founding_offer: FoundingOffer;
+}
+
+export interface FoundingOffer {
+  /** The founding-member price applies to an annual checkout now. */
+  available: boolean;
+  /** Whole percent, e.g. 40. */
+  percent_off: number;
+  /** This Workspace already holds a founding-member seat. */
+  member: boolean;
 }
 
 export type SubscriptionStatus = "trialing" | "active" | "past_due" | "paused" | "canceled";
@@ -75,12 +86,17 @@ export interface PlanOrder {
   wabas?: number;
 }
 
+/** A checkout: the order plus the app locale and an optional Discount Code. */
+export type CheckoutOrder = PlanOrder & { locale: AppLocale; discount_code?: string };
+
 /** `POST /billing/checkout`: Paddle.js checkout arguments priced by the backend. */
 export interface CheckoutSession {
   items: { price_id: string; quantity: number }[];
   custom_data: { workspace_id: string };
   customer: { email: string } | { id: string };
   discount_code: string | null;
+  /** Paddle discount applied automatically (founding-member offer); excludes `discount_code`. */
+  discount_id: string | null;
   /** Paddle checkout language; null = browser default. */
   locale: string | null;
   success_url: string;
@@ -117,6 +133,10 @@ export const API_ERROR_CODES = [
   "payments_unavailable",
   "billing_unavailable",
   "checkout_unavailable",
+  "discount_code_invalid",
+  "discount_code_expired",
+  "discount_code_used_up",
+  "discount_code_not_applicable",
   "network",
   "generic",
 ] as const;
@@ -195,7 +215,7 @@ export const getBilling = (token: string) =>
   request<Billing>("GET", "/billing", token, undefined, config.billingApiUrl);
 
 /** Prices a checkout for Paddle.js; the Plan changes when Paddle reports the payment. */
-export const createCheckout = (token: string, order: PlanOrder & { locale: AppLocale }) =>
+export const createCheckout = (token: string, order: CheckoutOrder) =>
   request<CheckoutSession>("POST", "/billing/checkout", token, order, config.billingApiUrl);
 
 /** Switches the live Subscription (prorated now); returns the new billing state. */

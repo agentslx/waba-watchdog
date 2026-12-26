@@ -21,7 +21,8 @@
     "users": "Người dùng",
     "flags": "Cờ tính năng",
     "audit": "Nhật ký thay đổi",
-    "health": "Tình trạng hệ thống"
+    "health": "Tình trạng hệ thống",
+    "discounts": "Mã giảm giá"
   },
   "languageSwitcher": {
     "label": "Ngôn ngữ"
@@ -161,7 +162,13 @@
     "invalid_expiry": "Chọn ngày hết hạn trong tương lai.",
     "oidc_cancelled": "Bạn đã hủy đăng nhập bằng Google. Bạn có thể thử lại hoặc dùng email.",
     "oidc_unverified_email": "Email của tài khoản Google này chưa được xác minh. Hãy xác minh với Google hoặc đăng nhập bằng mã gửi qua email.",
-    "oidc_failed": "Không thể đăng nhập bằng Google. Vui lòng thử lại hoặc dùng email."
+    "oidc_failed": "Không thể đăng nhập bằng Google. Vui lòng thử lại hoặc dùng email.",
+    "invalid_discount": "Không thể lưu mã giảm giá này. Hãy kiểm tra các trường rồi thử lại.",
+    "invalid_amount": "Nhập tỷ lệ phần trăm từ 1 đến 100, hoặc số tiền cố định lớn hơn 0.",
+    "invalid_plans": "Hãy chọn gói và chu kỳ thanh toán trong danh sách.",
+    "invalid_usage_limit": "Nhập giới hạn lượt dùng từ 1 trở lên, hoặc để trống.",
+    "code_exists": "Đã có một mã giảm giá trùng mã này trên Paddle.",
+    "payments_unavailable": "Paddle đang không phản hồi. Hãy thử lại sau vài phút."
   },
   "flags": {
     "title": "Cờ tính năng",
@@ -223,7 +230,11 @@
       "flagCleared": "Xóa cờ",
       "overrideSet": "Đặt ghi đè",
       "overrideCleared": "Gỡ ghi đè",
-      "overrideExpired": "Ghi đè hết hạn"
+      "overrideExpired": "Ghi đè hết hạn",
+      "discountCreated": "Tạo mã giảm giá",
+      "discountUpdated": "Sửa mã giảm giá",
+      "discountExpired": "Mã giảm giá hết hiệu lực",
+      "foundingSetUp": "Thiết lập ưu đãi thành viên sáng lập"
     },
     "system": "Hệ thống (tự động)",
     "allWorkspaces": "Tất cả không gian làm việc",
@@ -316,5 +327,103 @@
     "removed": "Đã gỡ ghi đè.",
     "historyTitle": "Thay đổi gần đây",
     "historyEmpty": "Chưa ghi nhận thay đổi nào cho không gian làm việc này."
+  },
+  "discounts": {
+    "title": "Mã giảm giá",
+    "description": "Các mã riêng tư được lưu trên Paddle, nơi giữ dữ liệu gốc. Mã không bao giờ được công khai: hãy gửi trực tiếp cho khách hàng.",
+    "new": "Tạo mã giảm giá",
+    "tableLabel": "Mã giảm giá",
+    "columns": {
+      "code": "Mã",
+      "value": "Mức giảm",
+      "plans": "Gói",
+      "uses": "Lượt dùng",
+      "expires": "Hết hạn",
+      "status": "Trạng thái"
+    },
+    "emptyTitle": "Chưa có mã giảm giá nào",
+    "emptyBody": "Tạo mã để chạy chương trình khuyến mãi. Khách hàng nhập mã ở trang bảng giá trước khi thanh toán.",
+    "openDetail": "Mở mã giảm giá {code}",
+    "valueOff": "Giảm {value}",
+    "allPlans": "Tất cả các gói",
+    "planCycle": "{plan} ({cycle})",
+    "cycles": {
+      "monthly": "theo tháng",
+      "annual": "theo năm"
+    },
+    "usesOf": "{used} / {limit}",
+    "usesNoLimit": "{used}, không giới hạn",
+    "never": "Không hết hạn",
+    "status": {
+      "active": "Đang hiệu lực",
+      "expired": "Hết hiệu lực",
+      "used_up": "Hết lượt dùng"
+    },
+    "durationOnce": "Chỉ lần thanh toán đầu",
+    "durationForever": "Mọi lần gia hạn (trọn đời)",
+    "durationCount": "{count, plural, other {# chu kỳ thanh toán}}",
+    "shown": "{count, plural, other {Đang hiển thị # mã}}",
+    "newTitle": "Tạo mã giảm giá",
+    "detailTitle": "Mã giảm giá",
+    "codeLabel": "Mã",
+    "codeHint": "Chữ cái và chữ số, tối đa 32 ký tự. Không phân biệt chữ hoa, chữ thường.",
+    "codeInvalid": "Chỉ dùng chữ cái và chữ số, tối đa 32 ký tự.",
+    "descriptionLabel": "Mô tả nội bộ (không bắt buộc)",
+    "descriptionHint": "Chỉ hiển thị trên Paddle, khách hàng không thấy.",
+    "descriptionTooLong": "Mô tả cần ngắn hơn 500 ký tự.",
+    "kindLabel": "Loại",
+    "kindPercentage": "Theo phần trăm",
+    "kindFlat": "Số tiền cố định (USD)",
+    "percentLabel": "Phần trăm giảm",
+    "percentInvalid": "Nhập số nguyên từ 1 đến 100.",
+    "amountLabel": "Số tiền giảm (USD)",
+    "amountInvalid": "Nhập số tiền lớn hơn 0, ví dụ 5 hoặc 9.50.",
+    "plansLegend": "Gói và chu kỳ thanh toán",
+    "plansHint": "Không chọn mục nào nghĩa là áp dụng cho mọi gói và chu kỳ thanh toán.",
+    "durationLabel": "Áp dụng cho",
+    "durationRepeat": "Một số chu kỳ thanh toán nhất định",
+    "intervalsLabel": "Số chu kỳ thanh toán",
+    "intervalsInvalid": "Nhập số nguyên từ 1 trở lên.",
+    "expiresLabel": "Hết hạn vào ngày (không bắt buộc)",
+    "expiresHint": "Mã ngừng hoạt động lúc 00:00 UTC của ngày này.",
+    "usageLimitLabel": "Giới hạn lượt dùng (không bắt buộc)",
+    "usageLimitHint": "Tổng số lượt dùng của tất cả khách hàng.",
+    "usageLimitInvalid": "Nhập số nguyên từ 1 trở lên, hoặc để trống.",
+    "regionsLabel": "Ghi chú khu vực (không bắt buộc)",
+    "regionsHint": "Ghi chú nội bộ, ví dụ \"Ra mắt tại Ấn Độ và Brazil\". Paddle không giới hạn mã theo khu vực được.",
+    "regionsTooLong": "Ghi chú cần ngắn hơn 200 ký tự.",
+    "reasonLabel": "Lý do (không bắt buộc)",
+    "reasonHint": "Được lưu vào nhật ký thay đổi.",
+    "create": "Tạo trên Paddle",
+    "save": "Lưu thay đổi",
+    "created": "Đã tạo mã giảm giá {code} trên Paddle.",
+    "saved": "Đã lưu thay đổi của {code} trên Paddle.",
+    "expiredNotice": "{code} đã hết hiệu lực. Khách hàng không thể dùng mã này nữa.",
+    "detail": {
+      "id": "ID trên Paddle",
+      "createdBy": "Người tạo",
+      "createdAt": "Ngày tạo",
+      "updatedAt": "Cập nhật lần cuối"
+    },
+    "editTitle": "Sửa mã giảm giá",
+    "expireTitle": "Cho mã này hết hiệu lực",
+    "expireBody": "Khách hàng sẽ không thể dùng mã này nữa. Các gói đăng ký đã được giảm giá vẫn giữ mức giảm.",
+    "expire": "Cho hết hiệu lực",
+    "expireConfirm": "Cho {code} hết hiệu lực ngay? Thao tác này không thể hoàn tác.",
+    "expireConfirmButton": "Đồng ý",
+    "cancel": "Hủy",
+    "notActive": "Mã này không còn dùng được nên không thể chỉnh sửa."
+  },
+  "founding": {
+    "title": "Ưu đãi thành viên sáng lập",
+    "body": "Giảm {percent} trọn đời cho gói theo năm của {limit} không gian làm việc trả phí đầu tiên. Tự động áp dụng khi thanh toán nếu còn suất.",
+    "claimed": "Đã dùng {claimed} / {limit} suất",
+    "remaining": "{count, plural, =0 {Đã hết suất} other {Còn # suất}}",
+    "over": "{count, plural, other {Vượt giới hạn # không gian làm việc}}: các phiên thanh toán được mở khi những suất cuối cùng vẫn còn.",
+    "meterLabel": "Số suất thành viên sáng lập đã dùng",
+    "notSetUp": "Chưa thiết lập. Hãy tạo mã giảm giá thành viên sáng lập trên Paddle để bắt đầu ưu đãi.",
+    "setUp": "Thiết lập trên Paddle",
+    "setUpDone": "Đã tạo mã giảm giá thành viên sáng lập trên Paddle.",
+    "discountId": "ID mã giảm giá trên Paddle"
   }
 }

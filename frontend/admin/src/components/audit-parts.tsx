@@ -10,6 +10,10 @@ const ACTION_KEYS = {
   "billing.override.set": "overrideSet",
   "billing.override.cleared": "overrideCleared",
   "billing.override.expired": "overrideExpired",
+  "billing.discount.created": "discountCreated",
+  "billing.discount.updated": "discountUpdated",
+  "billing.discount.expired": "discountExpired",
+  "billing.founding.set_up": "foundingSetUp",
 } as const;
 
 export function ActionName({ action }: { action: string }) {

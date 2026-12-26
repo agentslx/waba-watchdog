@@ -20,6 +20,7 @@ interface PaddleCheckoutOptions {
   customer?: { email: string } | { id: string };
   customData: Record<string, string>;
   discountCode?: string;
+  discountId?: string;
   settings: { displayMode: "overlay"; locale?: string; successUrl: string; allowLogout: boolean };
 }
 
@@ -75,7 +76,12 @@ export function checkoutOptions(session: CheckoutSession): PaddleCheckoutOptions
     items: session.items.map((i) => ({ priceId: i.price_id, quantity: i.quantity })),
     customer: "id" in session.customer ? { id: session.customer.id } : { email: session.customer.email },
     customData: { workspace_id: session.custom_data.workspace_id },
-    ...(session.discount_code ? { discountCode: session.discount_code } : {}),
+    // Paddle takes one discount: a code the user entered, or the founding-member discount id.
+    ...(session.discount_code
+      ? { discountCode: session.discount_code }
+      : session.discount_id
+        ? { discountId: session.discount_id }
+        : {}),
     settings: {
       displayMode: "overlay",
       ...(session.locale ? { locale: session.locale } : {}),

@@ -163,6 +163,9 @@ pub fn entitlements_of(plan: PlanId) -> Entitlements {
         .expect("every PlanId is in the catalog")
 }
 
+/// The self-serve Plans, in catalog order (see [`self_serve`]).
+pub const SELF_SERVE: [PlanId; 3] = [PlanId::Starter, PlanId::Pro, PlanId::Agency];
+
 /// Plans bought in the app (not Free, not "contact us").
 pub fn self_serve(plan: PlanId) -> bool {
     plan != DEFAULT_PLAN && catalog().iter().any(|p| p.id == plan && !p.contact_only)

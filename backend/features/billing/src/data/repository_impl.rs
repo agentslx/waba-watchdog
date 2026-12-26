@@ -1,19 +1,25 @@
 use async_trait::async_trait;
 use infra_audit::{Actor, AuditEntry, AuditLog};
-use infra_db::{Db, Error as DbError, Query, Range, Transaction};
+use infra_db::{Cursor, Db, Error as DbError, Query, Range, Transaction};
 use shared_entities::entitlements::{ChangeReason, PlanId};
 
 use crate::data::datasources::db_datasource::{
-    MonthlyUsageRow, OVERRIDES_BY_EXPIRY, OVERRIDES_PARTITION, OverrideRow, PlanStateRow,
-    SubscriptionRow, TRIALS_BY_END, TRIALS_PARTITION, UsageGaugesRow, WebhookEventRow, plan_key,
+    DISCOUNTS_BY_CREATED, DISCOUNTS_PARTITION, DiscountRow, FOUNDING_OFFER_ID, FoundingMemberRow,
+    FoundingOfferRow, MonthlyUsageRow, OVERRIDES_BY_EXPIRY, OVERRIDES_PARTITION, OverrideRow,
+    PlanStateRow, SubscriptionRow, TRIALS_BY_END, TRIALS_PARTITION, UsageGaugesRow,
+    WebhookEventRow, plan_key,
 };
+use crate::domain::entities::discount::{
+    Discount, DiscountRecord, DiscountTerms, DiscountValue, PlanCycle,
+};
+use crate::domain::entities::founding::FoundingOffer;
 use crate::domain::entities::overrides::{Admin, Override, OverrideTarget, OverrideValue};
 use crate::domain::entities::plan_state::{PlanState, Trial};
 use crate::domain::entities::subscription::{Cycle, PaidSubscription, SubscriptionStatus};
 use crate::domain::entities::usage::Usage;
 use crate::domain::repositories::{
-    AuditRecord, AuditedChange, Change, PlanStateRepository, ProcessedEvents, StorageError,
-    UsageRepository,
+    AuditRecord, AuditedChange, Change, DiscountPage, DiscountRepository, FoundingRepository,
+    PlanStateRepository, ProcessedEvents, StorageError, UsageRepository,
 };
 
 /// Retries of a read-modify-write when another write won the race.
@@ -135,7 +141,7 @@ fn audit_entry(r: AuditRecord) -> AuditEntry {
         actor,
         r.action,
         &r.target,
-        Some(&r.workspace_id),
+        r.workspace_id.as_deref(),
         r.before,
         r.after,
         r.reason,
@@ -414,5 +420,259 @@ impl ProcessedEvents for DbProcessedEvents {
             .delete(&infra_db::Key::single(event_id))
             .await
             .map_err(storage)
+    }
+}
+
+fn plan_cycle_str(p: &PlanCycle) -> String {
+    format!("{}:{}", p.plan.as_str(), cycle_str(p.cycle))
+}
+
+fn parse_plan_cycle(s: &str) -> Result<PlanCycle, StorageError> {
+    let (plan, cycle) = s.split_once(':').ok_or_else(|| corrupt("discount plan"))?;
+    Ok(PlanCycle {
+        plan: PlanId::parse(plan).ok_or_else(|| corrupt("discount plan"))?,
+        cycle: match cycle {
+            "monthly" => Cycle::Monthly,
+            "annual" => Cycle::Annual,
+            _ => return Err(corrupt("discount cycle")),
+        },
+    })
+}
+
+fn discount_row(r: &DiscountRecord) -> DiscountRow {
+    let d = &r.discount;
+    let t = &d.terms;
+    let (kind, percent, amount_cents, currency) = match &t.value {
+        DiscountValue::Percent(p) => ("percentage", Some(*p), None, None),
+        DiscountValue::Flat { cents, currency } => {
+            ("flat", None, Some(*cents), Some(currency.clone()))
+        }
+    };
+    DiscountRow {
+        id: d.id.clone(),
+        code: t.code.clone(),
+        description: t.description.clone(),
+        kind: kind.to_owned(),
+        percent,
+        amount_cents,
+        currency,
+        plans: t.plans.iter().map(plan_cycle_str).collect(),
+        expires_at: t.expires_at,
+        usage_limit: t.usage_limit,
+        times_used: d.times_used,
+        recur: t.recur,
+        recurring_intervals: t.recurring_intervals,
+        regions_note: t.regions_note.clone(),
+        archived: d.archived,
+        created_at: d.created_at,
+        updated_at: d.updated_at,
+        created_by_id: r.created_by.as_ref().map(|a| a.id.clone()),
+        created_by_email: r.created_by.as_ref().map(|a| a.email.clone()),
+    }
+}
+
+fn to_discount_record(r: DiscountRow) -> Result<DiscountRecord, StorageError> {
+    let value = match (r.kind.as_str(), r.percent, r.amount_cents, r.currency) {
+        ("percentage", Some(p), _, _) => DiscountValue::Percent(p),
+        ("flat", _, Some(cents), Some(currency)) => DiscountValue::Flat { cents, currency },
+        _ => return Err(corrupt("discount value")),
+    };
+    let created_by = match (r.created_by_id, r.created_by_email) {
+        (Some(id), Some(email)) => Some(Admin { id, email }),
+        _ => None,
+    };
+    Ok(DiscountRecord {
+        discount: Discount {
+            id: r.id,
+            terms: DiscountTerms {
+                code: r.code,
+                description: r.description,
+                value,
+                plans: r
+                    .plans
+                    .iter()
+                    .map(|p| parse_plan_cycle(p))
+                    .collect::<Result<_, _>>()?,
+                expires_at: r.expires_at,
+                usage_limit: r.usage_limit,
+                recur: r.recur,
+                recurring_intervals: r.recurring_intervals,
+                regions_note: r.regions_note,
+            },
+            archived: r.archived,
+            times_used: r.times_used,
+            created_at: r.created_at,
+            updated_at: r.updated_at,
+        },
+        created_by,
+    })
+}
+
+/// Cursors are the tables API cursor, hex-encoded (URL safe, opaque).
+fn encode_cursor(c: &Cursor) -> String {
+    hex::encode(c.as_str())
+}
+
+fn decode_cursor(s: &str) -> Option<Cursor> {
+    let bytes = hex::decode(s).ok()?;
+    String::from_utf8(bytes).ok().map(Cursor::from_string)
+}
+
+pub struct DbDiscountRepository {
+    db: Db,
+    audit: AuditLog,
+}
+
+impl DbDiscountRepository {
+    pub fn new(db: Db) -> Self {
+        Self {
+            audit: AuditLog::new(db.clone()),
+            db,
+        }
+    }
+}
+
+#[async_trait]
+impl DiscountRepository for DbDiscountRepository {
+    async fn list(&self, limit: usize, cursor: Option<&str>) -> Result<DiscountPage, StorageError> {
+        let mut q = Query::index(DISCOUNTS_BY_CREATED, DISCOUNTS_PARTITION)
+            .reverse()
+            .limit(limit);
+        if let Some(c) = cursor {
+            q = q.after(decode_cursor(c).ok_or_else(|| StorageError("bad cursor".to_owned()))?);
+        }
+        let page = self
+            .db
+            .table::<DiscountRow>()
+            .query(q)
+            .await
+            .map_err(storage)?;
+        Ok(DiscountPage {
+            items: page
+                .items
+                .into_iter()
+                .map(to_discount_record)
+                .collect::<Result<_, _>>()?,
+            next_cursor: page.next.as_ref().map(encode_cursor),
+        })
+    }
+
+    async fn get(&self, id: &str) -> Result<Option<DiscountRecord>, StorageError> {
+        self.db
+            .table::<DiscountRow>()
+            .get(&infra_db::Key::single(id))
+            .await
+            .map_err(storage)?
+            .map(to_discount_record)
+            .transpose()
+    }
+
+    async fn save(
+        &self,
+        record: &DiscountRecord,
+        audit: Option<AuditRecord>,
+    ) -> Result<(), StorageError> {
+        let tx = Transaction::new().put(&discount_row(record));
+        let tx = match audit {
+            Some(a) => self.audit.stage(tx, &audit_entry(a)),
+            None => tx,
+        };
+        self.db.transact(tx).await.map_err(storage)
+    }
+}
+
+pub struct DbFoundingRepository {
+    db: Db,
+    audit: AuditLog,
+}
+
+impl DbFoundingRepository {
+    pub fn new(db: Db) -> Self {
+        Self {
+            audit: AuditLog::new(db.clone()),
+            db,
+        }
+    }
+}
+
+#[async_trait]
+impl FoundingRepository for DbFoundingRepository {
+    async fn offer(&self) -> Result<Option<FoundingOffer>, StorageError> {
+        Ok(self
+            .db
+            .table::<FoundingOfferRow>()
+            .get(&infra_db::Key::single(FOUNDING_OFFER_ID))
+            .await
+            .map_err(storage)?
+            .map(|r| FoundingOffer {
+                discount_id: r.discount_id,
+                limit: r.limit,
+                claimed: u32::try_from(r.claimed.max(0)).unwrap_or(u32::MAX),
+            }))
+    }
+
+    async fn set_up(
+        &self,
+        offer: &FoundingOffer,
+        at: i64,
+        audit: AuditRecord,
+    ) -> Result<bool, StorageError> {
+        let row = FoundingOfferRow {
+            id: FOUNDING_OFFER_ID.to_owned(),
+            discount_id: offer.discount_id.clone(),
+            limit: offer.limit,
+            claimed: i64::from(offer.claimed),
+            set_up_at: at,
+        };
+        let tx = self
+            .audit
+            .stage(Transaction::new().put_if_absent(&row), &audit_entry(audit));
+        match self.db.transact(tx).await {
+            Ok(()) => Ok(true),
+            Err(DbError::ConditionFailed) => Ok(false),
+            Err(e) => Err(storage(e)),
+        }
+    }
+
+    async fn is_member(&self, workspace_id: &str) -> Result<bool, StorageError> {
+        Ok(self
+            .db
+            .table::<FoundingMemberRow>()
+            .get(&infra_db::Key::single(workspace_id))
+            .await
+            .map_err(storage)?
+            .is_some())
+    }
+
+    async fn claim(
+        &self,
+        workspace_id: &str,
+        subscription_id: &str,
+        at: i64,
+    ) -> Result<bool, StorageError> {
+        let Some(offer) = self
+            .db
+            .table::<FoundingOfferRow>()
+            .get(&infra_db::Key::single(FOUNDING_OFFER_ID))
+            .await
+            .map_err(storage)?
+        else {
+            return Ok(false);
+        };
+        let member = FoundingMemberRow {
+            workspace_id: workspace_id.to_owned(),
+            subscription_id: subscription_id.to_owned(),
+            claimed_at: at,
+        };
+        // Seat and count in one transaction: the conditional put fails when
+        // the Workspace already has a seat, and then nothing is counted.
+        let tx = Transaction::new()
+            .put_if_absent(&member)
+            .add(&offer, "claimed", 1);
+        match self.db.transact(tx).await {
+            Ok(()) => Ok(true),
+            Err(DbError::ConditionFailed) => Ok(false),
+            Err(e) => Err(storage(e)),
+        }
     }
 }

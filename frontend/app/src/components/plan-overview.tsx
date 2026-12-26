@@ -4,7 +4,7 @@
 // against each Entitlement this month, included features. Over a limit shows an
 // upgrade prompt only: monitoring and Alerts never stop. Back from a Paddle checkout
 // (`?checkout=success`) it confirms the payment while the webhook updates the Plan.
-import { formatCurrency, formatDate, formatNumber } from "@waba/i18n";
+import { formatCurrency, formatDate, formatNumber, formatPercent } from "@waba/i18n";
 import { TRIAL_PLAN } from "@waba/plans";
 import { Badge, Button, Callout, Card, cn, Spinner } from "@waba/ui";
 import { Check, CircleAlert, CircleCheck, TriangleAlert } from "lucide-react";
@@ -138,9 +138,12 @@ function UsageRow({ row }: { row: Row }) {
 
 function SubscriptionDetails({ billing }: { billing: Billing }) {
   const t = useTranslations("plan.subscription");
+  const tp = useTranslations("plan");
   const locale = useLocale();
   const timeZone = useWorkspaceTimeZone();
   const s = billing.subscription;
+  const founding = billing.founding_offer;
+  const foundingText = founding?.member ? tp("foundingMember", { percent: formatPercent(locale, founding.percent_off / 100) }) : null;
   if (!s) return null;
   const date = s.current_period_ends_at ? formatDate(locale, s.current_period_ends_at * 1000, timeZone) : null;
   let status: string;
@@ -158,6 +161,7 @@ function SubscriptionDetails({ billing }: { billing: Billing }) {
           {s.plan === "agency" ? <span className="block">{t("wabas", { count: s.wabas })}</span> : null}
         </p>
       ) : null}
+      {foundingText && s.status !== "canceled" ? <p className="text-success">{foundingText}</p> : null}
       <p className={s.status === "past_due" ? "flex items-start gap-2 font-medium text-warning" : undefined}>
         {s.status === "past_due" ? <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" /> : null}
         <span>{status}</span>

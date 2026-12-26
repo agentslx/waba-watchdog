@@ -265,6 +265,7 @@ async fn checkout_prices_the_plan_for_paddle_js() {
             "custom_data": {"workspace_id": WS},
             "customer": {"email": "ann@acme.example"},
             "discount_code": null,
+            "discount_id": null,
             "locale": "zh-Hans",
             "success_url": format!("{APP_URL}/zh-CN/plan/?checkout=success")
         })

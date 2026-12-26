@@ -49,7 +49,14 @@ fn internal(e: impl std::fmt::Display) -> Response {
 }
 
 async fn respond(state: &AppState, plan: &PlanState) -> Response {
-    match current_plan(plan, state.usage.as_ref(), state.clock.now()).await {
+    match current_plan(
+        plan,
+        state.usage.as_ref(),
+        state.founding.as_ref(),
+        state.clock.now(),
+    )
+    .await
+    {
         Ok(s) => Json(AdminPlanResponse::from(s)).into_response(),
         Err(e) => internal(e),
     }

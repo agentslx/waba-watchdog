@@ -7,7 +7,8 @@ use std::sync::Arc;
 use infra_clock::FakeClock;
 use infra_payments::paddle::{AgencyTiers, Paddle, PaddleConfig, PriceBook, signature_header};
 use infra_payments::{
-    BillingCycle, Subscription, SubscriptionStatus, WebhookEvent, WebhookEventType, WebhookRequest,
+    BillingCycle, Discount, DiscountAmount, DiscountStatus, PlanPrice, Subscription,
+    SubscriptionStatus, WebhookEvent, WebhookEventType, WebhookRequest,
 };
 use serde_json::{Value, json};
 use wiremock::MockServer;
@@ -147,7 +148,9 @@ pub fn subscription_json(s: &Subscription) -> Value {
         "items": items,
         "custom_data": s.workspace_id.as_ref().map(|w| json!({"workspace_id": w})),
         "management_urls": {"update_payment_method": null, "cancel": "https://sandbox-buyer-portal.paddle.com/fake"},
-        "discount": null,
+        "discount": s.discount_id.as_ref().map(|d| json!({
+            "id": d.as_str(), "starts_at": rfc3339_ms(T0 * 1000), "ends_at": null
+        })),
         "import_meta": null
     })
 }
@@ -188,4 +191,55 @@ pub fn signed(e: &WebhookEvent, clock: &FakeClock) -> WebhookRequest {
         signature: Some(signature_header(WEBHOOK_SECRET, clock.now(), &body)),
         body,
     }
+}
+
+/// Paddle price ids of `p` (as in [`PRICES`]): base, plus Agency per-WABA.
+pub fn price_ids(p: &PlanPrice) -> Vec<String> {
+    let c = suffix(p.cycle);
+    let mut ids = vec![format!("pri_{}_{c}", p.plan)];
+    if p.plan == "agency" {
+        ids.push(format!("pri_extra_{c}"));
+        ids.push(format!("pri_bulk_{c}"));
+    }
+    ids
+}
+
+/// Paddle `discount` entity for `d`.
+pub fn discount_json(d: &Discount) -> Value {
+    let (kind, amount, currency) = match &d.amount {
+        DiscountAmount::Percent(p) => ("percentage", p.to_string(), Value::Null),
+        DiscountAmount::Flat { cents, currency } => ("flat", cents.to_string(), json!(currency)),
+    };
+    let restrict: Vec<String> = d.restrict_to.iter().flat_map(price_ids).collect();
+    json!({
+        "id": d.id.as_str(),
+        "status": match d.status { DiscountStatus::Active => "active", DiscountStatus::Archived => "archived" },
+        "description": d.description,
+        "enabled_for_checkout": true,
+        "code": d.code,
+        "type": kind,
+        "mode": "standard",
+        "amount": amount,
+        "currency_code": currency,
+        "recur": d.recur,
+        "maximum_recurring_intervals": d.recurring_intervals,
+        "usage_limit": d.usage_limit,
+        "restrict_to": if restrict.is_empty() { Value::Null } else { json!(restrict) },
+        "expires_at": d.expires_at.map(|t| rfc3339_ms(t * 1000)),
+        "custom_data": d.note.as_ref().map(|n| json!({"note": n})),
+        "times_used": d.times_used,
+        "discount_group_id": null,
+        "created_at": rfc3339_ms(d.created_at * 1000),
+        "updated_at": rfc3339_ms(d.updated_at * 1000),
+        "import_meta": null
+    })
+}
+
+/// Paddle error body.
+pub fn paddle_error(code: &str) -> Value {
+    json!({
+        "error": {"type": "request_error", "code": code, "detail": "fake",
+                  "documentation_url": format!("https://developer.paddle.com/errors/discounts/{code}")},
+        "meta": {"request_id": "r-err"}
+    })
 }

@@ -65,7 +65,7 @@ pub async fn set_override(
         actor: Some(admin.clone()),
         action,
         target: target.as_string(),
-        workspace_id: workspace_id.to_owned(),
+        workspace_id: Some(workspace_id.to_owned()),
         before,
         after,
         reason: Some(reason.clone()),

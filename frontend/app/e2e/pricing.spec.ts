@@ -4,7 +4,7 @@
 import { APP_LOCALES, APP_MESSAGES, type AppLocale } from "@waba/i18n";
 import type { Page } from "@playwright/test";
 import { createTranslator } from "next-intl";
-import { PORTAL_URL, subscribedBilling } from "../test/mock-api";
+import { FOUNDING_DISCOUNT_ID, PORTAL_URL, subscribedBilling } from "../test/mock-api";
 import { expect, test } from "./fixtures";
 
 const EMAIL = "owner@acme.example";
@@ -85,6 +85,49 @@ for (const locale of APP_LOCALES) {
     await expect(page.getByRole("status").filter({ hasText: t("completedTitle") })).toBeVisible();
     await expect(pro.getByRole("button", { name: t("current") })).toBeDisabled();
     await expect(page.getByRole("link", { name: p("badgeLabel", { plan: p("names.pro") }) })).toBeVisible();
+  });
+}
+
+for (const locale of APP_LOCALES) {
+  test(`founding-member price on annual Plans goes to Paddle as a discount (${locale})`, async ({ page, signIn, api }) => {
+    const t = pricingT(locale);
+    const p = planT(locale);
+    await stubPaddle(page);
+    await signIn(EMAIL);
+    api.setFoundingOffer({ available: true });
+    await page.goto(`/${locale}/plan/pricing/`);
+    const pro = page.getByRole("listitem", { name: p("names.pro"), exact: true });
+    await expect(pro.getByText(t("foundingBadge"))).toHaveCount(0);
+    await page.locator("label").filter({ hasText: t("annual") }).click();
+    await expect(pro.getByText(t("foundingBadge"))).toBeVisible();
+    await expect(pro.getByTestId("founding-pro")).toBeVisible();
+    await pro.getByRole("button", { name: t("choose", { plan: p("names.pro") }) }).click();
+    await expect.poll(async () => (await paddleState(page)).opened.length).toBe(1);
+    expect((await paddleState(page)).opened[0]).toMatchObject({ discountId: FOUNDING_DISCOUNT_ID });
+  });
+
+  test(`a Discount Code is checked and passed to Paddle (${locale})`, async ({ page, signIn }) => {
+    const t = pricingT(locale);
+    const p = planT(locale);
+    const errors = createTranslator({ locale, messages: APP_MESSAGES[locale], namespace: "errors", timeZone: "UTC" });
+    await stubPaddle(page);
+    await signIn(EMAIL);
+    await page.goto(`/${locale}/plan/pricing/`);
+    await page.getByRole("button", { name: t("discountToggle") }).click();
+    const field = page.getByLabel(t("discountLabel"));
+    const starter = page.getByRole("listitem", { name: p("names.starter"), exact: true });
+    const choose = starter.getByRole("button", { name: t("choose", { plan: p("names.starter") }) });
+
+    await field.fill("OLDCODE");
+    await choose.click();
+    await expect(page.getByRole("alert").filter({ hasText: errors("discount_code_expired") })).toBeVisible();
+    await field.fill("ANNUALONLY");
+    await choose.click();
+    await expect(page.getByRole("alert").filter({ hasText: errors("discount_code_not_applicable") })).toBeVisible();
+    await field.fill("welcome20");
+    await choose.click();
+    await expect.poll(async () => (await paddleState(page)).opened.length).toBe(1);
+    expect((await paddleState(page)).opened[0]).toMatchObject({ discountCode: "WELCOME20" });
   });
 }
 

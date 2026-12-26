@@ -315,9 +315,11 @@ describe("domain list", () => {
     );
     expect(billing.env!({ ...ctx, apiUrl: undefined }).WORKSPACE_API_URL).toBeUndefined();
     expect(billing.env!({ ...ctx, appUrl: undefined }).APP_URL).toBeUndefined();
-    // Webhook (no token, signature = auth) and admin overrides go to billing.
+    // Webhook (no token, signature = auth) and admin overrides go to billing;
+    // checkout (Discount Code checks, 11) is rate limited at the edge.
     expect(billing.routes).toEqual([
       { prefix: "/billing" },
+      { prefix: "/billing/checkout", rateLimit: true },
       { prefix: "/billing/admin/" },
       { prefix: "/billing/webhooks/paddle" },
     ]);

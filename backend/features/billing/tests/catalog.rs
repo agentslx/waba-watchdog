@@ -6,7 +6,8 @@
 use std::path::PathBuf;
 
 use billing::domain::entities::plan::{
-    AGENCY_BULK_FROM, AGENCY_INCLUDED_WABAS, AGENCY_MAX_WABAS, TRIAL_DAYS, TRIAL_PLAN, catalog,
+    AGENCY_BULK_FROM, AGENCY_INCLUDED_WABAS, AGENCY_MAX_WABAS, SELF_SERVE, TRIAL_DAYS, TRIAL_PLAN,
+    catalog, self_serve,
 };
 use serde::Deserialize;
 use shared_entities::entitlements::{Feature, Limits, PlanId};
@@ -85,4 +86,18 @@ fn free_keeps_the_reclassification_alert() {
         .unwrap();
     assert!(free.entitlements.has(Feature::ReclassificationAlerts));
     assert!(!free.entitlements.has(Feature::ActionWebhook));
+}
+
+#[test]
+fn self_serve_list_matches_the_catalog() {
+    let bought: Vec<PlanId> = catalog()
+        .into_iter()
+        .map(|p| p.id)
+        .filter(|&id| self_serve(id))
+        .collect();
+    assert_eq!(bought, SELF_SERVE.to_vec());
+    assert_eq!(
+        infra_payments::SELF_SERVE_PLANS.to_vec(),
+        SELF_SERVE.iter().map(|p| p.as_str()).collect::<Vec<_>>()
+    );
 }

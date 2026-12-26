@@ -12,11 +12,28 @@
 // Agency extra/bulk WABA lines) and records the order; POST /billing/subscription
 // switches a live Subscription (see `subscribedBilling`); POST /billing/portal returns
 // a fake Paddle portal URL (`PORTAL_URL`) or 404 `no_subscription`.
+// Discount Codes at checkout (see `DISCOUNT_CODES`): `WELCOME20` is valid, `OLDCODE`
+// expired, `USEDUP` used up, `ANNUALONLY` valid on annual only; anything else is
+// `discount_code_invalid`. The founding-member offer is off unless a test calls
+// `setFoundingOffer`; then annual checkouts without a code get `FOUNDING_DISCOUNT_ID`.
 import { isDisposable, MockAuthApi, type TokenClaims } from "@waba/auth/testing";
 import { APP_LOCALES } from "@waba/i18n";
 import { type BillingCycle, getPlan, type PlanId, TRIAL_DAYS, TRIAL_PLAN } from "@waba/plans";
 import { http, HttpResponse } from "msw";
-import type { Account, Billing, CheckoutSession, PlanOrder, Subscription } from "../src/lib/api";
+import type { Account, Billing, CheckoutOrder, CheckoutSession, FoundingOffer, PlanOrder, Subscription } from "../src/lib/api";
+
+/** Fake Paddle discount id of the founding-member offer. */
+export const FOUNDING_DISCOUNT_ID = "dsc_01fakefoundingmember000000";
+
+/** Discount Codes the fake checkout knows, with the error it answers (null = valid). */
+export const DISCOUNT_CODES: Record<string, (order: PlanOrder) => string | null> = {
+  WELCOME20: () => null,
+  OLDCODE: () => "discount_code_expired",
+  USEDUP: () => "discount_code_used_up",
+  ANNUALONLY: (order) => (order.cycle === "annual" ? null : "discount_code_not_applicable"),
+};
+
+const NO_FOUNDING: FoundingOffer = { available: false, percent_off: 40, member: false };
 
 /** Fake Paddle customer portal session URL. */
 export const PORTAL_URL = "https://sandbox-customer-portal.paddle.com/cpl_fake?token=pga_fake";
@@ -64,6 +81,7 @@ export function trialBilling(workspaceId: string, daysLeft = TRIAL_DAYS): Billin
     over_limit: NOT_OVER,
     any_over_limit: false,
     subscription: null,
+    founding_offer: NO_FOUNDING,
   };
 }
 
@@ -142,7 +160,8 @@ export class MockApi {
   private readonly billings = new Map<string, Billing>();
   private billingFailure: { status: number; code: string } | null = null;
   /** Orders sent to POST /billing/checkout and POST /billing/subscription, in order. */
-  readonly checkouts: (PlanOrder & { locale: string })[] = [];
+  readonly checkouts: CheckoutOrder[] = [];
+  private foundingOffer: FoundingOffer = NO_FOUNDING;
   readonly planChanges: PlanOrder[] = [];
 
   /** Sets the billing state of `email`'s Workspace (default: `trialBilling`). */
@@ -150,6 +169,11 @@ export class MockApi {
     const account = this.account(email);
     if (!account) throw new Error(`seed ${email} first`);
     this.billings.set(account.workspace.id, billing(account.workspace.id));
+  }
+
+  /** Sets the founding-member offer every GET /billing reports (default: not available). */
+  setFoundingOffer(offer: Partial<FoundingOffer>): void {
+    this.foundingOffer = { ...NO_FOUNDING, ...offer };
   }
 
   /** Makes every GET /billing fail (e.g. 500 `generic`, 0 = network error); `null` heals it. */
@@ -236,24 +260,33 @@ export class MockApi {
           return error(this.billingFailure.status, this.billingFailure.code);
         }
         const id = account.workspace.id;
-        return HttpResponse.json(this.billings.get(id) ?? trialBilling(id));
+        const billing = this.billings.get(id) ?? trialBilling(id);
+        return HttpResponse.json({ ...billing, founding_offer: this.foundingOffer });
       }),
       http.post("*/billing/checkout", async ({ request }) => {
         const account = this.authed(request);
         if (account instanceof Response) return account;
-        const order = (await request.json()) as PlanOrder & { locale: string };
+        const order = (await request.json()) as CheckoutOrder;
         if (!PAID.includes(order.plan)) return error(422, "invalid_plan");
         if (order.plan === "agency" && (order.wabas ?? 10) < 10) return error(422, "invalid_quantity");
         const id = account.workspace.id;
         const sub = this.billings.get(id)?.subscription;
         if (sub && sub.status !== "canceled" && sub.status !== "paused") return error(409, "subscription_exists");
+        const code = order.discount_code ?? null;
+        if (code !== null) {
+          const check = DISCOUNT_CODES[code];
+          const refused = check ? check(order) : "discount_code_invalid";
+          if (refused) return error(422, refused);
+        }
         this.checkouts.push(order);
+        const founding = code === null && order.cycle === "annual" && this.foundingOffer.available;
         const session: CheckoutSession = {
           items: priceItems(order),
           custom_data: { workspace_id: id },
           customer: { email: account.user.email },
-          discount_code: null,
-          locale: { en: "en", "es-419": "es", "pt-BR": "pt-BR", "zh-CN": "zh-Hans" }[order.locale] ?? null,
+          discount_code: code,
+          discount_id: founding ? FOUNDING_DISCOUNT_ID : null,
+          locale: ({ en: "en", "es-419": "es", "pt-BR": "pt-BR", "zh-CN": "zh-Hans" } as Record<string, string>)[order.locale] ?? null,
           success_url: `http://localhost:4310/${order.locale}/plan/?checkout=success`,
         };
         return HttpResponse.json(session);

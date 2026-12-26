@@ -129,7 +129,11 @@
     "checkout_unavailable": "支付功能暂不可用。请稍后重试或联系客服。",
     "oidc_cancelled": "已取消 Google 登录。您可以重试，或改用邮箱登录。",
     "oidc_unverified_email": "该 Google 账号的邮箱尚未验证。请先在 Google 完成验证，或使用邮箱验证码登录。",
-    "oidc_failed": "无法通过 Google 登录。请重试，或改用邮箱登录。"
+    "oidc_failed": "无法通过 Google 登录。请重试，或改用邮箱登录。",
+    "discount_code_invalid": "该折扣码无效，请检查拼写后重试。",
+    "discount_code_expired": "该折扣码已过期。",
+    "discount_code_used_up": "该折扣码已达到使用次数上限。",
+    "discount_code_not_applicable": "该折扣码不适用于此方案或计费周期。"
   },
   "onboarding": {
     "title": "设置您的工作区",
@@ -253,7 +257,8 @@
       "title": "付款失败",
       "body": "在 Paddle 重新尝试扣款期间，您的{plan}方案保持有效。请更新付款方式，以免方案失效。",
       "action": "更新付款方式"
-    }
+    },
+    "foundingMember": "创始会员：您的年付方案终身享受 {percent} 优惠。"
   },
   "pricing": {
     "title": "方案与价格",
@@ -294,6 +299,15 @@
     "contactTitle": "规模版与企业版",
     "contactBody": "更高的支出限额、自定义规则、SSO、SLA 以及 DPA。告诉我们您的业务情况，我们将为您准备报价。",
     "contactCta": "联系销售",
-    "taxNote": "价格以美元计。Paddle 是我们的经销商及记录商户（Merchant of Record），负责处理付款、开具发票，并在结账时加收相应税费。"
+    "taxNote": "价格以美元计。Paddle 是我们的经销商及记录商户（Merchant of Record），负责处理付款、开具发票，并在结账时加收相应税费。",
+    "discountToggle": "有折扣码？",
+    "discountLabel": "折扣码",
+    "discountHint": "选择方案时我们会验证折扣码，Paddle 会在结账页面显示折后价格。",
+    "discountFormat": "仅可使用字母和数字，最多 32 个字符。",
+    "discountRemove": "移除折扣码",
+    "discountReplacesFounding": "使用折扣码后，将不再享受创始会员价。",
+    "foundingBadge": "创始会员价",
+    "foundingNote": "前 100 位年付客户终身享受 {percent} 优惠。",
+    "foundingBilledYearly": "按年收取 {amount}，原价 {listAmount}"
   }
 }

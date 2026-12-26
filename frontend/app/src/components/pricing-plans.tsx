@@ -4,8 +4,9 @@
 // Agency WABA count. Without a live Subscription a Plan opens the Paddle.js overlay checkout;
 // with one, it switches the Subscription (prorated, after a confirmation). The Plan changes
 // when Paddle reports the payment by webhook, so after a checkout the billing state is
-// re-read a few times.
-import { type AppLocale, formatCurrency, formatNumber } from "@waba/i18n";
+// re-read a few times. A Discount Code (validated by the backend) or, on annual Plans, the
+// founding-member discount goes to Paddle with the checkout.
+import { type AppLocale, formatCurrency, formatNumber, formatPercent } from "@waba/i18n";
 import {
   agencyPrice,
   BILLING_CYCLES,
@@ -32,8 +33,19 @@ const CARD_PLANS: readonly PlanId[] = ["free", ...PAID_PLANS];
 const REFRESH_TRIES = 10;
 const REFRESH_EVERY_MS = 2000;
 
+/** Paddle code rule: letters and digits, at most 32. */
+const CODE_PATTERN = /^[A-Za-z0-9]{1,32}$/;
+
 const AGENCY = getPlan("agency");
 const TIERS = AGENCY.pricing.kind === "fixed" ? AGENCY.pricing.extraWaba! : null;
+
+type CodeError = "format" | Extract<ApiErrorCode, `discount_code_${string}`>;
+
+const isCodeError = (code: ApiErrorCode): code is Extract<ApiErrorCode, `discount_code_${string}`> =>
+  code.startsWith("discount_code_");
+
+/** Founding-member price: whole cents of the list price less `percentOff`. */
+const foundingTotal = (totalUsd: number, percentOff: number) => Math.round(totalUsd * (100 - percentOff)) / 100;
 
 type Notice =
   | { kind: "completed" }
@@ -71,6 +83,7 @@ function limitLines(plan: Plan, t: ReturnType<typeof useTranslations<"pricing">>
 export function PricingPlans() {
   const t = useTranslations("pricing");
   const tp = useTranslations("plan");
+  const te = useTranslations("errors");
   const locale = useLocale() as AppLocale;
   const money = useMoney();
   const auth = useAuth();
@@ -85,6 +98,10 @@ export function PricingPlans() {
   const [confirm, setConfirm] = useState<PlanOrder | null>(null);
   const cycleName = useId();
   const wabasId = useId();
+  const codeId = useId();
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [codeText, setCodeText] = useState("");
+  const [codeError, setCodeError] = useState<CodeError | null>(null);
   const refreshing = useRef(false);
 
   // Start from the Subscription's cycle once billing has loaded.
@@ -96,11 +113,18 @@ export function PricingPlans() {
   const wabas = Number(wabasText);
   const wabasValid = TIERS !== null && Number.isInteger(wabas) && wabas >= TIERS.included && wabas <= TIERS.max;
 
-  const fail = (e: unknown) =>
-    setNotice({
-      kind: "error",
-      code: e instanceof ApiError ? e.code : e instanceof CheckoutUnavailable ? "checkout_unavailable" : "generic",
-    });
+  const code = codeOpen ? codeText.trim().toUpperCase() : "";
+  const founding = billing?.founding_offer;
+  // Plan changes of a live Subscription keep its price; a Discount Code replaces the offer.
+  const foundingShown = cycle === "annual" && !live && !code && founding?.available === true;
+  const foundingPercent = founding ? formatPercent(locale, founding.percent_off / 100) : "";
+
+  const fail = (e: unknown) => {
+    const failure: ApiErrorCode =
+      e instanceof ApiError ? e.code : e instanceof CheckoutUnavailable ? "checkout_unavailable" : "generic";
+    if (isCodeError(failure)) setCodeError(failure);
+    else setNotice({ kind: "error", code: failure });
+  };
 
   // After a payment, wait for the webhook to switch the Plan.
   const waitForPlan = async () => {
@@ -117,10 +141,17 @@ export function PricingPlans() {
   const order = (plan: PlanId): PlanOrder => (plan === "agency" ? { plan, cycle, wabas } : { plan, cycle });
 
   const buy = async (plan: PlanId) => {
-    setBusy(plan);
     setNotice(null);
+    if (code && !CODE_PATTERN.test(code)) {
+      setCodeError("format");
+      return;
+    }
+    setCodeError(null);
+    setBusy(plan);
     try {
-      const session = await authorized(auth, (token) => createCheckout(token, { ...order(plan), locale }));
+      const session = await authorized(auth, (token) =>
+        createCheckout(token, { ...order(plan), locale, ...(code ? { discount_code: code } : {}) }),
+      );
       await openCheckout(session, (outcome) => {
         if (outcome === "completed") {
           setNotice({ kind: "completed" });
@@ -197,6 +228,59 @@ export function PricingPlans() {
         </div>
       </fieldset>
 
+      {live ? null : (
+        <div className="max-w-sm">
+          {codeOpen ? (
+            <div className="space-y-2">
+              <Field
+                id={codeId}
+                label={t("discountLabel")}
+                hint={t("discountHint")}
+                error={codeError ? (codeError === "format" ? t("discountFormat") : te(codeError)) : undefined}
+              >
+                <div className="flex gap-2">
+                  <Input
+                    id={codeId}
+                    value={codeText}
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    maxLength={32}
+                    onChange={(e) => {
+                      setCodeText(e.target.value);
+                      setCodeError(null);
+                    }}
+                    aria-invalid={codeError !== null}
+                    aria-describedby={`${codeId}-hint${codeError ? ` ${codeId}-error` : ""}`}
+                  />
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setCodeOpen(false);
+                      setCodeText("");
+                      setCodeError(null);
+                    }}
+                  >
+                    {t("discountRemove")}
+                  </Button>
+                </div>
+              </Field>
+              {cycle === "annual" && founding?.available ? (
+                <p className="text-xs text-muted-foreground">{t("discountReplacesFounding")}</p>
+              ) : null}
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+              onClick={() => setCodeOpen(true)}
+            >
+              {t("discountToggle")}
+            </button>
+          )}
+        </div>
+      )}
+
       {confirm ? (
         <section aria-labelledby={`${cycleName}-confirm`} className="rounded-md border border-info bg-info-subtle p-4 text-sm">
           <h2 id={`${cycleName}-confirm`} className="font-semibold text-foreground">
@@ -219,6 +303,7 @@ export function PricingPlans() {
           const plan = getPlan(id);
           const price = id === "agency" ? agencyPrice(wabasValid ? wabas : (TIERS?.included ?? 10), cycle) : planPrice(id, cycle)!;
           const current = isCurrent(id);
+          const discounted = foundingShown && id !== "free" && founding ? foundingTotal(price.totalUsd, founding.percent_off) : null;
           const name = tp(`names.${id}`);
           const titleId = `${cycleName}-${id}`;
           return (
@@ -239,19 +324,37 @@ export function PricingPlans() {
               <h2 id={titleId} className="text-lg font-semibold text-foreground">
                 {name}
               </h2>
-              <p className="mt-4 flex items-baseline gap-2">
-                <span className="text-3xl font-semibold tabular-nums text-foreground" data-testid={`price-${id}`}>
-                  {money(price.perMonthUsd)}
+              {discounted !== null ? (
+                <span className="mt-2 self-start rounded-sm bg-success-subtle px-2 py-0.5 text-xs font-medium text-success">
+                  {t("foundingBadge")}
                 </span>
+              ) : null}
+              <p className="mt-4 flex flex-wrap items-baseline gap-2">
+                <span className="text-3xl font-semibold tabular-nums text-foreground" data-testid={`price-${id}`}>
+                  {money(discounted !== null ? Math.round((discounted / 12) * 100) / 100 : price.perMonthUsd)}
+                </span>
+                {discounted !== null ? (
+                  // The billing line below says the regular price in words.
+                  <s aria-hidden="true" className="text-base tabular-nums text-muted-foreground" data-testid={`list-price-${id}`}>
+                    {money(price.perMonthUsd)}
+                  </s>
+                ) : null}
                 <span className="text-sm text-muted-foreground">{t("perMonth")}</span>
               </p>
               <p className="mt-1 min-h-5 text-xs text-muted-foreground" data-testid={`billing-${id}`}>
                 {price.totalUsd === 0
                   ? t("freeForever")
-                  : cycle === "annual"
-                    ? t("billedYearly", { amount: money(price.totalUsd) })
-                    : t("billedMonthly")}
+                  : discounted !== null
+                    ? t("foundingBilledYearly", { amount: money(discounted), listAmount: money(price.totalUsd) })
+                    : cycle === "annual"
+                      ? t("billedYearly", { amount: money(price.totalUsd) })
+                      : t("billedMonthly")}
               </p>
+              {discounted !== null ? (
+                <p className="mt-1 text-xs text-success" data-testid={`founding-${id}`}>
+                  {t("foundingNote", { percent: foundingPercent })}
+                </p>
+              ) : null}
 
               {id === "agency" && TIERS ? (
                 <div className="mt-4">

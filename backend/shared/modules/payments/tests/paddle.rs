@@ -11,7 +11,7 @@ use infra_payments::{
 };
 use serde_json::json;
 use support::{T0, WEBHOOK_SECRET, paddle_with_server};
-use wiremock::matchers::{body_partial_json, header, method, path};
+use wiremock::matchers::{body_json, body_partial_json, header, method, path, query_param};
 use wiremock::{Mock, ResponseTemplate};
 
 fn request(plan: &str, cycle: BillingCycle, quantity: u32) -> CheckoutRequest {
@@ -23,6 +23,7 @@ fn request(plan: &str, cycle: BillingCycle, quantity: u32) -> CheckoutRequest {
         customer_email: "ann@acme.example".to_owned(),
         customer_id: None,
         discount_code: None,
+        discount_id: None,
         locale: "en".to_owned(),
         return_url: "https://app.example/plan/".to_owned(),
     }
@@ -206,6 +207,7 @@ async fn api_calls_send_the_key_and_version_and_change_prorates_now() {
         quantity: 11,
         current_period_ends_at: None,
         cancel_at_period_end: false,
+        discount_id: None,
     };
     Mock::given(method("PATCH"))
         .and(path("/subscriptions/sub_1"))
@@ -234,6 +236,137 @@ async fn api_calls_send_the_key_and_version_and_change_prorates_now() {
         .await
         .unwrap();
     assert_eq!(got, sub);
+}
+
+fn founding_draft() -> infra_payments::DiscountDraft {
+    infra_payments::DiscountDraft {
+        code: None,
+        description: "Founding member".to_owned(),
+        amount: infra_payments::DiscountAmount::Percent(40),
+        recur: true,
+        recurring_intervals: None,
+        usage_limit: Some(100),
+        restrict_to: vec![
+            infra_payments::PlanPrice::new("pro", BillingCycle::Annual).unwrap(),
+            infra_payments::PlanPrice::new("agency", BillingCycle::Annual).unwrap(),
+        ],
+        expires_at: Some(T0 + 86_400),
+        note: Some("first 100".to_owned()),
+    }
+}
+
+fn discount_response(body: serde_json::Value) -> ResponseTemplate {
+    ResponseTemplate::new(201).set_body_json(json!({"data": body, "meta": {"request_id": "r"}}))
+}
+
+#[tokio::test]
+async fn a_discount_is_created_with_paddle_fields_and_plan_prices() {
+    let (p, server, _c) = paddle_with_server().await;
+    let mut stored = json!({
+        "id": "dsc_01jfakefounding00000000000", "status": "active",
+        "description": "Founding member", "enabled_for_checkout": true,
+        "code": "R4ND0MC0DE", "type": "percentage", "mode": "standard", "amount": "40",
+        "currency_code": null, "recur": true, "maximum_recurring_intervals": null,
+        "usage_limit": 100, "times_used": 3,
+        "restrict_to": ["pri_pro_y", "pri_agency_y", "pri_extra_y", "pri_bulk_y", "pro_01someproduct"],
+        "expires_at": "2027-01-02T00:00:00Z", "custom_data": {"note": "first 100"},
+        "discount_group_id": null, "import_meta": null,
+        "created_at": "2027-01-01T00:00:00.000000Z", "updated_at": "2027-01-01T00:00:00.000000Z"
+    });
+    Mock::given(method("POST"))
+        .and(path("/discounts"))
+        .and(header("authorization", "Bearer pdl_sdbx_apikey_fake"))
+        .and(body_json(json!({
+            "description": "Founding member",
+            "enabled_for_checkout": true,
+            "type": "percentage",
+            "amount": "40",
+            "currency_code": null,
+            "recur": true,
+            "maximum_recurring_intervals": null,
+            "usage_limit": 100,
+            "restrict_to": ["pri_pro_y", "pri_agency_y", "pri_extra_y", "pri_bulk_y"],
+            "expires_at": "2027-01-02T00:00:00Z",
+            "custom_data": {"note": "first 100"}
+        })))
+        .respond_with(discount_response(stored.clone()))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let d = p.create_discount(&founding_draft()).await.unwrap();
+    assert_eq!(d.code.as_deref(), Some("R4ND0MC0DE"));
+    assert_eq!(d.times_used, 3);
+    assert_eq!(d.restrict_to, founding_draft().restrict_to);
+    assert_eq!(d.expires_at, Some(T0 + 86_400));
+
+    // A fractional percentage set in the dashboard is rounded; flat amounts
+    // keep cents and currency.
+    stored["amount"] = json!("12.5");
+    stored["restrict_to"] = json!(null);
+    Mock::given(method("GET"))
+        .and(path("/discounts/dsc_frac"))
+        .respond_with(discount_response(stored.clone()))
+        .mount(&server)
+        .await;
+    let d = p
+        .get_discount(&infra_payments::DiscountId::new("dsc_frac"))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(d.amount, infra_payments::DiscountAmount::Percent(13));
+    assert!(d.restrict_to.is_empty());
+}
+
+#[tokio::test]
+async fn a_flat_discount_sends_cents_and_currency_and_a_code() {
+    let (p, server, _c) = paddle_with_server().await;
+    Mock::given(method("POST"))
+        .and(path("/discounts"))
+        .and(body_partial_json(json!({
+            "type": "flat", "amount": "500", "currency_code": "USD", "code": "SAVE5",
+            "recur": false, "maximum_recurring_intervals": null, "restrict_to": null,
+            "expires_at": null, "custom_data": null, "usage_limit": null
+        })))
+        .respond_with(ResponseTemplate::new(400).set_body_json(json!({
+            "error": {"type": "request_error", "code": "discount_code_conflict", "detail": "taken"}
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let draft = infra_payments::DiscountDraft {
+        code: Some("SAVE5".to_owned()),
+        amount: infra_payments::DiscountAmount::Flat {
+            cents: 500,
+            currency: "USD".to_owned(),
+        },
+        recur: false,
+        recurring_intervals: Some(4),
+        usage_limit: None,
+        restrict_to: vec![],
+        expires_at: None,
+        note: None,
+        ..founding_draft()
+    };
+    assert!(matches!(
+        p.create_discount(&draft).await,
+        Err(Error::Conflict(_))
+    ));
+}
+
+#[tokio::test]
+async fn find_queries_by_code_over_active_and_archived_and_skips_bad_codes() {
+    let (p, server, _c) = paddle_with_server().await;
+    Mock::given(method("GET"))
+        .and(path("/discounts"))
+        .and(query_param("code", "WELCOME20"))
+        .and(query_param("status", "active,archived"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"data": [], "meta": {}})))
+        .expect(1)
+        .mount(&server)
+        .await;
+    assert_eq!(p.find_discount("WELCOME20").await.unwrap(), None);
+    // Not a possible code: no request at all.
+    assert_eq!(p.find_discount("WEL COME&x=1").await.unwrap(), None);
 }
 
 #[tokio::test]

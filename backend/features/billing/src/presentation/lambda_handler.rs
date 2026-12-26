@@ -4,7 +4,7 @@
 //! | route                                      | auth      | does                                         |
 //! |--------------------------------------------|-----------|----------------------------------------------|
 //! | `GET /billing`                             | user      | caller's Plan, trial, Entitlements, usage    |
-//! | `POST /billing/checkout`                   | user      | Paddle.js checkout data for a Plan           |
+//! | `POST /billing/checkout`                   | user      | Paddle.js checkout data for a Plan (Discount Code or founding offer) |
 //! | `POST /billing/subscription`               | user      | change Plan/cycle/WABAs of a live Subscription |
 //! | `POST /billing/portal`                     | user      | Paddle customer portal URL                   |
 //! | `POST /billing/webhooks/paddle`            | signature | Paddle webhooks (`Paddle-Signature`)         |
@@ -27,10 +27,12 @@ use infra_clock::SharedClock;
 use serde::de::DeserializeOwned;
 use subtle::ConstantTimeEq;
 
+use crate::domain::entities::discount::RedeemError;
 use crate::domain::entities::plan_state::PlanState;
 use crate::domain::repositories::{
-    DirectoryError, EntitlementsPublisher, PaymentError, PaymentGateway, PlanStateRepository,
-    ProcessedEvents, StorageError, UsageRepository, WorkspaceDirectory,
+    DirectoryError, DiscountRepository, EntitlementsPublisher, FoundingRepository, PaymentError,
+    PaymentGateway, PlanStateRepository, ProcessedEvents, StorageError, UsageRepository,
+    WorkspaceDirectory,
 };
 use crate::domain::usecases::change_plan::{ChangeError, PlanChange, change_plan};
 use crate::domain::usecases::checkout::{CheckoutInput, OrderError, start_checkout};
@@ -59,6 +61,9 @@ pub struct AppState {
     pub directory: Arc<dyn WorkspaceDirectory>,
     pub payments: Arc<dyn PaymentGateway>,
     pub processed: Arc<dyn ProcessedEvents>,
+    /// Local copy of Discount Codes (admin list).
+    pub discounts: Arc<dyn DiscountRepository>,
+    pub founding: Arc<dyn FoundingRepository>,
     pub verifier: SharedVerifier,
     pub clock: SharedClock,
     /// `None`: internal routes are disabled (always 401).
@@ -96,8 +101,12 @@ fn internal_error(e: StorageError) -> Response {
     error(StatusCode::INTERNAL_SERVER_ERROR, "internal")
 }
 
-fn payment_error(e: PaymentError) -> Response {
+pub(crate) fn payment_error(e: PaymentError) -> Response {
     match e {
+        PaymentError::Conflict(m) => {
+            tracing::warn!(error = %m, "payment provider conflict");
+            error(StatusCode::CONFLICT, "conflict")
+        }
         PaymentError::Invalid(m) => {
             tracing::warn!(error = %m, "payment request refused");
             error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_plan")
@@ -118,7 +127,17 @@ fn order_error(e: OrderError) -> Response {
         OrderError::InvalidPlan => error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_plan"),
         OrderError::InvalidQuantity => error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_quantity"),
         OrderError::SubscriptionExists => error(StatusCode::CONFLICT, "subscription_exists"),
+        OrderError::Discount(e) => error(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            match e {
+                RedeemError::Invalid => "discount_code_invalid",
+                RedeemError::Expired => "discount_code_expired",
+                RedeemError::UsedUp => "discount_code_used_up",
+                RedeemError::NotApplicable => "discount_code_not_applicable",
+            },
+        ),
         OrderError::Payment(e) => payment_error(e),
+        OrderError::Storage(e) => internal_error(e),
     }
 }
 
@@ -139,7 +158,14 @@ fn json_body<T: DeserializeOwned>(body: &Bytes) -> Result<T, Response> {
 }
 
 async fn summary(state: &AppState, plan: &PlanState) -> Response {
-    match current_plan(plan, state.usage.as_ref(), state.clock.now()).await {
+    match current_plan(
+        plan,
+        state.usage.as_ref(),
+        state.founding.as_ref(),
+        state.clock.now(),
+    )
+    .await
+    {
         Ok(s) => Json(PlanResponse::from(s)).into_response(),
         Err(e) => internal_error(e),
     }
@@ -215,7 +241,15 @@ async fn post_checkout(
         locale: locale.to_owned(),
         success_url: format!("{}/{locale}/plan/?checkout=success", state.app_url),
     };
-    match start_checkout(&plan, input, state.payments.as_ref()) {
+    let result = start_checkout(
+        &plan,
+        input,
+        state.clock.now(),
+        state.payments.as_ref(),
+        state.founding.as_ref(),
+    )
+    .await;
+    match result {
         Ok(c) => Json(CheckoutResponse::from(c)).into_response(),
         Err(e) => order_error(e),
     }
@@ -311,6 +345,7 @@ async fn post_paddle_webhook(
         state.plans.as_ref(),
         state.processed.as_ref(),
         state.publisher.as_ref(),
+        state.founding.as_ref(),
     )
     .await
     {

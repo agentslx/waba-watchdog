@@ -55,6 +55,17 @@ pub struct PlanResponse {
     pub any_over_limit: bool,
     /// Last Subscription from the payment provider (also once canceled).
     pub subscription: Option<SubscriptionBody>,
+    pub founding_offer: FoundingOfferBody,
+}
+
+/// Founding-member price for this Workspace.
+#[derive(Serialize)]
+pub struct FoundingOfferBody {
+    /// An annual checkout now gets the founding price.
+    pub available: bool,
+    pub percent_off: u32,
+    /// The Workspace holds a founding seat.
+    pub member: bool,
 }
 
 #[derive(Serialize)]
@@ -126,6 +137,8 @@ pub struct CheckoutResponse {
     pub custom_data: CustomDataBody,
     pub customer: CustomerBody,
     pub discount_code: Option<String>,
+    /// Paddle.js `discountId` (founding-member offer); never with a code.
+    pub discount_id: Option<String>,
     /// Paddle checkout language; `null` = browser default.
     pub locale: Option<String>,
     pub success_url: String,
@@ -150,6 +163,7 @@ impl From<CheckoutSession> for CheckoutResponse {
                 Payer::Email(email) => CustomerBody::Email { email },
             },
             discount_code: c.discount_code,
+            discount_id: c.discount_id,
             locale: c.locale,
             success_url: c.success_url,
         }
@@ -191,6 +205,11 @@ impl From<PlanSummary> for PlanResponse {
             },
             any_over_limit: o.any(),
             subscription: s.subscription.map(SubscriptionBody::from),
+            founding_offer: FoundingOfferBody {
+                available: s.founding.available,
+                percent_off: crate::domain::entities::founding::FOUNDING_PERCENT_OFF,
+                member: s.founding.member,
+            },
             over_limit: OverLimitBody {
                 wabas: o.wabas,
                 phone_numbers: o.phone_numbers,

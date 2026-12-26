@@ -5,11 +5,15 @@
 // email prefix, errors {"code"}. Login: @waba/auth/testing (email code,
 // refresh cookie as mock state); dev tokens work too (dev mode).
 // Also fakes the operator tools (flags, audit, health) and the `billing`
-// admin routes (Plan overrides) with the same rules as the backend.
+// admin routes (Plan overrides, Discount Codes saved in a fake Paddle, the
+// founding-member offer) with the same rules as the backend.
 import { MockAuthApi, type TokenClaims } from "@waba/auth/testing";
 import { http, HttpResponse } from "msw";
 import type {
   AuditEntry,
+  Discount,
+  DiscountInput,
+  FoundingOffer,
   Entitlements,
   Flag,
   Health,
@@ -24,6 +28,9 @@ import type {
 
 // Values copied from src/lib/api.ts: Playwright cannot import that module (Vite env).
 const FLAG_NAME = /^[a-z][a-z0-9_.-]{0,63}$/;
+const DISCOUNT_CODE = /^[A-Za-z0-9]{1,32}$/;
+const DISCOUNT_PLANS = ["starter", "pro", "agency"];
+const CYCLES = ["monthly", "annual"];
 const LIMIT_NAMES = ["wabas", "phone_numbers", "monitored_spend_usd", "history_days", "llm_lints_per_month", "members"];
 
 const error = (status: number, code: string) => HttpResponse.json({ code }, { status });
@@ -120,8 +127,82 @@ export class MockApi {
   health: Health["days"] = [];
   /** Plan state per Workspace id (only Workspaces with a Plan). */
   readonly plans = new Map<string, { plan: PlanId; overrides: Override[] }>();
+  /** Discount Codes in the fake Paddle, oldest first (listed newest first). */
+  readonly discounts: Discount[] = [];
+  /** Founding-member offer: `null` until set up. */
+  founding: { discount_id: string; claimed: number } | null = null;
   /** Clock of the fake (Unix seconds), moves 60 s per change. */
   now = 1798800000;
+
+  /** Adds a Discount Code as if created earlier (20% off, all Plans, active). */
+  seedDiscount(code: string, overrides: Partial<Discount> = {}): Discount {
+    const d: Discount = {
+      id: `dsc_fake${String(this.discounts.length + 1).padStart(3, "0")}`,
+      code,
+      description: null,
+      kind: "percentage",
+      percent: 20,
+      amount_cents: null,
+      currency: null,
+      plans: [],
+      expires_at: null,
+      usage_limit: null,
+      times_used: 0,
+      recur: false,
+      recurring_intervals: null,
+      regions_note: null,
+      status: "active",
+      created_at: this.now,
+      updated_at: this.now,
+      created_by: { id: "user_op", email: "op@watchdog.example" },
+      ...overrides,
+    };
+    this.discounts.push(d);
+    return d;
+  }
+
+  private foundingJson(): FoundingOffer {
+    const claimed = this.founding?.claimed ?? 0;
+    return {
+      set_up: this.founding !== null,
+      discount_id: this.founding?.discount_id ?? null,
+      percent_off: 40,
+      limit: 100,
+      claimed,
+      remaining: Math.max(0, 100 - claimed),
+    };
+  }
+
+  /** Validates a create/edit body like the backend; returns an error code or the fields. */
+  private discountFields(body: DiscountInput | null): string | Omit<Discount, "id" | "status" | "times_used" | "created_at" | "updated_at" | "created_by"> {
+    if (!body || typeof body.code !== "string" || !Array.isArray(body.plans) || typeof body.recur !== "boolean") return "invalid_discount";
+    const code = body.code.trim().toUpperCase();
+    if (!DISCOUNT_CODE.test(code)) return "invalid_code";
+    if ((body.description ?? "").length > 500 || (body.regions_note ?? "").length > 200) return "invalid_discount";
+    if (body.kind === "percentage") {
+      if (!Number.isInteger(body.percent) || body.percent! < 1 || body.percent! > 100) return "invalid_amount";
+    } else if (body.kind === "flat") {
+      if (!Number.isInteger(body.amount_cents) || body.amount_cents! < 1) return "invalid_amount";
+    } else return "invalid_discount";
+    if (body.plans.some((p) => !DISCOUNT_PLANS.includes(p.plan) || !CYCLES.includes(p.cycle))) return "invalid_plans";
+    if (body.usage_limit != null && (!Number.isInteger(body.usage_limit) || body.usage_limit < 1)) return "invalid_usage_limit";
+    if (body.expires_at != null && body.expires_at <= this.now) return "invalid_expiry";
+    if ((body.reason ?? "").length > 500) return "reason_too_long";
+    return {
+      code,
+      description: body.description?.trim() || null,
+      kind: body.kind,
+      percent: body.kind === "percentage" ? body.percent! : null,
+      amount_cents: body.kind === "flat" ? body.amount_cents! : null,
+      currency: body.kind === "flat" ? "USD" : null,
+      plans: body.plans,
+      expires_at: body.expires_at ?? null,
+      usage_limit: body.usage_limit ?? null,
+      recur: body.recur,
+      recurring_intervals: body.recur ? (body.recurring_intervals ?? null) : null,
+      regions_note: body.regions_note?.trim() || null,
+    };
+  }
 
   /** Gives a seeded Workspace a Plan (`pro` trial by default). */
   seedPlan(workspaceId: string, plan: PlanId = "pro") {
@@ -234,7 +315,81 @@ export class MockApi {
 
   // `billing` admin routes. Listed first: the `admin/workspaces/:id` pattern also matches their paths.
   private billingHandlers() {
+    const op = { id: "user_op", email: "op@watchdog.example" };
+    const readBody = async <T,>(request: Request): Promise<T | null> => {
+      try {
+        return (await request.json()) as T;
+      } catch {
+        return null;
+      }
+    };
     return [
+      http.get("*/billing/admin/discounts", ({ request }) => {
+        const denied = this.guard(request);
+        if (denied) return denied;
+        return this.page(request, [...this.discounts].reverse());
+      }),
+      http.get("*/billing/admin/discounts/:id", ({ request, params }) => {
+        const denied = this.guard(request);
+        if (denied) return denied;
+        const d = this.discounts.find((x) => x.id === params.id);
+        return d ? HttpResponse.json(d) : error(404, "not_found");
+      }),
+      http.post("*/billing/admin/discounts", async ({ request }) => {
+        const denied = this.guard(request);
+        if (denied) return denied;
+        const body = await readBody<DiscountInput>(request);
+        const fields = this.discountFields(body);
+        if (typeof fields === "string") return error(400, fields);
+        if (this.discounts.some((x) => x.code === fields.code)) return error(409, "code_exists");
+        this.now += 60;
+        const d = this.seedDiscount(fields.code, { ...fields, created_by: op });
+        this.record({ actor: op, action: "billing.discount.created", target: `discount.${d.code}`, workspace_id: null, before: null, after: fields, reason: body?.reason?.trim() || null });
+        return HttpResponse.json(d, { status: 201 });
+      }),
+      http.put("*/billing/admin/discounts/:id", async ({ request, params }) => {
+        const denied = this.guard(request);
+        if (denied) return denied;
+        const d = this.discounts.find((x) => x.id === params.id);
+        if (!d) return error(404, "not_found");
+        const body = await readBody<DiscountInput>(request);
+        const fields = this.discountFields(body);
+        if (typeof fields === "string") return error(400, fields);
+        if (this.discounts.some((x) => x.code === fields.code && x.id !== d.id)) return error(409, "code_exists");
+        const before = { ...d };
+        this.now += 60;
+        Object.assign(d, fields, { updated_at: this.now });
+        this.record({ actor: op, action: "billing.discount.updated", target: `discount.${d.code}`, workspace_id: null, before, after: fields, reason: body?.reason?.trim() || null });
+        return HttpResponse.json(d);
+      }),
+      http.post("*/billing/admin/discounts/:id/expire", async ({ request, params }) => {
+        const denied = this.guard(request);
+        if (denied) return denied;
+        const d = this.discounts.find((x) => x.id === params.id);
+        if (!d) return error(404, "not_found");
+        const body = await readBody<{ reason?: string }>(request);
+        if (d.status !== "expired") {
+          this.now += 60;
+          d.status = "expired";
+          d.updated_at = this.now;
+          this.record({ actor: op, action: "billing.discount.expired", target: `discount.${d.code}`, workspace_id: null, before: { status: "active" }, after: { status: "expired" }, reason: body?.reason?.trim() || null });
+        }
+        return HttpResponse.json(d);
+      }),
+      http.get("*/billing/admin/founding", ({ request }) => {
+        const denied = this.guard(request);
+        if (denied) return denied;
+        return HttpResponse.json(this.foundingJson());
+      }),
+      http.post("*/billing/admin/founding", ({ request }) => {
+        const denied = this.guard(request);
+        if (denied) return denied;
+        if (!this.founding) {
+          this.founding = { discount_id: "dsc_fakefounding000", claimed: 0 };
+          this.record({ actor: op, action: "billing.founding.set_up", target: "founding", workspace_id: null, before: null, after: { discount_id: this.founding.discount_id }, reason: null });
+        }
+        return HttpResponse.json(this.foundingJson());
+      }),
       http.get("*/billing/admin/workspaces/:id", ({ request, params }) => {
         const denied = this.guard(request);
         if (denied) return denied;
