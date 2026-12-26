@@ -1,5 +1,5 @@
 //! Seam 1: public pre-sign-up email check (disposable-email blocklist). The
-//! app calls it before handing the address to Clerk.
+//! `auth` applies the same list before sending a code.
 
 mod common;
 

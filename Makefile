@@ -6,11 +6,22 @@ FEATURE ?= ingest
 # come from SSM (`SSM_PREFIX`), never from code.
 export CIPHER_MASTER_KEYS ?= 1:QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI=
 
+# Local-only fake auth keys (docs/runbooks/auth.md): Ed25519 signing key, its
+# public key, code HMAC key. Real ones: `make auth-keygen`, stored in SSM.
+export AUTH_SIGNING_KEY ?= local1:MC4CAQAwBQYDK2VwBCIEIAKYrS8PZcUm0+9qTkENj4sjWOGlbN7GpS2QJKVN7K6C
+export AUTH_VERIFICATION_KEYS ?= local1:ThmABKUueHfBfBT5luHMUQ1JdnzI9Qf4DzZtAi8xsg4=
+export AUTH_CODE_KEY ?= ZmFrZS1sb2NhbC1hdXRoLWNvZGUta2V5LTMyYnl0ZXM=
+export AUTH_ISSUER ?= http://localhost:8085
+export AUTH_AUDIENCE ?= waba-watchdog
+# Local APIs accept dev tokens by default (app/admin `fe-dev*` use dev auth).
+# `DEV_AUTH_MODE=jwt` makes them verify real access tokens from `make dev-auth`.
+DEV_AUTH_MODE ?= dev
+
 # DynamoDB Local from compose.yaml. The DynamoDB contract suite runs only when
 # DYNAMODB_ENDPOINT is set (CI sets it; locally use `make test-dynamodb`).
 DYNAMODB_LOCAL := http://localhost:8000
 
-.PHONY: dev dev-workspace dev-billing dev-admin db test test-dynamodb lint fmt lambda notify-test seed replay
+.PHONY: dev dev-workspace dev-billing dev-admin dev-auth make-admin auth-keygen db test test-dynamodb lint fmt lambda notify-test seed replay
 
 ## Run one feature as a local server (FEATURE=ingest by default). Starts DynamoDB Local first if Docker runs.
 dev:
@@ -53,18 +64,37 @@ LOCALE ?= en
 notify-test:
 	$(CARGO) run -q -p notify-test -- $(CHANNEL) $(LOCALE)
 
-## workspace API on :8082 with the dev-only auth mode (no Clerk keys; refused when APP_ENV=prod).
+## auth API on :8085 (email code login). No SES locally: codes are printed to the log.
+dev-auth:
+	cd backend && cargo run -p auth --bin auth
+
+## Grant the platform admin role: make make-admin EMAIL=ops@example.com [REMOVE=1].
+## DynamoDB Local by default (`make db`); AWS: DYNAMODB_TABLE=<table> with AWS credentials.
+make-admin:
+	@test -n "$(EMAIL)" || (echo "usage: make make-admin EMAIL=you@example.com [REMOVE=1]" && exit 2)
+	cd backend && if [ -z "$$DYNAMODB_TABLE" ]; then export DYNAMODB_ENDPOINT=$${DYNAMODB_ENDPOINT:-$(DYNAMODB_LOCAL)}; fi; \
+	  cargo run -q -p auth --bin make-admin -- "$(EMAIL)" $(if $(REMOVE),--remove)
+
+## Print a new access token key pair + code key (KID defaults to today). Needs openssl 3.
+KID ?= $(shell date +%Y%m%d)
+auth-keygen:
+	@der=$$(openssl genpkey -algorithm ed25519 -outform DER | base64 | tr -d '\n') && \
+	  echo "authSigningKey       $(KID):$$der" && \
+	  echo "authVerificationKeys $(KID):$$(echo $$der | base64 -d | openssl pkey -inform DER -pubout -outform DER | tail -c 32 | base64)" && \
+	  echo "authCodeKey          $$(openssl rand -base64 32)"
+
+## workspace API on :8082 with the dev-only auth mode (refused when APP_ENV=prod).
 dev-workspace:
-	cd backend && AUTH_MODE=dev cargo run -p workspace
+	cd backend && AUTH_MODE=$(DEV_AUTH_MODE) cargo run -p workspace
 
 ## billing API on :8083 (dev auth; reads the Workspace from the workspace API on :8082, run `make dev-workspace` too).
 dev-billing:
-	cd backend && AUTH_MODE=dev cargo run -p billing
+	cd backend && AUTH_MODE=$(DEV_AUTH_MODE) cargo run -p billing
 
 ## admin API on :8084 with the dev-only auth mode. It reads the workspace tables, so point both at
 ## DynamoDB Local to see signed-up users: `make db`, then DYNAMODB_ENDPOINT=http://localhost:8000 for both.
 dev-admin:
-	cd backend && AUTH_MODE=dev cargo run -p admin
+	cd backend && AUTH_MODE=$(DEV_AUTH_MODE) cargo run -p admin
 
 ## Build one feature as an arm64 Lambda (needs cargo-lambda + zig).
 lambda:
@@ -75,16 +105,13 @@ PNPM := cd frontend && pnpm
 
 .PHONY: fe-install fe-dev fe-dev-landing fe-dev-admin fe-lint fe-test fe-build fe-e2e
 
-# Local and CI builds use the dev-only auth mode unless a Clerk key is given
-# (docs/runbooks/clerk-setup.md). Production builds set NEXT_PUBLIC_APP_ENV=production,
-# which refuses dev mode.
-ifeq ($(NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY),)
-fe-dev fe-build fe-e2e: export NEXT_PUBLIC_AUTH_MODE ?= dev
-endif
-# Same for the admin portal (Vite): VITE_CLERK_PUBLISHABLE_KEY, VITE_APP_ENV=production.
-ifeq ($(VITE_CLERK_PUBLISHABLE_KEY),)
-fe-dev-admin fe-build fe-e2e: export VITE_AUTH_MODE ?= dev
-endif
+# Dev servers use the dev-only auth mode (no `auth` Lambda, no email); run
+# `NEXT_PUBLIC_AUTH_MODE=email make fe-dev` against a local `auth` Lambda (:8085).
+# Builds and e2e use the email-code mode (default), e2e against the MSW-mocked
+# auth API. Production builds set NEXT_PUBLIC_APP_ENV / VITE_APP_ENV=production,
+# which refuses dev mode (docs/runbooks/auth.md).
+fe-dev: export NEXT_PUBLIC_AUTH_MODE ?= dev
+fe-dev-admin: export VITE_AUTH_MODE ?= dev
 
 # The e2e build gets fake analytics ids (also inherited by its fe-build prerequisite) so
 # Playwright can check consent gating; tests stub the provider domains, nothing leaves.

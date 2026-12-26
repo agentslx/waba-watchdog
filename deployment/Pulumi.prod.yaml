@@ -3,10 +3,11 @@
 # different cipher keyring than dev.
 config:
   aws:region: us-east-1
-  # Clerk production instance (needs a real domain, docs/design.md section 2).
-  # waba-watchdog:clerkIssuer: https://clerk.<domain>
-  # waba-watchdog:clerkAuthorizedParties: https://app.<domain>
-  # waba-watchdog:corsAllowedOrigins: https://app.<domain>
+  # Own auth (docs/runbooks/auth.md); needs a real domain (SES production access).
+  # waba-watchdog:authIssuer: https://api.<domain>
+  # waba-watchdog:sesFromAddress: WABA Watchdog <login@<domain>>
+  # waba-watchdog:authSigningKey / authVerificationKeys / authCodeKey: <--secret, not the dev keys>
+  # waba-watchdog:corsAllowedOrigins: https://app.<domain>,https://admin.<domain>
   # The dev stack owns the account-wide $1 budget.
   waba-watchdog:budgetEnabled: false
   # waba-watchdog:cipherMasterKeys: <set with `pulumi config set --secret cipherMasterKeys ...`>
@@ -41,10 +42,10 @@ config:
   # waba-watchdog:posthogHost: https://eu.i.posthog.com
   # waba-watchdog:clarityProjectId: ...
   # waba-watchdog:googleSiteVerification: ...
-  # Extra public build env per site (e.g. the auth client key). Never secrets:
+  # Extra public build env per site (e.g. NEXT_PUBLIC_AUTH_API_URL). Never secrets:
   # these are inlined into the JS bundles.
-  # waba-watchdog:appBuildEnv: {NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_...}
-  # waba-watchdog:adminBuildEnv: {VITE_CLERK_PUBLISHABLE_KEY: pk_test_...}
+  # waba-watchdog:appBuildEnv: {NEXT_PUBLIC_AUTH_API_URL: https://api.<domain>}
+  # waba-watchdog:adminBuildEnv: {VITE_AUTH_API_URL: https://api.<domain>}
   # waba-watchdog:landingBuildEnv: {}
   # billing internal read token (secret, required):
   # waba-watchdog:internalApiToken: <pulumi config set --secret internalApiToken "$(openssl rand -hex 32)">

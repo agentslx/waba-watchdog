@@ -13,8 +13,7 @@
     "e2e": "playwright test"
   },
   "dependencies": {
-    "@clerk/localizations": "^4.30.0",
-    "@clerk/react": "^6.22.4",
+    "@waba/auth": "workspace:*",
     "@waba/i18n": "workspace:*",
     "@waba/monitoring": "workspace:*",
     "@waba/ui": "workspace:*",

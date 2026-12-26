@@ -1,6 +1,6 @@
 "use client";
 
-// Dev-only auth mode (NEXT_PUBLIC_AUTH_MODE=dev): no Clerk keys, no email sent.
+// Dev-only auth mode (NEXT_PUBLIC_AUTH_MODE=dev): no auth backend, no email sent.
 // The identity lives in localStorage; the token is the unsigned dev token the
 // backend accepts only with AUTH_MODE=dev (see infra-auth `dev.rs`).
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
@@ -45,18 +45,19 @@ export function DevAuthProvider({ children }: { children: ReactNode }) {
     setIdentity(next);
   }, []);
 
-  const auth = useMemo<Auth>(
-    () => ({
+  const auth = useMemo<Auth>(() => {
+    const signOut = async () => {
+      window.localStorage.removeItem(DEV_AUTH_STORAGE_KEY);
+      setIdentity(null);
+    };
+    return {
       status: !loaded ? "loading" : identity ? "signedIn" : "signedOut",
       email: identity?.email ?? null,
       getToken: async () => (identity ? devToken(identity) : null),
-      signOut: async () => {
-        window.localStorage.removeItem(DEV_AUTH_STORAGE_KEY);
-        setIdentity(null);
-      },
-    }),
-    [identity, loaded],
-  );
+      signOut,
+      signOutEverywhere: signOut,
+    };
+  }, [identity, loaded]);
 
   return (
     <DevSignInContext.Provider value={signIn}>

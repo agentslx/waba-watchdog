@@ -29,10 +29,38 @@ pub fn app() -> TestApp {
     let user =
         |id: &str, email: &str, verified: bool| User::new(UserId::new(id), email, verified, vec![]);
     let verifier = FakeTokenVerifier::new()
-        .with(ANN, user("user_ann", "ann@acme.example", true))
-        .with(BEN, user("user_ben", "Ben@Agency.example", true))
-        .with(UNVERIFIED, user("user_unv", "unv@acme.example", false))
-        .with(DISPOSABLE, user("user_tmp", "x@mailinator.com", true));
+        .with(
+            ANN,
+            user(
+                "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0a01",
+                "ann@acme.example",
+                true,
+            ),
+        )
+        .with(
+            BEN,
+            user(
+                "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0b02",
+                "Ben@Agency.example",
+                true,
+            ),
+        )
+        .with(
+            UNVERIFIED,
+            user(
+                "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0e01",
+                "unv@acme.example",
+                false,
+            ),
+        )
+        .with(
+            DISPOSABLE,
+            user(
+                "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0d01",
+                "x@mailinator.com",
+                true,
+            ),
+        );
     let db = Db::memory();
     let bus = MemoryBus::new();
     let router = workspace::app(Config {

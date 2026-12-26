@@ -1,15 +1,16 @@
-//! Which email addresses may sign up.
+//! Which email addresses may sign up (used by `auth` before sending a code
+//! and by `workspace` on provisioning).
 //!
 //! Disposable domains come from the community list
 //! github.com/disposable-email-domains/disposable-email-domains
 //! (`disposable_email_blocklist.conf`, commit 5eb01f8b, 2026-12-26), embedded
-//! at build time. Update: replace `assets/disposable_email_domains.txt` with
+//! at build time. Update: replace `shared/entities/assets/disposable_email_domains.txt` with
 //! the latest file and run `make test`.
 
 use std::collections::HashSet;
 use std::sync::LazyLock;
 
-const BLOCKLIST: &str = include_str!("../../../assets/disposable_email_domains.txt");
+const BLOCKLIST: &str = include_str!("../assets/disposable_email_domains.txt");
 
 static DISPOSABLE: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
     BLOCKLIST
@@ -56,4 +57,9 @@ pub fn is_disposable_domain(domain: &str) -> bool {
             _ => return false,
         }
     }
+}
+
+/// The form we store and compare: trimmed, lowercased.
+pub fn normalize_email(email: &str) -> String {
+    email.trim().to_lowercase()
 }

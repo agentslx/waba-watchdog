@@ -24,7 +24,7 @@ async fn first_call_creates_workspace_with_owner_member_and_defaults() {
 
     assert_eq!(res.status, 200);
     let b = &res.body;
-    assert_eq!(b["user"]["id"], "user_ann");
+    assert_eq!(b["user"]["id"], "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0a01");
     assert_eq!(b["user"]["email"], "ann@acme.example");
     assert_eq!(b["user"]["language"], json!(null));
     assert_eq!(b["member"]["role"], "owner");
@@ -33,7 +33,7 @@ async fn first_call_creates_workspace_with_owner_member_and_defaults() {
     assert_eq!(b["workspace"]["onboarding_completed"], false);
     assert!(b["workspace"]["id"].as_str().unwrap().starts_with("ws_"));
 
-    let rows = memberships(&app, "user_ann").await;
+    let rows = memberships(&app, "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0a01").await;
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].workspace_id, b["workspace"]["id"].as_str().unwrap());
     assert_eq!(rows[0].role, "owner");
@@ -50,7 +50,12 @@ async fn second_call_returns_the_same_workspace() {
         first.body["workspace"]["id"],
         second.body["workspace"]["id"]
     );
-    assert_eq!(memberships(&app, "user_ann").await.len(), 1);
+    assert_eq!(
+        memberships(&app, "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0a01")
+            .await
+            .len(),
+        1
+    );
 }
 
 #[tokio::test]
@@ -66,7 +71,12 @@ async fn concurrent_first_calls_still_create_one_workspace() {
         assert_eq!(r.status, 200);
         assert_eq!(r.body["workspace"]["id"], a.body["workspace"]["id"]);
     }
-    assert_eq!(memberships(&app, "user_ann").await.len(), 1);
+    assert_eq!(
+        memberships(&app, "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0a01")
+            .await
+            .len(),
+        1
+    );
 }
 
 #[tokio::test]
@@ -88,7 +98,12 @@ async fn any_authenticated_route_provisions_first() {
 
     assert_eq!(res.status, 200);
     assert_eq!(res.body["member"]["role"], "owner");
-    assert_eq!(memberships(&app, "user_ann").await.len(), 1);
+    assert_eq!(
+        memberships(&app, "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0a01")
+            .await
+            .len(),
+        1
+    );
 }
 
 #[tokio::test]
@@ -117,7 +132,11 @@ async fn disposable_email_is_403_with_stable_code_and_no_workspace() {
 
     assert_eq!(res.status, 403);
     assert_eq!(res.body, json!({"code": "disposable_email"}));
-    assert!(memberships(&app, "user_tmp").await.is_empty());
+    assert!(
+        memberships(&app, "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0d01")
+            .await
+            .is_empty()
+    );
 }
 
 #[tokio::test]
@@ -127,5 +146,9 @@ async fn unverified_email_is_403_and_no_workspace() {
 
     assert_eq!(res.status, 403);
     assert_eq!(res.body, json!({"code": "email_not_verified"}));
-    assert!(memberships(&app, "user_unv").await.is_empty());
+    assert!(
+        memberships(&app, "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0e01")
+            .await
+            .is_empty()
+    );
 }

@@ -60,6 +60,25 @@ describe("routing", () => {
     expect(await res.text()).toBe('{"code":"unauthorized"}');
   });
 
+  it("passes the refresh cookie and the client's Cookie/Origin/X-Requested-With through", async () => {
+    const cookie = "waba_refresh=abc; Path=/auth; Max-Age=60; HttpOnly; Secure; SameSite=Strict";
+    const deps = recordingDeps(() => new Response("{}", { status: 200, headers: { "set-cookie": cookie } }));
+    const req = new Request(`${API}/workspace`, {
+      method: "POST",
+      headers: {
+        cookie: "waba_refresh=old",
+        origin: "http://localhost:3000",
+        "x-requested-with": "fetch",
+      },
+    });
+    const res = await handle(req, testEnv(), deps);
+    expect(res.headers.getSetCookie()).toEqual([cookie]);
+    const sent = deps.calls[0].request.headers;
+    expect(sent.get("cookie")).toBe("waba_refresh=old");
+    expect(sent.get("origin")).toBe("http://localhost:3000");
+    expect(sent.get("x-requested-with")).toBe("fetch");
+  });
+
   it("does not follow upstream redirects", async () => {
     const deps = recordingDeps();
     await handle(new Request(`${API}/workspace`), testEnv(), deps);
@@ -349,7 +368,7 @@ describe("CORS", () => {
     expect(res.headers.get("access-control-allow-origin")).toBe(APP_ORIGIN);
     expect(res.headers.get("access-control-allow-credentials")).toBe("true");
     expect(res.headers.get("access-control-allow-methods")).toContain("PATCH");
-    expect(res.headers.get("access-control-allow-headers")).toBe("Authorization, Content-Type");
+    expect(res.headers.get("access-control-allow-headers")).toBe("Authorization, Content-Type, X-Requested-With");
     expect(res.headers.get("access-control-max-age")).toBe("600");
     expect(res.headers.get("vary")).toBe("Origin");
     expect(deps.calls).toHaveLength(0);

@@ -1,13 +1,16 @@
-// In-memory fake of the `admin` API as MSW handlers, shared by Vitest
-// (msw/node) and Playwright (@msw/playwright). Mirrors the backend contract:
-// every route needs a token with role admin (401 / 403 otherwise), lists are
-// `{items, next_cursor}`, search = id (exact) or email prefix, errors {"code"}.
+// In-memory fake of the `admin` and `auth` APIs as MSW handlers, shared by
+// Vitest (msw/node) and Playwright (@msw/playwright). Mirrors the backend
+// contract: every admin route needs a token with role admin (401 / 403
+// otherwise), lists are `{items, next_cursor}`, search = exact user id or
+// email prefix, errors {"code"}. Login: @waba/auth/testing (email code,
+// refresh cookie as mock state); dev tokens work too (dev mode).
+import { MockAuthApi, type TokenClaims } from "@waba/auth/testing";
 import { http, HttpResponse } from "msw";
 import type { Membership, UserRow, WorkspaceRow } from "../src/lib/api";
 
 const error = (status: number, code: string) => HttpResponse.json({ code }, { status });
 
-function decodeDevToken(header: string | null): { sub: string; email: string; role?: string } | null {
+function decodeDevToken(header: string | null): TokenClaims | null {
   const token = header?.replace(/^Bearer /, "");
   if (!token?.startsWith("dev.")) return null;
   try {
@@ -30,6 +33,8 @@ const decodeCursor = (cursor: string): number | null => {
 };
 
 export class MockApi {
+  /** The `auth` API: codes, users with roles, the refresh-cookie session. */
+  readonly auth = new MockAuthApi();
   readonly workspaces: WorkspaceRow[] = [];
   readonly users: UserRow[] = [];
   /** Every request path + query the fake saw (for asserting on search). */
@@ -39,7 +44,8 @@ export class MockApi {
   seed(email: string, options: { onboarded?: boolean; language?: string | null } = {}): WorkspaceRow {
     const n = this.users.length + 1;
     const created_at = 1798300000 + n * 3600;
-    const id = `user_${String(n).padStart(3, "0")}`;
+    // Internal user ids are UUIDs.
+    const id = `9a7c0000-0000-4000-8000-${String(n).padStart(12, "0")}`;
     const ws: WorkspaceRow = {
       id: `ws_${String(n).padStart(3, "0")}`,
       owner: { id, email: email.toLowerCase() },
@@ -68,9 +74,15 @@ export class MockApi {
     return { workspace_id: ws.id, user_id: ws.owner.id, email: ws.owner.email, role: "owner", joined_at: ws.created_at };
   }
 
+  private claims(request: Request): TokenClaims | null {
+    const header = request.headers.get("authorization");
+    const claims = this.auth.claims(header) ?? decodeDevToken(header);
+    return claims === "invalid" ? null : claims;
+  }
+
   private guard(request: Request): Response | null {
     this.requests.push(new URL(request.url).pathname + new URL(request.url).search);
-    const claims = decodeDevToken(request.headers.get("authorization"));
+    const claims = this.claims(request);
     if (!claims?.email) return error(401, "unauthorized");
     if (claims.role !== "admin") return error(403, "forbidden");
     return null;
@@ -89,10 +101,11 @@ export class MockApi {
 
   handlers() {
     return [
+      ...this.auth.handlers(),
       http.get("*/admin/me", ({ request }) => {
         const denied = this.guard(request);
         if (denied) return denied;
-        const claims = decodeDevToken(request.headers.get("authorization"))!;
+        const claims = this.claims(request)!;
         return HttpResponse.json({ id: claims.sub, email: claims.email });
       }),
       http.get("*/admin/workspaces", ({ request }) => {
@@ -121,7 +134,8 @@ export class MockApi {
         if (denied) return denied;
         const q = (new URL(request.url).searchParams.get("q") ?? "").trim().toLowerCase();
         const byEmail = [...this.users].sort((a, b) => a.email.localeCompare(b.email));
-        const found = q.startsWith("user_") ? byEmail.filter((u) => u.id === q) : byEmail.filter((u) => u.email.startsWith(q));
+        const byId = q && !q.includes("@") ? byEmail.filter((u) => u.id === q) : [];
+        const found = byId.length ? byId : byEmail.filter((u) => u.email.startsWith(q));
         return this.page(request, found);
       }),
       http.get("*/admin/users/:id", ({ request, params }) => {

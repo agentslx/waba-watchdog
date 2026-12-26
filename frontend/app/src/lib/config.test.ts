@@ -4,17 +4,15 @@ import { resolveConfig } from "./config";
 describe("resolveConfig", () => {
   it("uses the dev auth mode only when asked", () => {
     expect(resolveConfig({ NEXT_PUBLIC_AUTH_MODE: "dev" }).authMode).toBe("dev");
-    expect(resolveConfig({}).authMode).toBe("unconfigured");
-    expect(resolveConfig({ NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_x" }).authMode).toBe("clerk");
+    expect(resolveConfig({}).authMode).toBe("email");
+    expect(resolveConfig({ NEXT_PUBLIC_AUTH_MODE: "email" }).authMode).toBe("email");
   });
 
   it("refuses the dev auth mode in production", () => {
     for (const env of ["production", "prod", "Production"]) {
       expect(() => resolveConfig({ NEXT_PUBLIC_AUTH_MODE: "dev", NEXT_PUBLIC_APP_ENV: env })).toThrow(/refused/);
     }
-    expect(
-      resolveConfig({ NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_live_x", NEXT_PUBLIC_APP_ENV: "production" }).authMode,
-    ).toBe("clerk");
+    expect(resolveConfig({ NEXT_PUBLIC_APP_ENV: "production" }).authMode).toBe("email");
   });
 
   it("defaults the API to the local workspace server and trims trailing slashes", () => {
@@ -30,6 +28,12 @@ describe("resolveConfig", () => {
       resolveConfig({ NEXT_PUBLIC_API_URL: "https://api.example.com", NEXT_PUBLIC_BILLING_API_URL: "https://billing.example.com/" })
         .billingApiUrl,
     ).toBe("https://billing.example.com");
+  });
+
+  it("sends auth calls to the local auth server unless an API origin is set", () => {
+    expect(resolveConfig({}).authApiUrl).toBe("http://localhost:8085");
+    expect(resolveConfig({ NEXT_PUBLIC_API_URL: "https://api.example.com" }).authApiUrl).toBe("https://api.example.com");
+    expect(resolveConfig({ NEXT_PUBLIC_AUTH_API_URL: "https://auth.example.com/" }).authApiUrl).toBe("https://auth.example.com");
   });
 
   it("links to the landing site, by default its Pages subdomain", () => {

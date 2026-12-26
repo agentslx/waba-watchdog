@@ -1,32 +1,35 @@
-import type { AdminLocale } from "@waba/i18n";
-import { lazy, type ReactNode, Suspense, useMemo } from "react";
-import { config } from "../config";
+// Email-code mode (default): the same own login as the customer app, against
+// the `auth` Lambda. Access token in memory; a page load restores the session
+// through the HttpOnly refresh cookie. The backend decides on the admin role.
+import { createAuthClient, SessionStore } from "@waba/auth";
+import { useSessionState } from "@waba/auth/react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type AuthMode, config } from "../config";
 import { type Auth, AuthContext } from "./context";
 import { DevAuthProvider } from "./dev-auth";
 
-// Clerk's SDK is large; only Clerk-mode builds load it.
-const ClerkAuthProvider = lazy(() => import("./clerk-auth").then((m) => ({ default: m.ClerkAuthProvider })));
+function EmailAuthProvider({ children }: { children: ReactNode }) {
+  const [store] = useState(() => new SessionStore(createAuthClient(config.authApiUrl)));
+  const state = useSessionState(store);
 
-function UnconfiguredAuthProvider({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    void store.restore();
+  }, [store]);
+
   const auth = useMemo<Auth>(
-    () => ({ status: "signedOut", email: null, getToken: async () => null, signOut: async () => {} }),
-    [],
+    () => ({
+      status: state.status,
+      email: state.user?.email ?? null,
+      getToken: (options) => store.getToken(options),
+      signOut: () => store.signOut(),
+      store,
+    }),
+    [state, store],
   );
   return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
 }
 
-/** Picks the auth impl from the build config (see lib/config.ts). */
-export function AuthProvider({ locale, children }: { locale: AdminLocale; children: ReactNode }) {
-  switch (config.authMode) {
-    case "clerk":
-      return (
-        <Suspense fallback={null}>
-          <ClerkAuthProvider locale={locale}>{children}</ClerkAuthProvider>
-        </Suspense>
-      );
-    case "dev":
-      return <DevAuthProvider>{children}</DevAuthProvider>;
-    default:
-      return <UnconfiguredAuthProvider>{children}</UnconfiguredAuthProvider>;
-  }
+/** Picks the auth impl from the build config (see lib/config.ts); tests may pass `mode`. */
+export function AuthProvider({ mode = config.authMode, children }: { mode?: AuthMode; children: ReactNode }) {
+  return mode === "dev" ? <DevAuthProvider>{children}</DevAuthProvider> : <EmailAuthProvider>{children}</EmailAuthProvider>;
 }

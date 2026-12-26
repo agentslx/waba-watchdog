@@ -17,7 +17,7 @@ features/<domain>/        package `<domain>`: one crate, one binary = one Lambda
   tests/                  Seam-1 and Seam-2 tests
 ```
 
-Local ports (`PORT` overrides): ingest 8081, workspace 8082, billing 8083, admin 8084. Next features take 8085, 8086, ...
+Local ports (`PORT` overrides): ingest 8081, workspace 8082, billing 8083, admin 8084, auth 8085. Next features take 8086, 8087, ...
 
 ## Observability (`infra-observability`)
 
@@ -109,10 +109,12 @@ async fn handler(State(s): State<AppState>, AuthUser(user): AuthUser) -> Respons
 async fn admin(AdminUser(user): AdminUser) -> Response { .. }                            // + 403 unless role admin
 ```
 
-- No/invalid `Authorization: Bearer` -> 401 `{"code":"unauthorized"}` (JWKS down -> 503 `auth_unavailable`); `AdminUser` without the role -> 403 `{"code":"forbidden"}`. Behind the edge Worker the token arrives in `X-Client-Authorization` (SigV4 takes `Authorization`); the extractor reads it first.
+- No/invalid `Authorization: Bearer` -> 401 `{"code":"unauthorized"}` (key store down -> 503 `auth_unavailable`); `AdminUser` without the role -> 403 `{"code":"forbidden"}`. Behind the edge Worker the token arrives in `X-Client-Authorization` (SigV4 takes `Authorization`); the extractor reads it first.
 - `User { id, email (lowercased), email_verified, roles }` is identity only. Workspace and Member come from the `workspace` feature (`GET /workspace` provisions them).
 - Reading another feature's tables: never redeclare its rows. The owner exposes a read model in its `data/` (e.g. `workspace::directory::Directory`: users by email prefix, Workspaces newest first, Members); the reader depends on the owner crate as a library and wraps it in its own repository impl (see `features/admin`).
-- Composition root: `infra_auth::from_env()` (features `clerk`, `dev`): `AUTH_MODE=clerk` (default; `CLERK_ISSUER`, `CLERK_AUTHORIZED_PARTIES`) or `AUTH_MODE=dev` (local only, refused when `APP_ENV=prod` or on Lambda). Setup: `docs/runbooks/clerk-setup.md`.
+- Composition root: `infra_auth::from_env().await` (features `jwt`, `dev`): `AUTH_MODE=jwt` (default; `AUTH_ISSUER`, `AUTH_AUDIENCE`, secret `auth_verification_keys`; deployment: add `secrets: ["auth_verification_keys"]` and the two env vars) or `AUTH_MODE=dev` (local only, refused when `APP_ENV=prod` or on Lambda; `make dev-*` default, `DEV_AUTH_MODE=jwt` for real tokens). Runbook: `docs/runbooks/auth.md`.
+- Tokens come from our `auth` feature (ADR-0009): EdDSA JWT, 15 min, claims `sub` (internal user id, a UUID: opaque, never parse it), `email`, `email_verified`, `role` (array). `jwt::JwtVerifier` checks `alg`, `kid` (several keys during rotation), signature, `iss`, `aud`, `exp`/`iat` against the clock. Only `auth` holds the signing key.
+- `auth` routes (`/auth/request-code`, `verify-code`, `refresh`, `logout`, `logout-all`): see `features/auth/src/presentation/lambda_handler.rs`. Refresh token = HttpOnly cookie `waba_refresh` (`Path=/auth`), rotated on every use; reuse revokes the session. Admin role: `make make-admin EMAIL=...` (stored on the `auth_user` record, in the token from the next refresh).
 - Seam-1 tests: `infra_auth::testing::FakeTokenVerifier::new().with("token", user)` (feature `testing`), send `Authorization: Bearer token`.
 - Error bodies of user-facing APIs are `{"code": "<snake_case>"}`; the app translates the code (`errors.<code>`).
 

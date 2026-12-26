@@ -30,7 +30,7 @@ pub fn app() -> TestApp {
         .with(
             ADMIN,
             User::new(
-                UserId::new("user_op"),
+                UserId::new("8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0f01"),
                 "op@watchdog.example",
                 true,
                 vec!["admin".to_owned()],
@@ -38,7 +38,12 @@ pub fn app() -> TestApp {
         )
         .with(
             CUSTOMER,
-            User::new(UserId::new("user_cus"), "cus@acme.example", true, vec![]),
+            User::new(
+                UserId::new("8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0c11"),
+                "cus@acme.example",
+                true,
+                vec![],
+            ),
         );
     let db = Db::memory();
     let admin = admin::app(admin::config::Config {

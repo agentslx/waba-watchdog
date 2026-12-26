@@ -36,7 +36,7 @@ export default async function LocaleLayout({ children, params }: Props) {
       <body>
         <Monitoring />
         <NextIntlClientProvider>
-          <AuthProvider locale={locale}>{children}</AuthProvider>
+          <AuthProvider>{children}</AuthProvider>
           <Consent />
         </NextIntlClientProvider>
       </body>

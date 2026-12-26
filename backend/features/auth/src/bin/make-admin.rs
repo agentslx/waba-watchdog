@@ -1,0 +1,49 @@
+//! Dev/ops tool (not a Lambda): grant or remove the platform `admin` role.
+//!
+//! `make make-admin EMAIL=ops@example.com` (local DynamoDB by default), or
+//! against AWS: `DYNAMODB_TABLE=<table> AWS_PROFILE=... make make-admin EMAIL=...`.
+//! `REMOVE=1` takes the role away. Creates the user if the email never
+//! signed in. Applies at the user's next token refresh (<= 15 min).
+
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use auth::domain::repositories::CodeMailer;
+use auth::domain::usecases::set_admin::set_admin;
+
+/// The tool never sends email.
+struct NoMail;
+
+#[async_trait]
+impl CodeMailer for NoMail {
+    async fn send_code(&self, _: &str, _: &str, _: &str) -> Result<(), String> {
+        Err("make-admin sends no email".to_owned())
+    }
+}
+
+#[tokio::main]
+async fn main() -> Result<(), String> {
+    let mut args = std::env::args().skip(1);
+    let email = args.next().ok_or("usage: make-admin <email> [--remove]")?;
+    let admin = args.next().as_deref() != Some("--remove");
+    let db = auth::config::db_from_env().await?;
+    // The signer and code key are not used by this tool; fixed throwaway values.
+    let signer = infra_auth::jwt::AccessTokenSigner::new(
+        infra_auth::jwt::SigningKey::parse(
+            "unused:MC4CAQAwBQYDK2VwBCIEIAKYrS8PZcUm0+9qTkENj4sjWOGlbN7GpS2QJKVN7K6C",
+        )?,
+        "unused",
+        "unused",
+        1,
+    );
+    let ports = auth::ports(db, signer, vec![0; 32], Arc::new(NoMail));
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_secs() as i64;
+    let user = set_admin(&ports, &email, admin, now)
+        .await
+        .map_err(|e| e.to_string())?;
+    println!("{} ({}): roles {:?}", user.email, user.id, user.roles);
+    Ok(())
+}

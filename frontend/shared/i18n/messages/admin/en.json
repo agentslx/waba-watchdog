@@ -28,17 +28,25 @@
     "signInDescription": "For WABA Watchdog operators. Your account needs the admin role.",
     "signOut": "Sign out",
     "checking": "Checking your access…",
-    "notConfiguredTitle": "Sign-in is not configured",
-    "notConfiguredBody": "Set VITE_CLERK_PUBLISHABLE_KEY for this build, or use the development sign-in locally.",
     "devBannerTitle": "Development sign-in",
     "devBannerBody": "No email is sent and nothing is verified. This mode only works against a local backend.",
     "emailLabel": "Email",
     "adminLabel": "Sign in with the admin role",
     "submit": "Sign in",
     "forbiddenTitle": "This account is not an admin",
-    "forbiddenBody": "You are signed in as {email}, which does not have the admin role. Ask an existing admin to grant it, then sign in again.",
+    "forbiddenBody": "You are signed in as {email}, which does not have the admin role. Ask an operator to grant it, then sign in again.",
     "signInAsOther": "Sign in with another account",
-    "loadFailedTitle": "Could not check your access"
+    "loadFailedTitle": "Could not check your access",
+    "emailPlaceholder": "name@company.com",
+    "sendCode": "Email me a sign-in code",
+    "sending": "Sending…",
+    "codeLabel": "6-digit code",
+    "codeSentTo": "We sent a code to {email}. It is valid for 10 minutes.",
+    "verifying": "Verifying…",
+    "resend": "Send a new code",
+    "resendIn": "Send a new code in {seconds, plural, one {# second} other {# seconds}}",
+    "resent": "We sent a new code. Use the most recent email.",
+    "changeEmail": "Use a different email"
   },
   "search": {
     "clear": "Clear search"
@@ -92,7 +100,7 @@
     "description": "Everyone who signed up, sorted by email.",
     "searchLabel": "Search users",
     "searchPlaceholder": "User ID or email",
-    "searchHint": "Enter a full user ID (user_…) or the start of an email.",
+    "searchHint": "Enter a full user ID or the start of an email.",
     "tableLabel": "Users",
     "columns": {
       "email": "Email",
@@ -131,6 +139,15 @@
     "invalid_query": "The search or page is no longer valid. Start the search again.",
     "auth_unavailable": "Sign-in cannot be checked right now. Try again in a minute.",
     "network": "Cannot reach the server. Check your connection and try again.",
-    "generic": "Something went wrong. Try again."
+    "generic": "Something went wrong. Try again.",
+    "invalid_body": "The request could not be processed. Reload the page and try again.",
+    "invalid_email": "Enter a valid email address, for example name@company.com.",
+    "disposable_email": "Disposable email addresses can't be used.",
+    "invalid_code": "That code is not correct. Check the latest email and try again.",
+    "code_expired": "This code has expired or was already used. Request a new code.",
+    "too_many_attempts": "Too many incorrect attempts. Request a new code.",
+    "rate_limited": "Too many requests. Wait a moment and try again.",
+    "session_expired": "Your session has ended. Sign in again.",
+    "csrf_rejected": "The request was blocked for your security. Reload the page and try again."
   }
 }

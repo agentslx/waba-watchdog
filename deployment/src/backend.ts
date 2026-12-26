@@ -192,6 +192,15 @@ export function createBackend(args: BackendArgs): BackendOutputs {
         Resource: d.secrets.map((s) => params.get(s)!.arn),
       });
     }
+    if (d.sendsEmail) {
+      // Identity ARNs depend on the (not yet known) domain; scoped by the From condition.
+      statements.push({
+        Effect: "Allow",
+        Action: ["ses:SendEmail"],
+        Resource: "*",
+        Condition: { StringEquals: { "ses:FromAddress": fromAddress(args.ctx.sesFromAddress) } },
+      });
+    }
     if (dlq) {
       statements.push({ Effect: "Allow", Action: ["sqs:SendMessage"], Resource: dlq.arn });
     }
@@ -215,6 +224,7 @@ export function createBackend(args: BackendArgs): BackendOutputs {
             ...(args.sentry.release ? { SENTRY_RELEASE: args.sentry.release } : {}),
           }
         : {}),
+      ...(d.sendsEmail ? { SES_FROM_ADDRESS: args.ctx.sesFromAddress } : {}),
       ...(d.env?.(args.ctx) ?? {}),
     };
 
@@ -372,4 +382,10 @@ function assertUniqueNames(domains: DomainSpec[]): void {
       if (!/^[a-z0-9-]+$/.test(s.name)) throw new Error(`bad schedule name: ${d.name}/${s.name}`);
     }
   }
+}
+
+/** `WABA Watchdog <login@x.com>` -> `login@x.com` (the `ses:FromAddress` condition value). */
+export function fromAddress(from: string): string {
+  const m = /<([^>]+)>/.exec(from);
+  return (m ? m[1] : from).trim();
 }

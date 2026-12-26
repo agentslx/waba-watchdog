@@ -1,5 +1,5 @@
 //! `admin` Lambda: operator APIs (Workspaces and users). Every route needs
-//! the platform `admin` role (Clerk `role` claim, `AdminUser`). In AWS it
+//! the platform `admin` role (`role` claim of our access token, `AdminUser`). In AWS it
 //! also sits behind Cloudflare Access (design.md section 2).
 //!
 //! Layers: `presentation` (HTTP) -> `domain` (use cases, repository traits)

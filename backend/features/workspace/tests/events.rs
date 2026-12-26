@@ -21,7 +21,10 @@ async fn first_call_publishes_workspace_created_once() {
     assert_eq!(e.id, format!("workspace.created:{ws}"));
     let payload: WorkspaceCreated = e.decode().unwrap();
     assert_eq!(payload.workspace_id, ws);
-    assert_eq!(payload.owner_user_id, "user_ann");
+    assert_eq!(
+        payload.owner_user_id,
+        "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0a01"
+    );
     assert_eq!(
         payload.created_at,
         first.body["workspace"]["created_at"].as_i64().unwrap()

@@ -37,8 +37,14 @@ pub struct TestApp {
 pub async fn app() -> TestApp {
     let user = |id: &str, email: &str| User::new(UserId::new(id), email, true, vec![]);
     let verifier = FakeTokenVerifier::new()
-        .with(ANN, user("user_ann", "ann@acme.example"))
-        .with(BEN, user("user_ben", "ben@agency.example"));
+        .with(
+            ANN,
+            user("8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0a01", "ann@acme.example"),
+        )
+        .with(
+            BEN,
+            user("8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0b02", "ben@agency.example"),
+        );
     let db = Db::memory();
     let bus = MemoryBus::new();
     let clock = FakeClock::at(T0);
@@ -73,7 +79,7 @@ impl TestApp {
             .and(path("/workspace"))
             .and(header("authorization", format!("Bearer {token}").as_str()))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-                "user": {"id": "user_x", "email": "x@acme.example", "language": null, "is_admin": false},
+                "user": {"id": "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0e99", "email": "x@acme.example", "language": null, "is_admin": false},
                 "member": {"role": "owner"},
                 "workspace": {
                     "id": workspace_id, "timezone": "UTC", "currency": "USD",
@@ -125,7 +131,7 @@ impl TestApp {
     pub async fn deliver_workspace_created(&self, workspace_id: &str, created_at: i64) {
         let payload = WorkspaceCreated {
             workspace_id: workspace_id.to_owned(),
-            owner_user_id: "user_ann".to_owned(),
+            owner_user_id: "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0a01".to_owned(),
             created_at,
         };
         let envelope = Envelope::new(

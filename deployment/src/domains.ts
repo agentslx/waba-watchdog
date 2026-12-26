@@ -9,10 +9,15 @@ export interface DomainContext {
   stack: string;
   /** `APP_ENV` of the Lambdas: `dev` or `prod`. */
   appEnv: string;
-  clerkIssuer: string;
-  /** Comma separated origins (Clerk `azp`). */
-  clerkAuthorizedParties: string;
-  /** Comma separated app origins for CORS. */
+  /** `iss` of our access tokens (e.g. the public API origin). */
+  authIssuer: string;
+  /** `aud` of our access tokens. */
+  authAudience: string;
+  /** Refresh cookie SameSite: `Strict` (app and API on one site), `Lax`, `None`. */
+  authCookieSameSite: string;
+  /** Verified SES identity for login code emails. */
+  sesFromAddress: string;
+  /** Comma separated app + admin origins (edge CORS, auth CSRF origin check). */
   corsAllowedOrigins: string;
   /**
    * Public API base URL (the edge Worker: `https://api.<domain>` or
@@ -66,6 +71,8 @@ export interface DomainSpec {
   table?: "readwrite" | "read" | "none";
   /** Publishes to the event bus: sets `EVENT_BUS_TOPIC_ARN`, grants `sns:Publish`. */
   publishes?: boolean;
+  /** Sends email via SES: grants `ses:SendEmail`, sets `SES_FROM_ADDRESS`. */
+  sendsEmail?: boolean;
   /** Secrets read at cold start: sets `SSM_PREFIX`, grants `ssm:GetParameter` on these only. */
   secrets?: SecretName[];
   /** Event types (`event_type` attribute) delivered to this Lambda via SNS. */
@@ -95,13 +102,31 @@ export const secrets = {
     required: true,
     description: "x-internal-token for internal reads between domains (billing)",
   },
+  auth_signing_key: {
+    config: "authSigningKey",
+    required: true,
+    description: "access token signing key, \"<kid>:<base64 PKCS#8 Ed25519>\" (auth only)",
+  },
+  auth_verification_keys: {
+    config: "authVerificationKeys",
+    required: true,
+    description: "access token public keys, \"<kid>:<base64 32 bytes>,...\"",
+  },
+  auth_code_key: {
+    config: "authCodeKey",
+    required: true,
+    description: "HMAC key for login codes, base64 of 32 random bytes (auth only)",
+  },
 } as const satisfies Record<string, { config: string; required: boolean; description: string }>;
 
-/** Auth env of user-facing domains (`infra_auth::from_env`). */
+/**
+ * Auth env of user-facing domains (`infra_auth::from_env`). Each such domain
+ * also needs the `auth_verification_keys` secret.
+ */
 const authEnv = (ctx: DomainContext) => ({
-  AUTH_MODE: "clerk",
-  CLERK_ISSUER: ctx.clerkIssuer,
-  CLERK_AUTHORIZED_PARTIES: ctx.clerkAuthorizedParties,
+  AUTH_MODE: "jwt",
+  AUTH_ISSUER: ctx.authIssuer,
+  AUTH_AUDIENCE: ctx.authAudience,
   // Unused behind the edge (it owns CORS); drop with the backend CorsLayer.
   CORS_ALLOWED_ORIGINS: ctx.corsAllowedOrigins,
 });
@@ -120,9 +145,10 @@ export const domains: DomainSpec[] = [
     name: "workspace",
     // `workspace.created` (billing starts the trial).
     publishes: true,
+    secrets: ["auth_verification_keys"],
     env: authEnv,
     routes: [{ prefix: "/workspace" }, { prefix: "/workspace/email-check", rateLimit: true }],
-    // Public route, no Clerk token needed.
+    // Public route, no access token needed.
     smoke: {
       method: "POST",
       path: "/workspace/email-check",
@@ -135,7 +161,7 @@ export const domains: DomainSpec[] = [
     name: "billing",
     // `entitlements.changed`.
     publishes: true,
-    secrets: ["internal_api_token"],
+    secrets: ["internal_api_token", "auth_verification_keys"],
     subscribes: ["workspace.created"],
     schedules: [{ name: "end-expired-trials", expression: "rate(1 hour)" }],
     env: (ctx) => ({
@@ -154,8 +180,24 @@ export const domains: DomainSpec[] = [
     // Operator portal API (ticket 08). Reads `workspace` tables only.
     name: "admin",
     table: "read",
+    secrets: ["auth_verification_keys"],
     env: authEnv,
     routes: [{ prefix: "/admin" }],
     smoke: { method: "GET", path: "/admin/me", expectStatus: 401 },
+  },
+  {
+    // Own auth (ADR-0009): email code login, access tokens, refresh cookies.
+    name: "auth",
+    secrets: ["auth_signing_key", "auth_code_key"],
+    sendsEmail: true,
+    env: (ctx) => ({
+      AUTH_ISSUER: ctx.authIssuer,
+      AUTH_AUDIENCE: ctx.authAudience,
+      AUTH_ALLOWED_ORIGINS: ctx.corsAllowedOrigins,
+      AUTH_COOKIE_SAME_SITE: ctx.authCookieSameSite,
+    }),
+    routes: [{ prefix: "/auth/", rateLimit: true }],
+    // No CSRF header: the Lambda answers 403 csrf_rejected (cold start read SSM keys).
+    smoke: { method: "POST", path: "/auth/refresh", expectStatus: 403 },
   },
 ];

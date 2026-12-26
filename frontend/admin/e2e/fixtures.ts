@@ -1,11 +1,11 @@
-// Playwright fixtures: the admin API is mocked with MSW (@msw/playwright)
-// over a fresh MockApi per test; `signIn` stores a dev-auth identity and the
-// UI language before the page loads (the build under test uses VITE_AUTH_MODE=dev).
+// Playwright fixtures: the admin and auth APIs are mocked with MSW
+// (@msw/playwright) over a fresh MockApi per test. The build under test uses
+// the email-code login; `signIn` gives the browser a live session (the mock's
+// refresh cookie) and stores the UI language before the page loads.
 import { defineNetworkFixture, type NetworkFixture } from "@msw/playwright";
 import { test as base } from "@playwright/test";
 import type { AdminLocale } from "@waba/i18n";
 import { LOCALE_STORAGE_KEY } from "../src/i18n";
-import { DEV_AUTH_STORAGE_KEY, devIdentity } from "../src/lib/auth/dev-token";
 import { MockApi } from "../test/mock-api";
 
 interface Fixtures {
@@ -30,16 +30,10 @@ export const test = base.extend<Fixtures>({
     },
     { auto: true },
   ],
-  signIn: async ({ context }, use) => {
+  signIn: async ({ context, api }, use) => {
     await use(async (email, { admin = true, locale = "en" } = {}) => {
-      const identity = JSON.stringify(devIdentity(email, admin));
-      await context.addInitScript(
-        ([authKey, auth, localeKey, lang]) => {
-          window.localStorage.setItem(authKey, auth);
-          window.localStorage.setItem(localeKey, lang);
-        },
-        [DEV_AUTH_STORAGE_KEY, identity, LOCALE_STORAGE_KEY, locale] as const,
-      );
+      api.auth.startSession(email, admin ? ["admin"] : []);
+      await context.addInitScript(([key, lang]) => window.localStorage.setItem(key, lang), [LOCALE_STORAGE_KEY, locale] as const);
     });
   },
 });

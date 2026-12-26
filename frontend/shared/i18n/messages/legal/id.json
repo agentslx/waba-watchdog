@@ -376,7 +376,7 @@
         "location": "{AWS_REGION}"
       },
       "ses": {
-        "purpose": "Pengiriman email produk, termasuk peringatan",
+        "purpose": "Pengiriman email produk, termasuk kode login dan peringatan",
         "data": "Alamat email, isi email",
         "location": "{AWS_REGION}"
       },
@@ -384,11 +384,6 @@
         "purpose": "Hosting situs web dan aplikasi, keamanan jaringan, proxy API",
         "data": "Alamat IP, metadata permintaan",
         "location": "Jaringan edge global"
-      },
-      "clerk": {
-        "purpose": "Login dan pengelolaan akun pengguna",
-        "data": "Nama, alamat email, data login",
-        "location": "Amerika Serikat"
       },
       "paddle": {
         "purpose": "Merchant of Record: checkout, pembayaran, tagihan, pajak",
@@ -427,13 +422,9 @@
       "purpose": "Mengingat pilihan persetujuan Anda (local storage, bukan cookie)",
       "duration": "12 bulan"
     },
-    "clerkSession": {
-      "purpose": "Menjaga Anda tetap login di aplikasi",
-      "duration": "Sesi hingga 7 hari"
-    },
-    "clerkClient": {
-      "purpose": "Mengautentikasi browser Anda dengan penyedia login",
-      "duration": "Hingga 1 tahun"
+    "session": {
+      "purpose": "Menjaga Anda tetap login di aplikasi (HttpOnly, hanya dikirim ke layanan login kami)",
+      "duration": "Hingga 30 hari"
     },
     "paddle": {
       "purpose": "Menjalankan checkout yang aman dan mencegah penipuan",

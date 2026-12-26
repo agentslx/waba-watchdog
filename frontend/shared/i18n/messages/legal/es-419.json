@@ -376,7 +376,7 @@
         "location": "{AWS_REGION}"
       },
       "ses": {
-        "purpose": "Envío de los correos electrónicos del producto, incluidas las alertas",
+        "purpose": "Envío de los correos electrónicos del producto, incluidos los códigos de inicio de sesión y las alertas",
         "data": "Direcciones de correo electrónico, contenido de los correos",
         "location": "{AWS_REGION}"
       },
@@ -384,11 +384,6 @@
         "purpose": "Alojamiento del sitio web y de la aplicación, seguridad de red, proxy de la API",
         "data": "Direcciones IP, metadatos de las solicitudes",
         "location": "Red perimetral global"
-      },
-      "clerk": {
-        "purpose": "Inicio de sesión y administración de cuentas de usuario",
-        "data": "Nombres, direcciones de correo electrónico, datos de inicio de sesión",
-        "location": "Estados Unidos"
       },
       "paddle": {
         "purpose": "Comerciante registrado (Merchant of Record): proceso de pago, cobros, facturas e impuestos",
@@ -427,13 +422,9 @@
       "purpose": "Recuerda su elección de consentimiento (almacenamiento local, no es una cookie)",
       "duration": "12 meses"
     },
-    "clerkSession": {
-      "purpose": "Mantiene su sesión iniciada en la aplicación",
-      "duration": "De la sesión a 7 días"
-    },
-    "clerkClient": {
-      "purpose": "Autentica su navegador ante el proveedor de inicio de sesión",
-      "duration": "Hasta 1 año"
+    "session": {
+      "purpose": "Mantiene su sesión iniciada en la aplicación (HttpOnly, se envía solo a nuestros servicios de inicio de sesión)",
+      "duration": "Hasta 30 días"
     },
     "paddle": {
       "purpose": "Hace funcionar el proceso de pago seguro y previene el fraude",

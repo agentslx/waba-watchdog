@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ApiError, type ApiErrorCode } from "./api";
+import { ApiError, type ApiErrorCode, authorized } from "./api";
 import { useAuth } from "./auth/context";
 
 export type Detail<T> = { kind: "loading" } | { kind: "ok"; data: T } | { kind: "failed"; code: ApiErrorCode };
@@ -14,7 +14,7 @@ export function useDetail<T>(load: (token: string | null, id: string) => Promise
     setState({ kind: "loading" });
     void (async () => {
       try {
-        const data = await load(await auth.getToken(), id);
+        const data = await authorized(auth, (token) => load(token, id));
         if (live) setState({ kind: "ok", data });
       } catch (e) {
         if (live) setState({ kind: "failed", code: e instanceof ApiError ? e.code : "generic" });

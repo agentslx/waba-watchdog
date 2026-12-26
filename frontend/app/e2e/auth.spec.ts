@@ -1,35 +1,53 @@
-// Sign-up gating and onboarding, per locale. Dev auth mode + MSW-mocked API.
-import { APP_LOCALES, APP_MESSAGES } from "@waba/i18n";
+// Email-code sign-up / sign-in, sessions and onboarding, per locale. Email-code
+// auth mode against the MSW-mocked auth, workspace and billing APIs.
+import { MOCK_CODE } from "@waba/auth/testing";
+import { APP_LOCALES, APP_MESSAGES, type AppLocale } from "@waba/i18n";
+import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+
+/** Requests a code for `email` and enters it (`code` defaults to the right one). */
+async function enterWithCode(page: Page, locale: AppLocale, email: string, code = MOCK_CODE) {
+  const m = APP_MESSAGES[locale];
+  await page.getByLabel(m.auth.emailLabel, { exact: true }).fill(email);
+  await page.getByRole("button", { name: m.auth.sendCode }).click();
+  await page.getByLabel(m.auth.codeLabel, { exact: true }).fill(code);
+}
 
 test("signed-out visitors are sent to sign-in", async ({ page }) => {
   const m = APP_MESSAGES.en;
   await page.goto("/en/alerts/");
   await expect(page).toHaveURL("/en/sign-in/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.auth.signInTitle);
-  await expect(page.getByText(m.auth.devModeTitle)).toBeVisible();
+  await expect(page.getByRole("button", { name: m.auth.sendCode })).toBeVisible();
+  await expect(page.getByText(m.auth.devModeTitle)).toHaveCount(0);
 });
 
 for (const locale of APP_LOCALES) {
   const m = APP_MESSAGES[locale];
 
-  test(`sign-up blocks disposable email, then onboards (${locale})`, async ({ page, api }) => {
+  test(`sign-up blocks disposable email, verifies the code, then onboards (${locale})`, async ({ page, api }) => {
     await page.goto(`/${locale}/sign-up/`);
     await expect(page.locator("html")).toHaveAttribute("lang", locale);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.auth.signUpTitle);
 
     const email = page.getByLabel(m.auth.emailLabel, { exact: true });
     await email.fill("temp@mailinator.com");
-    await page.getByRole("button", { name: m.auth.continue }).click();
+    await page.getByRole("button", { name: m.auth.sendCode }).click();
     await expect(page.getByRole("alert").filter({ hasText: m.errors.disposable_email })).toBeVisible();
     await expect(page).toHaveURL(`/${locale}/sign-up/`);
-    expect(api.account("temp@mailinator.com")).toBeUndefined();
+    expect(api.auth.sent).toEqual([]);
 
     await email.fill(`ops-${locale}@acme.example`);
-    await page.getByRole("button", { name: m.auth.continue }).click();
+    await page.getByRole("button", { name: m.auth.sendCode }).click();
+    const code = page.getByLabel(m.auth.codeLabel, { exact: true });
+    await expect(code).toBeFocused();
+    expect(api.auth.sent).toEqual([{ email: `ops-${locale.toLowerCase()}@acme.example`, locale }]);
+    await code.fill("111111");
+    await expect(page.getByRole("alert").filter({ hasText: m.errors.invalid_code })).toBeVisible();
+    await code.fill(MOCK_CODE);
+
     await expect(page).toHaveURL(`/${locale}/onboarding/`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.onboarding.title);
-
     await page.getByLabel(m.workspaceSettings.timezoneLabel, { exact: true }).selectOption("Asia/Jakarta");
     await page.getByLabel(m.workspaceSettings.currencyLabel, { exact: true }).selectOption("VND");
     await expect(page.getByLabel(m.workspaceSettings.languageLabel, { exact: true })).toHaveValue(locale);
@@ -38,14 +56,64 @@ for (const locale of APP_LOCALES) {
     await expect(page).toHaveURL(`/${locale}/`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.dashboard.title);
     const account = api.account(`ops-${locale}@acme.example`)!;
-    expect(account.workspace).toMatchObject({
-      timezone: "Asia/Jakarta",
-      currency: "VND",
-      onboarding_completed: true,
-    });
+    expect(account.workspace).toMatchObject({ timezone: "Asia/Jakarta", currency: "VND", onboarding_completed: true });
     expect(account.user.language).toBe(locale);
   });
 }
+
+test("an existing user signs in with a code, the session survives a reload, sign-out ends it", async ({ page, api }) => {
+  const m = APP_MESSAGES.en;
+  api.seed("ann@acme.example");
+  await page.goto("/en/sign-in/");
+  await enterWithCode(page, "en", "ann@acme.example");
+  await expect(page).toHaveURL("/en/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.dashboard.title);
+
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.dashboard.title);
+
+  await page.getByRole("button", { name: m.auth.signOut }).click();
+  await expect(page).toHaveURL("/en/sign-in/");
+  expect(api.auth.calls.logout).toBe(1);
+  await page.goto("/en/alerts/");
+  await expect(page).toHaveURL("/en/sign-in/");
+});
+
+test("too many wrong codes need a new code", async ({ page }) => {
+  const m = APP_MESSAGES.vi;
+  await page.goto("/vi/sign-in/");
+  await enterWithCode(page, "vi", "lock@acme.example", "000000");
+  const code = page.getByLabel(m.auth.codeLabel, { exact: true });
+  for (let i = 0; i < 4; i++) await code.fill("000000");
+  await expect(page.getByRole("alert").filter({ hasText: m.errors.too_many_attempts })).toBeVisible();
+  await page.getByRole("button", { name: m.auth.resend }).click();
+  await expect(page.getByText(m.auth.resent)).toBeVisible();
+  await code.fill(MOCK_CODE);
+  await expect(page).toHaveURL("/vi/onboarding/");
+});
+
+test("an expired access token is refreshed silently", async ({ page, signIn, api }) => {
+  const m = APP_MESSAGES.en;
+  await signIn("set@acme.example");
+  await page.goto("/en/settings/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.settings.title);
+  api.auth.expireAccessTokens();
+  await page.getByLabel(m.workspaceSettings.currencyLabel, { exact: true }).selectOption("EUR");
+  await page.getByRole("button", { name: m.workspaceSettings.submitSettings }).click();
+  await expect(page.getByRole("status").filter({ hasText: m.workspaceSettings.saved })).toBeVisible();
+  expect(api.account("set@acme.example")!.workspace.currency).toBe("EUR");
+  expect(api.auth.calls.refresh).toBe(2);
+});
+
+test("sign out of all devices ends the session", async ({ page, signIn, api }) => {
+  const m = APP_MESSAGES["zh-CN"];
+  await signIn("all@acme.example", { language: "zh-CN" });
+  await page.goto("/zh-CN/settings/");
+  await page.getByRole("button", { name: m.settings.signOutEverywhere }).click();
+  await expect(page).toHaveURL("/zh-CN/sign-in/");
+  expect(api.auth.calls.logoutAll).toBe(1);
+  expect(api.auth.signedInEmail).toBeNull();
+});
 
 test("app pages send a user without onboarding to onboarding", async ({ page, signIn }) => {
   await signIn("new@acme.example", { onboarded: false });
@@ -54,11 +122,11 @@ test("app pages send a user without onboarding to onboarding", async ({ page, si
 });
 
 test("language chosen in onboarding becomes the app language", async ({ page, api }) => {
+  const m = APP_MESSAGES.en;
   await page.goto("/en/sign-up/");
-  await page.getByLabel(APP_MESSAGES.en.auth.emailLabel, { exact: true }).fill("lan@acme.example");
-  await page.getByRole("button", { name: APP_MESSAGES.en.auth.continue }).click();
-  await page.getByLabel(APP_MESSAGES.en.workspaceSettings.languageLabel, { exact: true }).selectOption("vi");
-  await page.getByRole("button", { name: APP_MESSAGES.en.workspaceSettings.submitOnboarding }).click();
+  await enterWithCode(page, "en", "lan@acme.example");
+  await page.getByLabel(m.workspaceSettings.languageLabel, { exact: true }).selectOption("vi");
+  await page.getByRole("button", { name: m.workspaceSettings.submitOnboarding }).click();
   await expect(page).toHaveURL("/vi/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(APP_MESSAGES.vi.dashboard.title);
   expect(api.account("lan@acme.example")!.workspace.currency).toBe("USD");

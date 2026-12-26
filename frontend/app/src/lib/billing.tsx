@@ -4,7 +4,7 @@
 // inside the signed-in area. Never blocking: while loading or after an error the
 // app renders as usual; only the Plan page shows the error with a retry.
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
-import { ApiError, type ApiErrorCode, type Billing, getBilling } from "./api";
+import { ApiError, type ApiErrorCode, authorized, type Billing, getBilling } from "./api";
 import { useAuth } from "./auth/context";
 
 export type BillingState =
@@ -29,9 +29,7 @@ export function BillingProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
-        const token = await auth.getToken();
-        if (!token) throw new ApiError(401, "unauthorized");
-        const billing = await getBilling(token);
+        const billing = await authorized(auth, getBilling);
         if (!cancelled) setLoaded({ status: "ready", billing });
       } catch (e) {
         if (!cancelled) setLoaded({ status: "error", code: e instanceof ApiError ? e.code : "generic" });

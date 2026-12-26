@@ -44,6 +44,8 @@ iso_currency = "0.7.1"
 # Pure-Rust crypto (no C toolchain), so builds cross-compile for Lambda arm64.
 jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto"] }
 lambda_http = "1.0.1"
+# CSPRNG (OS-seeded ChaCha `rand::rng()`): login codes, refresh tokens.
+rand = "0.10.5"
 # rustls only (no OpenSSL), so builds cross-compile for Lambda arm64.
 regex-lite = "0.1.8"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json", "http2"] }

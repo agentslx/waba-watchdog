@@ -1,0 +1,133 @@
+//! Tables of the `auth` feature (tables API, ADR-0002).
+//!
+//! - `auth_user`: one item per user (key: user id). Email + platform roles.
+//! - `login_identity`: (subject / method) -> user id. For the email code the
+//!   subject is the normalized email.
+//! - `login_code`: the pending code of an email (key: email). Hashed code,
+//!   attempts, used flag. TTL one day after expiry (logic checks `expires_at`).
+//! - `session_family`: child of its user (key: user id / family id).
+//! - `refresh_token`: key = SHA-256 of the token; points at its family.
+//! - `auth_rate_counter`: fixed-window counters (key: bucket:subject / window).
+
+use infra_db::{Entity, Key};
+use serde::{Deserialize, Serialize};
+
+const DAY: i64 = 86_400;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UserRow {
+    pub user_id: String,
+    pub email: String,
+    #[serde(default)]
+    pub roles: Vec<String>,
+    pub created_at: i64,
+}
+
+impl Entity for UserRow {
+    const TABLE: &'static str = "auth_user";
+    fn key(&self) -> Key {
+        Key::single(&self.user_id)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LoginIdentityRow {
+    pub method: String,
+    pub subject: String,
+    pub user_id: String,
+    pub created_at: i64,
+}
+
+pub fn identity_key(method: &str, subject: &str) -> Key {
+    Key::new(subject, method)
+}
+
+impl Entity for LoginIdentityRow {
+    const TABLE: &'static str = "login_identity";
+    fn key(&self) -> Key {
+        identity_key(&self.method, &self.subject)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LoginCodeRow {
+    pub email: String,
+    pub code_hash: String,
+    pub created_at: i64,
+    pub expires_at: i64,
+    pub attempts: u32,
+    pub used: bool,
+}
+
+impl Entity for LoginCodeRow {
+    const TABLE: &'static str = "login_code";
+    fn key(&self) -> Key {
+        Key::single(&self.email)
+    }
+    fn expires_at(&self) -> Option<i64> {
+        Some(self.expires_at + DAY)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SessionFamilyRow {
+    pub user_id: String,
+    pub family_id: String,
+    pub created_at: i64,
+    pub expires_at: i64,
+    pub revoked: bool,
+}
+
+pub fn family_key(user_id: &str, family_id: &str) -> Key {
+    Key::new(user_id, family_id)
+}
+
+impl Entity for SessionFamilyRow {
+    const TABLE: &'static str = "session_family";
+    fn key(&self) -> Key {
+        family_key(&self.user_id, &self.family_id)
+    }
+    fn expires_at(&self) -> Option<i64> {
+        Some(self.expires_at + DAY)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RefreshTokenRow {
+    pub token_hash: String,
+    pub family_id: String,
+    pub user_id: String,
+    pub created_at: i64,
+    pub expires_at: i64,
+    pub used: bool,
+}
+
+impl Entity for RefreshTokenRow {
+    const TABLE: &'static str = "refresh_token";
+    fn key(&self) -> Key {
+        Key::single(&self.token_hash)
+    }
+    fn expires_at(&self) -> Option<i64> {
+        // Kept a day past expiry so late reuse is still detected.
+        Some(self.expires_at + DAY)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RateCounterRow {
+    /// `<bucket>:<subject>`.
+    pub counter: String,
+    pub window_start: i64,
+    pub window_end: i64,
+    pub count: i64,
+}
+
+impl Entity for RateCounterRow {
+    const TABLE: &'static str = "auth_rate_counter";
+    fn key(&self) -> Key {
+        Key::new(&self.counter, self.window_start.to_string())
+    }
+    fn expires_at(&self) -> Option<i64> {
+        Some(self.window_end + 60)
+    }
+}

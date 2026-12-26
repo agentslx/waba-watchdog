@@ -3,7 +3,8 @@
 // Lambda are dropped so a response never carries two sets.
 
 const ALLOW_METHODS = "GET, HEAD, POST, PUT, PATCH, DELETE";
-const ALLOW_HEADERS = "Authorization, Content-Type";
+// X-Requested-With: CSRF marker the `auth` routes require (ticket 43).
+const ALLOW_HEADERS = "Authorization, Content-Type, X-Requested-With";
 const MAX_AGE_SECONDS = "600";
 
 /** `"https://app.x, http://localhost:3000/"` -> exact origins. `*` is ignored on purpose. */

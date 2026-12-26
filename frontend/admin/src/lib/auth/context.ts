@@ -1,12 +1,18 @@
+import type { SessionStore } from "@waba/auth";
 import { createContext, useContext } from "react";
 
-/** What the app needs from the identity provider, whatever the auth mode. */
+/** What the portal needs from the login, whatever the auth mode. */
 export interface Auth {
   status: "loading" | "signedOut" | "signedIn";
   email: string | null;
-  /** Session token for `Authorization: Bearer`; null when signed out. */
-  getToken(): Promise<string | null>;
+  /**
+   * Access token for `Authorization: Bearer`; null when signed out. Refreshed
+   * shortly before expiry, or now with `forceRefresh` (after a 401).
+   */
+  getToken(options?: { forceRefresh?: boolean }): Promise<string | null>;
   signOut(): Promise<void>;
+  /** Email-code mode: the session store for the sign-in form. Null in dev mode. */
+  store: SessionStore | null;
 }
 
 export const AuthContext = createContext<Auth | null>(null);

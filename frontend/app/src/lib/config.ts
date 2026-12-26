@@ -1,24 +1,25 @@
 // Build-time app config (NEXT_PUBLIC_* is inlined by Next.js at build time).
 //
-// Auth mode:
-//   NEXT_PUBLIC_AUTH_MODE=dev            dev-only sign-in, no Clerk keys (local + e2e builds)
-//   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY    Clerk (pk_test_... / pk_live_...)
-//   neither                              "unconfigured": sign-in shows a setup notice
+// Auth mode (NEXT_PUBLIC_AUTH_MODE):
+//   email (default)   own email-code login against the `auth` Lambda (docs/runbooks/auth.md)
+//   dev               dev-only sign-in, no email sent (`make fe-dev`)
 // Dev mode is refused when NEXT_PUBLIC_APP_ENV=production (the build throws).
 //
 // API: NEXT_PUBLIC_API_URL (default http://localhost:8082, the workspace Lambda);
-// NEXT_PUBLIC_BILLING_API_URL (default NEXT_PUBLIC_API_URL, else http://localhost:8083).
+// NEXT_PUBLIC_BILLING_API_URL (default NEXT_PUBLIC_API_URL, else http://localhost:8083);
+// NEXT_PUBLIC_AUTH_API_URL (default NEXT_PUBLIC_API_URL, else http://localhost:8085).
 // Landing site: NEXT_PUBLIC_SITE_URL (default https://waba-watchdog.pages.dev).
 
-export type AuthMode = "clerk" | "dev" | "unconfigured";
+export type AuthMode = "email" | "dev";
 
 export interface AppConfig {
   authMode: AuthMode;
-  clerkPublishableKey?: string;
   /** Base URL of the backend API (the `workspace` Lambda routes start with /workspace). */
   apiUrl: string;
   /** Base URL of the `billing` Lambda (routes start with /billing). */
   billingApiUrl: string;
+  /** Base URL of the `auth` Lambda (routes start with /auth). */
+  authApiUrl: string;
   /** Public landing site (pricing section, Plan comparison). */
   siteUrl: string;
 }
@@ -33,22 +34,22 @@ export function resolveConfig(env: Record<string, string | undefined>): AppConfi
   if (wantsDev && PROD_ENVS.includes(appEnv)) {
     throw new Error("NEXT_PUBLIC_AUTH_MODE=dev is refused when NEXT_PUBLIC_APP_ENV=production");
   }
-  const key = env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim() || undefined;
-  const authMode: AuthMode = wantsDev ? "dev" : key ? "clerk" : "unconfigured";
+  const authMode: AuthMode = wantsDev ? "dev" : "email";
   const apiOrigin = env.NEXT_PUBLIC_API_URL?.trim();
   const apiUrl = stripSlash(apiOrigin || "http://localhost:8082");
   // Behind the edge one API origin serves every Lambda; locally each runs on its own port.
   const billingApiUrl = stripSlash(env.NEXT_PUBLIC_BILLING_API_URL?.trim() || apiOrigin || "http://localhost:8083");
+  const authApiUrl = stripSlash(env.NEXT_PUBLIC_AUTH_API_URL?.trim() || apiOrigin || "http://localhost:8085");
   const siteUrl = stripSlash(env.NEXT_PUBLIC_SITE_URL?.trim() || "https://waba-watchdog.pages.dev");
-  return { authMode, clerkPublishableKey: key, apiUrl, billingApiUrl, siteUrl };
+  return { authMode, apiUrl, billingApiUrl, authApiUrl, siteUrl };
 }
 
 // Each NEXT_PUBLIC_* must be referenced literally for Next.js to inline it.
 export const config: AppConfig = resolveConfig({
   NEXT_PUBLIC_APP_ENV: process.env.NEXT_PUBLIC_APP_ENV,
   NEXT_PUBLIC_AUTH_MODE: process.env.NEXT_PUBLIC_AUTH_MODE,
-  NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
   NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
   NEXT_PUBLIC_BILLING_API_URL: process.env.NEXT_PUBLIC_BILLING_API_URL,
+  NEXT_PUBLIC_AUTH_API_URL: process.env.NEXT_PUBLIC_AUTH_API_URL,
   NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
 });

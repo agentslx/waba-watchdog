@@ -50,7 +50,8 @@ const testDomains: DomainSpec[] = [
   },
   {
     name: "workspace",
-    env: (ctx) => ({ CLERK_ISSUER: ctx.clerkIssuer }),
+    secrets: ["auth_verification_keys"],
+    env: (ctx) => ({ AUTH_ISSUER: ctx.authIssuer, AUTH_AUDIENCE: ctx.authAudience }),
     smoke: { method: "GET", path: "/x", expectStatus: 401 },
   },
   {
@@ -58,6 +59,12 @@ const testDomains: DomainSpec[] = [
     subscribes: ["observation.message_status", "observation.phone_quality_update"],
     schedules: [{ name: "trial-expiry", expression: "rate(1 hour)" }],
     smoke: { method: "GET", path: "/x", expectStatus: 200 },
+  },
+  {
+    name: "auth",
+    secrets: ["auth_signing_key", "auth_code_key"],
+    sendsEmail: true,
+    smoke: { method: "POST", path: "/auth/refresh", expectStatus: 403 },
   },
   {
     name: "reader",
@@ -73,13 +80,20 @@ function baseArgs(): BackendArgs {
     ctx: {
       stack: "dev",
       appEnv: "dev",
-      clerkIssuer: "https://fake.clerk.accounts.dev",
-      clerkAuthorizedParties: "http://localhost:3000",
+      authIssuer: "https://api.example.invalid",
+      authAudience: "waba-watchdog",
+      authCookieSameSite: "Strict",
+      sesFromAddress: "WABA Watchdog <login@example.invalid>",
       corsAllowedOrigins: "http://localhost:3000",
     },
     domains: testDomains,
     artifact: () => new pulumi.asset.AssetArchive({}),
-    secretValues: { cipher_master_keys: "1:ZmFrZS1rZXk=" },
+    secretValues: {
+      cipher_master_keys: "1:ZmFrZS1rZXk=",
+      auth_signing_key: "k1:ZmFrZS1zaWduaW5n",
+      auth_verification_keys: "k1:ZmFrZS1wdWJsaWM=",
+      auth_code_key: "ZmFrZS1jb2RlLWtleQ==",
+    },
     table: { deletionProtection: false, pointInTimeRecovery: false },
     budget: { email: "ops@example.invalid", limitUsd: 1 },
     sentry: { dsn: "https://fakekey@o1.ingest.sentry.io/1", release: "waba-watchdog@abc123" },
@@ -178,8 +192,15 @@ describe("backend stack", () => {
     expect(env.SENTRY_RELEASE).toBe("waba-watchdog@abc123");
 
     const ws = one("aws:lambda/function:Function", "workspace").inputs.environment.variables;
-    expect(ws.CLERK_ISSUER).toBe("https://fake.clerk.accounts.dev");
-    expect(ws.SSM_PREFIX).toBeUndefined();
+    expect(ws.AUTH_ISSUER).toBe("https://api.example.invalid");
+    expect(ws.AUTH_AUDIENCE).toBe("waba-watchdog");
+    expect(ws.SSM_PREFIX).toBe("/waba-watchdog/dev");
+    expect(ws.SES_FROM_ADDRESS).toBeUndefined();
+    expect(Object.keys(ws).some((k) => k.startsWith("CLERK"))).toBe(false);
+
+    const auth = one("aws:lambda/function:Function", "auth").inputs.environment.variables;
+    expect(auth.SES_FROM_ADDRESS).toBe("WABA Watchdog <login@example.invalid>");
+    expect(auth.SSM_PREFIX).toBe("/waba-watchdog/dev");
     expect(ws.EVENT_BUS_TOPIC_ARN).toBeUndefined();
   });
 
@@ -190,7 +211,18 @@ describe("backend stack", () => {
     expect(actionsOf("ingest")).toContain("sns:Publish");
     expect(actionsOf("ingest")).toContain("ssm:GetParameter");
     expect(actionsOf("workspace")).not.toContain("sns:Publish");
-    expect(actionsOf("workspace")).not.toContain("ssm:GetParameter");
+    expect(actionsOf("workspace")).not.toContain("ses:SendEmail");
+    expect(actionsOf("auth")).toContain("ses:SendEmail");
+    const ses = policyOf("auth").Statement.find((s: any) => s.Action.includes("ses:SendEmail"));
+    expect(ses.Condition).toEqual({ StringEquals: { "ses:FromAddress": "login@example.invalid" } });
+    // Private keys only where they are used: verifiers get the public keys.
+    const ssmOf = (d: string) =>
+      policyOf(d).Statement.find((s: any) => s.Action.includes("ssm:GetParameter")).Resource;
+    expect(ssmOf("workspace")).toEqual([expect.stringContaining("/auth_verification_keys")]);
+    expect(ssmOf("auth")).toEqual([
+      expect.stringContaining("/auth_signing_key"),
+      expect.stringContaining("/auth_code_key"),
+    ]);
     expect(actionsOf("reader")).not.toContain("dynamodb:PutItem");
     for (const d of testDomains) expect(actionsOf(d.name)).not.toContain("*");
     const ssm = policyOf("ingest").Statement.find((s: any) => s.Action.includes("ssm:GetParameter"));
@@ -243,8 +275,10 @@ describe("domain list", () => {
     const ctx = {
       stack: "dev",
       appEnv: "dev",
-      clerkIssuer: "https://i",
-      clerkAuthorizedParties: "https://p",
+      authIssuer: "https://i",
+      authAudience: "waba-watchdog",
+      authCookieSameSite: "Strict",
+      sesFromAddress: "login@example.invalid",
       corsAllowedOrigins: "https://c",
       apiUrl: "https://api.example",
     };
@@ -254,16 +288,20 @@ describe("domain list", () => {
     const billing = by("billing");
     expect(billing.publishes).toBe(true);
     expect(billing.subscribes).toEqual(["workspace.created"]);
-    expect(billing.secrets).toEqual(["internal_api_token"]);
+    expect(billing.secrets).toEqual(["internal_api_token", "auth_verification_keys"]);
     expect(billing.schedules).toEqual([{ name: "end-expired-trials", expression: "rate(1 hour)" }]);
-    expect(billing.env!(ctx)).toMatchObject({ WORKSPACE_API_URL: "https://api.example", CLERK_ISSUER: "https://i" });
+    expect(billing.env!(ctx)).toMatchObject({ WORKSPACE_API_URL: "https://api.example", AUTH_ISSUER: "https://i" });
     expect(billing.env!({ ...ctx, apiUrl: undefined }).WORKSPACE_API_URL).toBeUndefined();
     expect(billing.routes).toEqual([{ prefix: "/billing" }]);
     const admin = by("admin");
     expect(admin.table).toBe("read");
     expect(admin.publishes).toBeFalsy();
     expect(admin.routes).toEqual([{ prefix: "/admin" }]);
-    expect(admin.env!(ctx)).toMatchObject({ AUTH_MODE: "clerk", CLERK_AUTHORIZED_PARTIES: "https://p" });
+    expect(admin.secrets).toEqual(["auth_verification_keys"]);
+    expect(admin.env!(ctx)).toMatchObject({ AUTH_MODE: "jwt", AUTH_ISSUER: "https://i", AUTH_AUDIENCE: "waba-watchdog" });
+    // Every token verifier gets the public keys.
+    for (const d of domains.filter((x) => x.env?.(ctx).AUTH_MODE === "jwt"))
+      expect(d.secrets).toContain("auth_verification_keys");
   });
 
   it("requires the internal token (a placeholder would be a valid token)", async () => {

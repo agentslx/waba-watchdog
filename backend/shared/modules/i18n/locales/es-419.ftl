@@ -10,3 +10,10 @@ open-alert-count =
         [one] { $count } alerta abierta
        *[other] { $count } alertas abiertas
     }
+login-code-subject = { $code } es tu código de acceso a WABA Watchdog
+login-code-body =
+    Tu código de acceso a WABA Watchdog es { $code }.
+
+    Ingrésalo en la página de inicio de sesión en los próximos { $minutes } minutos. El código solo se puede usar una vez.
+
+    Si no solicitaste este código, puedes ignorar este correo. Nadie puede iniciar sesión sin él. Nunca te pediremos que lo compartas.

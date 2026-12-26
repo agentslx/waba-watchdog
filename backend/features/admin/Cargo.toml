@@ -14,7 +14,7 @@ shared-entities.workspace = true
 # Read model of the Workspace/user tables (`workspace::directory`); the
 # `workspace` feature owns those tables and their indexes.
 workspace.workspace = true
-infra-auth = { workspace = true, features = ["clerk", "dev"] }
+infra-auth = { workspace = true, features = ["jwt", "dev"] }
 infra-db = { workspace = true, features = ["dynamodb"] }
 infra-observability.workspace = true
 infra-runtime.workspace = true

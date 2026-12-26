@@ -5,6 +5,7 @@ import { AdminGate } from "./components/admin-gate";
 import { AdminShell } from "./components/admin-shell";
 import { createI18n, initialLocale, saveLocale } from "./i18n";
 import { AuthProvider } from "./lib/auth/auth-provider";
+import type { AuthMode } from "./lib/config";
 import { LocaleContext } from "./lib/locale";
 import { RouterProvider, useRouter } from "./lib/router";
 import { UsersPage } from "./pages/users-page";
@@ -15,7 +16,8 @@ function CurrentPage() {
   return route.section === "users" ? <UsersPage /> : <WorkspacesPage />;
 }
 
-export function App() {
+/** `authMode` overrides the build's auth mode (tests). */
+export function App({ authMode }: { authMode?: AuthMode } = {}) {
   const [locale, setLocaleState] = useState<AdminLocale>(initialLocale);
   const i18n = useMemo(() => createI18n(locale), [locale]);
 
@@ -39,7 +41,7 @@ export function App() {
   return (
     <LocaleContext.Provider value={localeState}>
       <I18nextProvider i18n={i18n}>
-        <AuthProvider locale={locale}>
+        <AuthProvider mode={authMode}>
           <RouterProvider>
             <AdminGate>
               <AdminShell>

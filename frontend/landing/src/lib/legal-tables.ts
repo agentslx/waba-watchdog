@@ -5,7 +5,7 @@
 import { LEGAL_VALUES } from "./legal-config.ts";
 
 export interface Subprocessor {
-  id: "aws" | "ses" | "cloudflare" | "clerk" | "paddle" | "llm" | "sentry" | "ga" | "posthog" | "clarity";
+  id: "aws" | "ses" | "cloudflare" | "paddle" | "llm" | "sentry" | "ga" | "posthog" | "clarity";
   name: string;
   /** Provider's privacy page. */
   url?: string;
@@ -15,7 +15,6 @@ export const SUBPROCESSORS: readonly Subprocessor[] = [
   { id: "aws", name: "Amazon Web Services, Inc.", url: "https://aws.amazon.com/privacy/" },
   { id: "ses", name: "Amazon Web Services, Inc. (Amazon SES)", url: "https://aws.amazon.com/privacy/" },
   { id: "cloudflare", name: "Cloudflare, Inc.", url: "https://www.cloudflare.com/privacypolicy/" },
-  { id: "clerk", name: "Clerk, Inc.", url: "https://clerk.com/legal/privacy" },
   { id: "paddle", name: "Paddle.com Market Ltd", url: "https://www.paddle.com/legal/privacy" },
   { id: "llm", name: LEGAL_VALUES.LLM_PROVIDER },
   { id: "sentry", name: "Functional Software, Inc. (Sentry)", url: "https://sentry.io/privacy/" },
@@ -25,7 +24,7 @@ export const SUBPROCESSORS: readonly Subprocessor[] = [
 ];
 
 export interface CookieRow {
-  id: "consent" | "clerkSession" | "clerkClient" | "paddle" | "ga" | "gaSession" | "posthog" | "clck" | "clsk" | "muid" | "clarityOther";
+  id: "consent" | "session" | "paddle" | "ga" | "gaSession" | "posthog" | "clck" | "clsk" | "muid" | "clarityOther";
   /** Cookie or storage key name as set in the browser. */
   name: string;
   provider: string;
@@ -35,8 +34,8 @@ export interface CookieRow {
 export const COOKIES: readonly CookieRow[] = [
   // localStorage key, not a cookie: CONSENT_STORAGE_KEY in @waba/analytics (kept CONSENT_MAX_AGE_DAYS).
   { id: "consent", name: "waba_consent", provider: "WABA Watchdog", category: "necessary" },
-  { id: "clerkSession", name: "__session, __client_uat", provider: "Clerk", category: "necessary" },
-  { id: "clerkClient", name: "__client", provider: "Clerk", category: "necessary" },
+  // Refresh cookie of our own sign-in (backend `auth` Lambda): HttpOnly, Path=/auth.
+  { id: "session", name: "waba_refresh", provider: "WABA Watchdog", category: "necessary" },
   { id: "paddle", name: "paddle_*", provider: "Paddle", category: "necessary" },
   // Lifetimes: GA4 support.google.com/analytics/answer/11397207, PostHog posthog.com/docs/libraries/js/persistence,
   // Clarity learn.microsoft.com/clarity/setup-and-installation/clarity-cookies.

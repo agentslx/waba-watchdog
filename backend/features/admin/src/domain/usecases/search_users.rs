@@ -1,10 +1,9 @@
-//! List or search users. The search box takes either a user id (`user_...`,
-//! Clerk's id format, exact) or the start of the email (case-insensitive).
+//! List or search users. The search box takes either an exact user id
+//! (opaque internal id, no format assumed) or the start of the email
+//! (case-insensitive). A query without `@` is tried as an id first.
 
 use crate::domain::entities::directory::{Page, PageRequest, UserSummary};
 use crate::domain::repositories::{DirectoryError, DirectoryRepository};
-
-const USER_ID_PREFIX: &str = "user_";
 
 pub async fn search_users(
     repo: &dyn DirectoryRepository,
@@ -12,13 +11,13 @@ pub async fn search_users(
     page: &PageRequest,
 ) -> Result<Page<UserSummary>, DirectoryError> {
     let query = query.trim();
-    if query.starts_with(USER_ID_PREFIX) {
-        if page.cursor.is_some() {
-            return Ok(Page::empty());
-        }
-        let found = repo.user(query).await?;
+    if !query.is_empty()
+        && !query.contains('@')
+        && page.cursor.is_none()
+        && let Some(found) = repo.user(query).await?
+    {
         return Ok(Page {
-            items: found.into_iter().collect(),
+            items: vec![found],
             next: None,
         });
     }

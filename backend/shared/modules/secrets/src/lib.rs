@@ -32,6 +32,12 @@ pub mod names {
     pub const CIPHER_MASTER_KEYS: &str = "cipher_master_keys";
     /// Shared token for service-to-service reads (`x-internal-token`).
     pub const INTERNAL_API_TOKEN: &str = "internal_api_token";
+    /// Access token signing key, `"<kid>:<base64 PKCS#8 DER Ed25519>"` (`auth` feature only).
+    pub const AUTH_SIGNING_KEY: &str = "auth_signing_key";
+    /// Access token public keys, `"<kid>:<base64 32 bytes>,..."` (every verifier).
+    pub const AUTH_VERIFICATION_KEYS: &str = "auth_verification_keys";
+    /// HMAC key for email login codes, base64 of >= 32 random bytes (`auth` feature only).
+    pub const AUTH_CODE_KEY: &str = "auth_code_key";
 }
 
 #[async_trait]

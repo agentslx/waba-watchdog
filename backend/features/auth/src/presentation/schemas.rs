@@ -1,0 +1,62 @@
+//! Request and response bodies of the `auth` API.
+
+use serde::{Deserialize, Serialize};
+
+use crate::domain::usecases::sessions::Session;
+
+#[derive(Deserialize)]
+pub struct RequestCode {
+    pub email: String,
+    /// UI language of the email (`en`, `vi`, ...). Unknown -> `en`.
+    #[serde(default)]
+    pub locale: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct VerifyCode {
+    pub email: String,
+    pub code: String,
+}
+
+#[derive(Serialize)]
+pub struct CodeSent {
+    pub status: &'static str,
+}
+
+#[derive(Serialize)]
+pub struct SessionUser {
+    pub id: String,
+    pub email: String,
+    pub roles: Vec<String>,
+}
+
+/// Access token + who it belongs to. The refresh token is only in the cookie.
+#[derive(Serialize)]
+pub struct SessionResponse {
+    pub access_token: String,
+    pub token_type: &'static str,
+    pub expires_in: i64,
+    pub user: SessionUser,
+    pub new_user: bool,
+}
+
+impl SessionResponse {
+    pub fn new(session: &Session, new_user: bool) -> Self {
+        SessionResponse {
+            access_token: session.access_token.clone(),
+            token_type: "Bearer",
+            expires_in: session.expires_in,
+            user: SessionUser {
+                id: session.user.id.clone(),
+                email: session.user.email.clone(),
+                roles: session.user.roles.clone(),
+            },
+            new_user,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct ErrorBody {
+    pub code: &'static str,
+}

@@ -376,7 +376,7 @@
         "location": "{AWS_REGION}"
       },
       "ses": {
-        "purpose": "发送产品邮件，包括告警",
+        "purpose": "发送产品邮件，包括登录验证码和告警",
         "data": "电子邮件地址、邮件内容",
         "location": "{AWS_REGION}"
       },
@@ -384,11 +384,6 @@
         "purpose": "网站和应用托管、网络安全、API 代理",
         "data": "IP 地址、请求元数据",
         "location": "全球边缘网络"
-      },
-      "clerk": {
-        "purpose": "登录和用户账户管理",
-        "data": "姓名、电子邮件地址、登录数据",
-        "location": "美国"
       },
       "paddle": {
         "purpose": "记录商户（Merchant of Record）：结账、付款、发票、税务",
@@ -427,13 +422,9 @@
       "purpose": "记住您的同意选择（本地存储，并非 Cookie）",
       "duration": "12 个月"
     },
-    "clerkSession": {
-      "purpose": "保持您在应用中的登录状态",
-      "duration": "会话期间至 7 天"
-    },
-    "clerkClient": {
-      "purpose": "向登录服务提供商验证您的浏览器",
-      "duration": "最长 1 年"
+    "session": {
+      "purpose": "保持您在应用中的登录状态（HttpOnly，仅发送至我们的登录服务）",
+      "duration": "最长 30 天"
     },
     "paddle": {
       "purpose": "运行安全结账流程并防范欺诈",

@@ -1,26 +1,35 @@
 "use client";
 
+// Sign-in and sign-up: email -> emailed 6-digit code (`auth` Lambda). Both pages
+// run the same flow; the backend creates the account on the first verified code
+// (`new_user` -> onboarding). Dev auth mode shows the dev-only form instead.
+import type { SessionStore } from "@waba/auth";
+import { EmailCodeForm, type EmailCodeLabels } from "@waba/auth/react";
 import { Button, Callout, describedBy, Field, Input } from "@waba/ui";
-import { FlaskConical, MailCheck, Settings2 } from "lucide-react";
+import { FlaskConical } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
-import { ApiError, type ApiErrorCode, checkEmail } from "@/lib/api";
-import { ClerkSignIn, ClerkSignUp } from "@/lib/auth/clerk-auth";
+import { API_ERROR_CODES, type ApiErrorCode } from "@/lib/api";
 import { useAuth } from "@/lib/auth/context";
-import { devIdentity, useDevSignIn, useOptionalDevSignIn } from "@/lib/auth/dev-auth";
-import { config } from "@/lib/config";
+import { devIdentity, useDevSignIn } from "@/lib/auth/dev-auth";
+import { useOptionalSessionStore } from "@/lib/auth/email-auth";
 import { CenteredLayout } from "./centered-layout";
 import { FullPageSpinner } from "./workspace-gate";
 
-/** Signed-in visitors of sign-in / sign-up go to the app. */
+/**
+ * Visitors who arrive already signed in go to the app. A sign-in on this page
+ * navigates by itself (to onboarding for a new account).
+ */
 function useRedirectWhenSignedIn(): boolean {
   const auth = useAuth();
   const router = useRouter();
+  const sawSignedOut = useRef(false);
+  if (auth.status === "signedOut") sawSignedOut.current = true;
   useEffect(() => {
-    if (auth.status === "signedIn") router.replace("/");
+    if (auth.status === "signedIn" && !sawSignedOut.current) router.replace("/");
   }, [auth.status, router]);
-  return auth.status !== "signedOut";
+  return auth.status === "loading" || (auth.status === "signedIn" && !sawSignedOut.current);
 }
 
 function DevNotice() {
@@ -28,15 +37,6 @@ function DevNotice() {
   return (
     <Callout tone="warning" title={t("devModeTitle")} icon={<FlaskConical className="size-5" />}>
       {t("devModeBody")}
-    </Callout>
-  );
-}
-
-function NotConfigured() {
-  const t = useTranslations("auth");
-  return (
-    <Callout tone="info" role="status" icon={<Settings2 className="size-5" />}>
-      {t("notConfigured")}
     </Callout>
   );
 }
@@ -52,38 +52,24 @@ function SwitchLink({ prompt, href, label }: { prompt: string; href: "/sign-in" 
   );
 }
 
-function EmailForm({
-  submitLabel,
-  busyLabel,
-  onSubmit,
-  extra,
-}: {
-  submitLabel: string;
-  busyLabel: string;
-  onSubmit(email: string): Promise<void>;
-  extra?: ReactNode;
-}) {
+function DevSignInForm({ afterSignIn }: { afterSignIn: "/" | "/onboarding" }) {
   const t = useTranslations("auth");
   const te = useTranslations("errors");
+  const signIn = useDevSignIn();
+  const router = useRouter();
   const [email, setEmail] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiErrorCode | null>(null);
-  const message = error ? te(error) : undefined;
+  const [admin, setAdmin] = useState(false);
+  const [invalid, setInvalid] = useState(false);
+  const message = invalid ? te("invalid_email") : undefined;
 
-  async function submit(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
     if (!email.includes("@")) {
-      setError("invalid_email");
+      setInvalid(true);
       return;
     }
-    setBusy(true);
-    setError(null);
-    try {
-      await onSubmit(email.trim());
-    } catch (e) {
-      setError(e instanceof ApiError ? e.code : "generic");
-      setBusy(false);
-    }
+    signIn(devIdentity(email, admin));
+    router.replace(afterSignIn);
   }
 
   return (
@@ -94,134 +80,95 @@ function EmailForm({
           name="email"
           type="email"
           autoComplete="email"
-          inputMode="email"
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           placeholder={t("emailPlaceholder")}
-          aria-invalid={error ? true : undefined}
+          aria-invalid={invalid ? true : undefined}
           aria-describedby={describedBy("email", undefined, message)}
         />
       </Field>
-      {extra}
-      <Button type="submit" disabled={busy} className="w-full">
-        {busy ? busyLabel : submitLabel}
+      <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-foreground">
+        <input type="checkbox" className="size-4" checked={admin} onChange={(e) => setAdmin(e.target.checked)} />
+        {t("devAdminLabel")}
+      </label>
+      <Button type="submit" className="w-full">
+        {t("devSubmit")}
       </Button>
     </form>
   );
 }
 
-function DevSignInForm({ afterSignIn }: { afterSignIn: "/" | "/onboarding" }) {
+function useCodeLabels(): EmailCodeLabels {
   const t = useTranslations("auth");
-  const signIn = useDevSignIn();
+  return useMemo(
+    () => ({
+      emailLabel: t("emailLabel"),
+      emailPlaceholder: t("emailPlaceholder"),
+      sendCode: t("sendCode"),
+      sending: t("sending"),
+      codeLabel: t("codeLabel"),
+      codeSentTo: (email: string) => t("codeSentTo", { email }),
+      verify: t("continue"),
+      verifying: t("verifying"),
+      resend: t("resend"),
+      resendIn: (seconds: number) => t("resendIn", { seconds }),
+      resent: t("resent"),
+      changeEmail: t("changeEmail"),
+    }),
+    [t],
+  );
+}
+
+function CodeSignIn({ store }: { store: SessionStore }) {
+  const te = useTranslations("errors");
+  const locale = useLocale();
   const router = useRouter();
-  const [admin, setAdmin] = useState(false);
+  const labels = useCodeLabels();
   return (
-    <EmailForm
-      submitLabel={t("devSubmit")}
-      busyLabel={t("checking")}
-      onSubmit={async (email) => {
-        signIn(devIdentity(email, admin));
-        router.replace(afterSignIn);
-      }}
-      extra={
-        <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm text-foreground">
-          <input type="checkbox" className="size-4" checked={admin} onChange={(e) => setAdmin(e.target.checked)} />
-          {t("devAdminLabel")}
-        </label>
-      }
+    <EmailCodeForm
+      store={store}
+      locale={locale}
+      labels={labels}
+      errorMessage={(code) => te((API_ERROR_CODES as readonly string[]).includes(code) ? (code as ApiErrorCode) : "generic")}
+      onSignedIn={(session) => router.replace(session.new_user ? "/onboarding" : "/")}
     />
   );
 }
 
-export function SignInPanel() {
+function AuthPanel({ kind }: { kind: "signIn" | "signUp" }) {
   const t = useTranslations("auth");
-  const locale = useLocale();
+  const store = useOptionalSessionStore();
   const waiting = useRedirectWhenSignedIn();
-  if (waiting && config.authMode !== "unconfigured") return <FullPageSpinner />;
+  if (waiting) return <FullPageSpinner />;
 
-  if (config.authMode === "clerk") {
-    return (
-      <CenteredLayout>
-        <div className="flex justify-center">
-          <ClerkSignIn locale={locale} />
-        </div>
-      </CenteredLayout>
-    );
-  }
+  const signIn = kind === "signIn";
   return (
-    <CenteredLayout title={t("signInTitle")} description={t("signInDescription")}>
-      {config.authMode === "dev" ? (
+    <CenteredLayout
+      title={signIn ? t("signInTitle") : t("signUpTitle")}
+      description={signIn ? t("signInDescription") : t("signUpDescription")}
+    >
+      {!store ? (
         <div className="space-y-5">
           <DevNotice />
-          <DevSignInForm afterSignIn="/" />
+          <DevSignInForm afterSignIn={signIn ? "/" : "/onboarding"} />
         </div>
       ) : (
-        <NotConfigured />
+        <CodeSignIn store={store} />
       )}
-      <SwitchLink prompt={t("noAccount")} href="/sign-up" label={t("createAccount")} />
+      {signIn ? (
+        <SwitchLink prompt={t("noAccount")} href="/sign-up" label={t("createAccount")} />
+      ) : (
+        <SwitchLink prompt={t("haveAccount")} href="/sign-in" label={t("signInLink")} />
+      )}
     </CenteredLayout>
   );
+}
+
+export function SignInPanel() {
+  return <AuthPanel kind="signIn" />;
 }
 
 export function SignUpPanel() {
-  const t = useTranslations("auth");
-  const locale = useLocale();
-  const router = useRouter();
-  const waiting = useRedirectWhenSignedIn();
-  const devSignIn = useOptionalDevSignIn();
-  const [checkedEmail, setCheckedEmail] = useState<string | null>(null);
-
-  if (waiting && config.authMode !== "unconfigured") return <FullPageSpinner />;
-
-  if (config.authMode === "clerk" && checkedEmail) {
-    return (
-      <CenteredLayout>
-        <div className="flex flex-col items-center gap-4">
-          <ClerkSignUp locale={locale} email={checkedEmail} />
-          <Button variant="ghost" onClick={() => setCheckedEmail(null)}>
-            {t("changeEmail")}
-          </Button>
-        </div>
-      </CenteredLayout>
-    );
-  }
-
-  return (
-    <CenteredLayout title={t("signUpTitle")} description={t("signUpDescription")}>
-      {config.authMode === "unconfigured" ? (
-        <NotConfigured />
-      ) : (
-        <div className="space-y-5">
-          {config.authMode === "dev" ? <DevNotice /> : null}
-          <EmailForm
-            submitLabel={t("continue")}
-            busyLabel={t("checking")}
-            onSubmit={async (email) => {
-              // Disposable domains are refused before the address reaches Clerk.
-              await checkEmail(email);
-              if (devSignIn) {
-                devSignIn(devIdentity(email, false));
-                router.replace("/onboarding");
-              } else {
-                setCheckedEmail(email);
-              }
-            }}
-          />
-          {config.authMode === "clerk" ? <VerificationNote /> : null}
-        </div>
-      )}
-      <SwitchLink prompt={t("haveAccount")} href="/sign-in" label={t("signInLink")} />
-    </CenteredLayout>
-  );
-}
-
-function VerificationNote() {
-  const t = useTranslations("auth");
-  return (
-    <p className="flex items-start gap-2 text-xs text-muted-foreground">
-      <MailCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-      {t("verificationNote")}
-    </p>
-  );
+  return <AuthPanel kind="signUp" />;
 }

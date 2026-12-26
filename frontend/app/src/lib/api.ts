@@ -1,8 +1,10 @@
 // Client for the `workspace` and `billing` APIs. Contract: backend/features/workspace (see
 // .scratch/waba-watchdog-mvp/issues/07-signup-workspace.md, Comments).
 // Errors carry a stable `code` that the UI translates under `errors.*`.
+import { AuthError, withToken } from "@waba/auth";
 import type { AppLocale } from "@waba/i18n";
 import type { PlanId } from "@waba/plans";
+import type { Auth } from "./auth/context";
 import { config } from "./config";
 
 export interface Account {
@@ -64,6 +66,12 @@ export const API_ERROR_CODES = [
   "disposable_email",
   "email_not_verified",
   "invalid_email",
+  "invalid_code",
+  "code_expired",
+  "too_many_attempts",
+  "rate_limited",
+  "session_expired",
+  "csrf_rejected",
   "invalid_timezone",
   "invalid_currency",
   "invalid_language",
@@ -113,6 +121,25 @@ async function request<T>(
   return data as T;
 }
 
+/**
+ * Runs an API call with the session's access token. On a 401 it refreshes the
+ * session once and retries once; a second 401 (or no session) throws
+ * `unauthorized`. A failed refresh request throws `network`.
+ */
+export async function authorized<T>(auth: Pick<Auth, "getToken">, call: (token: string) => Promise<T>): Promise<T> {
+  try {
+    return await withToken(
+      (options) => auth.getToken(options),
+      call,
+      (e) => e instanceof ApiError && e.status === 401,
+      () => new ApiError(401, "unauthorized"),
+    );
+  } catch (e) {
+    if (e instanceof AuthError) throw new ApiError(e.status, e.code === "network" ? "network" : "generic");
+    throw e;
+  }
+}
+
 /** Provisions the Workspace on first call. */
 export const getAccount = (token: string) => request<Account>("GET", "/workspace", token);
 
@@ -121,10 +148,6 @@ export const updateWorkspace = (token: string, patch: WorkspacePatch) =>
 
 export const updateLanguage = (token: string, language: AppLocale) =>
   request<Account>("PATCH", "/workspace/me", token, { language });
-
-/** Resolves when the address may sign up; throws `disposable_email` / `invalid_email`. */
-export const checkEmail = (email: string) =>
-  request<{ allowed: true }>("POST", "/workspace/email-check", null, { email });
 
 /** Plan, trial and Entitlement usage. Exceeding an Entitlement never blocks anything. */
 export const getBilling = (token: string) =>

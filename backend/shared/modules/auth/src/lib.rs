@@ -1,9 +1,10 @@
 //! User authentication: turns a bearer session token into a verified
 //! [`User`] (design.md section 2, Auth).
 //!
-//! - [`TokenVerifier`]: the port. Impls (cargo features): `clerk`
-//!   ([`clerk::ClerkVerifier`], JWKS-verified Clerk session JWTs), `dev`
-//!   ([`dev::DevTokenVerifier`], local only, no Clerk keys), `testing`
+//! - [`TokenVerifier`]: the port. Impls (cargo features): `jwt`
+//!   ([`jwt::JwtVerifier`], our own EdDSA access tokens issued by the `auth`
+//!   feature; also [`jwt::AccessTokenSigner`] for that feature), `dev`
+//!   ([`dev::DevTokenVerifier`], local only, no keys), `testing`
 //!   ([`testing::FakeTokenVerifier`], fixed token map for Seam-1 tests).
 //! - [`AuthUser`]: axum extractor. Put a [`SharedVerifier`] in the router
 //!   state (`FromRef`) and take `AuthUser(user): AuthUser` in a handler. A
@@ -11,13 +12,13 @@
 //!   `{"code":"unauthorized"}` before the handler runs.
 //! - [`AdminUser`]: same, plus 403 `{"code":"forbidden"}` unless the user has
 //!   the `admin` platform role.
-//! - [`from_env`]: picks the impl from `AUTH_MODE` (`clerk` default, `dev`).
+//! - [`from_env`]: picks the impl from `AUTH_MODE` (`jwt` default, `dev`).
 
 mod claims;
-#[cfg(feature = "clerk")]
-pub mod clerk;
 #[cfg(feature = "dev")]
 pub mod dev;
+#[cfg(feature = "jwt")]
+pub mod jwt;
 #[cfg(feature = "testing")]
 pub mod testing;
 
@@ -39,7 +40,7 @@ pub enum AuthError {
     Missing,
     #[error("invalid token: {0}")]
     Invalid(String),
-    /// The verifier could not check the token (e.g. JWKS unreachable).
+    /// The verifier could not check the token (e.g. key store unreachable).
     #[error("token verification unavailable: {0}")]
     Unavailable(String),
 }
@@ -166,12 +167,12 @@ pub fn dev_mode_allowed(app_env: Option<&str>, on_aws: bool) -> Result<(), Strin
 }
 
 /// Builds the verifier from env:
-/// - `AUTH_MODE=clerk` (default): `CLERK_ISSUER`, `CLERK_AUTHORIZED_PARTIES`
-///   (comma separated origins), optional `CLERK_JWKS_URL`. Needs feature `clerk`.
+/// - `AUTH_MODE=jwt` (default): `AUTH_ISSUER`, `AUTH_AUDIENCE` and the secret
+///   `auth_verification_keys` (see [`jwt`]). Needs feature `jwt`.
 /// - `AUTH_MODE=dev`: [`dev::DevTokenVerifier`]; refused when `APP_ENV=prod`
 ///   or on AWS Lambda. Needs feature `dev`.
-pub fn from_env() -> Result<SharedVerifier, String> {
-    let mode = std::env::var("AUTH_MODE").unwrap_or_else(|_| "clerk".to_owned());
+pub async fn from_env() -> Result<SharedVerifier, String> {
+    let mode = std::env::var("AUTH_MODE").unwrap_or_else(|_| "jwt".to_owned());
     match mode.as_str() {
         #[cfg(feature = "dev")]
         "dev" => {
@@ -183,12 +184,13 @@ pub fn from_env() -> Result<SharedVerifier, String> {
             tracing::warn!("AUTH_MODE=dev: accepting unsigned dev tokens (local only)");
             Ok(Arc::new(dev::DevTokenVerifier))
         }
-        #[cfg(feature = "clerk")]
-        "clerk" => Ok(Arc::new(clerk::ClerkVerifier::new(
-            clerk::ClerkConfig::from_env()?,
+        #[cfg(feature = "jwt")]
+        "jwt" => Ok(Arc::new(jwt::JwtVerifier::new(
+            jwt::JwtConfig::from_env().await?,
+            Arc::new(infra_clock::SystemClock),
         ))),
         other => Err(format!(
-            "AUTH_MODE={other} is not supported by this build (features: clerk, dev)"
+            "AUTH_MODE={other} is not supported by this build (features: jwt, dev)"
         )),
     }
 }

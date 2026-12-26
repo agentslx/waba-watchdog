@@ -4,7 +4,7 @@
 //! use infra_auth::testing::FakeTokenVerifier;
 //! use infra_auth::{User, UserId};
 //! let verifier = FakeTokenVerifier::new()
-//!     .with("token-ann", User::new(UserId::new("user_ann"), "ann@example.com", true, vec![]));
+//!     .with("token-ann", User::new(UserId::new("3f1e9c2a-5b7d-4e8f-9a01-b2c3d4e5f601"), "ann@example.com", true, vec![]));
 //! ```
 
 use std::collections::HashMap;
