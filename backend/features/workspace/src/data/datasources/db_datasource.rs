@@ -1,14 +1,33 @@
 //! Tables of the `workspace` feature (tables API, ADR-0002).
 //!
-//! - `user_profile`: one item per user (key: user id).
-//! - `workspace`: one item per Workspace (key: workspace id).
+//! - `user_profile`: one item per user (key: user id); index
+//!   `profiles_by_email` (`all` / email) lists users by email (admin).
+//! - `workspace`: one item per Workspace (key: workspace id); index
+//!   `workspaces_by_created` (`all` / created_at#id) lists Workspaces newest
+//!   first (admin).
 //! - `member`: child of its Workspace (key: workspace id / user id); index
 //!   `members_by_user` (user id / workspace id) lists a user's Workspaces.
+//!
+//! The two admin indexes put every item in one index partition (`all`).
+//! Fine for an operator-only list at MVP scale; shard the partition (e.g.
+//! `all#<n>`) if write volume ever makes it hot. Indexes were added after
+//! the first release of the tables: items written before only show up once
+//! they are written again (no production data existed then).
 
 use infra_db::{Entity, Index, Key};
 use serde::{Deserialize, Serialize};
 
 pub const MEMBERS_BY_USER: Index = Index::new("members_by_user");
+pub const PROFILES_BY_EMAIL: Index = Index::new("profiles_by_email");
+pub const WORKSPACES_BY_CREATED: Index = Index::new("workspaces_by_created");
+
+/// Index partition holding every item of the admin list indexes.
+pub const ALL: &str = "all";
+
+/// Sort key of `workspaces_by_created`: zero-padded so text order is time order.
+pub fn created_sort(created_at: i64, workspace_id: &str) -> String {
+    format!("{:020}#{workspace_id}", created_at.max(0))
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UserProfileRow {
@@ -21,8 +40,12 @@ pub struct UserProfileRow {
 
 impl Entity for UserProfileRow {
     const TABLE: &'static str = "user_profile";
+    const INDEXES: &'static [Index] = &[PROFILES_BY_EMAIL];
     fn key(&self) -> Key {
         Key::single(&self.user_id)
+    }
+    fn index_key(&self, index: &Index) -> Option<Key> {
+        (*index == PROFILES_BY_EMAIL).then(|| Key::new(ALL, &self.email))
     }
 }
 
@@ -44,8 +67,13 @@ pub struct WorkspaceRow {
 
 impl Entity for WorkspaceRow {
     const TABLE: &'static str = "workspace";
+    const INDEXES: &'static [Index] = &[WORKSPACES_BY_CREATED];
     fn key(&self) -> Key {
         Key::single(&self.workspace_id)
+    }
+    fn index_key(&self, index: &Index) -> Option<Key> {
+        (*index == WORKSPACES_BY_CREATED)
+            .then(|| Key::new(ALL, created_sort(self.created_at, &self.workspace_id)))
     }
 }
 

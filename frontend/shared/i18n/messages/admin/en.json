@@ -1,0 +1,136 @@
+{
+  "meta": {
+    "title": "WABA Watchdog Admin"
+  },
+  "common": {
+    "appName": "WABA Watchdog",
+    "adminBadge": "Admin",
+    "skipToContent": "Skip to main content",
+    "openNavigation": "Open navigation",
+    "closeNavigation": "Close navigation",
+    "loading": "Loading…",
+    "retry": "Try again",
+    "close": "Close",
+    "copyId": "Copy ID",
+    "copied": "Copied",
+    "timesInUtc": "All times are in UTC."
+  },
+  "nav": {
+    "label": "Admin navigation",
+    "workspaces": "Workspaces",
+    "users": "Users"
+  },
+  "languageSwitcher": {
+    "label": "Language"
+  },
+  "auth": {
+    "signInTitle": "Sign in to the admin portal",
+    "signInDescription": "For WABA Watchdog operators. Your account needs the admin role.",
+    "signOut": "Sign out",
+    "checking": "Checking your access…",
+    "notConfiguredTitle": "Sign-in is not configured",
+    "notConfiguredBody": "Set VITE_CLERK_PUBLISHABLE_KEY for this build, or use the development sign-in locally.",
+    "devBannerTitle": "Development sign-in",
+    "devBannerBody": "No email is sent and nothing is verified. This mode only works against a local backend.",
+    "emailLabel": "Email",
+    "adminLabel": "Sign in with the admin role",
+    "submit": "Sign in",
+    "forbiddenTitle": "This account is not an admin",
+    "forbiddenBody": "You are signed in as {email}, which does not have the admin role. Ask an existing admin to grant it, then sign in again.",
+    "signInAsOther": "Sign in with another account",
+    "loadFailedTitle": "Could not check your access"
+  },
+  "search": {
+    "clear": "Clear search"
+  },
+  "pagination": {
+    "label": "Pagination",
+    "previous": "Previous page",
+    "next": "Next page",
+    "page": "Page {page}"
+  },
+  "workspaces": {
+    "title": "Workspaces",
+    "description": "Every Workspace, newest first, with its owner and onboarding state.",
+    "searchLabel": "Search Workspaces",
+    "searchPlaceholder": "Workspace ID or owner email",
+    "searchHint": "Enter a full Workspace ID (ws_…) or the start of the owner’s email.",
+    "tableLabel": "Workspaces",
+    "columns": {
+      "workspace": "Workspace",
+      "owner": "Owner",
+      "onboarding": "Onboarding",
+      "currency": "Currency",
+      "timezone": "Time zone",
+      "created": "Created"
+    },
+    "onboarding": {
+      "pending": "In progress",
+      "completed": "Completed"
+    },
+    "ownerUnknown": "Unknown owner",
+    "shown": "{count, plural, one {# Workspace shown} other {# Workspaces shown}}",
+    "emptyTitle": "No Workspaces yet",
+    "emptyBody": "A Workspace is created when a user signs up with a verified email.",
+    "noResultsTitle": "No Workspace matches “{query}”",
+    "noResultsBody": "Check the Workspace ID, or search by the first letters of the owner’s email.",
+    "openDetail": "Show details of {id}",
+    "detail": {
+      "title": "Workspace details",
+      "id": "Workspace ID",
+      "owner": "Owner",
+      "ownerId": "Owner user ID",
+      "members": "Members",
+      "noMembers": "This Workspace has no Members.",
+      "role": "Role",
+      "joined": "Joined",
+      "loadFailed": "Could not load this Workspace."
+    }
+  },
+  "users": {
+    "title": "Users",
+    "description": "Everyone who signed up, sorted by email.",
+    "searchLabel": "Search users",
+    "searchPlaceholder": "User ID or email",
+    "searchHint": "Enter a full user ID (user_…) or the start of an email.",
+    "tableLabel": "Users",
+    "columns": {
+      "email": "Email",
+      "id": "User ID",
+      "language": "Language",
+      "workspace": "Workspace",
+      "created": "Signed up"
+    },
+    "languageNotSet": "Not set",
+    "shown": "{count, plural, one {# user shown} other {# users shown}}",
+    "emptyTitle": "No users yet",
+    "emptyBody": "Users appear here after they sign up with a verified email.",
+    "noResultsTitle": "No user matches “{query}”",
+    "noResultsBody": "Check the user ID, or search by the first letters of the email.",
+    "openDetail": "Show details of {email}",
+    "detail": {
+      "title": "User details",
+      "id": "User ID",
+      "email": "Email",
+      "language": "Language",
+      "created": "Signed up",
+      "memberships": "Workspaces",
+      "noMemberships": "This user is not a Member of any Workspace.",
+      "role": "Role",
+      "joined": "Joined",
+      "loadFailed": "Could not load this user."
+    }
+  },
+  "roles": {
+    "owner": "Owner"
+  },
+  "errors": {
+    "unauthorized": "Your session has ended. Sign in again.",
+    "forbidden": "Your account does not have the admin role.",
+    "not_found": "This item no longer exists.",
+    "invalid_query": "The search or page is no longer valid. Start the search again.",
+    "auth_unavailable": "Sign-in cannot be checked right now. Try again in a minute.",
+    "network": "Cannot reach the server. Check your connection and try again.",
+    "generic": "Something went wrong. Try again."
+  }
+}

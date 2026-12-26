@@ -10,7 +10,7 @@ export CIPHER_MASTER_KEYS ?= 1:QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI=
 # DYNAMODB_ENDPOINT is set (CI sets it; locally use `make test-dynamodb`).
 DYNAMODB_LOCAL := http://localhost:8000
 
-.PHONY: dev dev-workspace dev-billing db test test-dynamodb lint fmt lambda notify-test seed replay
+.PHONY: dev dev-workspace dev-billing dev-admin db test test-dynamodb lint fmt lambda notify-test seed replay
 
 ## Run one feature as a local server (FEATURE=ingest by default). Starts DynamoDB Local first if Docker runs.
 dev:
@@ -61,6 +61,11 @@ dev-workspace:
 dev-billing:
 	cd backend && AUTH_MODE=dev cargo run -p billing
 
+## admin API on :8084 with the dev-only auth mode. It reads the workspace tables, so point both at
+## DynamoDB Local to see signed-up users: `make db`, then DYNAMODB_ENDPOINT=http://localhost:8000 for both.
+dev-admin:
+	cd backend && AUTH_MODE=dev cargo run -p admin
+
 ## Build one feature as an arm64 Lambda (needs cargo-lambda + zig).
 lambda:
 	cd backend && cargo lambda build --release --arm64 -p $(FEATURE)
@@ -68,13 +73,17 @@ lambda:
 # ---- Frontend (pnpm workspace in frontend/) ----
 PNPM := cd frontend && pnpm
 
-.PHONY: fe-install fe-dev fe-dev-landing fe-lint fe-test fe-build fe-e2e
+.PHONY: fe-install fe-dev fe-dev-landing fe-dev-admin fe-lint fe-test fe-build fe-e2e
 
 # Local and CI builds use the dev-only auth mode unless a Clerk key is given
 # (docs/runbooks/clerk-setup.md). Production builds set NEXT_PUBLIC_APP_ENV=production,
 # which refuses dev mode.
 ifeq ($(NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY),)
 fe-dev fe-build fe-e2e: export NEXT_PUBLIC_AUTH_MODE ?= dev
+endif
+# Same for the admin portal (Vite): VITE_CLERK_PUBLISHABLE_KEY, VITE_APP_ENV=production.
+ifeq ($(VITE_CLERK_PUBLISHABLE_KEY),)
+fe-dev-admin fe-build fe-e2e: export VITE_AUTH_MODE ?= dev
 endif
 
 # The e2e build gets fake analytics ids (also inherited by its fe-build prerequisite) so
@@ -101,6 +110,10 @@ fe-dev:
 fe-dev-landing:
 	$(PNPM) dev:landing
 
+## Admin portal dev server (http://localhost:5173, Vite; API from `make dev-admin`).
+fe-dev-admin:
+	$(PNPM) dev:admin
+
 ## i18n key check + ESLint (no literal strings, logical CSS) + typecheck.
 fe-lint:
 	$(PNPM) i18n:check
@@ -110,11 +123,11 @@ fe-lint:
 fe-test:
 	$(PNPM) test
 
-## Static builds: frontend/app/out and frontend/landing/dist.
+## Static builds: frontend/app/out, frontend/landing/dist, frontend/admin/dist.
 fe-build:
 	$(PNPM) build
 
-## Playwright smoke per locale against the static builds of app and landing (chromium).
+## Playwright smoke per locale against the static builds of app, landing and admin (chromium).
 fe-e2e: fe-build
 	$(PNPM) e2e
 

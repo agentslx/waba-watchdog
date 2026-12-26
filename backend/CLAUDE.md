@@ -17,7 +17,7 @@ features/<domain>/        package `<domain>`: one crate, one binary = one Lambda
   tests/                  Seam-1 and Seam-2 tests
 ```
 
-Local ports (`PORT` overrides): ingest 8081, workspace 8082, billing 8083. Next features take 8084, 8085, ...
+Local ports (`PORT` overrides): ingest 8081, workspace 8082, billing 8083, admin 8084. Next features take 8085, 8086, ...
 
 ## Layer rule
 
@@ -107,6 +107,7 @@ async fn admin(AdminUser(user): AdminUser) -> Response { .. }                   
 
 - No/invalid `Authorization: Bearer` -> 401 `{"code":"unauthorized"}` (JWKS down -> 503 `auth_unavailable`); `AdminUser` without the role -> 403 `{"code":"forbidden"}`.
 - `User { id, email (lowercased), email_verified, roles }` is identity only. Workspace and Member come from the `workspace` feature (`GET /workspace` provisions them).
+- Reading another feature's tables: never redeclare its rows. The owner exposes a read model in its `data/` (e.g. `workspace::directory::Directory`: users by email prefix, Workspaces newest first, Members); the reader depends on the owner crate as a library and wraps it in its own repository impl (see `features/admin`).
 - Composition root: `infra_auth::from_env()` (features `clerk`, `dev`): `AUTH_MODE=clerk` (default; `CLERK_ISSUER`, `CLERK_AUTHORIZED_PARTIES`) or `AUTH_MODE=dev` (local only, refused when `APP_ENV=prod` or on Lambda). Setup: `docs/runbooks/clerk-setup.md`.
 - Seam-1 tests: `infra_auth::testing::FakeTokenVerifier::new().with("token", user)` (feature `testing`), send `Authorization: Bearer token`.
 - Error bodies of user-facing APIs are `{"code": "<snake_case>"}`; the app translates the code (`errors.<code>`).

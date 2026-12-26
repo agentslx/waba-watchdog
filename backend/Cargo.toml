@@ -21,6 +21,8 @@ infra-event-bus = { path = "shared/modules/event-bus" }
 infra-auth = { path = "shared/modules/auth" }
 infra-clock = { path = "shared/modules/clock" }
 infra-payments = { path = "shared/modules/payments" }
+# Feature crate used as a library: its `directory` read model (admin).
+workspace = { path = "features/workspace" }
 
 # External crates
 aes-gcm = "0.10.3"

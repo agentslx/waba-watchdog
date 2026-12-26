@@ -9,7 +9,8 @@
     "./locales": "./src/locales.ts",
     "./messages/app/*.json": "./messages/app/*.json",
     "./messages/landing/*.json": "./messages/landing/*.json",
-    "./messages/legal/*.json": "./messages/legal/*.json"
+    "./messages/legal/*.json": "./messages/legal/*.json",
+    "./messages/admin/*.json": "./messages/admin/*.json"
   },
   "scripts": {
     "check": "node scripts/check-catalogs.ts",

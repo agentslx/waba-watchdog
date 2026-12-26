@@ -6,15 +6,17 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Catalog, checkCatalogs } from "../src/catalog-check.ts";
 import { NEVER_TRANSLATED_TERMS } from "../src/glossary.ts";
-import { APP_LOCALES } from "../src/locales.ts";
+import { ADMIN_LOCALES, APP_LOCALES } from "../src/locales.ts";
 
-// Expected locales per catalog set. Admin (en + vi) is added with its ticket.
+// Expected locales per catalog set.
 const SETS: Record<string, readonly string[]> = {
   app: APP_LOCALES,
   // Public landing site: same launch locales as the app.
   landing: APP_LOCALES,
   // Landing legal documents (ticket 14), kept apart from the landing copy.
   legal: APP_LOCALES,
+  // Admin portal (operators): en + vi only.
+  admin: ADMIN_LOCALES,
 };
 
 const messagesDir = join(import.meta.dirname, "..", "messages");

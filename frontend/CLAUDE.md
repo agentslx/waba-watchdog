@@ -1,8 +1,8 @@
 # Frontend rules
 
-pnpm workspace. `shared/config` (eslint, tsconfig, tailwind preset), `shared/ui` (design tokens + UI kit), `shared/i18n` (catalogs, glossary, locales, format helpers), `shared/plans` (Plan catalog: prices, Entitlements, features, regional bands), `shared/analytics` (consent + GA4/PostHog/Clarity, see "Analytics"), `app` (Next.js static export, next-intl), `landing` (Astro static marketing site). `admin` joins later.
+pnpm workspace. `shared/config` (eslint, tsconfig, tailwind preset), `shared/ui` (design tokens + UI kit), `shared/i18n` (catalogs, glossary, locales, format helpers), `shared/plans` (Plan catalog: prices, Entitlements, features, regional bands), `shared/analytics` (consent + GA4/PostHog/Clarity, see "Analytics"), `app` (Next.js static export, next-intl), `landing` (Astro static marketing site), `admin` (Vite + React SPA, react-i18next, operators only).
 
-Commands (repo root): `make fe-install`, `make fe-dev`, `make fe-dev-landing`, `make fe-lint` (i18n check + ESLint + logical CSS + typecheck), `make fe-test` (Vitest), `make fe-build`, `make fe-e2e` (Playwright smoke on the static build). CI runs `fe-lint`, `fe-test`, `fe-build`, `fe-e2e`.
+Commands (repo root): `make fe-install`, `make fe-dev`, `make fe-dev-landing`, `make fe-dev-admin`, `make fe-lint` (i18n check + ESLint + logical CSS + typecheck), `make fe-test` (Vitest), `make fe-build`, `make fe-e2e` (Playwright smoke on the static build). CI runs `fe-lint`, `fe-test`, `fe-build`, `fe-e2e`.
 
 ## Auth and API
 
@@ -14,7 +14,7 @@ Commands (repo root): `make fe-install`, `make fe-dev`, `make fe-dev-landing`, `
 
 ## i18n (hard rule)
 
-- Every UI change ships all 6 app locales in the same change: `en`, `es-419`, `pt-BR`, `id`, `zh-CN`, `vi` (admin later: `en`, `vi`).
+- Every UI change ships all 6 app locales in the same change: `en`, `es-419`, `pt-BR`, `id`, `zh-CN`, `vi`. Admin: `en`, `vi` (`messages/admin/`).
 - Translate professionally: native, business tone, the way a local B2B SaaS writes. No word-by-word or machine-literal phrasing. Same term, same translation across a locale (look at existing keys first).
 - Never translate glossary terms (`shared/i18n/src/glossary.ts`: product name, Meta, WhatsApp, WABA, BSP, Category names Marketing/Utility/Authentication/Service, Channel brands). `pnpm i18n:check` fails if a translation drops one.
 - Domain words come from root `CONTEXT.md` (Alert, Workspace, Template, Estimated Spend, ...). Avoid the listed synonyms in every language.
@@ -66,3 +66,11 @@ Commands (repo root): `make fe-install`, `make fe-dev`, `make fe-dev-landing`, `
 - SEO: `Layout.astro` sets per-locale title/description, canonical, hreflang (+ x-default), Open Graph; `sitemap.xml` and `robots.txt` are endpoints. `PUBLIC_SITE_URL` / `PUBLIC_APP_URL` override the Pages subdomains. OG image: `node scripts/og-image.mjs`.
 - Info and legal pages: `/<page>/` and `/<locale>/<page>/` (slugs in `src/lib/links.ts`). Legal texts live in `shared/i18n/messages/legal/<locale>.json` (English governs), rendered generically by `LegalPage.astro` (`p*` keys = paragraphs, `ul*` = lists). Company name, emails, governing law etc. are ICU arguments filled from `src/lib/legal-config.ts` only; bump `LEGAL_LAST_UPDATED` on text changes. Drafts pending lawyer review: `landing/LEGAL_REVIEW.md`.
 - Smoke: `landing/e2e/smoke.spec.ts` loops over all locales (render, pricing toggle, ROI calculator, 390px width, every info/legal page, footer links, localized 404).
+
+## Admin (`admin/`, Vite + React)
+
+- SPA in `dist/` (Cloudflare Pages, behind Cloudflare Access). Sections `/workspaces`, `/users`; `?q=` (search) and `?open=<id>` (detail drawer) live in the URL (`src/lib/router.tsx`, history API, no router package).
+- Auth like the app, same Clerk application: `VITE_CLERK_PUBLISHABLE_KEY`, or `VITE_AUTH_MODE=dev` (set by `make fe-dev-admin/fe-build/fe-e2e` without a key; refused with `VITE_APP_ENV=production`). `VITE_API_URL` = `admin` Lambda (default `http://localhost:8084`). `AdminGate` asks `GET /admin/me`; the backend decides on the role (403 -> refusal screen). Clerk code is lazy-loaded.
+- Strings: `messages/admin/{en,vi}.json` (ICU via `i18next-icu`), `useTranslation()` + `t("section.key")`, keys type-checked against en (`src/i18next.d.ts`). Language saved in `localStorage["waba.adminLocale"]`. Times are shown in UTC (`components/format.tsx`).
+- Lists: `useCursorList` (cursor stack, Previous/Next) + `ListFrame` / `SearchBox` (300 ms debounce) / `Drawer` (native modal `<dialog>`) in `components/list-parts.tsx`.
+- Tests: Vitest `src/app.test.tsx` over the MSW fake `test/mock-api.ts`; Playwright `e2e/smoke.spec.ts` loops over en + vi (`signIn(email, {admin, locale})` in `e2e/fixtures.ts`).

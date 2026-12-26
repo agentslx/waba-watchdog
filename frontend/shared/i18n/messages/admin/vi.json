@@ -1,0 +1,136 @@
+{
+  "meta": {
+    "title": "Quản trị WABA Watchdog"
+  },
+  "common": {
+    "appName": "WABA Watchdog",
+    "adminBadge": "Quản trị",
+    "skipToContent": "Chuyển đến nội dung chính",
+    "openNavigation": "Mở menu điều hướng",
+    "closeNavigation": "Đóng menu điều hướng",
+    "loading": "Đang tải…",
+    "retry": "Thử lại",
+    "close": "Đóng",
+    "copyId": "Sao chép ID",
+    "copied": "Đã sao chép",
+    "timesInUtc": "Mọi thời gian đều theo giờ UTC."
+  },
+  "nav": {
+    "label": "Điều hướng quản trị",
+    "workspaces": "Không gian làm việc",
+    "users": "Người dùng"
+  },
+  "languageSwitcher": {
+    "label": "Ngôn ngữ"
+  },
+  "auth": {
+    "signInTitle": "Đăng nhập trang quản trị",
+    "signInDescription": "Dành cho đội vận hành WABA Watchdog. Tài khoản của bạn cần có vai trò quản trị.",
+    "signOut": "Đăng xuất",
+    "checking": "Đang kiểm tra quyền truy cập…",
+    "notConfiguredTitle": "Chưa cấu hình đăng nhập",
+    "notConfiguredBody": "Hãy đặt VITE_CLERK_PUBLISHABLE_KEY cho bản build này, hoặc dùng chế độ đăng nhập phát triển khi chạy cục bộ.",
+    "devBannerTitle": "Đăng nhập chế độ phát triển",
+    "devBannerBody": "Không gửi email và không xác minh gì cả. Chế độ này chỉ hoạt động với backend chạy cục bộ.",
+    "emailLabel": "Email",
+    "adminLabel": "Đăng nhập với vai trò quản trị",
+    "submit": "Đăng nhập",
+    "forbiddenTitle": "Tài khoản này không có quyền quản trị",
+    "forbiddenBody": "Bạn đang đăng nhập bằng {email}, tài khoản này chưa có vai trò quản trị. Hãy nhờ một quản trị viên cấp quyền, sau đó đăng nhập lại.",
+    "signInAsOther": "Đăng nhập bằng tài khoản khác",
+    "loadFailedTitle": "Không thể kiểm tra quyền truy cập"
+  },
+  "search": {
+    "clear": "Xóa tìm kiếm"
+  },
+  "pagination": {
+    "label": "Phân trang",
+    "previous": "Trang trước",
+    "next": "Trang sau",
+    "page": "Trang {page}"
+  },
+  "workspaces": {
+    "title": "Không gian làm việc",
+    "description": "Toàn bộ không gian làm việc, mới nhất trước, kèm chủ sở hữu và trạng thái thiết lập ban đầu.",
+    "searchLabel": "Tìm không gian làm việc",
+    "searchPlaceholder": "ID không gian làm việc hoặc email chủ sở hữu",
+    "searchHint": "Nhập đầy đủ ID không gian làm việc (ws_…) hoặc phần đầu email của chủ sở hữu.",
+    "tableLabel": "Không gian làm việc",
+    "columns": {
+      "workspace": "Không gian làm việc",
+      "owner": "Chủ sở hữu",
+      "onboarding": "Thiết lập ban đầu",
+      "currency": "Tiền tệ",
+      "timezone": "Múi giờ",
+      "created": "Ngày tạo"
+    },
+    "onboarding": {
+      "pending": "Đang thực hiện",
+      "completed": "Đã hoàn tất"
+    },
+    "ownerUnknown": "Không rõ chủ sở hữu",
+    "shown": "{count, plural, other {Đang hiển thị # không gian làm việc}}",
+    "emptyTitle": "Chưa có không gian làm việc nào",
+    "emptyBody": "Không gian làm việc được tạo khi người dùng đăng ký bằng email đã xác minh.",
+    "noResultsTitle": "Không có không gian làm việc nào khớp với “{query}”",
+    "noResultsBody": "Hãy kiểm tra lại ID không gian làm việc, hoặc tìm theo vài ký tự đầu email của chủ sở hữu.",
+    "openDetail": "Xem chi tiết {id}",
+    "detail": {
+      "title": "Chi tiết không gian làm việc",
+      "id": "ID không gian làm việc",
+      "owner": "Chủ sở hữu",
+      "ownerId": "ID người dùng của chủ sở hữu",
+      "members": "Thành viên",
+      "noMembers": "Không gian làm việc này chưa có thành viên.",
+      "role": "Vai trò",
+      "joined": "Ngày tham gia",
+      "loadFailed": "Không thể tải không gian làm việc này."
+    }
+  },
+  "users": {
+    "title": "Người dùng",
+    "description": "Tất cả người đã đăng ký, sắp xếp theo email.",
+    "searchLabel": "Tìm người dùng",
+    "searchPlaceholder": "ID người dùng hoặc email",
+    "searchHint": "Nhập đầy đủ ID người dùng (user_…) hoặc phần đầu email.",
+    "tableLabel": "Người dùng",
+    "columns": {
+      "email": "Email",
+      "id": "ID người dùng",
+      "language": "Ngôn ngữ",
+      "workspace": "Không gian làm việc",
+      "created": "Ngày đăng ký"
+    },
+    "languageNotSet": "Chưa chọn",
+    "shown": "{count, plural, other {Đang hiển thị # người dùng}}",
+    "emptyTitle": "Chưa có người dùng nào",
+    "emptyBody": "Người dùng sẽ xuất hiện ở đây sau khi đăng ký bằng email đã xác minh.",
+    "noResultsTitle": "Không có người dùng nào khớp với “{query}”",
+    "noResultsBody": "Hãy kiểm tra lại ID người dùng, hoặc tìm theo vài ký tự đầu của email.",
+    "openDetail": "Xem chi tiết {email}",
+    "detail": {
+      "title": "Chi tiết người dùng",
+      "id": "ID người dùng",
+      "email": "Email",
+      "language": "Ngôn ngữ",
+      "created": "Ngày đăng ký",
+      "memberships": "Không gian làm việc",
+      "noMemberships": "Người dùng này chưa là thành viên của không gian làm việc nào.",
+      "role": "Vai trò",
+      "joined": "Ngày tham gia",
+      "loadFailed": "Không thể tải người dùng này."
+    }
+  },
+  "roles": {
+    "owner": "Chủ sở hữu"
+  },
+  "errors": {
+    "unauthorized": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+    "forbidden": "Tài khoản của bạn không có vai trò quản trị.",
+    "not_found": "Mục này không còn tồn tại.",
+    "invalid_query": "Tìm kiếm hoặc trang này không còn hợp lệ. Hãy tìm lại từ đầu.",
+    "auth_unavailable": "Hiện không thể kiểm tra đăng nhập. Vui lòng thử lại sau ít phút.",
+    "network": "Không kết nối được máy chủ. Hãy kiểm tra kết nối mạng và thử lại.",
+    "generic": "Đã xảy ra lỗi. Vui lòng thử lại."
+  }
+}

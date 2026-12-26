@@ -1,0 +1,116 @@
+//! Seam-1 harness: the `admin` router and the `workspace` router over one
+//! in-memory db. Users sign up through the real `workspace` API (`GET
+//! /workspace` provisions), so the admin lists what the workspace feature
+//! actually writes. Tokens below map to fixed users.
+#![allow(dead_code)]
+
+use std::sync::Arc;
+
+use axum::Router;
+use axum::body::Body;
+use axum::http::Request;
+use infra_auth::testing::FakeTokenVerifier;
+use infra_auth::{User, UserId};
+use infra_db::Db;
+use infra_runtime::testing::send;
+use serde_json::{Value, json};
+
+/// Platform admin (role `admin`).
+pub const ADMIN: &str = "token-admin";
+/// Signed-in customer without the admin role.
+pub const CUSTOMER: &str = "token-customer";
+
+pub struct TestApp {
+    pub db: Db,
+    admin: Router,
+}
+
+pub fn app() -> TestApp {
+    let verifier = FakeTokenVerifier::new()
+        .with(
+            ADMIN,
+            User::new(
+                UserId::new("user_op"),
+                "op@watchdog.example",
+                true,
+                vec!["admin".to_owned()],
+            ),
+        )
+        .with(
+            CUSTOMER,
+            User::new(UserId::new("user_cus"), "cus@acme.example", true, vec![]),
+        );
+    let db = Db::memory();
+    let admin = admin::app(admin::config::Config {
+        db: db.clone(),
+        verifier: Arc::new(verifier),
+        cors_origins: vec!["http://localhost:5173".to_owned()],
+    });
+    TestApp { db, admin }
+}
+
+pub struct Res {
+    pub status: u16,
+    pub body: Value,
+}
+
+async fn call(
+    router: &Router,
+    method: &str,
+    path: &str,
+    token: Option<&str>,
+    body: Option<Value>,
+) -> Res {
+    let mut req = Request::builder().method(method).uri(path);
+    if let Some(t) = token {
+        req = req.header("authorization", format!("Bearer {t}"));
+    }
+    let req = match body {
+        Some(b) => req
+            .header("content-type", "application/json")
+            .body(Body::from(b.to_string())),
+        None => req.body(Body::empty()),
+    }
+    .unwrap();
+    let res = send(router.clone(), req).await;
+    Res {
+        status: res.status.as_u16(),
+        body: serde_json::from_str(&res.body).unwrap_or(Value::String(res.body)),
+    }
+}
+
+impl TestApp {
+    pub async fn get(&self, path: &str, token: Option<&str>) -> Res {
+        call(&self.admin, "GET", path, token, None).await
+    }
+
+    /// The `workspace` API as user `user_id` / `email` (token `token-<id>`).
+    fn workspace_as(&self, user_id: &str, email: &str) -> (Router, String) {
+        let token = format!("token-{user_id}");
+        let verifier = FakeTokenVerifier::new()
+            .with(&token, User::new(UserId::new(user_id), email, true, vec![]));
+        let router = workspace::app(workspace::config::Config {
+            db: self.db.clone(),
+            verifier: Arc::new(verifier),
+            bus: Arc::new(infra_event_bus::MemoryBus::new()),
+            cors_origins: vec![],
+        });
+        (router, token)
+    }
+
+    /// Signs `email` up through the `workspace` API; returns its Workspace id.
+    pub async fn sign_up(&self, user_id: &str, email: &str) -> String {
+        let (router, token) = self.workspace_as(user_id, email);
+        let res = call(&router, "GET", "/workspace", Some(&token), None).await;
+        assert_eq!(res.status, 200, "sign-up failed: {}", res.body);
+        res.body["workspace"]["id"].as_str().unwrap().to_owned()
+    }
+
+    /// Completes onboarding of the Workspace of `user_id` (signed up before).
+    pub async fn complete_onboarding(&self, user_id: &str, email: &str) {
+        let (router, token) = self.workspace_as(user_id, email);
+        let body = json!({"onboarding_completed": true});
+        let res = call(&router, "PATCH", "/workspace", Some(&token), Some(body)).await;
+        assert_eq!(res.status, 200);
+    }
+}

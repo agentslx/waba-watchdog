@@ -9,11 +9,12 @@
   "scripts": {
     "dev": "pnpm --filter @waba/app dev",
     "dev:landing": "pnpm --filter @waba/landing dev",
-    "build": "pnpm --filter @waba/app --filter @waba/landing build",
+    "dev:admin": "pnpm --filter @waba/admin dev",
+    "build": "pnpm --filter @waba/app --filter @waba/landing --filter @waba/admin build",
     "i18n:check": "pnpm --filter @waba/i18n check",
     "lint": "pnpm -r --if-present lint",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
-    "e2e": "pnpm --filter @waba/app --filter @waba/landing e2e"
+    "e2e": "pnpm --filter @waba/app --filter @waba/landing --filter @waba/admin e2e"
   }
 }

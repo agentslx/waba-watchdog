@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchLocale } from "./locales.ts";
+import { ADMIN_LOCALES, matchLocale } from "./locales.ts";
 
 describe("matchLocale", () => {
   it("picks an exact launch locale", () => {
@@ -23,5 +23,13 @@ describe("matchLocale", () => {
   it("falls back to en when nothing matches", () => {
     expect(matchLocale(["ja-JP", "ko"])).toBe("en");
     expect(matchLocale([])).toBe("en");
+  });
+});
+
+describe("matchLocale for the admin portal (en, vi)", () => {
+  it("only picks admin locales", () => {
+    expect(matchLocale(["vi-VN", "en"], ADMIN_LOCALES)).toBe("vi");
+    expect(matchLocale(["pt-BR", "vi"], ADMIN_LOCALES)).toBe("vi");
+    expect(matchLocale(["pt-BR"], ADMIN_LOCALES)).toBe("en");
   });
 });
