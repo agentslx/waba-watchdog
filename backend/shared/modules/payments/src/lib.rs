@@ -1,18 +1,22 @@
 //! Payment provider port (ADR-0006: Paddle is Merchant of Record).
 //!
 //! The `billing` feature talks to the provider only through
-//! [`PaymentProvider`]: hosted checkout, customer portal, Subscription read,
-//! webhook signature check. Plan ids are our ids (`"pro"`, ...); the impl maps
-//! them to provider price ids.
+//! [`PaymentProvider`]: client-side checkout data, Plan change, customer
+//! portal, Subscription read, webhook signature check. Plan ids are our ids
+//! (`"pro"`, ...); the impl maps them to provider price ids.
 //!
 //! Impls (cargo features):
 //! - `memory` (default): [`MemoryPayments`], a fake for tests and local dev.
-//! - `paddle`: Paddle Billing API (ticket 10).
+//! - `paddle`: [`paddle::Paddle`], Paddle Billing (API v1, Paddle.js overlay
+//!   checkout, `Paddle-Signature` webhooks).
 //!
-//! Contract suite: `tests/contract.rs` (Seam 3).
+//! Contract suite: `tests/contract.rs` (Seam 3), run against both impls
+//! (Paddle against wiremock). Paddle specifics: `tests/paddle.rs`.
 
 #[cfg(feature = "memory")]
 mod memory;
+#[cfg(feature = "paddle")]
+pub mod paddle;
 
 use std::fmt;
 
@@ -49,14 +53,26 @@ macro_rules! string_id {
 string_id!(CustomerId);
 string_id!(SubscriptionId);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BillingCycle {
     Monthly,
     Annual,
 }
 
-/// Start of a hosted checkout for one Plan.
+impl BillingCycle {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            BillingCycle::Monthly => "monthly",
+            BillingCycle::Annual => "annual",
+        }
+    }
+}
+
+/// Plans that can be bought self-serve.
+pub const SELF_SERVE_PLANS: [&str; 3] = ["starter", "pro", "agency"];
+
+/// Start of a client-side checkout (Paddle.js overlay) for one Plan.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CheckoutRequest {
     /// Passed through as custom data; comes back on the Subscription.
@@ -64,7 +80,7 @@ pub struct CheckoutRequest {
     /// Our Plan id (`starter`, `pro`, `agency`).
     pub plan: String,
     pub cycle: BillingCycle,
-    /// Units: 1, or the number of client WABAs on Agency.
+    /// 1, or on Agency the total number of WABAs (at least the included ones).
     pub quantity: u32,
     pub customer_email: String,
     /// Existing provider customer, if the Workspace already has one.
@@ -76,10 +92,43 @@ pub struct CheckoutRequest {
     pub return_url: String,
 }
 
+/// One checkout line: provider price id and units.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CheckoutItem {
+    pub price_id: String,
+    pub quantity: u32,
+}
+
+/// Who pays: an existing provider customer, or a new one by email.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CheckoutCustomer {
+    Id(CustomerId),
+    Email(String),
+}
+
+/// What the browser needs to open the provider's checkout
+/// (`Paddle.Checkout.open`). Nothing exists at the provider until the
+/// customer pays; the Subscription then arrives by webhook.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Checkout {
-    pub id: String,
-    pub url: String,
+    pub items: Vec<CheckoutItem>,
+    /// Custom data of the checkout (`workspace_id`).
+    pub workspace_id: String,
+    pub customer: CheckoutCustomer,
+    pub discount_code: Option<String>,
+    /// Checkout UI language in the provider's codes; `None` = browser default.
+    pub locale: Option<String>,
+    /// Where the provider sends the user after paying.
+    pub success_url: String,
+}
+
+/// New Plan, cycle or WABA count for a live Subscription.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubscriptionChange {
+    pub plan: String,
+    pub cycle: BillingCycle,
+    /// As in [`CheckoutRequest::quantity`].
+    pub quantity: u32,
 }
 
 /// Hosted page where the customer manages payment method, invoices, cancel.
@@ -108,6 +157,7 @@ pub struct Subscription {
     pub plan: String,
     pub cycle: BillingCycle,
     pub status: SubscriptionStatus,
+    /// 1, or on Agency the total number of WABAs (included + extra).
     pub quantity: u32,
     /// Unix seconds.
     pub current_period_ends_at: Option<i64>,
@@ -122,7 +172,9 @@ pub enum WebhookEventType {
     SubscriptionCanceled,
     SubscriptionPastDue,
     TransactionCompleted,
-    /// Any type we do not handle (kept for logging; handlers ignore it).
+    TransactionPaymentFailed,
+    /// Any other type (`subscription.activated`, ...). A `subscription.*`
+    /// type still carries the Subscription.
     Other(String),
 }
 
@@ -132,8 +184,9 @@ pub struct WebhookEvent {
     /// Provider event id: dedupe redeliveries by it.
     pub id: String,
     pub event_type: WebhookEventType,
-    /// Unix seconds. Order events by this, not by arrival.
-    pub occurred_at: i64,
+    /// Unix milliseconds. Order events by this, not by arrival.
+    pub occurred_at_ms: i64,
+    /// The full Subscription for `subscription.*` events; `None` otherwise.
     pub subscription: Option<Subscription>,
 }
 
@@ -147,12 +200,12 @@ pub struct WebhookRequest {
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    /// Bad input (unknown Plan, zero quantity, ...). Not retryable.
+    /// Bad input (unknown Plan, wrong quantity, ...). Not retryable.
     #[error("invalid payment request: {0}")]
     Invalid(String),
     #[error("not found")]
     NotFound,
-    /// Missing, wrong or stale signature: answer 401/400, never process.
+    /// Missing, wrong or stale signature: answer 401, never process.
     #[error("invalid webhook signature")]
     InvalidSignature,
     /// Signed, but not a body we can read.
@@ -165,7 +218,16 @@ pub enum Error {
 
 #[async_trait]
 pub trait PaymentProvider: Send + Sync {
-    async fn create_checkout(&self, request: &CheckoutRequest) -> Result<Checkout, Error>;
+    /// Validates the request and prices it in provider price ids. No I/O.
+    fn create_checkout(&self, request: &CheckoutRequest) -> Result<Checkout, Error>;
+
+    /// Switches a live Subscription to another Plan, cycle or quantity,
+    /// prorated immediately. Returns the updated Subscription.
+    async fn change_subscription(
+        &self,
+        id: &SubscriptionId,
+        change: &SubscriptionChange,
+    ) -> Result<Subscription, Error>;
 
     async fn customer_portal(&self, customer: &CustomerId) -> Result<PortalSession, Error>;
 

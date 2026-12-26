@@ -16,6 +16,17 @@
 //!   disables it.
 //! - `CORS_ALLOWED_ORIGINS`: comma separated app origins
 //!   (default `http://localhost:3000`).
+//! - `APP_URL`: app origin for the checkout success URL (default
+//!   `http://localhost:3000`).
+//! - `PAYMENTS_PROVIDER`: `paddle`, or `memory` (default; in-memory fake,
+//!   refused when `APP_ENV=prod`). Paddle (docs/runbooks/paddle-setup.md):
+//!   - `PADDLE_ENV`: `sandbox` (default) or `production` (API base URL).
+//!   - `PADDLE_PRICE_IDS`: `starter_monthly=pri_..,starter_annual=pri_..,`
+//!     `pro_*`, `agency_*`, `agency_extra_waba_*`, `agency_bulk_waba_*`
+//!     (all ten).
+//!   - `PADDLE_SIGNATURE_TOLERANCE_SECS`: default 300.
+//!   - Secrets `paddle_api_key`, `paddle_webhook_secret` (env
+//!     `PADDLE_API_KEY` / `PADDLE_WEBHOOK_SECRET`, or SSM).
 
 use std::sync::Arc;
 
@@ -23,6 +34,12 @@ use infra_auth::SharedVerifier;
 use infra_clock::{SharedClock, SystemClock};
 use infra_db::Db;
 use infra_event_bus::{EventBus, MemoryBus};
+use infra_payments::paddle::{
+    AgencyTiers, DEFAULT_TOLERANCE_SECS, LIVE_API, Paddle, PaddleConfig, PriceBook, SANDBOX_API,
+};
+use infra_payments::{MemoryPayments, PaymentProvider};
+
+use crate::domain::entities::plan::{AGENCY_BULK_FROM, AGENCY_INCLUDED_WABAS};
 
 pub struct Config {
     pub db: Db,
@@ -32,6 +49,55 @@ pub struct Config {
     pub workspace_api_url: String,
     pub internal_token: Option<String>,
     pub cors_origins: Vec<String>,
+    pub payments: Arc<dyn PaymentProvider>,
+    /// App origin (no trailing slash).
+    pub app_url: String,
+}
+
+/// Agency WABA tiers of the Plan catalog, for the Paddle quantities.
+pub fn agency_tiers() -> AgencyTiers {
+    AgencyTiers {
+        included: AGENCY_INCLUDED_WABAS,
+        bulk_from: AGENCY_BULK_FROM,
+    }
+}
+
+async fn paddle(
+    secrets: &dyn infra_secrets::Secrets,
+    clock: SharedClock,
+) -> Result<Arc<dyn PaymentProvider>, String> {
+    let api_base = match std::env::var("PADDLE_ENV").as_deref() {
+        Ok("production") => LIVE_API,
+        Ok("sandbox") | Err(_) => SANDBOX_API,
+        Ok(other) => {
+            return Err(format!(
+                "PADDLE_ENV must be sandbox or production, not {other}"
+            ));
+        }
+    };
+    let secret = |name: &'static str| async move {
+        secrets
+            .get(name)
+            .await
+            .map_err(|e| format!("Paddle secret {name}: {e}"))
+    };
+    let prices = PriceBook::parse(&std::env::var("PADDLE_PRICE_IDS").unwrap_or_default())
+        .map_err(|e| format!("PADDLE_PRICE_IDS: {e}"))?;
+    let tolerance_secs = match std::env::var("PADDLE_SIGNATURE_TOLERANCE_SECS") {
+        Ok(v) => v
+            .parse()
+            .map_err(|_| "PADDLE_SIGNATURE_TOLERANCE_SECS must be seconds".to_owned())?,
+        Err(_) => DEFAULT_TOLERANCE_SECS,
+    };
+    Ok(Arc::new(Paddle::new(PaddleConfig {
+        api_base: api_base.to_owned(),
+        api_key: secret(infra_secrets::names::PADDLE_API_KEY).await?,
+        webhook_secret: secret(infra_secrets::names::PADDLE_WEBHOOK_SECRET).await?,
+        prices,
+        agency: agency_tiers(),
+        tolerance_secs,
+        clock,
+    })))
 }
 
 fn prod() -> bool {
@@ -79,14 +145,33 @@ impl Config {
             .map(|o| o.trim().trim_end_matches('/').to_owned())
             .filter(|o| !o.is_empty())
             .collect();
+        let clock: SharedClock = Arc::new(SystemClock);
+        let payments: Arc<dyn PaymentProvider> = match std::env::var("PAYMENTS_PROVIDER").as_deref()
+        {
+            Ok("paddle") => paddle(secrets.as_ref(), clock.clone()).await?,
+            Ok("memory") | Err(_) => {
+                if prod() {
+                    return Err("PAYMENTS_PROVIDER=paddle is required when APP_ENV=prod".to_owned());
+                }
+                tracing::warn!("no PAYMENTS_PROVIDER=paddle: using the in-memory payments fake");
+                Arc::new(MemoryPayments::new())
+            }
+            Ok(other) => return Err(format!("unknown PAYMENTS_PROVIDER {other}")),
+        };
+        let app_url = std::env::var("APP_URL")
+            .unwrap_or_else(|_| "http://localhost:3000".to_owned())
+            .trim_end_matches('/')
+            .to_owned();
         Ok(Config {
             db,
             verifier,
             bus,
-            clock: Arc::new(SystemClock),
+            clock,
             workspace_api_url,
             internal_token,
             cors_origins,
+            payments,
+            app_url,
         })
     }
 }

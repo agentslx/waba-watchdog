@@ -2,7 +2,7 @@
 // .scratch/waba-watchdog-mvp/issues/07-signup-workspace.md, Comments).
 // Errors carry a stable `code` that the UI translates under `errors.*`.
 import type { AppLocale } from "@waba/i18n";
-import type { PlanId } from "@waba/plans";
+import type { BillingCycle, PlanId } from "@waba/plans";
 import { config } from "./config";
 
 export interface Account {
@@ -49,6 +49,39 @@ export interface Billing {
   };
   over_limit: Record<MeteredEntitlement, boolean>;
   any_over_limit: boolean;
+  /** Last paid Subscription from Paddle (kept once canceled), or null. */
+  subscription: Subscription | null;
+}
+
+export type SubscriptionStatus = "trialing" | "active" | "past_due" | "paused" | "canceled";
+
+export interface Subscription {
+  plan: PlanId;
+  cycle: BillingCycle;
+  status: SubscriptionStatus;
+  /** 1, or on Agency the WABAs bought. */
+  wabas: number;
+  /** Unix seconds. */
+  current_period_ends_at: number | null;
+  cancel_at_period_end: boolean;
+}
+
+/** A Plan purchase or change: Agency takes the total number of WABAs. */
+export interface PlanOrder {
+  plan: PlanId;
+  cycle: BillingCycle;
+  wabas?: number;
+}
+
+/** `POST /billing/checkout`: Paddle.js checkout arguments priced by the backend. */
+export interface CheckoutSession {
+  items: { price_id: string; quantity: number }[];
+  custom_data: { workspace_id: string };
+  customer: { email: string } | { id: string };
+  discount_code: string | null;
+  /** Paddle checkout language; null = browser default. */
+  locale: string | null;
+  success_url: string;
 }
 
 export interface WorkspacePatch {
@@ -68,6 +101,14 @@ export const API_ERROR_CODES = [
   "invalid_currency",
   "invalid_language",
   "invalid_body",
+  "invalid_plan",
+  "invalid_quantity",
+  "subscription_exists",
+  "no_subscription",
+  "already_on_plan",
+  "payments_unavailable",
+  "billing_unavailable",
+  "checkout_unavailable",
   "network",
   "generic",
 ] as const;
@@ -129,3 +170,15 @@ export const checkEmail = (email: string) =>
 /** Plan, trial and Entitlement usage. Exceeding an Entitlement never blocks anything. */
 export const getBilling = (token: string) =>
   request<Billing>("GET", "/billing", token, undefined, config.billingApiUrl);
+
+/** Prices a checkout for Paddle.js; the Plan changes when Paddle reports the payment. */
+export const createCheckout = (token: string, order: PlanOrder & { locale: AppLocale }) =>
+  request<CheckoutSession>("POST", "/billing/checkout", token, order, config.billingApiUrl);
+
+/** Switches the live Subscription (prorated now); returns the new billing state. */
+export const changePlan = (token: string, order: PlanOrder) =>
+  request<Billing>("POST", "/billing/subscription", token, order, config.billingApiUrl);
+
+/** A fresh Paddle customer portal URL (payment method, invoices, cancel). Never cache it. */
+export const openPortal = (token: string) =>
+  request<{ url: string }>("POST", "/billing/portal", token, {}, config.billingApiUrl);

@@ -32,6 +32,10 @@ pub mod names {
     pub const CIPHER_MASTER_KEYS: &str = "cipher_master_keys";
     /// Shared token for service-to-service reads (`x-internal-token`).
     pub const INTERNAL_API_TOKEN: &str = "internal_api_token";
+    /// Paddle API key (`pdl_sdbx_apikey_...` / `pdl_live_apikey_...`).
+    pub const PADDLE_API_KEY: &str = "paddle_api_key";
+    /// Secret of the Paddle notification destination (`pdl_ntfset_...`).
+    pub const PADDLE_WEBHOOK_SECRET: &str = "paddle_webhook_secret";
 }
 
 #[async_trait]

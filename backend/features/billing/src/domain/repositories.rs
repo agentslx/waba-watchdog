@@ -1,7 +1,8 @@
 use async_trait::async_trait;
-use shared_entities::entitlements::EntitlementsChanged;
+use shared_entities::entitlements::{EntitlementsChanged, PlanId};
 
 use crate::domain::entities::plan_state::PlanState;
+use crate::domain::entities::subscription::{Cycle, PaidSubscription};
 use crate::domain::entities::usage::Usage;
 
 #[derive(Debug, thiserror::Error)]
@@ -70,4 +71,112 @@ pub trait WorkspaceDirectory: Send + Sync {
     /// holding `bearer_token`.
     async fn caller_workspace(&self, bearer_token: &str)
     -> Result<CallerWorkspace, DirectoryError>;
+}
+
+/// Provider webhook ids already handled (dedupe of redeliveries).
+#[async_trait]
+pub trait ProcessedEvents: Send + Sync {
+    /// Records `event_id`; `false` when it was already recorded.
+    async fn claim(&self, event_id: &str, now: i64) -> Result<bool, StorageError>;
+
+    /// Forgets a claim whose processing failed, so a redelivery retries it.
+    async fn release(&self, event_id: &str) -> Result<(), StorageError>;
+}
+
+/// A checkout to price: the Workspace buys `plan` for `cycle`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CheckoutOrder {
+    pub workspace_id: String,
+    pub plan: PlanId,
+    pub cycle: Cycle,
+    /// 1, or on Agency the total WABAs.
+    pub wabas: u32,
+    pub email: String,
+    /// Provider customer of an earlier Subscription, reused.
+    pub customer_id: Option<String>,
+    pub discount_code: Option<String>,
+    pub locale: String,
+    pub success_url: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CheckoutLine {
+    pub price_id: String,
+    pub quantity: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Payer {
+    CustomerId(String),
+    Email(String),
+}
+
+/// What the browser passes to the provider's checkout (Paddle.js).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CheckoutSession {
+    pub items: Vec<CheckoutLine>,
+    pub workspace_id: String,
+    pub payer: Payer,
+    pub discount_code: Option<String>,
+    pub locale: Option<String>,
+    pub success_url: String,
+}
+
+/// A verified provider webhook.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PaymentEvent {
+    pub id: String,
+    /// Provider event type, for logs.
+    pub kind: String,
+    /// Set for Subscription events.
+    pub subscription: Option<SubscriptionEvent>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubscriptionEvent {
+    /// From the checkout's custom data; `None` for Subscriptions not made
+    /// by our checkout.
+    pub workspace_id: Option<String>,
+    /// `event_at_ms` is the provider's event time.
+    pub subscription: PaidSubscription,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum PaymentError {
+    #[error("invalid payment request: {0}")]
+    Invalid(String),
+    #[error("not found at the payment provider")]
+    NotFound,
+    #[error("invalid webhook signature")]
+    InvalidSignature,
+    #[error("unreadable webhook: {0}")]
+    Malformed(String),
+    #[error("payment provider unavailable: {0}")]
+    Unavailable(String),
+}
+
+/// The payment provider (Paddle) as `billing` needs it.
+#[async_trait]
+pub trait PaymentGateway: Send + Sync {
+    fn checkout(&self, order: &CheckoutOrder) -> Result<CheckoutSession, PaymentError>;
+
+    /// Moves a live Subscription to `plan`/`cycle`/`wabas`, prorated now.
+    /// The result's `event_at_ms` is `now_ms`.
+    async fn change(
+        &self,
+        subscription_id: &str,
+        plan: PlanId,
+        cycle: Cycle,
+        wabas: u32,
+        now_ms: i64,
+    ) -> Result<PaidSubscription, PaymentError>;
+
+    /// URL of the provider's customer portal for `customer_id`.
+    async fn portal_url(&self, customer_id: &str) -> Result<String, PaymentError>;
+
+    fn verify_webhook(
+        &self,
+        signature: Option<&str>,
+        body: &str,
+    ) -> Result<PaymentEvent, PaymentError>;
 }

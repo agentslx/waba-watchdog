@@ -98,6 +98,8 @@ fe-e2e: export PUBLIC_GA4_MEASUREMENT_ID ?= $(E2E_ANALYTICS_GA4)
 fe-e2e: export PUBLIC_POSTHOG_KEY ?= $(E2E_ANALYTICS_POSTHOG)
 fe-e2e: export PUBLIC_CLARITY_PROJECT_ID ?= $(E2E_ANALYTICS_CLARITY)
 fe-e2e: export PUBLIC_GOOGLE_SITE_VERIFICATION ?= e2e-site-verification
+# Fake Paddle.js client token: e2e replaces the Paddle.js CDN script with a stub.
+fe-e2e: export NEXT_PUBLIC_PADDLE_CLIENT_TOKEN ?= test_e2e_fake_token
 
 fe-install:
 	$(PNPM) install --frozen-lockfile

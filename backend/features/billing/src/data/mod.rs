@@ -5,4 +5,5 @@ pub mod datasources {
     pub mod workspace_api_datasource;
 }
 pub mod event_publisher;
+pub mod payment_gateway;
 pub mod repository_impl;

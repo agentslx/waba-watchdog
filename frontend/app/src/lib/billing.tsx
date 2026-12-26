@@ -7,10 +7,19 @@ import { createContext, type ReactNode, useContext, useEffect, useMemo, useState
 import { ApiError, type ApiErrorCode, type Billing, getBilling } from "./api";
 import { useAuth } from "./auth/context";
 
+interface BillingActions {
+  /** Reloads with a spinner (after an error). */
+  retry(): void;
+  /** Reloads quietly, keeping the current data on screen (after a payment). */
+  refresh(): Promise<Billing | null>;
+  /** Takes a state the API already returned (after a Plan change). */
+  replace(billing: Billing): void;
+}
+
 export type BillingState =
-  | { status: "loading"; retry(): void }
-  | { status: "ready"; billing: Billing; retry(): void }
-  | { status: "error"; code: ApiErrorCode; retry(): void };
+  | ({ status: "loading" } & BillingActions)
+  | ({ status: "ready"; billing: Billing } & BillingActions)
+  | ({ status: "error"; code: ApiErrorCode } & BillingActions);
 
 const BillingContext = createContext<BillingState | null>(null);
 
@@ -51,7 +60,21 @@ export function BillingProvider({ children }: { children: ReactNode }) {
         setLoaded({ status: "loading" });
         setAttempt((n) => n + 1);
       },
+      refresh: async () => {
+        try {
+          const token = await auth.getToken();
+          if (!token) return null;
+          const billing = await getBilling(token);
+          setLoaded({ status: "ready", billing });
+          return billing;
+        } catch {
+          return null;
+        }
+      },
+      replace: (billing: Billing) => setLoaded({ status: "ready", billing }),
     }),
+    // `auth` changes identity on every token refresh; getToken always reads the current session.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [loaded],
   );
 

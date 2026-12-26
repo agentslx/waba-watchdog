@@ -49,6 +49,8 @@ export interface ExtraWabaPricing {
   /** Lower per-WABA price per month from this WABA number on. */
   bulkFrom: number;
   bulkMonthlyUsd: number;
+  /** Most WABAs one self-serve checkout buys (more: contact sales). */
+  max: number;
 }
 
 export type PlanPricing =
@@ -108,7 +110,7 @@ export const PLANS: readonly Plan[] = [
       kind: "fixed",
       monthlyUsd: 149,
       annualUsd: 1_490,
-      extraWaba: { included: 10, monthlyUsd: 9, bulkFrom: 51, bulkMonthlyUsd: 6 },
+      extraWaba: { included: 10, monthlyUsd: 9, bulkFrom: 51, bulkMonthlyUsd: 6, max: 1_000 },
     },
     limits: {
       wabas: 10,

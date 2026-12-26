@@ -16,6 +16,7 @@ infra-clock.workspace = true
 infra-db = { workspace = true, features = ["dynamodb"] }
 infra-event-bus = { workspace = true, features = ["sns"] }
 infra-observability.workspace = true
+infra-payments = { workspace = true, features = ["memory", "paddle"] }
 infra-runtime.workspace = true
 infra-secrets = { workspace = true, features = ["ssm"] }
 async-trait.workspace = true

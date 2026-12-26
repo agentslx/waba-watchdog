@@ -5,7 +5,9 @@
 
 use std::path::PathBuf;
 
-use billing::domain::entities::plan::{TRIAL_DAYS, TRIAL_PLAN, catalog};
+use billing::domain::entities::plan::{
+    AGENCY_BULK_FROM, AGENCY_INCLUDED_WABAS, AGENCY_MAX_WABAS, TRIAL_DAYS, TRIAL_PLAN, catalog,
+};
 use serde::Deserialize;
 use shared_entities::entitlements::{Feature, Limits, PlanId};
 
@@ -22,6 +24,15 @@ struct AppPlan {
     contact_only: bool,
     limits: Limits,
     features: Vec<Feature>,
+    #[serde(default)]
+    extra_waba: Option<ExtraWaba>,
+}
+
+#[derive(Deserialize)]
+struct ExtraWaba {
+    included: u32,
+    bulk_from: u32,
+    max: u32,
 }
 
 fn app_catalog() -> AppCatalog {
@@ -48,6 +59,22 @@ fn backend_and_app_catalogs_agree() {
         assert_eq!(b.entitlements.limits, a.limits, "{} limits", b.id);
         assert_eq!(b.entitlements.features, a.features, "{} features", b.id);
     }
+}
+
+#[test]
+fn agency_waba_tiers_agree() {
+    let app = app_catalog();
+    let agency = app.plans.iter().find(|p| p.id == PlanId::Agency).unwrap();
+    let tiers = agency.extra_waba.as_ref().expect("agency has WABA tiers");
+    assert_eq!(tiers.included, AGENCY_INCLUDED_WABAS);
+    assert_eq!(tiers.bulk_from, AGENCY_BULK_FROM);
+    assert_eq!(tiers.max, AGENCY_MAX_WABAS);
+    assert_eq!(
+        agency.limits.wabas,
+        shared_entities::entitlements::Limit::Count(u64::from(AGENCY_INCLUDED_WABAS))
+    );
+    let others = app.plans.iter().filter(|p| p.id != PlanId::Agency);
+    assert!(others.into_iter().all(|p| p.extra_waba.is_none()));
 }
 
 #[test]

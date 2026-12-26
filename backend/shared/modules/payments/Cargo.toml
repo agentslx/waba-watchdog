@@ -10,18 +10,37 @@ default = ["memory"]
 # In-memory fake provider: records checkouts, holds Subscriptions, signs and
 # verifies its own webhooks. Tests and local dev.
 memory = ["dep:serde_json"]
-# Paddle Billing (ticket 10).
+# Paddle Billing: API v1 over reqwest (rustls), Paddle-Signature webhooks.
+paddle = [
+  "dep:serde_json",
+  "dep:reqwest",
+  "dep:hmac",
+  "dep:sha2",
+  "dep:hex",
+  "dep:infra-clock",
+]
 
 [dependencies]
 async-trait.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 serde_json = { workspace = true, optional = true }
+reqwest = { workspace = true, optional = true }
+hmac = { workspace = true, optional = true }
+sha2 = { workspace = true, optional = true }
+hex = { workspace = true, optional = true }
+infra-clock = { workspace = true, optional = true }
 
 [dev-dependencies]
 tokio.workspace = true
 serde_json.workspace = true
+infra-clock = { workspace = true, features = ["fake"] }
+wiremock.workspace = true
 
 [[test]]
 name = "contract"
-required-features = ["memory"]
+required-features = ["memory", "paddle"]
+
+[[test]]
+name = "paddle"
+required-features = ["paddle"]

@@ -2,12 +2,14 @@ import { APP_LOCALES, APP_MESSAGES } from "@waba/i18n";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
+// `nav`: the nav item marked current (pages below a section keep their parent's item).
 const PAGES = [
-  { path: "", section: "dashboard" },
-  { path: "alerts/", section: "alerts" },
-  { path: "templates/", section: "templates" },
-  { path: "plan/", section: "plan" },
-  { path: "settings/", section: "settings" },
+  { path: "", section: "dashboard", nav: "dashboard" },
+  { path: "alerts/", section: "alerts", nav: "alerts" },
+  { path: "templates/", section: "templates", nav: "templates" },
+  { path: "plan/", section: "plan", nav: "plan" },
+  { path: "plan/pricing/", section: "pricing", nav: "plan" },
+  { path: "settings/", section: "settings", nav: "settings" },
 ] as const;
 
 // App pages need a signed-in, onboarded user (dev auth + mocked API).
@@ -25,13 +27,13 @@ for (const locale of APP_LOCALES) {
 
   test.describe(`locale ${locale}`, () => {
     test("every page renders translated", async ({ page }) => {
-      for (const { path, section } of PAGES) {
+      for (const { path, section, nav: navKey } of PAGES) {
         await page.goto(`/${locale}/${path}`);
         await expect(page.locator("html")).toHaveAttribute("lang", locale);
         await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(m[section].title);
         const nav = page.getByRole("navigation", { name: m.nav.label });
-        await expect(nav.getByRole("link", { name: m.nav[section], exact: true })).toHaveAttribute("aria-current", "page");
+        await expect(nav.getByRole("link", { name: m.nav[navKey], exact: true })).toHaveAttribute("aria-current", "page");
         await expectNoHorizontalScroll(page);
       }
     });

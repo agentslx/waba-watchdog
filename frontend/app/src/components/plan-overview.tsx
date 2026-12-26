@@ -1,17 +1,20 @@
 "use client";
 
-// Body of the Plan page: current Plan and trial, usage against each Entitlement
-// this month, included features. Over a limit shows an upgrade prompt only:
-// monitoring and Alerts never stop.
+// Body of the Plan page: current Plan, trial and paid Subscription (Paddle), usage
+// against each Entitlement this month, included features. Over a limit shows an
+// upgrade prompt only: monitoring and Alerts never stop. Back from a Paddle checkout
+// (`?checkout=success`) it confirms the payment while the webhook updates the Plan.
 import { formatCurrency, formatDate, formatNumber } from "@waba/i18n";
 import { TRIAL_PLAN } from "@waba/plans";
 import { Badge, Button, Callout, Card, cn, Spinner } from "@waba/ui";
-import { Check, CircleAlert, TriangleAlert } from "lucide-react";
+import { Check, CircleAlert, CircleCheck, TriangleAlert } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
+import { Link } from "@/i18n/navigation";
 import type { Billing, LimitValue, MeteredEntitlement } from "@/lib/api";
 import { useBilling } from "@/lib/billing";
-import { featureIds, pricingUrl } from "@/lib/plan-links";
+import { featureIds, PRICING_PATH } from "@/lib/plan-links";
+import { ManageBillingButton } from "./manage-billing";
 import { useWorkspaceTimeZone } from "./plan-status";
 
 type RowKey = "wabas" | "phoneNumbers" | "monitoredSpend" | "llmLints" | "members";
@@ -52,7 +55,6 @@ const linkClass =
 
 function OverLimitPrompt({ rows }: { rows: Row[] }) {
   const t = useTranslations("plan");
-  const locale = useLocale();
   const format = useFormatValue();
   const titleId = useId();
   return (
@@ -75,9 +77,9 @@ function OverLimitPrompt({ rows }: { rows: Row[] }) {
               </li>
             ))}
           </ul>
-          <a href={pricingUrl(locale)} className={cn(linkClass, "bg-primary text-on-primary hover:bg-primary-hover")}>
+          <Link href={PRICING_PATH} className={cn(linkClass, "bg-primary text-on-primary hover:bg-primary-hover")}>
             {t("upgrade")}
-          </a>
+          </Link>
         </div>
       </div>
     </section>
@@ -134,6 +136,60 @@ function UsageRow({ row }: { row: Row }) {
   );
 }
 
+function SubscriptionDetails({ billing }: { billing: Billing }) {
+  const t = useTranslations("plan.subscription");
+  const locale = useLocale();
+  const timeZone = useWorkspaceTimeZone();
+  const s = billing.subscription;
+  if (!s) return null;
+  const date = s.current_period_ends_at ? formatDate(locale, s.current_period_ends_at * 1000, timeZone) : null;
+  let status: string;
+  if (s.status === "past_due") status = t("pastDue");
+  else if (s.status === "canceled") status = t("canceled");
+  else if (s.status === "paused") status = t("paused");
+  else if (s.cancel_at_period_end && date) status = t("endsOn", { date });
+  else status = date ? t("renewsOn", { date }) : t("active");
+  return (
+    <section className="mt-6 space-y-2 border-t border-border pt-4 text-sm text-foreground">
+      <h3 className="font-medium text-muted-foreground">{t("title")}</h3>
+      {s.status !== "canceled" ? (
+        <p>
+          {t(s.cycle === "annual" ? "billedAnnually" : "billedMonthly")}
+          {s.plan === "agency" ? <span className="block">{t("wabas", { count: s.wabas })}</span> : null}
+        </p>
+      ) : null}
+      <p className={s.status === "past_due" ? "flex items-start gap-2 font-medium text-warning" : undefined}>
+        {s.status === "past_due" ? <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" /> : null}
+        <span>{status}</span>
+      </p>
+      <ManageBillingButton label={t("manage")} />
+    </section>
+  );
+}
+
+/** Shown once after Paddle sends the user back from a paid checkout. */
+function CheckoutReturned() {
+  const t = useTranslations("plan");
+  const billing = useBilling();
+  const [returned, setReturned] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("checkout") !== "success") return;
+    setReturned(true);
+    // The webhook usually lands within seconds: read the Plan again.
+    const timer = setTimeout(() => void billing?.refresh(), 3000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (!returned) return null;
+  return (
+    <div className="mb-6">
+      <Callout tone="success" role="status" title={t("checkoutSuccessTitle")} icon={<CircleCheck className="size-5" />}>
+        {t("checkoutSuccess")}
+      </Callout>
+    </div>
+  );
+}
+
 function PlanDetails({ billing }: { billing: Billing }) {
   const t = useTranslations("plan");
   const locale = useLocale();
@@ -154,6 +210,7 @@ function PlanDetails({ billing }: { billing: Billing }) {
 
   return (
     <>
+      <CheckoutReturned />
       {billing.any_over_limit && over.length > 0 ? <OverLimitPrompt rows={over} /> : null}
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -182,12 +239,13 @@ function PlanDetails({ billing }: { billing: Billing }) {
               })}
             </p>
           ) : null}
-          <a
-            href={pricingUrl(locale)}
+          <Link
+            href={PRICING_PATH}
             className={cn(linkClass, "mt-4 border border-border-strong bg-surface text-foreground hover:bg-surface-muted")}
           >
-            {t("comparePlans")}
-          </a>
+            {billing.subscription && billing.subscription.status !== "canceled" ? t("changePlan") : t("comparePlans")}
+          </Link>
+          <SubscriptionDetails billing={billing} />
         </Card>
 
         <Card className="p-6 lg:col-span-2">

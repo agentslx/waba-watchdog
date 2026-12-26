@@ -6,12 +6,12 @@ import { endedTrialBilling, trialBilling } from "../test/mock-api";
 import { expect, test } from "./fixtures";
 
 const EMAIL = "owner@acme.example";
-const SITE = "https://waba-watchdog.pages.dev";
 
 const planT = (locale: AppLocale) =>
   createTranslator({ locale, messages: APP_MESSAGES[locale], namespace: "plan", timeZone: "UTC" });
 
-const pricing = (locale: AppLocale) => (locale === "en" ? `${SITE}/#pricing` : `${SITE}/${locale}/#pricing`);
+// In-app pricing (Link href, with or without the trailing slash of the static export).
+const pricing = (locale: AppLocale) => new RegExp(`^/${locale}/plan/pricing/?$`);
 
 for (const locale of APP_LOCALES) {
   test(`badge, trial banner and Plan page (${locale})`, async ({ page, signIn, api }) => {
