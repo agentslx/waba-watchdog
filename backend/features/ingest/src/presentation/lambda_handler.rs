@@ -12,8 +12,12 @@ use axum::routing::get;
 
 use crate::data::repository_impl::now;
 use crate::domain::entities::raw_payload::StoreOutcome;
-use crate::domain::repositories::{ConnectionRepository, PayloadRepository};
-use crate::domain::usecases::receive_webhook::{ReceiveError, ReceivedWebhook, receive_webhook};
+use crate::domain::repositories::{
+    ConnectionRepository, ObservationPublisher, ObservationRepository, PayloadRepository,
+};
+use crate::domain::usecases::receive_webhook::{
+    Ports, ReceiveError, ReceivedWebhook, receive_webhook,
+};
 use crate::domain::usecases::verify_subscription::{
     SubscriptionRequest, VerifyError, verify_subscription,
 };
@@ -23,6 +27,8 @@ use crate::presentation::schemas::VerifyQuery;
 pub struct AppState {
     pub connections: Arc<dyn ConnectionRepository>,
     pub payloads: Arc<dyn PayloadRepository>,
+    pub observations: Arc<dyn ObservationRepository>,
+    pub publisher: Arc<dyn ObservationPublisher>,
 }
 
 const SIGNATURE_HEADER: &str = "x-hub-signature-256";
@@ -77,7 +83,13 @@ async fn receive(
         body: body.to_vec(),
         received_at: now(),
     };
-    match receive_webhook(webhook, state.connections.as_ref(), state.payloads.as_ref()).await {
+    let ports = Ports {
+        connections: state.connections.as_ref(),
+        payloads: state.payloads.as_ref(),
+        observations: state.observations.as_ref(),
+        publisher: state.publisher.as_ref(),
+    };
+    match receive_webhook(webhook, ports).await {
         Ok(StoreOutcome::Stored) => StatusCode::OK.into_response(),
         Ok(StoreOutcome::Duplicate) => {
             tracing::info!("duplicate webhook payload ignored");
@@ -92,6 +104,11 @@ async fn receive(
         Err(ReceiveError::Repository(err)) => {
             // 5xx makes Meta retry later.
             tracing::error!(error = %err, "webhook not stored");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+        Err(ReceiveError::Processing(err)) => {
+            // Stored, but Observations not all published: Meta retries.
+            tracing::error!(error = %err, "webhook observations not published");
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
         }
     }

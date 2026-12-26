@@ -7,6 +7,7 @@ use std::sync::Arc;
 use axum::Router;
 use infra_cipher::Keyring;
 use infra_db::Db;
+use infra_event_bus::MemoryBus;
 use ingest::Infra;
 use ingest::data::repository_impl::NewConnection;
 
@@ -17,6 +18,8 @@ const TEST_KEYRING: &str = "1:AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=";
 
 pub struct Harness {
     pub db: Db,
+    /// Records every published Observation (`infra.bus` points to it).
+    pub bus: MemoryBus,
     pub infra: Infra,
     pub connection_id: String,
     pub verify_token: String,
@@ -25,9 +28,11 @@ pub struct Harness {
 impl Harness {
     pub async fn new() -> Self {
         let db = Db::memory();
+        let bus = MemoryBus::new();
         let infra = Infra {
             db: db.clone(),
             cipher: Arc::new(Keyring::parse(TEST_KEYRING).unwrap()),
+            bus: Arc::new(bus.clone()),
         };
         let created = infra
             .connections()
@@ -41,6 +46,7 @@ impl Harness {
             .unwrap();
         Harness {
             db,
+            bus,
             infra,
             connection_id: created.connection_id,
             verify_token: created.verify_token,

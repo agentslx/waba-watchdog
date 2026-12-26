@@ -17,6 +17,7 @@ path = "src/bin/seed_connection.rs"
 [dependencies]
 infra-cipher.workspace = true
 infra-db = { workspace = true, features = ["dynamodb"] }
+infra-event-bus = { workspace = true, features = ["sns"] }
 infra-observability.workspace = true
 infra-runtime.workspace = true
 infra-secrets = { workspace = true, features = ["ssm"] }
@@ -25,6 +26,8 @@ axum.workspace = true
 hex.workspace = true
 hmac.workspace = true
 serde.workspace = true
+serde_json.workspace = true
+shared-entities.workspace = true
 sha2.workspace = true
 subtle.workspace = true
 thiserror.workspace = true
@@ -33,5 +36,6 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+async-trait.workspace = true
 infra-runtime = { workspace = true, features = ["testing"] }
 serde_json.workspace = true

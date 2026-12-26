@@ -5,18 +5,25 @@
 //! `cargo lambda watch`), requests come through `lambda_http`; otherwise a plain
 //! tokio listener serves on `HOST:PORT`.
 //!
-//! Extension point for non-HTTP events (SNS, EventBridge Scheduler): add
-//! handler setters to [`App`] (e.g. `on_sns`, `on_schedule`). When any are set,
-//! `run_on_lambda` must switch from `lambda_http::run` to `lambda_runtime` with
-//! a dispatcher that inspects the payload and sends HTTP payloads to the router
-//! and the other kinds to their handlers. Feature code keeps calling
-//! `App::run`, so the switch stays inside this module.
+//! Non-HTTP events: [`App::on_events`] registers an
+//! [`infra_event_bus::EventHandler`]. On Lambda the app then runs a
+//! dispatcher ([`lambda`]) that sends SNS events (bus envelopes) to the
+//! handler and every other payload to the router, so one Lambda serves both.
+//! Without a handler the HTTP path is exactly `lambda_http::run(router)`.
+//! Locally there is no SNS: events reach a handler only through an
+//! in-process `MemoryBus::subscribe`. Schedule events (EventBridge
+//! Scheduler) can be added the same way (`on_schedule` + one more arm in
+//! the dispatcher).
 
+mod lambda;
 #[cfg(feature = "testing")]
 pub mod testing;
 
+use std::sync::Arc;
+
 use axum::Router;
 use axum::http::Request;
+use infra_event_bus::EventHandler;
 use tower_http::trace::{DefaultOnResponse, TraceLayer};
 use tracing::Level;
 
@@ -27,6 +34,7 @@ pub struct App {
     name: &'static str,
     router: Router,
     local_port: u16,
+    events: Option<Arc<dyn EventHandler>>,
 }
 
 impl App {
@@ -35,6 +43,7 @@ impl App {
             name,
             router,
             local_port: 8080,
+            events: None,
         }
     }
 
@@ -44,19 +53,37 @@ impl App {
         self
     }
 
-    pub async fn run(self) -> Result<(), Error> {
-        // One INFO log line per request (method, path, status, latency).
-        // Path only: query strings can carry secrets (e.g. `hub.verify_token`).
-        let router = self.router.layer(
+    /// Receives event-bus events (SNS subscription of this Lambda). The
+    /// handler must be idempotent; returning `Err` makes SNS/Lambda retry.
+    pub fn on_events(mut self, handler: Arc<dyn EventHandler>) -> Self {
+        self.events = Some(handler);
+        self
+    }
+
+    /// Router with one INFO log line per request (method, path, status,
+    /// latency). Path only: query strings can carry secrets.
+    fn traced_router(&self) -> Router {
+        self.router.clone().layer(
             TraceLayer::new_for_http()
                 .make_span_with(|req: &Request<_>| {
                     tracing::info_span!("request", method = %req.method(), path = %req.uri().path())
                 })
                 .on_response(DefaultOnResponse::new().level(Level::INFO)),
-        );
+        )
+    }
+
+    pub async fn run(self) -> Result<(), Error> {
+        let router = self.traced_router();
         if on_lambda() {
-            tracing::info!(app = self.name, "starting on AWS Lambda");
-            lambda_http::run(router).await
+            tracing::info!(
+                app = self.name,
+                events = self.events.is_some(),
+                "starting on AWS Lambda"
+            );
+            match self.events {
+                None => lambda_http::run(router).await,
+                Some(events) => lambda::run(router, events).await,
+            }
         } else {
             let host = std::env::var("HOST").unwrap_or_else(|_| "127.0.0.1".to_owned());
             let port = match std::env::var("PORT") {

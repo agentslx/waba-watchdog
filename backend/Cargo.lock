@@ -248,6 +248,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "aws-sdk-sns"
+version = "1.96.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f758ec1ac64cebd667c0785e9f4c0fa3e727504bb3898bbdadf687de301270cb"
+dependencies = [
+ "aws-credential-types",
+ "aws-runtime",
+ "aws-smithy-async",
+ "aws-smithy-http",
+ "aws-smithy-json",
+ "aws-smithy-observability",
+ "aws-smithy-query",
+ "aws-smithy-runtime",
+ "aws-smithy-runtime-api",
+ "aws-smithy-types",
+ "aws-smithy-xml",
+ "aws-types",
+ "fastrand",
+ "http 0.2.12",
+ "http 1.6.0",
+ "regex-lite",
+ "tracing",
+]
+
+[[package]]
 name = "aws-sdk-ssm"
 version = "1.106.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1568,6 +1593,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "infra-event-bus"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "aws-config",
+ "aws-sdk-sns",
+ "serde",
+ "serde_json",
+ "serde_urlencoded",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "uuid",
+ "wiremock",
+]
+
+[[package]]
 name = "infra-i18n"
 version = "0.1.0"
 dependencies = [
@@ -1604,9 +1646,13 @@ dependencies = [
 name = "infra-runtime"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "axum",
  "http-body-util",
+ "infra-event-bus",
  "lambda_http",
+ "serde",
+ "serde_json",
  "tokio",
  "tower",
  "tower-http",
@@ -1634,12 +1680,14 @@ dependencies = [
  "hmac",
  "infra-cipher",
  "infra-db",
+ "infra-event-bus",
  "infra-observability",
  "infra-runtime",
  "infra-secrets",
  "serde",
  "serde_json",
  "sha2",
+ "shared-entities",
  "subtle",
  "thiserror",
  "tokio",
@@ -2577,6 +2625,9 @@ dependencies = [
 [[package]]
 name = "shared-entities"
 version = "0.1.0"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "shlex"

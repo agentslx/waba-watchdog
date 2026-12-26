@@ -3,6 +3,14 @@
 
 pub struct Config {
     pub db: DbConfig,
+    pub bus: BusConfig,
+}
+
+pub enum BusConfig {
+    /// In-process bus (default locally): published events stay in memory.
+    Memory,
+    /// `EVENT_BUS_TOPIC_ARN` set (AWS): the shared SNS topic (ADR-0003).
+    Sns { topic_arn: String },
 }
 
 pub enum DbConfig {
@@ -27,6 +35,10 @@ impl Config {
             (Some(table), None) => DbConfig::DynamoDb { table },
             (None, None) => DbConfig::Memory,
         };
-        Ok(Self { db })
+        let bus = match var("EVENT_BUS_TOPIC_ARN") {
+            Some(topic_arn) => BusConfig::Sns { topic_arn },
+            None => BusConfig::Memory,
+        };
+        Ok(Self { db, bus })
     }
 }

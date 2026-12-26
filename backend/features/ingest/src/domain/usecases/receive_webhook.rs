@@ -1,12 +1,17 @@
 //! Meta webhook POST: authenticate the raw body with the connection's App
 //! Secret (`X-Hub-Signature-256` = `sha256=<hex HMAC-SHA256(body)>`) before
-//! anything reads it, then store it once (dedupe by sha256 of the body).
+//! anything reads it, then store it once (dedupe by sha256 of the body),
+//! then turn a newly stored body into Observations (`record_observations`).
 
 use hmac::{Hmac, Mac};
 use sha2::{Digest, Sha256};
 
 use crate::domain::entities::raw_payload::{RawPayload, StoreOutcome};
-use crate::domain::repositories::{ConnectionRepository, PayloadRepository, RepositoryError};
+use crate::domain::repositories::{
+    ConnectionRepository, ObservationPublisher, ObservationRepository, PayloadRepository,
+    RepositoryError,
+};
+use crate::domain::usecases::record_observations::{RecordError, record_observations};
 
 pub struct ReceivedWebhook {
     pub connection_id: String,
@@ -28,13 +33,30 @@ pub enum ReceiveError {
     NotUtf8,
     #[error(transparent)]
     Repository(#[from] RepositoryError),
+    /// Stored but not fully published: the payload dedupe key was released,
+    /// so Meta's retry is processed again.
+    #[error(transparent)]
+    Processing(#[from] RecordError),
+}
+
+/// Ports the use case needs.
+pub struct Ports<'a> {
+    pub connections: &'a dyn ConnectionRepository,
+    pub payloads: &'a dyn PayloadRepository,
+    pub observations: &'a dyn ObservationRepository,
+    pub publisher: &'a dyn ObservationPublisher,
 }
 
 pub async fn receive_webhook(
     webhook: ReceivedWebhook,
-    connections: &dyn ConnectionRepository,
-    payloads: &dyn PayloadRepository,
+    ports: Ports<'_>,
 ) -> Result<StoreOutcome, ReceiveError> {
+    let Ports {
+        connections,
+        payloads,
+        observations,
+        publisher,
+    } = ports;
     let connection = connections
         .find(&webhook.connection_id)
         .await?
@@ -47,15 +69,23 @@ pub async fn receive_webhook(
 
     let sha256 = hex::encode(Sha256::digest(&webhook.body));
     let body = String::from_utf8(webhook.body).map_err(|_| ReceiveError::NotUtf8)?;
-    Ok(payloads
-        .store_once(RawPayload {
-            connection_id: connection.connection_id,
-            workspace_id: connection.workspace_id,
-            sha256,
-            body,
-            received_at: webhook.received_at,
-        })
-        .await?)
+    let payload = RawPayload {
+        connection_id: connection.connection_id,
+        workspace_id: connection.workspace_id,
+        sha256,
+        body,
+        received_at: webhook.received_at,
+    };
+    if payloads.store_once(payload.clone()).await? == StoreOutcome::Duplicate {
+        return Ok(StoreOutcome::Duplicate);
+    }
+    if let Err(err) = record_observations(&payload, observations, publisher).await {
+        payloads
+            .release(&payload.connection_id, &payload.sha256)
+            .await?;
+        return Err(err.into());
+    }
+    Ok(StoreOutcome::Stored)
 }
 
 /// Constant-time HMAC check (`Mac::verify_slice`).

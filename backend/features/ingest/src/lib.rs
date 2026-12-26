@@ -15,17 +15,23 @@ use std::sync::Arc;
 use axum::Router;
 use infra_cipher::{Cipher, Keyring};
 use infra_db::Db;
+use infra_event_bus::{EventBus, MemoryBus};
 
-use crate::config::{Config, DbConfig};
-use crate::data::repository_impl::{DbConnectionRepository, DbPayloadRepository};
+use crate::config::{BusConfig, Config, DbConfig};
+use crate::data::repository_impl::{
+    BusObservationPublisher, DbConnectionRepository, DbObservationRepository, DbPayloadRepository,
+};
 use crate::presentation::lambda_handler::{self, AppState};
 
 /// Infra handles the feature runs on. Tests build it directly
-/// (`Db::memory()`, a test keyring); `main.rs` uses [`Infra::from_config`].
+/// (`Db::memory()`, a test keyring, a `MemoryBus`); `main.rs` uses
+/// [`Infra::from_config`].
 #[derive(Clone)]
 pub struct Infra {
     pub db: Db,
     pub cipher: Arc<dyn Cipher>,
+    /// Where new Observations are published.
+    pub bus: Arc<dyn EventBus>,
 }
 
 impl Infra {
@@ -43,9 +49,16 @@ impl Infra {
         let keys = secrets
             .get(infra_secrets::names::CIPHER_MASTER_KEYS)
             .await?;
+        let bus: Arc<dyn EventBus> = match &config.bus {
+            BusConfig::Memory => Arc::new(MemoryBus::new()),
+            BusConfig::Sns { topic_arn } => {
+                Arc::new(infra_event_bus::sns::SnsBus::from_env(topic_arn).await)
+            }
+        };
         Ok(Self {
             db,
             cipher: Arc::new(Keyring::parse(&keys)?),
+            bus,
         })
     }
 
@@ -61,6 +74,8 @@ pub fn app(infra: Infra) -> Router {
     let state = AppState {
         connections: Arc::new(infra.connections()),
         payloads: Arc::new(DbPayloadRepository::new(infra.db.clone())),
+        observations: Arc::new(DbObservationRepository::new(infra.db.clone())),
+        publisher: Arc::new(BusObservationPublisher::new(infra.bus.clone())),
     };
     lambda_handler::router(state)
 }
