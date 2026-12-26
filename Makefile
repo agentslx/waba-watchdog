@@ -60,7 +60,7 @@ lambda:
 # ---- Frontend (pnpm workspace in frontend/) ----
 PNPM := cd frontend && pnpm
 
-.PHONY: fe-install fe-dev fe-lint fe-test fe-build fe-e2e
+.PHONY: fe-install fe-dev fe-dev-landing fe-lint fe-test fe-build fe-e2e
 
 fe-install:
 	$(PNPM) install --frozen-lockfile
@@ -68,6 +68,10 @@ fe-install:
 ## Customer app dev server (http://localhost:3000, RTL preview toggle in header).
 fe-dev:
 	$(PNPM) dev
+
+## Landing site dev server (http://localhost:4321, Astro).
+fe-dev-landing:
+	$(PNPM) dev:landing
 
 ## i18n key check + ESLint (no literal strings, logical CSS) + typecheck.
 fe-lint:
@@ -78,10 +82,10 @@ fe-lint:
 fe-test:
 	$(PNPM) test
 
-## Static export to frontend/app/out.
+## Static builds: frontend/app/out and frontend/landing/dist.
 fe-build:
 	$(PNPM) build
 
-## Playwright smoke per locale against the static build (chromium).
+## Playwright smoke per locale against the static builds of app and landing (chromium).
 fe-e2e: fe-build
 	$(PNPM) e2e

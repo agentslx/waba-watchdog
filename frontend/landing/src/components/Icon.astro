@@ -1,0 +1,15 @@
+---
+// Decorative icon (aria-hidden). Pass `mirror` for directional icons so they flip in RTL.
+import { ICONS, type IconName } from "../lib/icons.ts";
+
+interface Props {
+  name: IconName;
+  class?: string;
+  mirror?: boolean;
+}
+
+const { name, class: className = "size-5", mirror = false } = Astro.props;
+const svg = ICONS[name].replace("<svg ", `<svg aria-hidden="true" focusable="false" `);
+---
+
+<span class:list={["inline-flex shrink-0 [&>svg]:size-full", className, mirror && "rtl:-scale-x-100"]} set:html={svg} />

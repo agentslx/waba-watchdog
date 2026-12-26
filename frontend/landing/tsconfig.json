@@ -1,0 +1,10 @@
+{
+  "extends": ["astro/tsconfigs/strict", "@waba/config/tsconfig.base.json"],
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "jsxImportSource": "react",
+    "types": ["node"]
+  },
+  "include": [".astro/types.d.ts", "src", "e2e", "astro.config.ts", "playwright.config.ts", "vitest.config.ts"],
+  "exclude": ["dist"]
+}

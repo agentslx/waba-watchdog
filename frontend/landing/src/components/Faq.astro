@@ -1,0 +1,49 @@
+---
+import { TRIAL_DAYS } from "@waba/plans";
+import { getTranslator, type LandingLocale } from "../lib/i18n.ts";
+import Icon from "./Icon.astro";
+import Section from "./Section.astro";
+
+interface Props {
+  locale: LandingLocale;
+}
+const { locale } = Astro.props;
+const t = getTranslator(locale);
+const items = [
+  { q: t("faq.tokenQ"), a: t("faq.tokenA") },
+  { q: t("faq.bspQ"), a: t("faq.bspA") },
+  { q: t("faq.advisoryQ"), a: t("faq.advisoryA") },
+  { q: t("faq.dataQ"), a: t("faq.dataA") },
+  { q: t("faq.accuracyQ"), a: t("faq.accuracyA") },
+  { q: t("faq.webhookQ"), a: t("faq.webhookA") },
+  { q: t("faq.trialQ"), a: t("faq.trialA", { days: TRIAL_DAYS }) },
+  { q: t("faq.cancelQ"), a: t("faq.cancelA") },
+];
+// FAQ rich results / answer engines (schema.org FAQPage).
+const schema = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  inLanguage: locale,
+  mainEntity: items.map((i) => ({ "@type": "Question", name: i.q, acceptedAnswer: { "@type": "Answer", text: i.a } })),
+};
+---
+
+<Section id="faq" title={t("faq.title")} tone="muted">
+  <div class="max-w-3xl divide-y divide-border rounded-lg border border-border bg-surface shadow-card">
+    {
+      items.map((item) => (
+        <details class="group px-5 py-1">
+          <summary class="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 title-3 text-foreground [&::-webkit-details-marker]:hidden">
+            <span>{item.q}</span>
+            <Icon
+              name="caretDown"
+              class="size-5 text-muted-foreground transition-transform duration-300 group-open:rotate-180"
+            />
+          </summary>
+          <p class="pb-4 body-6 text-muted-foreground">{item.a}</p>
+        </details>
+      ))
+    }
+  </div>
+  <script type="application/ld+json" is:inline set:html={JSON.stringify(schema)} />
+</Section>

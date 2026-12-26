@@ -1,0 +1,58 @@
+---
+import { formatDate, formatNumber } from "@waba/i18n";
+import { getTranslator, type LandingLocale } from "../lib/i18n.ts";
+import { EXAMPLE_MARKET, EXAMPLE_VOLUME, exampleRisk, marketName, multiple, usd } from "../lib/proof.ts";
+import { getMarket, PROOF_MARKETS, RATE_CARD_EFFECTIVE, RATE_CARD_SOURCE_URL } from "../lib/rates.ts";
+import { moneyAtRisk } from "../lib/roi.ts";
+import Section from "./Section.astro";
+
+interface Props {
+  locale: LandingLocale;
+}
+const { locale } = Astro.props;
+const t = getTranslator(locale);
+const stats = PROOF_MARKETS.map((id) => {
+  const market = getMarket(id);
+  return { name: marketName(locale, market, t), multiple: moneyAtRisk(1, market).priceMultiple };
+});
+const example = exampleRisk();
+const exampleMarket = marketName(locale, getMarket(EXAMPLE_MARKET), t);
+---
+
+<Section id="proof" title={t("proof.title")} intro={t("proof.intro")} tone="muted">
+  <dl class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    {
+      stats.map((s) => (
+        <div class="flex flex-col-reverse rounded-lg border border-border bg-surface p-6 shadow-card">
+          <dt class="mt-2 body-6 text-muted-foreground">
+            {t("proof.multipleLabel", { market: s.name })}
+            <sup>
+              <a href="#source-1" class="ms-0.5 text-primary">
+                1
+              </a>
+            </sup>
+          </dt>
+          <dd class="heading-2 tabular-nums text-foreground">
+            {t("proof.multipleValue", { multiple: multiple(locale, s.multiple) })}
+          </dd>
+        </div>
+      ))
+    }
+    <div class="flex flex-col-reverse rounded-lg border border-primary bg-surface p-6 shadow-card">
+      <dt class="mt-2 body-6 text-muted-foreground">
+        {t("proof.exampleLabel", { count: formatNumber(locale, EXAMPLE_VOLUME), market: exampleMarket })}
+        <sup><a href="#source-1" class="ms-0.5 text-primary">1</a></sup>
+      </dt>
+      <dd class="heading-2 tabular-nums text-primary">
+        {t("proof.exampleValue", { amount: usd(locale, example.monthlyUsd) })}
+      </dd>
+    </div>
+  </dl>
+  <p id="source-1" class="mt-6 max-w-[680px] caption-5 text-muted-foreground">
+    <span class="font-semibold">1. {t("proof.sourceLabel")}:</span>
+    {t("proof.source", { date: formatDate(locale, RATE_CARD_EFFECTIVE, "UTC") })}
+    <a href={RATE_CARD_SOURCE_URL} class="text-primary underline underline-offset-2" rel="noopener" target="_blank"
+      >{t("proof.sourceLink")}</a
+    >
+  </p>
+</Section>

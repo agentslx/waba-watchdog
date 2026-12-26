@@ -5,7 +5,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./messages/app/*.json": "./messages/app/*.json"
+    "./format": "./src/format.ts",
+    "./locales": "./src/locales.ts",
+    "./messages/app/*.json": "./messages/app/*.json",
+    "./messages/landing/*.json": "./messages/landing/*.json"
   },
   "scripts": {
     "check": "node scripts/check-catalogs.ts",

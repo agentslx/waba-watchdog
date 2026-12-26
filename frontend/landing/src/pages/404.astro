@@ -1,0 +1,22 @@
+---
+// Static hosts (Cloudflare Pages) serve this for unknown paths; en with links to every locale in the header.
+import Header from "../components/Header.astro";
+import Layout from "../layouts/Layout.astro";
+import { DEFAULT_LOCALE, getTranslator, homePath } from "../lib/i18n.ts";
+
+const locale = DEFAULT_LOCALE;
+const t = getTranslator(locale);
+---
+
+<Layout locale={locale} title={t("notFound.title")} description={t("notFound.body")} path="404/" noindex>
+  <Header locale={locale} />
+  <main id="main" tabindex="-1" class="mx-auto max-w-content px-4 py-24 text-center sm:px-6">
+    <h1 class="heading-3 text-foreground">{t("notFound.title")}</h1>
+    <p class="mx-auto mt-4 max-w-[680px] body-lg text-muted-foreground">{t("notFound.body")}</p>
+    <a
+      href={homePath(locale)}
+      class="mt-8 inline-flex min-h-12 items-center rounded-md bg-primary px-5 button-md text-on-primary hover:bg-primary-hover"
+      >{t("notFound.back")}</a
+    >
+  </main>
+</Layout>

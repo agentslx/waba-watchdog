@@ -10,6 +10,11 @@ describe("formatCurrency", () => {
     expect(plain(formatCurrency("pt-BR", 1234.5, "BRL"))).toBe("R$ 1.234,50");
     expect(plain(formatCurrency("vi", 1234567, "VND"))).toBe("1.234.567 ₫");
   });
+
+  it("accepts precision options for headline amounts and per-message rates", () => {
+    expect(formatCurrency("en", 2785.4, "USD", { maximumFractionDigits: 0 })).toBe("$2,785");
+    expect(formatCurrency("en", 0.0557, "USD", { maximumFractionDigits: 4 })).toBe("$0.0557");
+  });
 });
 
 describe("formatNumber", () => {
