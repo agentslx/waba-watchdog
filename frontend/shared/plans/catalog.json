@@ -1,0 +1,156 @@
+{
+  "trial_days": 14,
+  "trial_plan": "pro",
+  "plans": [
+    {
+      "id": "free",
+      "contact_only": false,
+      "limits": {
+        "wabas": 1,
+        "phone_numbers": 1,
+        "monitored_spend_usd": 300,
+        "history_days": 7,
+        "llm_lints_per_month": 0,
+        "members": 1
+      },
+      "features": [
+        "reclassification_alerts",
+        "quality_alerts",
+        "lint"
+      ]
+    },
+    {
+      "id": "starter",
+      "contact_only": false,
+      "limits": {
+        "wabas": 1,
+        "phone_numbers": 2,
+        "monitored_spend_usd": 2000,
+        "history_days": 90,
+        "llm_lints_per_month": 20,
+        "members": 1
+      },
+      "features": [
+        "reclassification_alerts",
+        "quality_alerts",
+        "lint",
+        "spend_tracking",
+        "budget_alerts",
+        "frequency_cap_alerts",
+        "llm_lint",
+        "all_channels"
+      ]
+    },
+    {
+      "id": "pro",
+      "contact_only": false,
+      "limits": {
+        "wabas": 3,
+        "phone_numbers": 10,
+        "monitored_spend_usd": 10000,
+        "history_days": 365,
+        "llm_lints_per_month": 150,
+        "members": 3
+      },
+      "features": [
+        "reclassification_alerts",
+        "quality_alerts",
+        "lint",
+        "spend_tracking",
+        "budget_alerts",
+        "frequency_cap_alerts",
+        "llm_lint",
+        "all_channels",
+        "action_webhook",
+        "appeal_pack",
+        "bsp_reconciliation"
+      ]
+    },
+    {
+      "id": "agency",
+      "contact_only": false,
+      "limits": {
+        "wabas": 10,
+        "phone_numbers": "unlimited",
+        "monitored_spend_usd": 75000,
+        "history_days": 365,
+        "llm_lints_per_month": 600,
+        "members": 10
+      },
+      "features": [
+        "reclassification_alerts",
+        "quality_alerts",
+        "lint",
+        "spend_tracking",
+        "budget_alerts",
+        "frequency_cap_alerts",
+        "llm_lint",
+        "all_channels",
+        "action_webhook",
+        "appeal_pack",
+        "bsp_reconciliation",
+        "client_workspaces",
+        "white_label_reports"
+      ]
+    },
+    {
+      "id": "scale",
+      "contact_only": true,
+      "limits": {
+        "wabas": 10,
+        "phone_numbers": "unlimited",
+        "monitored_spend_usd": 250000,
+        "history_days": 730,
+        "llm_lints_per_month": 2000,
+        "members": 25
+      },
+      "features": [
+        "reclassification_alerts",
+        "quality_alerts",
+        "lint",
+        "spend_tracking",
+        "budget_alerts",
+        "frequency_cap_alerts",
+        "llm_lint",
+        "all_channels",
+        "action_webhook",
+        "appeal_pack",
+        "bsp_reconciliation",
+        "client_workspaces",
+        "white_label_reports",
+        "custom_rules",
+        "sso"
+      ]
+    },
+    {
+      "id": "enterprise",
+      "contact_only": true,
+      "limits": {
+        "wabas": "custom",
+        "phone_numbers": "custom",
+        "monitored_spend_usd": "custom",
+        "history_days": "custom",
+        "llm_lints_per_month": "custom",
+        "members": "custom"
+      },
+      "features": [
+        "reclassification_alerts",
+        "quality_alerts",
+        "lint",
+        "spend_tracking",
+        "budget_alerts",
+        "frequency_cap_alerts",
+        "llm_lint",
+        "all_channels",
+        "action_webhook",
+        "appeal_pack",
+        "bsp_reconciliation",
+        "client_workspaces",
+        "white_label_reports",
+        "custom_rules",
+        "sso",
+        "sla"
+      ]
+    }
+  ]
+}

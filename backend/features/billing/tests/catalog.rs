@@ -1,0 +1,61 @@
+//! The backend Plan catalog must equal the app catalog (`@waba/plans`).
+//! `frontend/shared/plans/catalog.json` is generated from the TS catalog
+//! (`pnpm --filter @waba/plans export:catalog`; a Vitest test fails when it is
+//! stale), and this test compares it with `billing::domain` (Seam 2).
+
+use std::path::PathBuf;
+
+use billing::domain::entities::plan::{TRIAL_DAYS, TRIAL_PLAN, catalog};
+use serde::Deserialize;
+use shared_entities::entitlements::{Feature, Limits, PlanId};
+
+#[derive(Deserialize)]
+struct AppCatalog {
+    trial_days: i64,
+    trial_plan: PlanId,
+    plans: Vec<AppPlan>,
+}
+
+#[derive(Deserialize)]
+struct AppPlan {
+    id: PlanId,
+    contact_only: bool,
+    limits: Limits,
+    features: Vec<Feature>,
+}
+
+fn app_catalog() -> AppCatalog {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../frontend/shared/plans/catalog.json");
+    let json =
+        std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
+    serde_json::from_str(&json).expect("catalog.json matches the shared schema")
+}
+
+#[test]
+fn backend_and_app_catalogs_agree() {
+    let app = app_catalog();
+    assert_eq!(app.trial_days, TRIAL_DAYS);
+    assert_eq!(app.trial_plan, TRIAL_PLAN);
+    let ours = catalog();
+    assert_eq!(
+        ours.iter().map(|p| p.id).collect::<Vec<_>>(),
+        app.plans.iter().map(|p| p.id).collect::<Vec<_>>(),
+        "same Plans in the same order"
+    );
+    for (b, a) in ours.iter().zip(&app.plans) {
+        assert_eq!(b.contact_only, a.contact_only, "{} contact_only", b.id);
+        assert_eq!(b.entitlements.limits, a.limits, "{} limits", b.id);
+        assert_eq!(b.entitlements.features, a.features, "{} features", b.id);
+    }
+}
+
+#[test]
+fn free_keeps_the_reclassification_alert() {
+    let free = catalog()
+        .into_iter()
+        .find(|p| p.id == PlanId::Free)
+        .unwrap();
+    assert!(free.entitlements.has(Feature::ReclassificationAlerts));
+    assert!(!free.entitlements.has(Feature::ActionWebhook));
+}

@@ -15,7 +15,8 @@
     "dashboard": "Dashboard",
     "alerts": "Alerts",
     "templates": "Templates",
-    "settings": "Settings"
+    "settings": "Settings",
+    "plan": "Plan"
   },
   "languageSwitcher": {
     "label": "Language"
@@ -137,5 +138,72 @@
     "save": "Save choices",
     "close": "Close",
     "settings": "Cookie settings"
+  },
+  "plan": {
+    "title": "Plan",
+    "description": "Your Plan, trial and how much of each limit you use. Going over a limit never stops monitoring or Alerts.",
+    "names": {
+      "free": "Free",
+      "starter": "Starter",
+      "pro": "Pro",
+      "agency": "Agency",
+      "scale": "Scale",
+      "enterprise": "Enterprise"
+    },
+    "badgeTrial": "{plan} trial",
+    "badgeLabel": "Current Plan: {plan}. View Plan details",
+    "trialDaysLeft": "{days, plural, =0 {Last day of your {plan} trial} one {# day left in your {plan} trial} other {# days left in your {plan} trial}}",
+    "trialEnds": "The trial ends on {date}. Monitoring and Alerts continue afterwards on {basePlan}.",
+    "comparePlans": "Compare Plans",
+    "upgrade": "Upgrade",
+    "loadFailed": "Your Plan details couldn't be loaded.",
+    "current": {
+      "title": "Current Plan",
+      "trialActive": "You are on a {plan} trial until {date}. After that, your Workspace moves to {basePlan} unless you upgrade.",
+      "trialEnded": "Your {plan} trial ended on {date}. Your Workspace is now on {basePlan}; monitoring and Alerts continue.",
+      "trialStatus": "Trial",
+      "trialEndedStatus": "Trial ended"
+    },
+    "usage": {
+      "title": "Usage this month",
+      "period": "Counted for {month}. History is kept for the period your Plan includes.",
+      "wabas": "WABAs",
+      "phoneNumbers": "Phone Numbers",
+      "monitoredSpend": "Monitored Estimated Spend",
+      "llmLints": "AI Lints",
+      "members": "Members",
+      "history": "History",
+      "historyDays": "{count, plural, one {# day} other {# days}}",
+      "ofLimit": "{used} of {limit}",
+      "used": "{used} used",
+      "unlimited": "Unlimited",
+      "custom": "Custom",
+      "notIncluded": "Not included in your Plan",
+      "overLimit": "Over the limit"
+    },
+    "overLimit": {
+      "title": "Your usage is above what your Plan includes",
+      "body": "Nothing is paused: monitoring and Alerts continue as usual. Upgrade to a Plan that covers your usage.",
+      "item": "{entitlement}: {used} of {limit}"
+    },
+    "featuresTitle": "Included in your Plan",
+    "features": {
+      "reclassificationAlerts": "Reclassification Alerts",
+      "qualityAlerts": "Quality Rating Alerts",
+      "spendTracking": "Live Estimated Spend",
+      "budgetAlerts": "Daily Budget Alerts",
+      "frequencyCapAlerts": "Frequency cap Alerts",
+      "lint": "Template Lint with standard rules",
+      "llmLint": "Template Lint with AI review",
+      "allChannels": "Slack, Discord, Telegram and email Channels",
+      "actionWebhook": "Action Webhook",
+      "appealPack": "Appeal Pack",
+      "bspReconciliation": "BSP Reconciliation",
+      "clientWorkspaces": "A Workspace per client with its own Alert routing",
+      "whiteLabelReports": "Client reports under your own brand",
+      "customRules": "Custom rules and thresholds",
+      "sso": "SSO",
+      "sla": "SLA and dedicated support"
+    }
   }
 }

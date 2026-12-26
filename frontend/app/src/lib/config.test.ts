@@ -21,4 +21,19 @@ describe("resolveConfig", () => {
     expect(resolveConfig({}).apiUrl).toBe("http://localhost:8082");
     expect(resolveConfig({ NEXT_PUBLIC_API_URL: "https://api.example.com/" }).apiUrl).toBe("https://api.example.com");
   });
+
+  it("sends billing calls to the local billing server unless an API origin is set", () => {
+    expect(resolveConfig({}).billingApiUrl).toBe("http://localhost:8083");
+    // One API origin behind the edge serves every route.
+    expect(resolveConfig({ NEXT_PUBLIC_API_URL: "https://api.example.com" }).billingApiUrl).toBe("https://api.example.com");
+    expect(
+      resolveConfig({ NEXT_PUBLIC_API_URL: "https://api.example.com", NEXT_PUBLIC_BILLING_API_URL: "https://billing.example.com/" })
+        .billingApiUrl,
+    ).toBe("https://billing.example.com");
+  });
+
+  it("links to the landing site, by default its Pages subdomain", () => {
+    expect(resolveConfig({}).siteUrl).toBe("https://waba-watchdog.pages.dev");
+    expect(resolveConfig({ NEXT_PUBLIC_SITE_URL: "https://wabawatchdog.com/" }).siteUrl).toBe("https://wabawatchdog.com");
+  });
 });

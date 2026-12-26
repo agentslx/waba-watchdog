@@ -17,7 +17,7 @@ features/<domain>/        package `<domain>`: one crate, one binary = one Lambda
   tests/                  Seam-1 and Seam-2 tests
 ```
 
-Local ports (`PORT` overrides): ingest 8081, workspace 8082. Next features take 8083, 8084, ...
+Local ports (`PORT` overrides): ingest 8081, workspace 8082, billing 8083. Next features take 8084, 8085, ...
 
 ## Layer rule
 
@@ -146,6 +146,39 @@ infra_runtime::App::new("spend", app(infra)).on_events(Arc::new(OnObservation { 
 - SNS subscription filter policy (Pulumi): `{"event_type": ["observation.message_status", ...]}` on message attributes.
 - Event schemas live in `shared-entities` (`shared_entities::observation`: `Observation`, `MessageStatus`, `TemplateCategoryUpdate` + `Reclassification::{Impending, Applied}`, `PhoneQualityUpdate`, `TemplateQualityUpdate`, `event_types::*`, `VERSION`). Never depend on another feature crate for its events. A breaking payload change bumps the version for that type.
 - Tests: Seam 1 asserts on `MemoryBus::published()` / `published_of(type)` and `envelope.decode::<T>()`. Lambda dispatch: `infra_runtime::testing::{invoke_lambda, sns_event}`. Contract suite: `shared/modules/event-bus/tests/contract.rs` (memory + SNS against a wiremock endpoint).
+
+## Clock and schedules (`infra-clock`, `infra_runtime::on_schedule`)
+
+Never read `SystemTime` in handlers or use cases. Hold a `SharedClock` in state; domain use cases take `now: i64` (Unix seconds).
+
+```rust
+// composition root / Config
+clock: Arc::new(infra_clock::SystemClock),            // tests: infra_clock::FakeClock::at(T0) (feature `fake`), keep a clone
+let now = state.clock.now();                           // in presentation, pass `now` into the use case
+fake.advance(14 * infra_clock::DAY); fake.set(t);      // Seam 1: move time, then fire the schedule
+
+// scheduled jobs: one Lambda, any number of named jobs
+struct Jobs { .. }
+#[async_trait] impl ScheduleHandler for Jobs {
+    async fn handle(&self, e: ScheduleEvent) -> Result<(), HandlerError> {  // idempotent; Err = retry
+        match e.name.as_str() { "end-expired-trials" => { .. } _ => {} }
+        Ok(())
+    }
+}
+infra_runtime::App::new("billing", router).on_events(..).on_schedule(Arc::new(Jobs { .. })).run().await
+```
+
+- Lambda payloads: EventBridge Scheduler with target input `{"schedule": "<job>"}` (preferred, Pulumi), or an EventBridge rule `Scheduled Event` (job = rule name). HTTP and SNS keep working on the same Lambda.
+- Locally nothing fires on a schedule; write jobs so reads stay correct without them (e.g. trial expiry is computed from the clock on read; the job only records and announces it).
+- Tests: `infra_runtime::testing::{invoke_lambda, schedule_event}`; contract: `shared/modules/runtime/tests/schedule_events.rs`.
+
+## Plans and Entitlements (`billing`)
+
+- Other domains never depend on the `billing` crate. Schemas: `shared_entities::entitlements` (`PlanId`, `Limit`, `Limits`, `Feature`, `Entitlements`, `EntitlementsChanged`, `event_types::ENTITLEMENTS_CHANGED`).
+- Keep a local copy from `entitlements.changed` (full snapshot, keep the latest `changed_at`), or read `GET /billing/internal/workspaces/{id}` with header `x-internal-token` (secret `internal_api_token`). 404 = no Plan yet: treat as Free.
+- Exceeding an Entitlement never blocks monitoring or Alerts: expose "over limit" only.
+- Usage counts live in `billing` tables (`UsageGaugesRow`, `MonthlyUsageRow`); the domain owning a fact reports it (by event, added with that ticket).
+- The Plan catalog in `billing::domain::entities::plan` must equal `frontend/shared/plans` (`tests/catalog.rs` reads `frontend/shared/plans/catalog.json`).
 
 ## Tests
 

@@ -1,0 +1,155 @@
+//! Plan catalog: which Entitlements each Plan grants. Must equal the app
+//! catalog (`frontend/shared/plans`, checked by `tests/catalog.rs`).
+//! Source: docs/design.md section 9, docs/research/pricing-strategy.md.
+//! Prices live with the payment provider and `@waba/plans`, not here.
+
+use shared_entities::entitlements::{Entitlements, Feature, Limit, Limits, PlanId};
+
+/// Length of the trial every new Workspace gets (no card).
+pub const TRIAL_DAYS: i64 = 14;
+/// Plan granted during the trial.
+pub const TRIAL_PLAN: PlanId = PlanId::Pro;
+/// Plan a Workspace falls back to without a purchase.
+pub const DEFAULT_PLAN: PlanId = PlanId::Free;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlanDef {
+    pub id: PlanId,
+    /// "Contact us" (Scale, Enterprise): no self-serve checkout.
+    pub contact_only: bool,
+    pub entitlements: Entitlements,
+}
+
+use Feature::*;
+use Limit::{Count, Custom, Unlimited};
+
+const FREE: &[Feature] = &[ReclassificationAlerts, QualityAlerts, Lint];
+const STARTER: &[Feature] = &[
+    ReclassificationAlerts,
+    QualityAlerts,
+    Lint,
+    SpendTracking,
+    BudgetAlerts,
+    FrequencyCapAlerts,
+    LlmLint,
+    AllChannels,
+];
+const PRO_EXTRA: &[Feature] = &[ActionWebhook, AppealPack, BspReconciliation];
+const AGENCY_EXTRA: &[Feature] = &[ClientWorkspaces, WhiteLabelReports];
+const SCALE_EXTRA: &[Feature] = &[CustomRules, Sso];
+const ENTERPRISE_EXTRA: &[Feature] = &[Sla];
+
+fn features(parts: &[&[Feature]]) -> Vec<Feature> {
+    parts.iter().flat_map(|p| p.iter().copied()).collect()
+}
+
+fn limits(
+    wabas: Limit,
+    phone_numbers: Limit,
+    monitored_spend_usd: Limit,
+    history_days: Limit,
+    llm_lints_per_month: Limit,
+    members: Limit,
+) -> Limits {
+    Limits {
+        wabas,
+        phone_numbers,
+        monitored_spend_usd,
+        history_days,
+        llm_lints_per_month,
+        members,
+    }
+}
+
+fn plan(id: PlanId, contact_only: bool, limits: Limits, features: Vec<Feature>) -> PlanDef {
+    PlanDef {
+        id,
+        contact_only,
+        entitlements: Entitlements { limits, features },
+    }
+}
+
+/// All Plans in display order.
+pub fn catalog() -> Vec<PlanDef> {
+    vec![
+        plan(
+            PlanId::Free,
+            false,
+            limits(Count(1), Count(1), Count(300), Count(7), Count(0), Count(1)),
+            features(&[FREE]),
+        ),
+        plan(
+            PlanId::Starter,
+            false,
+            limits(
+                Count(1),
+                Count(2),
+                Count(2_000),
+                Count(90),
+                Count(20),
+                Count(1),
+            ),
+            features(&[STARTER]),
+        ),
+        plan(
+            PlanId::Pro,
+            false,
+            limits(
+                Count(3),
+                Count(10),
+                Count(10_000),
+                Count(365),
+                Count(150),
+                Count(3),
+            ),
+            features(&[STARTER, PRO_EXTRA]),
+        ),
+        plan(
+            PlanId::Agency,
+            false,
+            limits(
+                Count(10),
+                Unlimited,
+                Count(75_000),
+                Count(365),
+                Count(600),
+                Count(10),
+            ),
+            features(&[STARTER, PRO_EXTRA, AGENCY_EXTRA]),
+        ),
+        plan(
+            PlanId::Scale,
+            true,
+            limits(
+                Count(10),
+                Unlimited,
+                Count(250_000),
+                Count(730),
+                Count(2_000),
+                Count(25),
+            ),
+            features(&[STARTER, PRO_EXTRA, AGENCY_EXTRA, SCALE_EXTRA]),
+        ),
+        plan(
+            PlanId::Enterprise,
+            true,
+            limits(Custom, Custom, Custom, Custom, Custom, Custom),
+            features(&[
+                STARTER,
+                PRO_EXTRA,
+                AGENCY_EXTRA,
+                SCALE_EXTRA,
+                ENTERPRISE_EXTRA,
+            ]),
+        ),
+    ]
+}
+
+/// Entitlements granted by `plan`.
+pub fn entitlements_of(plan: PlanId) -> Entitlements {
+    catalog()
+        .into_iter()
+        .find(|p| p.id == plan)
+        .map(|p| p.entitlements)
+        .expect("every PlanId is in the catalog")
+}

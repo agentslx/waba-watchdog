@@ -15,7 +15,8 @@
     "dashboard": "概览",
     "alerts": "告警",
     "templates": "模板",
-    "settings": "设置"
+    "settings": "设置",
+    "plan": "方案"
   },
   "languageSwitcher": {
     "label": "语言"
@@ -137,5 +138,72 @@
     "save": "保存选择",
     "close": "关闭",
     "settings": "Cookie 设置"
+  },
+  "plan": {
+    "title": "方案",
+    "description": "查看您的方案、试用状态以及各项限额的使用情况。超出限额绝不会中断监控和告警。",
+    "names": {
+      "free": "免费版",
+      "starter": "入门版",
+      "pro": "专业版",
+      "agency": "代理商版",
+      "scale": "规模版",
+      "enterprise": "企业版"
+    },
+    "badgeTrial": "{plan}试用",
+    "badgeLabel": "当前方案：{plan}。查看方案详情",
+    "trialDaysLeft": "{days, plural, =0 {今天是{plan}试用的最后一天} other {{plan}试用还剩 # 天}}",
+    "trialEnds": "试用将于 {date} 结束。之后将切换为{basePlan}，监控和告警照常进行。",
+    "comparePlans": "比较方案",
+    "upgrade": "升级方案",
+    "loadFailed": "无法加载您的方案详情。",
+    "current": {
+      "title": "当前方案",
+      "trialActive": "您正在试用{plan}，有效期至 {date}。届时如未升级，您的工作区将切换为{basePlan}。",
+      "trialEnded": "您的{plan}试用已于 {date} 结束。工作区现已切换为{basePlan}，监控和告警照常进行。",
+      "trialStatus": "试用中",
+      "trialEndedStatus": "试用已结束"
+    },
+    "usage": {
+      "title": "本月用量",
+      "period": "统计周期：{month}。历史记录按您方案包含的时长保留。",
+      "wabas": "WABA",
+      "phoneNumbers": "电话号码",
+      "monitoredSpend": "受监控的预估支出",
+      "llmLints": "AI Lint 检查",
+      "members": "成员",
+      "history": "历史记录",
+      "historyDays": "{count, plural, other {# 天}}",
+      "ofLimit": "{used} / {limit}",
+      "used": "已用 {used}",
+      "unlimited": "不限",
+      "custom": "定制",
+      "notIncluded": "您的方案不包含此项",
+      "overLimit": "已超出限额"
+    },
+    "overLimit": {
+      "title": "您的用量已超出当前方案的限额",
+      "body": "不会暂停任何功能：监控和告警照常进行。建议升级到能覆盖当前用量的方案。",
+      "item": "{entitlement}：{used} / {limit}"
+    },
+    "featuresTitle": "您的方案包含",
+    "features": {
+      "reclassificationAlerts": "重新分类告警",
+      "qualityAlerts": "质量评级告警",
+      "spendTracking": "实时预估支出",
+      "budgetAlerts": "每日预算告警",
+      "frequencyCapAlerts": "频次上限告警",
+      "lint": "基于标准规则的模板 Lint 检查",
+      "llmLint": "AI 辅助的模板 Lint 检查",
+      "allChannels": "Slack、Discord、Telegram 和电子邮件通知渠道",
+      "actionWebhook": "操作 Webhook",
+      "appealPack": "申诉材料包",
+      "bspReconciliation": "BSP 对账",
+      "clientWorkspaces": "每个客户独立工作区及告警路由",
+      "whiteLabelReports": "使用您自有品牌的客户报告",
+      "customRules": "自定义规则与阈值",
+      "sso": "SSO 单点登录",
+      "sla": "SLA 与专属支持"
+    }
   }
 }

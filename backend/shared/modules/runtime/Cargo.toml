@@ -11,6 +11,7 @@ testing = ["dep:tower", "dep:http-body-util"]
 
 [dependencies]
 infra-event-bus.workspace = true
+async-trait.workspace = true
 axum.workspace = true
 lambda_http.workspace = true
 serde.workspace = true
@@ -26,4 +27,8 @@ async-trait.workspace = true
 
 [[test]]
 name = "lambda_events"
+required-features = ["testing"]
+
+[[test]]
+name = "schedule_events"
 required-features = ["testing"]

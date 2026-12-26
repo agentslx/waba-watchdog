@@ -16,6 +16,7 @@ use axum::http::{HeaderValue, Method, header};
 use tower_http::cors::{AllowOrigin, CorsLayer};
 
 use crate::config::Config;
+use crate::data::event_publisher::BusWorkspaceEvents;
 use crate::data::repository_impl::DbAccountRepository;
 use crate::presentation::lambda_handler::{self, AppState};
 
@@ -24,6 +25,7 @@ use crate::presentation::lambda_handler::{self, AppState};
 pub fn app(config: Config) -> Router {
     let state = AppState {
         accounts: Arc::new(DbAccountRepository::new(config.db)),
+        events: Arc::new(BusWorkspaceEvents::new(config.bus)),
         verifier: config.verifier,
     };
     let origins: Vec<HeaderValue> = config

@@ -5,6 +5,10 @@
 //   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY    Clerk (pk_test_... / pk_live_...)
 //   neither                              "unconfigured": sign-in shows a setup notice
 // Dev mode is refused when NEXT_PUBLIC_APP_ENV=production (the build throws).
+//
+// API: NEXT_PUBLIC_API_URL (default http://localhost:8082, the workspace Lambda);
+// NEXT_PUBLIC_BILLING_API_URL (default NEXT_PUBLIC_API_URL, else http://localhost:8083).
+// Landing site: NEXT_PUBLIC_SITE_URL (default https://waba-watchdog.pages.dev).
 
 export type AuthMode = "clerk" | "dev" | "unconfigured";
 
@@ -13,9 +17,15 @@ export interface AppConfig {
   clerkPublishableKey?: string;
   /** Base URL of the backend API (the `workspace` Lambda routes start with /workspace). */
   apiUrl: string;
+  /** Base URL of the `billing` Lambda (routes start with /billing). */
+  billingApiUrl: string;
+  /** Public landing site (pricing section, Plan comparison). */
+  siteUrl: string;
 }
 
 const PROD_ENVS = ["prod", "production"];
+
+const stripSlash = (url: string) => url.replace(/\/+$/, "");
 
 export function resolveConfig(env: Record<string, string | undefined>): AppConfig {
   const appEnv = (env.NEXT_PUBLIC_APP_ENV ?? "").trim().toLowerCase();
@@ -25,8 +35,12 @@ export function resolveConfig(env: Record<string, string | undefined>): AppConfi
   }
   const key = env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim() || undefined;
   const authMode: AuthMode = wantsDev ? "dev" : key ? "clerk" : "unconfigured";
-  const apiUrl = (env.NEXT_PUBLIC_API_URL?.trim() || "http://localhost:8082").replace(/\/+$/, "");
-  return { authMode, clerkPublishableKey: key, apiUrl };
+  const apiOrigin = env.NEXT_PUBLIC_API_URL?.trim();
+  const apiUrl = stripSlash(apiOrigin || "http://localhost:8082");
+  // Behind the edge one API origin serves every Lambda; locally each runs on its own port.
+  const billingApiUrl = stripSlash(env.NEXT_PUBLIC_BILLING_API_URL?.trim() || apiOrigin || "http://localhost:8083");
+  const siteUrl = stripSlash(env.NEXT_PUBLIC_SITE_URL?.trim() || "https://waba-watchdog.pages.dev");
+  return { authMode, clerkPublishableKey: key, apiUrl, billingApiUrl, siteUrl };
 }
 
 // Each NEXT_PUBLIC_* must be referenced literally for Next.js to inline it.
@@ -35,4 +49,6 @@ export const config: AppConfig = resolveConfig({
   NEXT_PUBLIC_AUTH_MODE: process.env.NEXT_PUBLIC_AUTH_MODE,
   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
   NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
+  NEXT_PUBLIC_BILLING_API_URL: process.env.NEXT_PUBLIC_BILLING_API_URL,
+  NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
 });

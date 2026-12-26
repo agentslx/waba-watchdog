@@ -1,0 +1,88 @@
+//! Tables of the `billing` feature (tables API, ADR-0002).
+//!
+//! - `billing_plan`: Plan state per Workspace (key: workspace id). Sparse
+//!   index `trials_by_end` holds only rows with a running trial, sorted by
+//!   end time, for the expiry job.
+//! - `billing_usage_gauges`: current counts per Workspace (WABAs, Phone
+//!   Numbers, Members). Key: workspace id.
+//! - `billing_usage_month`: monthly counters (monitored Estimated Spend,
+//!   LLM Lints). Key: workspace id / `YYYY-MM`.
+//!
+//! Usage rows are written by later tickets (connect WABA, spend, lint) via
+//! events; missing rows read as zero (Members as 1: the owner).
+
+use infra_db::{Entity, Index, Key};
+use serde::{Deserialize, Serialize};
+
+pub const TRIALS_BY_END: Index = Index::new("trials_by_end");
+/// Single partition of `trials_by_end` (low volume: one row per running trial).
+pub const TRIALS_PARTITION: &str = "running";
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PlanStateRow {
+    pub workspace_id: String,
+    /// Plan id (`free`, `pro`, ...).
+    pub base_plan: String,
+    pub trial_plan: Option<String>,
+    pub trial_started_at: Option<i64>,
+    pub trial_ends_at: Option<i64>,
+    pub trial_ended_at: Option<i64>,
+    pub changed_at: i64,
+    /// `trial_started` | `trial_ended` | `plan_changed`.
+    pub last_reason: String,
+}
+
+/// Sort key that orders by time as text (fixed width) and stays unique.
+pub fn trial_end_sort(ends_at: i64, workspace_id: &str) -> String {
+    format!("{ends_at:012}#{workspace_id}")
+}
+
+impl Entity for PlanStateRow {
+    const TABLE: &'static str = "billing_plan";
+    const INDEXES: &'static [Index] = &[TRIALS_BY_END];
+    fn key(&self) -> Key {
+        Key::single(&self.workspace_id)
+    }
+    fn index_key(&self, index: &Index) -> Option<Key> {
+        if *index != TRIALS_BY_END {
+            return None;
+        }
+        self.trial_ends_at
+            .map(|end| Key::new(TRIALS_PARTITION, trial_end_sort(end, &self.workspace_id)))
+    }
+}
+
+pub fn plan_key(workspace_id: &str) -> Key {
+    Key::single(workspace_id)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UsageGaugesRow {
+    pub workspace_id: String,
+    pub wabas: u64,
+    pub phone_numbers: u64,
+    pub members: u64,
+}
+
+impl Entity for UsageGaugesRow {
+    const TABLE: &'static str = "billing_usage_gauges";
+    fn key(&self) -> Key {
+        Key::single(&self.workspace_id)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MonthlyUsageRow {
+    pub workspace_id: String,
+    /// `YYYY-MM` (UTC).
+    pub period: String,
+    pub monitored_spend_usd_micros: i64,
+    pub llm_lints: i64,
+}
+
+impl Entity for MonthlyUsageRow {
+    const TABLE: &'static str = "billing_usage_month";
+    fn key(&self) -> Key {
+        Key::new(&self.workspace_id, &self.period)
+    }
+}

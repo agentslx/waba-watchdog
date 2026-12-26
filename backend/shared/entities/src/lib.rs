@@ -3,7 +3,9 @@
 //! Domain code: no infra crates, no I/O. Feature-private entities stay in
 //! `features/<domain>/src/domain/entities/`.
 
+pub mod entitlements;
 pub mod observation;
 pub mod user;
+pub mod workspace;
 
 pub use user::{User, UserId};

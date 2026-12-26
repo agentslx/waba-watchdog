@@ -24,7 +24,7 @@ use shared_entities::User;
 
 use crate::domain::entities::account::Account;
 use crate::domain::entities::email_policy::{EmailVerdict, check_email};
-use crate::domain::repositories::AccountRepository;
+use crate::domain::repositories::{AccountRepository, WorkspaceEvents};
 use crate::domain::usecases::provision_account::{ProvisionError, provision_account};
 use crate::domain::usecases::update_settings::{
     SettingsChange, UpdateError, update_language, update_workspace_settings,
@@ -36,6 +36,7 @@ use crate::presentation::schemas::{
 #[derive(Clone)]
 pub struct AppState {
     pub accounts: Arc<dyn AccountRepository>,
+    pub events: Arc<dyn WorkspaceEvents>,
     pub verifier: SharedVerifier,
 }
 
@@ -69,7 +70,7 @@ fn ok(account: &Account, user: &User) -> Response {
 }
 
 async fn provisioned(state: &AppState, user: &User) -> Result<Account, Response> {
-    provision_account(user, state.accounts.as_ref(), now())
+    provision_account(user, state.accounts.as_ref(), state.events.as_ref(), now())
         .await
         .map_err(|e| match e {
             ProvisionError::DisposableEmail => error(StatusCode::FORBIDDEN, "disposable_email"),

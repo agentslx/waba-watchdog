@@ -10,7 +10,7 @@ export CIPHER_MASTER_KEYS ?= 1:QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI=
 # DYNAMODB_ENDPOINT is set (CI sets it; locally use `make test-dynamodb`).
 DYNAMODB_LOCAL := http://localhost:8000
 
-.PHONY: dev dev-workspace db test test-dynamodb lint fmt lambda notify-test seed replay
+.PHONY: dev dev-workspace dev-billing db test test-dynamodb lint fmt lambda notify-test seed replay
 
 ## Run one feature as a local server (FEATURE=ingest by default). Starts DynamoDB Local first if Docker runs.
 dev:
@@ -56,6 +56,10 @@ notify-test:
 ## workspace API on :8082 with the dev-only auth mode (no Clerk keys; refused when APP_ENV=prod).
 dev-workspace:
 	cd backend && AUTH_MODE=dev cargo run -p workspace
+
+## billing API on :8083 (dev auth; reads the Workspace from the workspace API on :8082, run `make dev-workspace` too).
+dev-billing:
+	cd backend && AUTH_MODE=dev cargo run -p billing
 
 ## Build one feature as an arm64 Lambda (needs cargo-lambda + zig).
 lambda:

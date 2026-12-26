@@ -8,12 +8,18 @@ use serde_json::{Value, json};
 
 use crate::{App, Error};
 
-/// Runs one Lambda invocation payload (HTTP or SNS event JSON) through the
+/// A schedule invocation as EventBridge Scheduler sends it (target input).
+pub fn schedule_event(name: &str) -> Value {
+    json!({ "schedule": name })
+}
+
+/// Runs one Lambda invocation payload (HTTP, SNS or schedule event JSON) through the
 /// same dispatcher `App::run` uses on Lambda when an event handler is set.
 pub async fn invoke_lambda(app: &App, payload: Value) -> Result<Value, Error> {
     crate::lambda::dispatch(
         app.traced_router(),
         app.events.clone(),
+        app.schedule.clone(),
         payload,
         Default::default(),
     )

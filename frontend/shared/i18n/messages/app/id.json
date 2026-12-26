@@ -15,7 +15,8 @@
     "dashboard": "Dasbor",
     "alerts": "Peringatan",
     "templates": "Template",
-    "settings": "Pengaturan"
+    "settings": "Pengaturan",
+    "plan": "Paket"
   },
   "languageSwitcher": {
     "label": "Bahasa"
@@ -137,5 +138,72 @@
     "save": "Simpan pilihan",
     "close": "Tutup",
     "settings": "Pengaturan cookie"
+  },
+  "plan": {
+    "title": "Paket",
+    "description": "Paket Anda, masa uji coba, dan pemakaian setiap batas. Melewati batas tidak pernah menghentikan pemantauan maupun peringatan.",
+    "names": {
+      "free": "Gratis",
+      "starter": "Starter",
+      "pro": "Pro",
+      "agency": "Agency",
+      "scale": "Scale",
+      "enterprise": "Enterprise"
+    },
+    "badgeTrial": "Uji coba {plan}",
+    "badgeLabel": "Paket saat ini: {plan}. Lihat detail paket",
+    "trialDaysLeft": "{days, plural, =0 {Hari terakhir uji coba {plan} Anda} other {Uji coba {plan} Anda tersisa # hari}}",
+    "trialEnds": "Uji coba berakhir pada {date}. Setelah itu, pemantauan dan peringatan tetap berjalan di paket {basePlan}.",
+    "comparePlans": "Bandingkan paket",
+    "upgrade": "Upgrade paket",
+    "loadFailed": "Detail paket Anda gagal dimuat.",
+    "current": {
+      "title": "Paket saat ini",
+      "trialActive": "Anda sedang menggunakan uji coba {plan} hingga {date}. Setelah itu, ruang kerja Anda beralih ke paket {basePlan}, kecuali Anda melakukan upgrade.",
+      "trialEnded": "Uji coba {plan} Anda berakhir pada {date}. Ruang kerja Anda kini menggunakan paket {basePlan}; pemantauan dan peringatan tetap berjalan.",
+      "trialStatus": "Uji coba",
+      "trialEndedStatus": "Uji coba berakhir"
+    },
+    "usage": {
+      "title": "Pemakaian bulan ini",
+      "period": "Dihitung untuk {month}. Riwayat disimpan sesuai periode yang termasuk dalam paket Anda.",
+      "wabas": "WABA",
+      "phoneNumbers": "Nomor telepon",
+      "monitoredSpend": "Estimasi pengeluaran terpantau",
+      "llmLints": "Lint dengan AI",
+      "members": "Anggota",
+      "history": "Riwayat",
+      "historyDays": "{count, plural, other {# hari}}",
+      "ofLimit": "{used} dari {limit}",
+      "used": "{used} terpakai",
+      "unlimited": "Tanpa batas",
+      "custom": "Khusus",
+      "notIncluded": "Tidak termasuk dalam paket Anda",
+      "overLimit": "Melewati batas"
+    },
+    "overLimit": {
+      "title": "Pemakaian Anda melebihi batas paket",
+      "body": "Tidak ada yang dihentikan: pemantauan dan peringatan tetap berjalan seperti biasa. Upgrade ke paket yang mencakup pemakaian Anda.",
+      "item": "{entitlement}: {used} dari {limit}"
+    },
+    "featuresTitle": "Termasuk dalam paket Anda",
+    "features": {
+      "reclassificationAlerts": "Peringatan reklasifikasi",
+      "qualityAlerts": "Peringatan rating kualitas",
+      "spendTracking": "Estimasi pengeluaran langsung",
+      "budgetAlerts": "Peringatan anggaran harian",
+      "frequencyCapAlerts": "Peringatan batas frekuensi",
+      "lint": "Lint template dengan aturan standar",
+      "llmLint": "Lint template dengan tinjauan AI",
+      "allChannels": "Kanal Slack, Discord, Telegram, dan email",
+      "actionWebhook": "Webhook aksi",
+      "appealPack": "Paket Banding",
+      "bspReconciliation": "Rekonsiliasi BSP",
+      "clientWorkspaces": "Ruang kerja per klien dengan rute peringatan masing-masing",
+      "whiteLabelReports": "Laporan klien dengan merek Anda sendiri",
+      "customRules": "Aturan dan ambang batas khusus",
+      "sso": "SSO",
+      "sla": "SLA dan dukungan khusus"
+    }
   }
 }

@@ -30,6 +30,8 @@ pub use memory::MemorySecrets;
 pub mod names {
     /// Cipher keyring, `"<version>:<base64 32 bytes>,..."` (see `infra-cipher`).
     pub const CIPHER_MASTER_KEYS: &str = "cipher_master_keys";
+    /// Shared token for service-to-service reads (`x-internal-token`).
+    pub const INTERNAL_API_TOKEN: &str = "internal_api_token";
 }
 
 #[async_trait]
