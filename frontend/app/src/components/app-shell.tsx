@@ -7,6 +7,7 @@ import { type ReactNode, useState } from "react";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
 import { useOptionalAccount } from "@/lib/account";
 import { useAuth } from "@/lib/auth/context";
+import { CookieSettingsButton } from "./consent";
 import { LanguageSwitcher } from "./language-switcher";
 import { RtlToggle } from "./rtl-toggle";
 
@@ -145,8 +146,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      <footer className="mx-auto max-w-content px-4 pb-6 text-xs text-muted-foreground lg:px-8">
+      <footer className="mx-auto flex max-w-content flex-wrap gap-x-4 gap-y-1 px-4 pb-6 text-xs text-muted-foreground lg:px-8">
         <p>{t("common.advisoryNote")}</p>
+        <CookieSettingsButton />
       </footer>
     </div>
   );

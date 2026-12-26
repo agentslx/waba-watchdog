@@ -1,8 +1,10 @@
 ---
 // Page shell: per-locale meta, canonical + hreflang alternates, Open Graph, skip link.
+import { ConsentBanner } from "@waba/analytics/react";
 import { LOCALE_INFO } from "@waba/i18n";
 import "../styles/global.css";
-import { getTranslator, homePath, LANDING_LOCALES, type LandingLocale } from "../lib/i18n.ts";
+import { getTranslator, homePath, LANDING_LOCALES, LANDING_MESSAGES, type LandingLocale } from "../lib/i18n.ts";
+import { pageUrl } from "../lib/links.ts";
 
 interface Props {
   locale: LandingLocale;
@@ -19,6 +21,10 @@ const site = Astro.site ?? new URL("http://localhost");
 const urlFor = (l: LandingLocale) => new URL(`${homePath(l)}${path}`, site).href;
 const canonical = urlFor(locale);
 const ogImage = new URL("/og.png", site).href;
+// Search Console ownership token (content of Google's HTML-tag verification).
+const siteVerification = import.meta.env.PUBLIC_GOOGLE_SITE_VERIFICATION?.trim();
+// The banner island gets only its catalog section.
+const consentLabels = LANDING_MESSAGES[locale].consent;
 // Open Graph wants language_TERRITORY.
 const ogLocale = (l: string) => l.replace("-", "_");
 ---
@@ -39,6 +45,7 @@ const ogLocale = (l: string) => l.replace("-", "_");
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="sitemap" href="/sitemap.xml" />
     <meta name="theme-color" content="#0f172a" />
+    {siteVerification && <meta name="google-site-verification" content={siteVerification} />}
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="WABA Watchdog" />
@@ -71,10 +78,16 @@ const ogLocale = (l: string) => l.replace("-", "_");
       >{t("nav.skipToContent")}</a
     >
     <slot />
+    <ConsentBanner client:load labels={consentLabels} cookiePolicyHref={pageUrl(locale, "cookies")} />
   </body>
 </html>
 
 <script>
+  import { startLandingAnalytics } from "../lib/analytics.ts";
+
+  // Analytics: held until the visitor decides in the consent banner.
+  startLandingAnalytics();
+
   // Scroll reveals (rise + fade once) and the word by word tagline, both via
   // IntersectionObserver; nothing runs on scroll events.
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;

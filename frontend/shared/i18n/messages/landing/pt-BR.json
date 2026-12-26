@@ -282,5 +282,25 @@
     "privacySubject": "Solicitação de privacidade ou jurídica",
     "billingNote": "Para recibos de pagamento, reembolsos e faturas, você também pode falar com a Paddle, nossa comerciante registrada (Merchant of Record), pelo link no seu e-mail de recibo.",
     "companyTitle": "Dados da empresa"
+  },
+  "consent": {
+    "bannerTitle": "Sua privacidade é importante para nós",
+    "bannerBody": "Usamos cookies estritamente necessários para o funcionamento deste site. Com a sua permissão, também usamos cookies de análise (Google Analytics, PostHog, Microsoft Clarity) para entender como o site é usado e melhorá-lo. Você pode mudar sua escolha a qualquer momento em Configurações de cookies.",
+    "cookiePolicy": "Leia nossa Política de cookies",
+    "acceptAll": "Aceitar todos",
+    "rejectAll": "Rejeitar todos",
+    "customize": "Personalizar",
+    "dialogTitle": "Preferências de cookies",
+    "dialogBody": "Escolha quais cookies opcionais podemos usar. Os cookies estritamente necessários ficam sempre ativos, pois o site não funciona sem eles.",
+    "necessaryTitle": "Estritamente necessários",
+    "necessaryBody": "Mantêm você conectado, protegem sua conta e guardam sua escolha sobre cookies.",
+    "alwaysOn": "Sempre ativos",
+    "functionalTitle": "Funcionais",
+    "functionalBody": "Guardam preferências como o seu idioma para tornar o uso do site mais prático.",
+    "analyticsTitle": "Análise",
+    "analyticsBody": "Ajudam a medir o tráfego e a entender como os recursos são usados (Google Analytics, PostHog, Microsoft Clarity, incluindo gravações de sessão com o texto digitado ocultado). Nada é carregado até você permitir.",
+    "save": "Salvar preferências",
+    "close": "Fechar",
+    "settings": "Configurações de cookies"
   }
 }

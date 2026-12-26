@@ -10,6 +10,7 @@ import { CircleAlert } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { AccountProvider } from "@/lib/account";
+import { analytics, trackSignUpCompleted } from "@/lib/analytics";
 import { type Account, ApiError, type ApiErrorCode, getAccount } from "@/lib/api";
 import { useAuth } from "@/lib/auth/context";
 import { usePathname, useRouter } from "@/i18n/navigation";
@@ -78,6 +79,15 @@ export function WorkspaceGate({ mode, children }: { mode: "app" | "onboarding"; 
         : mode === "onboarding" && onboarded
           ? { path: "/" }
           : null;
+
+  // Analytics: opaque user id only; a not-yet-onboarded Workspace on the onboarding
+  // screen is a completed sign-up.
+  const userId = account?.user.id;
+  useEffect(() => {
+    if (!userId) return;
+    analytics().identify(userId);
+    if (mode === "onboarding" && onboarded === false) trackSignUpCompleted(userId, locale);
+  }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (redirect) router.replace(redirect.path, redirect.locale ? { locale: redirect.locale } : undefined);

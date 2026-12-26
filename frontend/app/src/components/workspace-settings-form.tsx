@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { type FormEvent, useMemo, useState } from "react";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { useAccount } from "@/lib/account";
+import { track } from "@/lib/analytics";
 import { ApiError, type ApiErrorCode } from "@/lib/api";
 import { browserTimeZone, currencyOptions, timeZoneOptions } from "@/lib/settings-options";
 
@@ -55,6 +56,7 @@ export function WorkspaceSettingsForm({ variant }: { variant: "onboarding" | "se
       });
       if (language !== account.user.language) await saveLanguage(language);
       if (variant === "onboarding") {
+        track("onboarding_completed", { locale: language });
         router.replace("/", { locale: language });
       } else if (language !== locale) {
         router.replace(pathname, { locale: language });

@@ -282,5 +282,25 @@
     "privacySubject": "隐私或法律请求",
     "billingNote": "如需付款收据、退款或发票，您也可以通过收据邮件中的链接联系我们的记录商户（Merchant of Record）Paddle。",
     "companyTitle": "公司信息"
+  },
+  "consent": {
+    "bannerTitle": "我们重视您的隐私",
+    "bannerBody": "我们使用必要 Cookie 来保障本网站正常运行。经您同意后，我们还会使用分析类 Cookie（Google Analytics, PostHog, Microsoft Clarity）来了解网站的使用情况并加以改进。您可以随时在“Cookie 设置”中更改选择。",
+    "cookiePolicy": "查看我们的 Cookie 政策",
+    "acceptAll": "全部接受",
+    "rejectAll": "全部拒绝",
+    "customize": "自定义",
+    "dialogTitle": "Cookie 偏好设置",
+    "dialogBody": "请选择允许我们使用的可选 Cookie。必要 Cookie 始终启用，因为没有它们网站无法正常运行。",
+    "necessaryTitle": "必要 Cookie",
+    "necessaryBody": "用于保持您的登录状态、保护您的账户，并记住您的 Cookie 选择。",
+    "alwaysOn": "始终启用",
+    "functionalTitle": "功能类",
+    "functionalBody": "记住语言等偏好设置，让网站使用起来更方便。",
+    "analyticsTitle": "分析类",
+    "analyticsBody": "帮助我们统计访问量并了解各项功能的使用情况（Google Analytics, PostHog, Microsoft Clarity，包括会话录制，输入的文字会被遮盖）。在您允许之前不会加载任何内容。",
+    "save": "保存选择",
+    "close": "关闭",
+    "settings": "Cookie 设置"
   }
 }

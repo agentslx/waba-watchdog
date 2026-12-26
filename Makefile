@@ -73,6 +73,19 @@ ifeq ($(NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY),)
 fe-dev fe-build fe-e2e: export NEXT_PUBLIC_AUTH_MODE ?= dev
 endif
 
+# The e2e build gets fake analytics ids (also inherited by its fe-build prerequisite) so
+# Playwright can check consent gating; tests stub the provider domains, nothing leaves.
+E2E_ANALYTICS_GA4 := G-E2ETEST000
+E2E_ANALYTICS_POSTHOG := phc_e2etestkey
+E2E_ANALYTICS_CLARITY := e2etest01
+fe-e2e: export NEXT_PUBLIC_GA4_MEASUREMENT_ID ?= $(E2E_ANALYTICS_GA4)
+fe-e2e: export NEXT_PUBLIC_POSTHOG_KEY ?= $(E2E_ANALYTICS_POSTHOG)
+fe-e2e: export NEXT_PUBLIC_CLARITY_PROJECT_ID ?= $(E2E_ANALYTICS_CLARITY)
+fe-e2e: export PUBLIC_GA4_MEASUREMENT_ID ?= $(E2E_ANALYTICS_GA4)
+fe-e2e: export PUBLIC_POSTHOG_KEY ?= $(E2E_ANALYTICS_POSTHOG)
+fe-e2e: export PUBLIC_CLARITY_PROJECT_ID ?= $(E2E_ANALYTICS_CLARITY)
+fe-e2e: export PUBLIC_GOOGLE_SITE_VERIFICATION ?= e2e-site-verification
+
 fe-install:
 	$(PNPM) install --frozen-lockfile
 
