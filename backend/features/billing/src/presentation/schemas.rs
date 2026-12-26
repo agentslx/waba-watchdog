@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 use shared_entities::entitlements::{Entitlements, PlanId};
 
+use crate::domain::entities::overrides::Override;
 use crate::domain::entities::subscription::{Cycle, PaidSubscription, SubscriptionStatus};
 use crate::domain::repositories::{CheckoutSession, Payer};
 use crate::domain::usecases::current_plan::PlanSummary;
@@ -199,4 +200,78 @@ impl From<PlanSummary> for PlanResponse {
             },
         }
     }
+}
+
+#[derive(Serialize)]
+pub struct AdminRef {
+    pub id: String,
+    pub email: String,
+}
+
+#[derive(Serialize)]
+pub struct OverrideBody {
+    /// `plan`, `limit.<name>`, `feature.<id>`.
+    pub target: String,
+    pub value: serde_json::Value,
+    pub reason: String,
+    pub set_by: AdminRef,
+    pub set_at: i64,
+    pub expires_at: Option<i64>,
+}
+
+impl From<Override> for OverrideBody {
+    fn from(o: Override) -> Self {
+        OverrideBody {
+            target: o.target.as_string(),
+            value: o.value.to_json(),
+            reason: o.reason,
+            set_by: AdminRef {
+                id: o.set_by.id,
+                email: o.set_by.email,
+            },
+            set_at: o.set_at,
+            expires_at: o.expires_at,
+        }
+    }
+}
+
+/// Admin view (`GET /billing/admin/workspaces/{id}` and override writes):
+/// the user body plus the Plan's own Entitlements and active overrides.
+#[derive(Serialize)]
+pub struct AdminPlanResponse {
+    #[serde(flatten)]
+    pub plan: PlanResponse,
+    pub plan_entitlements: Entitlements,
+    pub overrides: Vec<OverrideBody>,
+}
+
+impl From<PlanSummary> for AdminPlanResponse {
+    fn from(s: PlanSummary) -> Self {
+        let plan_entitlements = s.plan_entitlements.clone();
+        let overrides = s
+            .overrides
+            .iter()
+            .cloned()
+            .map(OverrideBody::from)
+            .collect();
+        AdminPlanResponse {
+            plan: PlanResponse::from(s),
+            plan_entitlements,
+            overrides,
+        }
+    }
+}
+
+/// `POST /billing/admin/workspaces/{id}/overrides`. `value: null` (or
+/// missing) clears the override on `target`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OverrideInput {
+    pub target: String,
+    #[serde(default)]
+    pub value: serde_json::Value,
+    #[serde(default)]
+    pub reason: Option<String>,
+    #[serde(default)]
+    pub expires_at: Option<i64>,
 }

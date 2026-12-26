@@ -2,6 +2,7 @@
 //! crates, no I/O, no web types. Enforced by `backend/scripts/check-layers.sh`.
 
 pub mod entities {
+    pub mod overrides;
     pub mod plan;
     pub mod plan_state;
     pub mod subscription;
@@ -13,7 +14,9 @@ pub mod usecases {
     pub mod checkout;
     pub mod current_plan;
     pub mod customer_portal;
+    pub mod end_expired_overrides;
     pub mod end_expired_trials;
     pub mod handle_payment_event;
+    pub mod set_override;
     pub mod start_trial;
 }

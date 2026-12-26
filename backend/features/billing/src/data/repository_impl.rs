@@ -1,16 +1,19 @@
 use async_trait::async_trait;
-use infra_db::{Db, Error as DbError, Query, Range};
+use infra_audit::{Actor, AuditEntry, AuditLog};
+use infra_db::{Db, Error as DbError, Query, Range, Transaction};
 use shared_entities::entitlements::{ChangeReason, PlanId};
 
 use crate::data::datasources::db_datasource::{
-    MonthlyUsageRow, PlanStateRow, SubscriptionRow, TRIALS_BY_END, TRIALS_PARTITION,
-    UsageGaugesRow, WebhookEventRow, plan_key,
+    MonthlyUsageRow, OVERRIDES_BY_EXPIRY, OVERRIDES_PARTITION, OverrideRow, PlanStateRow,
+    SubscriptionRow, TRIALS_BY_END, TRIALS_PARTITION, UsageGaugesRow, WebhookEventRow, plan_key,
 };
+use crate::domain::entities::overrides::{Admin, Override, OverrideTarget, OverrideValue};
 use crate::domain::entities::plan_state::{PlanState, Trial};
 use crate::domain::entities::subscription::{Cycle, PaidSubscription, SubscriptionStatus};
 use crate::domain::entities::usage::Usage;
 use crate::domain::repositories::{
-    Change, PlanStateRepository, ProcessedEvents, StorageError, UsageRepository,
+    AuditRecord, AuditedChange, Change, PlanStateRepository, ProcessedEvents, StorageError,
+    UsageRepository,
 };
 
 /// Retries of a read-modify-write when another write won the race.
@@ -29,6 +32,8 @@ fn reason_str(r: ChangeReason) -> &'static str {
         ChangeReason::TrialStarted => "trial_started",
         ChangeReason::TrialEnded => "trial_ended",
         ChangeReason::PlanChanged => "plan_changed",
+        ChangeReason::OverrideChanged => "override_changed",
+        ChangeReason::OverrideExpired => "override_expired",
     }
 }
 
@@ -92,8 +97,55 @@ fn to_subscription(r: SubscriptionRow) -> Result<PaidSubscription, StorageError>
     })
 }
 
+fn override_row(o: &Override) -> OverrideRow {
+    OverrideRow {
+        target: o.target.as_string(),
+        value: o.value.to_json(),
+        reason: o.reason.clone(),
+        set_by_id: o.set_by.id.clone(),
+        set_by_email: o.set_by.email.clone(),
+        set_at: o.set_at,
+        expires_at: o.expires_at,
+    }
+}
+
+fn to_override(r: OverrideRow) -> Result<Override, StorageError> {
+    let target = OverrideTarget::parse(&r.target).ok_or_else(|| corrupt("override target"))?;
+    let value = OverrideValue::parse(target, &r.value).ok_or_else(|| corrupt("override value"))?;
+    Ok(Override {
+        target,
+        value,
+        reason: r.reason,
+        set_by: Admin {
+            id: r.set_by_id,
+            email: r.set_by_email,
+        },
+        set_at: r.set_at,
+        expires_at: r.expires_at,
+    })
+}
+
+fn audit_entry(r: AuditRecord) -> AuditEntry {
+    let actor = match r.actor {
+        Some(a) => Actor::new(a.id, a.email),
+        None => Actor::system(),
+    };
+    AuditEntry::new(
+        r.at,
+        actor,
+        r.action,
+        &r.target,
+        Some(&r.workspace_id),
+        r.before,
+        r.after,
+        r.reason,
+    )
+}
+
 fn to_row(s: &PlanState) -> PlanStateRow {
     PlanStateRow {
+        overrides: s.overrides.iter().map(override_row).collect(),
+        override_expires_at: s.next_override_expiry(),
         workspace_id: s.workspace_id.clone(),
         base_plan: s.base_plan.as_str().to_owned(),
         trial_plan: s.trial.map(|t| t.plan.as_str().to_owned()),
@@ -121,11 +173,19 @@ fn to_state(r: PlanStateRow) -> Result<PlanState, StorageError> {
         "trial_started" => ChangeReason::TrialStarted,
         "trial_ended" => ChangeReason::TrialEnded,
         "plan_changed" => ChangeReason::PlanChanged,
+        "override_changed" => ChangeReason::OverrideChanged,
+        "override_expired" => ChangeReason::OverrideExpired,
         _ => return Err(corrupt("change reason")),
     };
     let subscription = r.subscription.map(to_subscription).transpose()?;
+    let overrides = r
+        .overrides
+        .into_iter()
+        .map(to_override)
+        .collect::<Result<_, _>>()?;
     Ok(PlanState {
         subscription,
+        overrides,
         base_plan: plan(&r.base_plan)?,
         workspace_id: r.workspace_id,
         trial,
@@ -137,11 +197,15 @@ fn to_state(r: PlanStateRow) -> Result<PlanState, StorageError> {
 
 pub struct DbPlanStateRepository {
     db: Db,
+    audit: AuditLog,
 }
 
 impl DbPlanStateRepository {
     pub fn new(db: Db) -> Self {
-        Self { db }
+        Self {
+            audit: AuditLog::new(db.clone()),
+            db,
+        }
     }
 }
 
@@ -215,6 +279,59 @@ impl PlanStateRepository for DbPlanStateRepository {
             .table::<PlanStateRow>()
             .query(
                 Query::index(TRIALS_BY_END, TRIALS_PARTITION)
+                    .range(Range::AtMost(upper))
+                    .limit(limit),
+            )
+            .await
+            .map_err(storage)?;
+        page.items.into_iter().map(to_state).collect()
+    }
+
+    async fn update_audited(
+        &self,
+        workspace_id: &str,
+        change: AuditedChange<'_>,
+    ) -> Result<Option<PlanState>, StorageError> {
+        let table = self.db.table::<PlanStateRow>();
+        for _ in 0..VERSION_RETRIES {
+            let Some(current) = table
+                .get_versioned(&plan_key(workspace_id))
+                .await
+                .map_err(storage)?
+            else {
+                return Ok(None);
+            };
+            let mut state = to_state(current.item)?;
+            let records = change(&mut state);
+            if records.is_empty() {
+                return Ok(None);
+            }
+            let tx = records.into_iter().fold(
+                Transaction::new().put_if_version(&to_row(&state), &current.version),
+                |tx, r| self.audit.stage(tx, &audit_entry(r)),
+            );
+            match self.db.transact(tx).await {
+                Ok(()) => return Ok(Some(state)),
+                Err(DbError::ConditionFailed) => continue,
+                Err(e) => return Err(storage(e)),
+            }
+        }
+        Err(StorageError(
+            "billing_plan update kept conflicting".to_owned(),
+        ))
+    }
+
+    async fn overdue_overrides(
+        &self,
+        now: i64,
+        limit: usize,
+    ) -> Result<Vec<PlanState>, StorageError> {
+        let upper = format!("{:012}", now + 1);
+        let page = self
+            .db
+            .table::<PlanStateRow>()
+            .query(
+                Query::index(OVERRIDES_BY_EXPIRY, OVERRIDES_PARTITION)
                     .range(Range::AtMost(upper))
                     .limit(limit),
             )

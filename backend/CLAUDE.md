@@ -182,11 +182,31 @@ infra_runtime::App::new("billing", router).on_events(..).on_schedule(Arc::new(Jo
 ## Plans and Entitlements (`billing`)
 
 - Other domains never depend on the `billing` crate. Schemas: `shared_entities::entitlements` (`PlanId`, `Limit`, `Limits`, `Feature`, `Entitlements`, `EntitlementsChanged`, `event_types::ENTITLEMENTS_CHANGED`).
-- Keep a local copy from `entitlements.changed` (full snapshot, keep the latest `changed_at`), or read `GET /billing/internal/workspaces/{id}` with header `x-internal-token` (secret `internal_api_token`). 404 = no Plan yet: treat as Free.
+- Keep a local copy from `entitlements.changed` (full snapshot, already includes admin overrides; keep the latest `changed_at`, which only moves forward), or read `GET /billing/internal/workspaces/{id}` with header `x-internal-token` (secret `internal_api_token`). 404 = no Plan yet: treat as Free.
 - Exceeding an Entitlement never blocks monitoring or Alerts: expose "over limit" only.
 - Usage counts live in `billing` tables (`UsageGaugesRow`, `MonthlyUsageRow`); the domain owning a fact reports it (by event, added with that ticket).
 - The Plan catalog in `billing::domain::entities::plan` must equal `frontend/shared/plans` (`tests/catalog.rs` reads `frontend/shared/plans/catalog.json`, Agency WABA tiers included).
 - Payments (`infra-payments`, features `memory`, `paddle`): only `billing` uses it, through its `PaymentGateway` port. Paddle is the source of truth for Subscriptions; `billing` keeps the newest snapshot by provider event time (out-of-order safe) and dedupes webhooks by event id. Setup, env and secrets: `docs/runbooks/paddle-setup.md`. Seam 1 replays `features/billing/tests/fixtures/paddle_webhooks/*.json` signed with the fake secret (`signature_header`).
+
+## Feature flags, health counters, audit log (`infra-flags`, `infra-health`, `infra-audit`)
+
+Each module owns its table (tables API); nobody else declares it. Hold them in the composition root / `data/` / `presentation/`; domain code reads through its own port.
+
+```rust
+let flags = infra_flags::Flags::new(db.clone());                  // once per Lambda; cached 30 s (`with_ttl`)
+if flags.enabled("new_dashboard", Some(workspace_id)).await { .. } // Workspace value wins over global; unset = off; read error = off
+
+let health = infra_health::HealthCounters::new(db.clone(), clock.clone());
+health.incr(infra_health::counters::DEAD_LETTER, 1).await;        // best effort, never fails the caller
+health.incr("ingest.poll_error", 1).await;                         // or `<domain>.<what>`, [a-z0-9_.]
+
+let audit = infra_audit::AuditLog::new(db.clone());                // operator changes: who, when, before/after, reason
+db.transact(audit.stage(Transaction::new().put_if_version(&row, &v), &entry)).await?; // atomic with the change
+```
+
+- Well-known counters: `delivery_failed`, `dead_letter`, `job_error`, `poll_error`, `event_error` (`counters::ALL`). Count per UTC day; rows expire after 90 days. Shown on admin `/health`.
+- Flags are toggled in the admin portal (`PUT /admin/flags/{name}`); names `[a-z][a-z0-9_.-]{0,63}`.
+- Plan/Entitlement overrides belong to `billing` (it owns Entitlements): `GET /billing/admin/workspaces/{id}`, `POST .../overrides` (`AdminUser`). Billing applies them on top of the Plan, publishes `entitlements.changed` (reason `override_changed` / `override_expired`) and audits in the same transaction. Schedule `end-expired-overrides` (hourly) removes expired ones; reads already ignore them.
 
 ## Tests
 

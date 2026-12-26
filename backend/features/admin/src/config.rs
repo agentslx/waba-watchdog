@@ -10,13 +10,18 @@
 //! - `CORS_ALLOWED_ORIGINS`: comma separated admin portal origins
 //!   (default `http://localhost:5173`).
 
+use std::sync::Arc;
+
 use infra_auth::SharedVerifier;
+use infra_clock::{SharedClock, SystemClock};
 use infra_db::Db;
 
 pub struct Config {
     pub db: Db,
     pub verifier: SharedVerifier,
     pub cors_origins: Vec<String>,
+    /// Flag/audit times and health days (tests: `FakeClock`).
+    pub clock: SharedClock,
 }
 
 impl Config {
@@ -49,6 +54,7 @@ impl Config {
             db,
             verifier,
             cors_origins,
+            clock: Arc::new(SystemClock),
         })
     }
 }

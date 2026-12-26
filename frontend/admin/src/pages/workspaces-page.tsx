@@ -2,6 +2,7 @@ import { PageHeader, Spinner } from "@waba/ui";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { DateTime, Mono, OnboardingBadge, RoleName } from "@/components/format";
+import { PlanSection } from "@/components/plan-section";
 import { DetailList, Drawer, ErrorCallout, ListFrame, Pager, RowButton, SearchBox, Td, Th } from "@/components/list-parts";
 import { getWorkspace, listWorkspaces, type WorkspaceDetail } from "@/lib/api";
 import { useRouter } from "@/lib/router";
@@ -49,6 +50,7 @@ function WorkspaceDrawerBody({ detail }: { detail: WorkspaceDetail }) {
           </ul>
         )}
       </section>
+      <PlanSection workspaceId={ws.id} />
     </div>
   );
 }

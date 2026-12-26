@@ -1,16 +1,23 @@
 //! A Workspace's Plan: base Plan (Free, or the Plan of a paid
-//! Subscription) plus an optional trial. The effective Plan is the trial
-//! Plan while the trial runs. Expiry is computed from the clock on every
-//! read, so a late expiry job never grants extra trial days; the job only
-//! records the end and announces it.
+//! Subscription) plus an optional trial and admin overrides. The effective
+//! Plan is the Plan override if one is active, else the trial Plan while the
+//! trial runs, else the base Plan. Limit/feature overrides apply on top.
+//! Expiry (trial and overrides) is computed from the clock on every read, so
+//! a late job never grants extra days; the jobs only record the end and
+//! announce it.
 //!
 //! Subscription snapshots come from the payment provider in any order; the
 //! newest by provider time wins (see [`PlanState::apply_subscription`]).
+//!
+//! `changed_at` only moves forward (at least +1 s per change), so every
+//! change has its own `entitlements.changed` event id and consumers keeping
+//! the latest `changed_at` never drop a newer change.
 
 use shared_entities::entitlements::{
     ChangeReason, Entitlements, EntitlementsChanged, Limit, PlanId,
 };
 
+use super::overrides::{Override, OverrideTarget, apply, plan_override};
 use super::plan::{AGENCY_INCLUDED_WABAS, DEFAULT_PLAN, TRIAL_DAYS, TRIAL_PLAN, entitlements_of};
 use super::subscription::PaidSubscription;
 
@@ -40,7 +47,10 @@ pub struct PlanState {
     pub trial: Option<Trial>,
     /// Set once the trial ended.
     pub trial_ended_at: Option<i64>,
-    /// When the effective Plan last changed (Unix seconds).
+    /// Admin overrides, at most one per target (expired ones until the
+    /// expiry job removes them).
+    pub overrides: Vec<Override>,
+    /// When the effective Entitlements last changed (Unix seconds).
     pub changed_at: i64,
     pub last_reason: ChangeReason,
     /// Last Subscription snapshot from the provider (kept after cancel: its
@@ -73,6 +83,7 @@ impl PlanState {
                 ends_at: created_at + TRIAL_DAYS * DAY,
             }),
             trial_ended_at: None,
+            overrides: Vec::new(),
             changed_at: created_at,
             last_reason: ChangeReason::TrialStarted,
             subscription: None,
@@ -86,6 +97,7 @@ impl PlanState {
             base_plan: DEFAULT_PLAN,
             trial: None,
             trial_ended_at: None,
+            overrides: Vec::new(),
             changed_at: now,
             last_reason: ChangeReason::PlanChanged,
             subscription: None,
@@ -143,7 +155,7 @@ impl PlanState {
         if before == after {
             return Applied::Recorded;
         }
-        self.changed_at = at;
+        self.changed_at = self.next_change_at(at);
         self.last_reason = ChangeReason::PlanChanged;
         Applied::PlanChanged
     }
@@ -162,9 +174,11 @@ impl PlanState {
     }
 
     pub fn effective_plan(&self, now: i64) -> PlanId {
-        self.running_trial(now)
-            .map(|t| t.plan)
-            .unwrap_or(self.base_plan)
+        plan_override(&self.overrides, now).unwrap_or_else(|| {
+            self.running_trial(now)
+                .map(|t| t.plan)
+                .unwrap_or(self.base_plan)
+        })
     }
 
     /// The recorded trial has run out at `now` and is not yet closed.
@@ -172,19 +186,28 @@ impl PlanState {
         matches!(self.trial, Some(t) if t.ends_at <= now)
     }
 
+    /// `at`, moved after the last change if needed.
+    fn next_change_at(&self, at: i64) -> i64 {
+        at.max(self.changed_at + 1)
+    }
+
     /// Closes an overdue trial: back to the base Plan. `changed_at` is the
     /// trial's end (the fact time), so retries produce the same change.
     pub fn end_trial(&mut self) {
         if let Some(t) = self.trial.take() {
             self.trial_ended_at = Some(t.ends_at);
-            self.changed_at = t.ends_at;
+            self.changed_at = if t.ends_at > self.changed_at {
+                t.ends_at
+            } else {
+                self.changed_at + 1
+            };
             self.last_reason = ChangeReason::TrialEnded;
         }
     }
 
-    /// Entitlements of the effective Plan; on a paid Agency Subscription
-    /// the WABA limit is the number bought.
-    pub fn entitlements(&self, now: i64) -> Entitlements {
+    /// Entitlements of the effective Plan, before limit/feature overrides;
+    /// on a paid Agency Subscription the WABA limit is the number bought.
+    pub fn plan_entitlements(&self, now: i64) -> Entitlements {
         let plan = self.effective_plan(now);
         let mut entitlements = entitlements_of(plan);
         if plan == PlanId::Agency
@@ -196,6 +219,61 @@ impl PlanState {
             entitlements.limits.wabas = Limit::Count(u64::from(s.wabas.max(AGENCY_INCLUDED_WABAS)));
         }
         entitlements
+    }
+
+    pub fn entitlements(&self, now: i64) -> Entitlements {
+        apply(self.plan_entitlements(now), &self.overrides, now)
+    }
+
+    /// Overrides that apply at `now`.
+    pub fn active_overrides(&self, now: i64) -> Vec<Override> {
+        self.overrides
+            .iter()
+            .filter(|o| o.active(now))
+            .cloned()
+            .collect()
+    }
+
+    /// Sets `o` (replacing the one on the same target). Returns the
+    /// replaced override.
+    pub fn set_override(&mut self, o: Override, now: i64) -> Option<Override> {
+        let before = self.take_override(o.target);
+        self.overrides.push(o);
+        self.changed_at = self.next_change_at(now);
+        self.last_reason = ChangeReason::OverrideChanged;
+        before
+    }
+
+    /// Removes the override on `target`. Returns it, `None` if there was none
+    /// (then nothing changed).
+    pub fn clear_override(&mut self, target: OverrideTarget, now: i64) -> Option<Override> {
+        let before = self.take_override(target)?;
+        self.changed_at = self.next_change_at(now);
+        self.last_reason = ChangeReason::OverrideChanged;
+        Some(before)
+    }
+
+    fn take_override(&mut self, target: OverrideTarget) -> Option<Override> {
+        let i = self.overrides.iter().position(|o| o.target == target)?;
+        Some(self.overrides.remove(i))
+    }
+
+    /// Earliest expiry among the recorded overrides.
+    pub fn next_override_expiry(&self) -> Option<i64> {
+        self.overrides.iter().filter_map(|o| o.expires_at).min()
+    }
+
+    /// Removes overrides expired at `now`; returns them. `changed_at` is
+    /// the last expiry (the fact time), so retries produce the same change.
+    pub fn expire_overrides(&mut self, now: i64) -> Vec<Override> {
+        let (expired, kept): (Vec<_>, Vec<_>) =
+            self.overrides.drain(..).partition(|o| !o.active(now));
+        self.overrides = kept;
+        if let Some(at) = expired.iter().filter_map(|o| o.expires_at).max() {
+            self.changed_at = self.next_change_at(at);
+            self.last_reason = ChangeReason::OverrideExpired;
+        }
+        expired
     }
 
     /// Snapshot for `entitlements.changed`, as of the last change.

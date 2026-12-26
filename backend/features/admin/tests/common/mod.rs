@@ -11,6 +11,7 @@ use axum::body::Body;
 use axum::http::Request;
 use infra_auth::testing::FakeTokenVerifier;
 use infra_auth::{User, UserId};
+use infra_clock::FakeClock;
 use infra_db::Db;
 use infra_runtime::testing::send;
 use serde_json::{Value, json};
@@ -22,6 +23,7 @@ pub const CUSTOMER: &str = "token-customer";
 
 pub struct TestApp {
     pub db: Db,
+    pub clock: FakeClock,
     admin: Router,
 }
 
@@ -46,13 +48,18 @@ pub fn app() -> TestApp {
             ),
         );
     let db = Db::memory();
+    let clock = FakeClock::at(T0);
     let admin = admin::app(admin::config::Config {
         db: db.clone(),
         verifier: Arc::new(verifier),
         cors_origins: vec!["http://localhost:5173".to_owned()],
+        clock: Arc::new(clock.clone()),
     });
-    TestApp { db, admin }
+    TestApp { db, clock, admin }
 }
+
+/// 2027-01-01T10:00:00Z
+pub const T0: i64 = 1_798_797_600;
 
 pub struct Res {
     pub status: u16,
@@ -87,6 +94,10 @@ async fn call(
 impl TestApp {
     pub async fn get(&self, path: &str, token: Option<&str>) -> Res {
         call(&self.admin, "GET", path, token, None).await
+    }
+
+    pub async fn put(&self, path: &str, token: Option<&str>, body: Value) -> Res {
+        call(&self.admin, "PUT", path, token, Some(body)).await
     }
 
     /// The `workspace` API as user `user_id` / `email` (token `token-<id>`).

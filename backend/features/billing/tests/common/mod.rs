@@ -23,6 +23,8 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 
 pub const ANN: &str = "token-ann";
 pub const BEN: &str = "token-ben";
+/// Platform admin (role `admin`).
+pub const OP: &str = "token-op";
 pub const INTERNAL_TOKEN: &str = "fake-internal-token";
 /// Fake Paddle values (fixtures use these price ids).
 pub const PADDLE_SECRET: &str = "pdl_ntfset_fake_secret";
@@ -55,6 +57,15 @@ pub async fn app() -> TestApp {
         .with(
             BEN,
             user("8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0b02", "ben@agency.example"),
+        )
+        .with(
+            OP,
+            User::new(
+                UserId::new("user_op"),
+                "op@watchdog.example",
+                true,
+                vec!["admin".to_owned()],
+            ),
         );
     let db = Db::memory();
     let bus = MemoryBus::new();
@@ -144,6 +155,60 @@ impl TestApp {
             status: res.status.as_u16(),
             body: serde_json::from_str(&res.body).unwrap_or(Value::String(res.body)),
         }
+    }
+
+    pub async fn send_json(
+        &self,
+        method: &str,
+        uri: &str,
+        token: Option<&str>,
+        body: Value,
+    ) -> Res {
+        let mut req = Request::builder()
+            .method(method)
+            .uri(uri)
+            .header("content-type", "application/json");
+        if let Some(t) = token {
+            req = req.header("authorization", format!("Bearer {t}"));
+        }
+        let res = send(
+            self.billing.router(),
+            req.body(Body::from(body.to_string())).unwrap(),
+        )
+        .await;
+        Res {
+            status: res.status.as_u16(),
+            body: serde_json::from_str(&res.body).unwrap_or(Value::String(res.body)),
+        }
+    }
+
+    /// Admin view of a Workspace's Plan and overrides.
+    pub async fn admin_view(&self, workspace_id: &str, token: &str) -> Res {
+        let uri = format!("/billing/admin/workspaces/{workspace_id}");
+        self.get(&uri, &[("authorization", &format!("Bearer {token}"))])
+            .await
+    }
+
+    /// Sets (or with `"value": null` clears) an override as `token`.
+    pub async fn set_override(&self, workspace_id: &str, token: &str, body: Value) -> Res {
+        let uri = format!("/billing/admin/workspaces/{workspace_id}/overrides");
+        self.send_json("POST", &uri, Some(token), body).await
+    }
+
+    /// Fires the override expiry schedule.
+    pub async fn run_override_expiry(&self) {
+        self.lambda(schedule_event(billing::END_EXPIRED_OVERRIDES_JOB))
+            .await
+            .unwrap();
+    }
+
+    /// Audit entries of a Workspace, newest first (read through the module).
+    pub async fn audit(&self, workspace_id: &str) -> Vec<infra_audit::AuditEntry> {
+        infra_audit::AuditLog::new(self.db.clone())
+            .list(&infra_audit::AuditQuery::workspace(workspace_id, 100))
+            .await
+            .unwrap()
+            .items
     }
 
     /// `GET /billing` as the user with `token`.

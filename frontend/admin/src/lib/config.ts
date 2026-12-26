@@ -6,7 +6,9 @@
 // Dev mode is refused when VITE_APP_ENV=production (the build throws).
 // VITE_API_URL: base URL of the `admin` Lambda (routes start with /admin, default http://localhost:8084).
 // VITE_AUTH_API_URL: base URL of the `auth` Lambda (routes start with /auth, default http://localhost:8085).
-// Behind the edge both are the same API origin.
+// VITE_BILLING_API_URL: base URL of the `billing` Lambda (Plan overrides live
+// there: /billing/admin/..., default http://localhost:8083).
+// Behind the edge all are the same API origin.
 
 export type AuthMode = "email" | "dev";
 
@@ -14,6 +16,7 @@ export interface AdminConfig {
   authMode: AuthMode;
   apiUrl: string;
   authApiUrl: string;
+  billingApiUrl: string;
 }
 
 const PROD_ENVS = ["prod", "production"];
@@ -29,7 +32,8 @@ export function resolveConfig(env: Record<string, string | undefined>): AdminCon
   const authMode: AuthMode = wantsDev ? "dev" : "email";
   const apiUrl = stripSlash(env.VITE_API_URL?.trim() || "http://localhost:8084");
   const authApiUrl = stripSlash(env.VITE_AUTH_API_URL?.trim() || "http://localhost:8085");
-  return { authMode, apiUrl, authApiUrl };
+  const billingApiUrl = stripSlash(env.VITE_BILLING_API_URL?.trim() || "http://localhost:8083");
+  return { authMode, apiUrl, authApiUrl, billingApiUrl };
 }
 
 export const config: AdminConfig = resolveConfig({
@@ -37,4 +41,5 @@ export const config: AdminConfig = resolveConfig({
   VITE_AUTH_MODE: import.meta.env.VITE_AUTH_MODE,
   VITE_API_URL: import.meta.env.VITE_API_URL,
   VITE_AUTH_API_URL: import.meta.env.VITE_AUTH_API_URL,
+  VITE_BILLING_API_URL: import.meta.env.VITE_BILLING_API_URL,
 });

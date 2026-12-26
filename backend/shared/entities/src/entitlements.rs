@@ -157,6 +157,10 @@ pub enum ChangeReason {
     TrialStarted,
     TrialEnded,
     PlanChanged,
+    /// An admin set or cleared a Plan/Entitlement override.
+    OverrideChanged,
+    /// An override reached its expiry.
+    OverrideExpired,
 }
 
 /// Payload of `entitlements.changed`: the Workspace's full current state.

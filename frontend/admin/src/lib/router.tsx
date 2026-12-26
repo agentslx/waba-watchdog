@@ -1,9 +1,9 @@
-// Minimal history-API router: two sections and their search params live in
+// Minimal history-API router: the sections and their search params live in
 // the URL (`/workspaces?q=ann&open=ws_1`), so every view can be deep-linked
 // and Back works. The static host serves index.html for every path (SPA).
 import { createContext, type MouseEvent, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-export const SECTIONS = ["workspaces", "users"] as const;
+export const SECTIONS = ["workspaces", "users", "flags", "audit", "health"] as const;
 export type Section = (typeof SECTIONS)[number];
 
 export interface Route {

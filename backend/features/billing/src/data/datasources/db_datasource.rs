@@ -6,6 +6,8 @@
 //!   Holds the last provider Subscription snapshot (nested).
 //! - `billing_webhook_event`: provider webhook ids already handled (dedupe),
 //!   kept 30 days (TTL).
+//!   Admin overrides live in the same row; sparse index
+//!   `overrides_by_expiry` holds rows with an expiring override (expiry job).
 //! - `billing_usage_gauges`: current counts per Workspace (WABAs, Phone
 //!   Numbers, Members). Key: workspace id.
 //! - `billing_usage_month`: monthly counters (monitored Estimated Spend,
@@ -20,6 +22,10 @@ use serde::{Deserialize, Serialize};
 pub const TRIALS_BY_END: Index = Index::new("trials_by_end");
 /// Single partition of `trials_by_end` (low volume: one row per running trial).
 pub const TRIALS_PARTITION: &str = "running";
+/// Sparse index of rows with an expiring override, by earliest expiry.
+pub const OVERRIDES_BY_EXPIRY: Index = Index::new("overrides_by_expiry");
+/// Single partition of `overrides_by_expiry` (low volume).
+pub const OVERRIDES_PARTITION: &str = "expiring";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PlanStateRow {
@@ -31,10 +37,17 @@ pub struct PlanStateRow {
     pub trial_ends_at: Option<i64>,
     pub trial_ended_at: Option<i64>,
     pub changed_at: i64,
-    /// `trial_started` | `trial_ended` | `plan_changed`.
+    /// `trial_started` | `trial_ended` | `plan_changed` | `override_changed`
+    /// | `override_expired`.
     pub last_reason: String,
     #[serde(default)]
     pub subscription: Option<SubscriptionRow>,
+    /// Admin overrides (rows written before ticket 12 have none).
+    #[serde(default)]
+    pub overrides: Vec<OverrideRow>,
+    /// Earliest override expiry (sparse index `overrides_by_expiry`).
+    #[serde(default)]
+    pub override_expires_at: Option<i64>,
 }
 
 /// Provider Subscription snapshot (Paddle ids are strings).
@@ -75,6 +88,19 @@ impl Entity for WebhookEventRow {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OverrideRow {
+    /// `plan`, `limit.<name>`, `feature.<id>`.
+    pub target: String,
+    /// Plan id, limit (number | `"unlimited"` | `"custom"`) or boolean.
+    pub value: serde_json::Value,
+    pub reason: String,
+    pub set_by_id: String,
+    pub set_by_email: String,
+    pub set_at: i64,
+    pub expires_at: Option<i64>,
+}
+
 /// Sort key that orders by time as text (fixed width) and stays unique.
 pub fn trial_end_sort(ends_at: i64, workspace_id: &str) -> String {
     format!("{ends_at:012}#{workspace_id}")
@@ -82,16 +108,19 @@ pub fn trial_end_sort(ends_at: i64, workspace_id: &str) -> String {
 
 impl Entity for PlanStateRow {
     const TABLE: &'static str = "billing_plan";
-    const INDEXES: &'static [Index] = &[TRIALS_BY_END];
+    const INDEXES: &'static [Index] = &[TRIALS_BY_END, OVERRIDES_BY_EXPIRY];
     fn key(&self) -> Key {
         Key::single(&self.workspace_id)
     }
     fn index_key(&self, index: &Index) -> Option<Key> {
-        if *index != TRIALS_BY_END {
+        let (partition, at) = if *index == TRIALS_BY_END {
+            (TRIALS_PARTITION, self.trial_ends_at)
+        } else if *index == OVERRIDES_BY_EXPIRY {
+            (OVERRIDES_PARTITION, self.override_expires_at)
+        } else {
             return None;
-        }
-        self.trial_ends_at
-            .map(|end| Key::new(TRIALS_PARTITION, trial_end_sort(end, &self.workspace_id)))
+        };
+        at.map(|at| Key::new(partition, trial_end_sort(at, &self.workspace_id)))
     }
 }
 

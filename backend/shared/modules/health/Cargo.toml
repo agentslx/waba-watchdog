@@ -1,0 +1,17 @@
+[package]
+name = "infra-health"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+infra-clock.workspace = true
+infra-db.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+infra-clock = { workspace = true, features = ["fake"] }
+tokio.workspace = true

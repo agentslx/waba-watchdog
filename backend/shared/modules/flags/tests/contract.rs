@@ -1,0 +1,135 @@
+//! Seam 3: feature flags. Global value, per-Workspace value wins, default
+//! off. Readers cache briefly; writers see changes at once.
+
+use std::time::Duration;
+
+use infra_db::Db;
+use infra_flags::{FlagStore, Flags, Scope};
+
+const NAME: &str = "new_dashboard";
+
+fn ws(id: &str) -> Scope {
+    Scope::Workspace(id.to_owned())
+}
+
+#[tokio::test]
+async fn unknown_flags_are_off() {
+    let flags = Flags::new(Db::memory());
+    assert!(!flags.enabled(NAME, None).await);
+    assert!(!flags.enabled(NAME, Some("ws_a")).await);
+}
+
+#[tokio::test]
+async fn workspace_value_wins_over_global() {
+    let db = Db::memory();
+    let store = FlagStore::new(db.clone());
+    store
+        .set(NAME, &Scope::Global, Some(true), 100, "user_op")
+        .await
+        .unwrap();
+    store
+        .set(NAME, &ws("ws_b"), Some(false), 100, "user_op")
+        .await
+        .unwrap();
+    store
+        .set("beta_lint", &ws("ws_c"), Some(true), 100, "user_op")
+        .await
+        .unwrap();
+
+    let flags = Flags::new(db);
+    assert!(flags.enabled(NAME, None).await);
+    assert!(flags.enabled(NAME, Some("ws_a")).await);
+    assert!(!flags.enabled(NAME, Some("ws_b")).await);
+    assert!(flags.enabled("beta_lint", Some("ws_c")).await);
+    assert!(!flags.enabled("beta_lint", Some("ws_a")).await);
+    assert!(!flags.enabled("beta_lint", None).await);
+}
+
+#[tokio::test]
+async fn set_returns_the_previous_value_and_none_clears() {
+    let store = FlagStore::new(Db::memory());
+    assert_eq!(
+        store
+            .set(NAME, &Scope::Global, Some(true), 1, "u")
+            .await
+            .unwrap(),
+        None
+    );
+    assert_eq!(
+        store
+            .set(NAME, &Scope::Global, Some(false), 2, "u")
+            .await
+            .unwrap(),
+        Some(true)
+    );
+    assert_eq!(
+        store.set(NAME, &Scope::Global, None, 3, "u").await.unwrap(),
+        Some(false)
+    );
+    assert!(store.list().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn lists_every_setting_by_name() {
+    let store = FlagStore::new(Db::memory());
+    store
+        .set("zeta", &Scope::Global, Some(true), 1, "u")
+        .await
+        .unwrap();
+    store
+        .set("alpha", &ws("ws_a"), Some(true), 2, "user_op")
+        .await
+        .unwrap();
+    store
+        .set("alpha", &Scope::Global, Some(false), 3, "u")
+        .await
+        .unwrap();
+
+    let all = store.list().await.unwrap();
+
+    let summary: Vec<_> = all
+        .iter()
+        .map(|s| (s.name.as_str(), s.scope.clone(), s.enabled))
+        .collect();
+    assert_eq!(
+        summary,
+        vec![
+            ("alpha", Scope::Global, false),
+            ("alpha", ws("ws_a"), true),
+            ("zeta", Scope::Global, true),
+        ]
+    );
+    assert_eq!(all[1].updated_at, 2);
+    assert_eq!(all[1].updated_by, "user_op");
+}
+
+#[tokio::test]
+async fn invalid_names_are_refused() {
+    let store = FlagStore::new(Db::memory());
+    for bad in ["", "Has Space", "a#b", &"x".repeat(65)] {
+        assert!(
+            matches!(
+                store.set(bad, &Scope::Global, Some(true), 1, "u").await,
+                Err(infra_flags::Error::InvalidName(_))
+            ),
+            "{bad}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn readers_cache_until_the_ttl_passes() {
+    let db = Db::memory();
+    let store = FlagStore::new(db.clone());
+    let cached = Flags::new(db.clone()).with_ttl(Duration::from_secs(60));
+    let fresh = Flags::new(db).with_ttl(Duration::ZERO);
+
+    assert!(!cached.enabled(NAME, None).await);
+    store
+        .set(NAME, &Scope::Global, Some(true), 1, "u")
+        .await
+        .unwrap();
+
+    assert!(!cached.enabled(NAME, None).await, "still the cached value");
+    assert!(fresh.enabled(NAME, None).await);
+}

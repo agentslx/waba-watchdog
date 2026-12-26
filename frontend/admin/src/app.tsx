@@ -1,5 +1,5 @@
 import { ADMIN_MESSAGES, type AdminLocale, LOCALE_INFO } from "@waba/i18n";
-import { useEffect, useMemo, useState } from "react";
+import { type ReactElement, useEffect, useMemo, useState } from "react";
 import { I18nextProvider } from "react-i18next";
 import { AdminGate } from "./components/admin-gate";
 import { AdminShell } from "./components/admin-shell";
@@ -7,13 +7,25 @@ import { createI18n, initialLocale, saveLocale } from "./i18n";
 import { AuthProvider } from "./lib/auth/auth-provider";
 import type { AuthMode } from "./lib/config";
 import { LocaleContext } from "./lib/locale";
-import { RouterProvider, useRouter } from "./lib/router";
+import { RouterProvider, type Section, useRouter } from "./lib/router";
+import { AuditPage } from "./pages/audit-page";
+import { FlagsPage } from "./pages/flags-page";
+import { HealthPage } from "./pages/health-page";
 import { UsersPage } from "./pages/users-page";
 import { WorkspacesPage } from "./pages/workspaces-page";
 
+const PAGES: Record<Section, () => ReactElement> = {
+  workspaces: WorkspacesPage,
+  users: UsersPage,
+  flags: FlagsPage,
+  audit: AuditPage,
+  health: HealthPage,
+};
+
 function CurrentPage() {
   const { route } = useRouter();
-  return route.section === "users" ? <UsersPage /> : <WorkspacesPage />;
+  const Page = PAGES[route.section];
+  return <Page />;
 }
 
 /** `authMode` overrides the build's auth mode (tests). */

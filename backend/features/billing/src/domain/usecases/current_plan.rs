@@ -3,6 +3,7 @@
 
 use shared_entities::entitlements::{Entitlements, PlanId};
 
+use crate::domain::entities::overrides::Override;
 use crate::domain::entities::plan_state::{PlanState, Trial};
 use crate::domain::entities::subscription::PaidSubscription;
 use crate::domain::entities::usage::{OverLimit, Usage, month_of};
@@ -16,7 +17,12 @@ pub struct PlanSummary {
     pub trial: Option<Trial>,
     pub trial_days_left: i64,
     pub trial_ended_at: Option<i64>,
+    /// After overrides.
     pub entitlements: Entitlements,
+    /// Of the effective Plan, before limit/feature overrides.
+    pub plan_entitlements: Entitlements,
+    /// Overrides active at `now`.
+    pub overrides: Vec<Override>,
     pub usage: Usage,
     pub over_limit: OverLimit,
     pub subscription: Option<PaidSubscription>,
@@ -37,6 +43,8 @@ pub async fn current_plan(
         trial_days_left: trial.map(|t| t.days_left(now)).unwrap_or(0),
         trial,
         trial_ended_at: state.trial_ended_at(now),
+        plan_entitlements: state.plan_entitlements(now),
+        overrides: state.active_overrides(now),
         over_limit: OverLimit::of(&usage, &entitlements.limits),
         entitlements,
         usage,
