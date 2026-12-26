@@ -44,6 +44,7 @@ Where things live:
 - [ ] Privacy Policy: legal bases, controller/processor split, international transfers (SCCs), GDPR, UK GDPR, LGPD, Indonesia UU PDP, Vietnam Decree 13/2023, China PIPL (zh-CN users) notices; children age (16).
 - [ ] DPA: Art. 28 GDPR completeness, SCC module choice and fallback law (Ireland), UK Addendum, Annex 1 and 2 accuracy.
 - [ ] Cookie Policy: consent wording against ePrivacy/GDPR and Google Consent Mode v2 (ticket 15 builds the banner and the footer "Cookie settings" link that the policy promises).
+- [ ] **Cookie Policy section 2 and the cookie table changed after ticket 15** (all 6 locales): choice stored in localStorage `waba_consent` (not a cookie, 12 months), analytics only after consent with ad storage always denied, consent asked separately on the site and in the app (different subdomains), footer "Cookie settings" reopens the preferences, withdrawal deletes our-domain analytics cookies/storage but not Microsoft third-party cookies; new row for Clarity's CLID/ANONCHK/MR/SM. Lifetimes from vendor docs (GA4 `_ga`/`_ga_*` 2 years, PostHog cookie 365 days). **Uncertain:** Microsoft's current Clarity cookie page no longer lists expiries; `_clck` 1 year, `_clsk` 1 day, MUID 1 year and "up to 1 year" for CLID/ANONCHK/MR/SM are from earlier versions of that page, re-check.
 - [ ] Acceptable Use: references to Meta's WhatsApp Business Terms, Business Messaging Policy and Commerce Policy are current.
 - [ ] Translations: a native legal reviewer per locale (es-419, pt-BR, id, zh-CN, vi). Agents flagged: Merchant of Record term, controller/processor terms, "handles returns" (vi adds "refunds"), Meta policy names in es-419.
 
@@ -54,5 +55,5 @@ Where things live:
 - [ ] Retention: raw payloads 30d, dedupe keys 7d, per-`wamid` billing state 35d, logs 14d (docs/design.md section 5).
 - [ ] Meta tokens AES-256-GCM, never returned to the browser, last 4 characters only.
 - [ ] LLM provider: only Template text and Category data sent, under no-training terms.
-- [ ] Analytics load only after consent (ticket 15); cookie names in `legal-tables.ts` match what the banner and SDKs set (consent cookie name `waba_consent` is a guess until ticket 15).
+- [ ] Analytics load only after consent (ticket 15); cookie names in `legal-tables.ts` match what the banner and SDKs set (consent choice: localStorage `waba_consent`, `CONSENT_STORAGE_KEY` in `shared/analytics`).
 - [ ] Subprocessor list matches the stack; update it and notify customers 30 days before adding one.

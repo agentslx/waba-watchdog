@@ -223,12 +223,14 @@
       },
       "consent": {
         "heading": "2. Su consentimiento",
-        "p1": "Las cookies estrictamente necesarias están siempre activas porque el sitio y la aplicación no pueden funcionar sin ellas. Las cookies de analítica solo se usan después de que usted las acepta en nuestro banner de consentimiento. Hasta entonces, no se carga ningún script de analítica y Google Analytics funciona en modo de consentimiento con el almacenamiento denegado.",
-        "p2": "Puede cambiar o retirar su elección en cualquier momento con el enlace \"Configuración de cookies\" del pie de cada página. Retirar el consentimiento no afecta el tratamiento realizado anteriormente."
+        "p1": "Las cookies y el almacenamiento estrictamente necesarios están siempre activos porque el sitio web y la aplicación no pueden funcionar sin ellos. Las cookies de analítica y las tecnologías similares (Google Analytics, Microsoft Clarity y PostHog) solo se usan después de que usted las autoriza, ya sea con \"Aceptar todas\" en nuestro banner de consentimiento o activando Análisis en las preferencias de cookies. Hasta entonces, no se carga ninguno de estos scripts, y no se guarda nada en su navegador ni se envía nada a estos proveedores. Una vez que usted da su consentimiento, Google Analytics y Microsoft Clarity reciben una señal de consentimiento que solo permite el almacenamiento de analítica; el almacenamiento con fines publicitarios permanece siempre denegado.",
+        "p2": "Registramos su elección, incluido un rechazo, en el almacenamiento local de su navegador con la clave waba_consent. No es una cookie y no se envía a nuestros servidores con sus solicitudes. Solo contiene sus elecciones y la fecha en que las hizo. La conservamos durante 12 meses; después de ese plazo, o si modificamos esta política de una forma que requiera un nuevo consentimiento, se lo volveremos a solicitar.",
+        "p3": "Nuestro sitio web y nuestra aplicación funcionan en subdominios distintos, y los navegadores mantienen un almacenamiento separado para cada uno. Por eso, le pedimos su consentimiento por separado en el sitio web y en la aplicación, y la elección que haga en uno no se aplica al otro.",
+        "p4": "Puede cambiar o retirar su elección en cualquier momento con el enlace \"Configuración de cookies\" del pie de cada página del sitio web y de la aplicación, que vuelve a abrir las preferencias de cookies. Cuando retira su consentimiento, detenemos las herramientas de analítica y eliminamos las cookies y las entradas de almacenamiento local que estas crearon en nuestro dominio. No podemos eliminar las cookies que Microsoft establece en sus propios dominios (vea la tabla); usted puede borrarlas desde la configuración de su navegador. Retirar el consentimiento no afecta el tratamiento realizado anteriormente."
       },
       "cookieTable": {
         "heading": "3. Cookies que usamos",
-        "p1": "La tabla enumera las principales cookies por proveedor. Los proveedores pueden cambiar los nombres o la duración de las cookies; sus propias políticas, enlazadas desde nuestra página de subencargados, contienen la información más actualizada."
+        "p1": "La tabla enumera, por proveedor, las cookies y las entradas de almacenamiento local que usamos. Un nombre que termina en * representa un grupo de nombres con un sufijo propio del proveedor, como un ID de propiedad o de proyecto. Las duraciones son las predeterminadas que los proveedores publican en su documentación; los navegadores pueden acortarlas, y los proveedores pueden cambiar los nombres o las duraciones. Sus propias políticas, enlazadas desde nuestra página de subencargados, contienen la información más actualizada."
       },
       "control": {
         "heading": "4. Cómo controlar las cookies en su navegador",
@@ -422,7 +424,7 @@
   },
   "cookieItems": {
     "consent": {
-      "purpose": "Recuerda sus preferencias de cookies",
+      "purpose": "Recuerda su elección de consentimiento (almacenamiento local, no es una cookie)",
       "duration": "12 meses"
     },
     "clerkSession": {
@@ -446,8 +448,8 @@
       "duration": "2 años"
     },
     "posthog": {
-      "purpose": "ID seudónimo usado para medir el uso del producto",
-      "duration": "1 año"
+      "purpose": "ID seudónimo y estado de la sesión usados para medir el uso del producto (cookie y almacenamiento local)",
+      "duration": "Cookie: 1 año; almacenamiento local: hasta que usted retire el consentimiento o lo borre"
     },
     "clck": {
       "purpose": "Guarda el ID de usuario y las preferencias de Clarity",
@@ -458,8 +460,12 @@
       "duration": "1 día"
     },
     "muid": {
-      "purpose": "Identifica el navegador en los servicios de Microsoft",
+      "purpose": "Identifica el navegador en los servicios de Microsoft (de terceros, en dominios de Microsoft)",
       "duration": "1 año"
+    },
+    "clarityOther": {
+      "purpose": "Permiten que Clarity reconozca navegadores recurrentes y mantenga sincronizado el ID de Microsoft (de terceros, en dominios de Microsoft)",
+      "duration": "Hasta 1 año (definida por Microsoft)"
     }
   }
 }
