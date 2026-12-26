@@ -161,6 +161,7 @@ async fn make_admin_grants_the_role_for_the_next_sign_in() {
         ),
         b"fake-code-key-for-tests-only-32b".to_vec(),
         Arc::new(NoMail),
+        Default::default(),
     );
     // Before the first sign-in: the user is created with the role.
     let user = set_admin(&ports, " Op@Watchdog.example", true, T0)

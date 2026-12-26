@@ -14,6 +14,14 @@
 //!   and `*.workers.dev` before a custom domain).
 //! - `SES_FROM_ADDRESS`: verified SES identity for the code email. Unset:
 //!   codes go to the log (local only, refused when `APP_ENV=prod` or on Lambda).
+//! - `AUTH_OIDC_PROVIDERS`: comma separated OIDC providers (`google`); unset
+//!   or empty = email code only. Per provider `<P>` (upper case name):
+//!   `AUTH_OIDC_<P>_CLIENT_ID` (required), `AUTH_OIDC_<P>_ISSUER` (default
+//!   `https://accounts.google.com` for `google`), secret
+//!   `oidc_<name>_client_secret`.
+//! - `AUTH_PUBLIC_URL`: public origin of this API (the edge host), for the
+//!   OIDC redirect URI `<AUTH_PUBLIC_URL>/auth/oidc/<name>/callback`.
+//!   Required with providers; default `http://localhost:8085`.
 //! - `DYNAMODB_TABLE` / `DYNAMODB_ENDPOINT`: as in `workspace`; neither set:
 //!   in-memory store (local only).
 
@@ -27,6 +35,10 @@ use infra_db::Db;
 use infra_notifier::{Notifier, SesEmail};
 
 use crate::data::mailer::DevLogNotifier;
+pub use crate::data::oidc::OidcProviderConfig;
+
+/// Issuer of the built-in `google` provider.
+pub const GOOGLE_ISSUER: &str = "https://accounts.google.com";
 
 /// Access token lifetime.
 pub const ACCESS_TOKEN_TTL_SECS: i64 = 15 * 60;
@@ -43,6 +55,10 @@ pub struct Config {
     pub allowed_origins: Vec<String>,
     /// `Strict` | `Lax` | `None`.
     pub cookie_same_site: String,
+    /// OIDC providers ("Continue with Google").
+    pub oidc_providers: Vec<OidcProviderConfig>,
+    /// Public origin of this API (OIDC redirect URIs).
+    pub public_url: String,
 }
 
 fn is_prod() -> bool {
@@ -125,6 +141,43 @@ impl Config {
             Ok(v) => parse_same_site(&v)?,
             Err(_) => "Strict".to_owned(),
         };
+        let mut oidc_providers = Vec::new();
+        for name in std::env::var("AUTH_OIDC_PROVIDERS")
+            .unwrap_or_default()
+            .split(',')
+            .map(|n| n.trim().to_ascii_lowercase())
+            .filter(|n| !n.is_empty())
+        {
+            if !name
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+            {
+                return Err(format!("AUTH_OIDC_PROVIDERS: bad name {name}"));
+            }
+            let upper = name.to_ascii_uppercase();
+            let issuer = match std::env::var(format!("AUTH_OIDC_{upper}_ISSUER")) {
+                Ok(i) => i,
+                Err(_) if name == "google" => GOOGLE_ISSUER.to_owned(),
+                Err(_) => return Err(format!("AUTH_OIDC_{upper}_ISSUER is not set")),
+            };
+            let client_secret = secrets
+                .get(&format!("oidc_{name}_client_secret"))
+                .await
+                .map_err(|e| e.to_string())?;
+            oidc_providers.push(OidcProviderConfig {
+                client_id: env(&format!("AUTH_OIDC_{upper}_CLIENT_ID"))?,
+                issuer,
+                client_secret,
+                name,
+            });
+        }
+        let public_url = match std::env::var("AUTH_PUBLIC_URL") {
+            Ok(u) => u.trim().trim_end_matches('/').to_owned(),
+            Err(_) if oidc_providers.is_empty() || !(is_prod() || infra_runtime::on_lambda()) => {
+                "http://localhost:8085".to_owned()
+            }
+            Err(_) => return Err("AUTH_PUBLIC_URL is required with OIDC providers".to_owned()),
+        };
         Ok(Config {
             db: db_from_env().await?,
             clock: Arc::new(infra_clock::SystemClock),
@@ -133,6 +186,8 @@ impl Config {
             code_key,
             allowed_origins,
             cookie_same_site,
+            oidc_providers,
+            public_url,
         })
     }
 }

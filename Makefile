@@ -125,6 +125,9 @@ fe-e2e: export PUBLIC_GA4_MEASUREMENT_ID ?= $(E2E_ANALYTICS_GA4)
 fe-e2e: export PUBLIC_POSTHOG_KEY ?= $(E2E_ANALYTICS_POSTHOG)
 fe-e2e: export PUBLIC_CLARITY_PROJECT_ID ?= $(E2E_ANALYTICS_CLARITY)
 fe-e2e: export PUBLIC_GOOGLE_SITE_VERIFICATION ?= e2e-site-verification
+# "Continue with Google" against the MSW fake (MockAuthApi.googleOutcome).
+fe-e2e: export NEXT_PUBLIC_AUTH_PROVIDERS ?= google
+fe-e2e: export VITE_AUTH_PROVIDERS ?= google
 
 fe-install:
 	$(PNPM) install --frozen-lockfile

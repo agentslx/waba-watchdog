@@ -18,6 +18,20 @@ pub struct VerifyCode {
     pub code: String,
 }
 
+/// `GET /auth/oidc/{provider}/start`.
+#[derive(Deserialize)]
+pub struct OidcStart {
+    pub return_to: Option<String>,
+}
+
+/// What the provider appends to the callback URL.
+#[derive(Deserialize)]
+pub struct OidcCallback {
+    pub state: Option<String>,
+    pub code: Option<String>,
+    pub error: Option<String>,
+}
+
 #[derive(Serialize)]
 pub struct CodeSent {
     pub status: &'static str,

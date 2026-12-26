@@ -154,3 +154,51 @@ describe("dev auth mode", () => {
     expect(JSON.parse(window.localStorage.getItem(DEV_AUTH_STORAGE_KEY)!).email).toBe("ops@acme.example");
   });
 });
+
+describe.each(APP_LOCALES)("Continue with Google (%s)", (locale) => {
+  const m = APP_MESSAGES[locale];
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("links to the Google start, coming back to this page", async () => {
+    window.history.replaceState(null, "", `/${locale}/sign-up/`);
+    await openPanel(locale);
+    const link = await screen.findByRole("link", { name: m.auth.continueWithGoogle });
+    const href = new URL(link.getAttribute("href")!);
+    expect(href.origin).toBe(AUTH_API);
+    expect(href.pathname).toBe("/auth/oidc/google/start");
+    expect(href.searchParams.get("return_to")).toBe(`${window.location.origin}/${locale}/sign-up/`);
+    expect(screen.getByText(m.auth.orDivider)).toBeInTheDocument();
+    // The email code stays available.
+    expect(screen.getByRole("button", { name: m.auth.sendCode })).toBeInTheDocument();
+  });
+
+  it.each(["oidc_cancelled", "oidc_unverified_email", "oidc_failed", "disposable_email"] as const)(
+    "explains a failed Google sign-in (%s) and tidies the address",
+    async (code) => {
+      window.history.replaceState(null, "", `/${locale}/sign-in/?auth_error=${code}`);
+      await openPanel(locale, "signIn");
+      expect(await screen.findByRole("alert")).toHaveTextContent(m.errors[code]);
+      expect(window.location.pathname).toBe(`/${locale}/sign-in/`);
+      expect(window.location.search).toBe("");
+      expect(router.replace).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("after Google sent the browser back", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("an unknown error code shows the generic Google failure", async () => {
+    window.history.replaceState(null, "", "/en/sign-in/?auth_error=%3Cscript%3E");
+    await openPanel("en", "signIn");
+    expect(await screen.findByRole("alert")).toHaveTextContent(APP_MESSAGES.en.errors.oidc_failed);
+  });
+
+  it("a restored session goes straight into the app", async () => {
+    // The callback set the refresh cookie (mock: a live session); the page restores it.
+    api.seed("ann@acme.example");
+    api.auth.startSession("ann@acme.example");
+    await openPanel("en", "signIn");
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+  });
+});

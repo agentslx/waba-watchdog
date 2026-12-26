@@ -6,15 +6,16 @@ use async_trait::async_trait;
 use infra_db::{Db, Error, Query, Transaction, Version};
 
 use crate::data::datasources::db_datasource::{
-    LoginCodeRow, LoginIdentityRow, RateCounterRow, RefreshTokenRow, SessionFamilyRow, UserRow,
-    family_key, identity_key,
+    LoginCodeRow, LoginIdentityRow, PendingLoginRow, RateCounterRow, RefreshTokenRow,
+    SessionFamilyRow, UserRow, family_key, identity_key,
 };
 use crate::domain::entities::login_code::LoginCode;
+use crate::domain::entities::oidc::PendingLogin;
 use crate::domain::entities::session::{RefreshToken, SessionFamily};
 use crate::domain::entities::user::{LoginIdentity, UserRecord};
 use crate::domain::repositories::{
-    CodeRepository, CreateOutcome, RateLimit, RateLimiter, Revision, SessionRepository,
-    StorageError, Stored, UserRepository,
+    CodeRepository, CreateOutcome, PendingLoginRepository, RateLimit, RateLimiter, Revision,
+    SessionRepository, StorageError, Stored, UserRepository,
 };
 use infra_db::Key;
 
@@ -59,6 +60,15 @@ fn user_row(u: &UserRecord) -> UserRow {
     }
 }
 
+fn identity_row(i: &LoginIdentity) -> LoginIdentityRow {
+    LoginIdentityRow {
+        method: i.method.clone(),
+        subject: i.subject.clone(),
+        user_id: i.user_id.clone(),
+        created_at: i.created_at,
+    }
+}
+
 fn user_record(r: UserRow) -> UserRecord {
     UserRecord {
         id: r.user_id,
@@ -100,19 +110,27 @@ impl UserRepository for DbUsers {
     async fn create(
         &self,
         user: &UserRecord,
-        identity: &LoginIdentity,
+        identities: &[LoginIdentity],
     ) -> Result<CreateOutcome, StorageError> {
-        let identity = LoginIdentityRow {
-            method: identity.method.clone(),
-            subject: identity.subject.clone(),
-            user_id: identity.user_id.clone(),
-            created_at: identity.created_at,
-        };
-        let tx = Transaction::new()
-            .put_if_absent(&user_row(user))
-            .put_if_absent(&identity);
+        let mut tx = Transaction::new().put_if_absent(&user_row(user));
+        for identity in identities {
+            tx = tx.put_if_absent(&identity_row(identity));
+        }
         match self.db.transact(tx).await {
             Ok(()) => Ok(CreateOutcome::Created),
+            Err(Error::ConditionFailed) => Ok(CreateOutcome::AlreadyExists),
+            Err(e) => Err(storage(e)),
+        }
+    }
+
+    async fn link(&self, identity: &LoginIdentity) -> Result<CreateOutcome, StorageError> {
+        match self
+            .db
+            .table::<LoginIdentityRow>()
+            .put_if_absent(&identity_row(identity))
+            .await
+        {
+            Ok(_) => Ok(CreateOutcome::Created),
             Err(Error::ConditionFailed) => Ok(CreateOutcome::AlreadyExists),
             Err(e) => Err(storage(e)),
         }
@@ -348,5 +366,53 @@ impl RateLimiter for DbRateLimiter {
             .await
             .map_err(storage)?;
         Ok((row.count > limit.max).then(|| (row.window_end - now).max(1)))
+    }
+}
+
+pub struct DbPendingLogins {
+    db: Db,
+}
+
+impl DbPendingLogins {
+    pub fn new(db: Db) -> Self {
+        DbPendingLogins { db }
+    }
+}
+
+#[async_trait]
+impl PendingLoginRepository for DbPendingLogins {
+    async fn put(&self, l: &PendingLogin) -> Result<(), StorageError> {
+        self.db
+            .table::<PendingLoginRow>()
+            .put(&PendingLoginRow {
+                state_hash: l.state_hash.clone(),
+                provider: l.provider.clone(),
+                nonce: l.nonce.clone(),
+                pkce_verifier: l.pkce_verifier.clone(),
+                return_to: l.return_to.clone(),
+                created_at: l.created_at,
+                expires_at: l.expires_at,
+            })
+            .await
+            .map(|_| ())
+            .map_err(storage)
+    }
+
+    async fn take(&self, state_hash: &str, now: i64) -> Result<Option<PendingLogin>, StorageError> {
+        let table = self.db.table::<PendingLoginRow>();
+        let key = Key::single(state_hash);
+        let Some(row) = table.get(&key).await.map_err(storage)? else {
+            return Ok(None);
+        };
+        table.delete(&key).await.map_err(storage)?;
+        Ok((now < row.expires_at).then_some(PendingLogin {
+            state_hash: row.state_hash,
+            provider: row.provider,
+            nonce: row.nonce,
+            pkce_verifier: row.pkce_verifier,
+            return_to: row.return_to,
+            created_at: row.created_at,
+            expires_at: row.expires_at,
+        }))
     }
 }

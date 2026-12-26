@@ -83,4 +83,28 @@ describe.each(["en", "vi"] as const)("email code login (%s)", (locale) => {
     expect(await screen.findByText("ann@acme.example")).toBeInTheDocument();
     expect(api.auth.calls.refresh).toBe(2);
   });
+
+  it("offers Continue with Google, coming back to this page", async () => {
+    start(locale);
+    window.history.replaceState(null, "", "/users?q=ann");
+    render(<App authMode="email" />);
+    const link = await screen.findByRole("link", { name: m.auth.continueWithGoogle });
+    const href = new URL(link.getAttribute("href")!);
+    expect(href.pathname).toBe("/auth/oidc/google/start");
+    expect(href.searchParams.get("return_to")).toBe(`${window.location.origin}/users?q=ann`);
+    expect(screen.getByText(m.auth.orDivider)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["oidc_cancelled", m.errors.oidc_cancelled],
+    ["oidc_unverified_email", m.errors.oidc_unverified_email],
+    ["oidc_failed", m.errors.oidc_failed],
+    ["something_else", m.errors.oidc_failed],
+  ])("explains a failed Google sign-in (%s)", async (code, message) => {
+    start(locale);
+    window.history.replaceState(null, "", `/users?auth_error=${code}`);
+    render(<App authMode="email" />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(window.location.search).toBe("");
+  });
 });

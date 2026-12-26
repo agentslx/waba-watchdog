@@ -1,10 +1,13 @@
 // In-memory fake of the `auth` API as MSW handlers, for Vitest (msw/node) and
 // Playwright (@msw/playwright) in the app and the admin portal. Mirrors the
 // backend contract: request-code / verify-code / refresh / logout / logout-all,
+// and the Google round-trip (GET /auth/oidc/google/start -> 302 back to
+// `return_to`, signed in or with `?auth_error=`; outcome set by `googleOutcome`),
 // error bodies {"code": ...}, CSRF header required. The browser's refresh cookie
 // is modelled as mock state (`signedInEmail`), so a reload restores the session.
 import { http, HttpResponse } from "msw";
 import { CSRF_HEADER, type Session } from "./client.ts";
+import { OIDC_ERROR_PARAM, type OidcErrorCode } from "./oidc.ts";
 
 /** The code every mock email "contains". */
 export const MOCK_CODE = "246810";
@@ -49,7 +52,9 @@ export class MockAuthApi {
   /** Email of the session held by the browser's refresh cookie, or null. */
   signedInEmail: string | null = null;
   /** Calls per endpoint, for assertions (`calls.refresh`). */
-  readonly calls = { requestCode: 0, verifyCode: 0, refresh: 0, logout: 0, logoutAll: 0 };
+  readonly calls = { requestCode: 0, verifyCode: 0, refresh: 0, logout: 0, logoutAll: 0, googleStart: 0 };
+  /** What the next "Continue with Google" does: sign in with this verified email, or fail. */
+  googleOutcome: { email: string } | { error: OidcErrorCode } = { email: "google.user@acme.example" };
   /** Emails a code was sent to, with the locale asked for. */
   readonly sent: { email: string; locale: string }[] = [];
 
@@ -174,6 +179,22 @@ export class MockAuthApi {
         if (rejected) return rejected;
         if (this.signedInEmail) this.signedInEmail = null;
         return new HttpResponse(null, { status: 204 });
+      }),
+      // A browser navigation (no CSRF header); the backend checks `return_to` against the
+      // app/admin origins, the mock accepts localhost only.
+      http.get("*/auth/oidc/google/start", ({ request }) => {
+        this.calls.googleStart += 1;
+        const returnTo = new URL(request.url).searchParams.get("return_to") ?? "";
+        if (!/^http:\/\/localhost(:\d+)?(\/|$)/.test(returnTo)) return error(400, "invalid_return_url");
+        const back = new URL(returnTo);
+        const outcome = this.googleOutcome;
+        if ("error" in outcome) back.searchParams.set(OIDC_ERROR_PARAM, outcome.error);
+        else {
+          const email = outcome.email.trim().toLowerCase();
+          this.seedUser(email, this.user(email)?.roles ?? []);
+          this.signedInEmail = email;
+        }
+        return new HttpResponse(null, { status: 302, headers: { Location: back.toString() } });
       }),
       http.post("*/auth/logout-all", ({ request }) => {
         this.calls.logoutAll += 1;

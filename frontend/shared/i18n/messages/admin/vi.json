@@ -46,7 +46,9 @@
     "resend": "Gửi mã mới",
     "resendIn": "Gửi mã mới sau {seconds, plural, other {# giây}}",
     "resent": "Chúng tôi đã gửi mã mới. Vui lòng dùng email gần nhất.",
-    "changeEmail": "Dùng email khác"
+    "changeEmail": "Dùng email khác",
+    "continueWithGoogle": "Tiếp tục với Google",
+    "orDivider": "hoặc"
   },
   "search": {
     "clear": "Xóa tìm kiếm"
@@ -148,6 +150,9 @@
     "too_many_attempts": "Bạn đã nhập sai quá nhiều lần. Hãy yêu cầu mã mới.",
     "rate_limited": "Bạn đã gửi quá nhiều yêu cầu. Vui lòng đợi một lát rồi thử lại.",
     "session_expired": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
-    "csrf_rejected": "Yêu cầu đã bị chặn để bảo vệ bạn. Hãy tải lại trang và thử lại."
+    "csrf_rejected": "Yêu cầu đã bị chặn để bảo vệ bạn. Hãy tải lại trang và thử lại.",
+    "oidc_cancelled": "Bạn đã hủy đăng nhập bằng Google. Bạn có thể thử lại hoặc dùng email.",
+    "oidc_unverified_email": "Email của tài khoản Google này chưa được xác minh. Hãy xác minh với Google hoặc đăng nhập bằng mã gửi qua email.",
+    "oidc_failed": "Không thể đăng nhập bằng Google. Vui lòng thử lại hoặc dùng email."
   }
 }

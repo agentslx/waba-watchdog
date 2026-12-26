@@ -2,16 +2,19 @@
 
 // Sign-in and sign-up: email -> emailed 6-digit code (`auth` Lambda). Both pages
 // run the same flow; the backend creates the account on the first verified code
-// (`new_user` -> onboarding). Dev auth mode shows the dev-only form instead.
-import type { SessionStore } from "@waba/auth";
-import { EmailCodeForm, type EmailCodeLabels } from "@waba/auth/react";
+// (`new_user` -> onboarding). "Continue with Google" (when configured) leaves for
+// Google and comes back here signed in (restored from the refresh cookie, then
+// the redirect below) or with `?auth_error=`. Dev auth mode shows the dev-only form instead.
+import { type OidcErrorCode, oidcStartUrl, readOidcError, type SessionStore, withoutOidcError } from "@waba/auth";
+import { EmailCodeForm, type EmailCodeLabels, GoogleSignInLink, OrDivider } from "@waba/auth/react";
 import { Button, Callout, describedBy, Field, Input } from "@waba/ui";
-import { FlaskConical } from "lucide-react";
+import { CircleAlert, FlaskConical } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { API_ERROR_CODES, type ApiErrorCode } from "@/lib/api";
 import { useAuth } from "@/lib/auth/context";
+import { config } from "@/lib/config";
 import { devIdentity, useDevSignIn } from "@/lib/auth/dev-auth";
 import { useOptionalSessionStore } from "@/lib/auth/email-auth";
 import { CenteredLayout } from "./centered-layout";
@@ -136,9 +139,37 @@ function CodeSignIn({ store }: { store: SessionStore }) {
   );
 }
 
+/** The provider sign-in error on the address (read once, then removed from it). */
+function useProviderError(): OidcErrorCode | null {
+  const [code, setCode] = useState<OidcErrorCode | null>(null);
+  useEffect(() => {
+    const found = readOidcError(window.location.search);
+    if (!found) return;
+    setCode(found);
+    window.history.replaceState(window.history.state, "", withoutOidcError(window.location.href));
+  }, []);
+  return code;
+}
+
+/** "Continue with Google" back to this page (its URL is known in the browser only). */
+function ProviderSignIn() {
+  const t = useTranslations("auth");
+  const [returnTo, setReturnTo] = useState<string | null>(null);
+  useEffect(() => setReturnTo(`${window.location.origin}${window.location.pathname}`), []);
+  if (!config.authProviders.includes("google") || !returnTo) return null;
+  return (
+    <div className="space-y-5">
+      <GoogleSignInLink href={oidcStartUrl(config.authApiUrl, "google", returnTo)} label={t("continueWithGoogle")} />
+      <OrDivider label={t("orDivider")} />
+    </div>
+  );
+}
+
 function AuthPanel({ kind }: { kind: "signIn" | "signUp" }) {
   const t = useTranslations("auth");
+  const te = useTranslations("errors");
   const store = useOptionalSessionStore();
+  const providerError = useProviderError();
   const waiting = useRedirectWhenSignedIn();
   if (waiting) return <FullPageSpinner />;
 
@@ -154,7 +185,15 @@ function AuthPanel({ kind }: { kind: "signIn" | "signUp" }) {
           <DevSignInForm afterSignIn={signIn ? "/" : "/onboarding"} />
         </div>
       ) : (
-        <CodeSignIn store={store} />
+        <div className="space-y-5">
+          {providerError ? (
+            <Callout tone="danger" role="alert" icon={<CircleAlert className="size-5" />}>
+              {te(providerError)}
+            </Callout>
+          ) : null}
+          <ProviderSignIn />
+          <CodeSignIn store={store} />
+        </div>
       )}
       {signIn ? (
         <SwitchLink prompt={t("noAccount")} href="/sign-up" label={t("createAccount")} />

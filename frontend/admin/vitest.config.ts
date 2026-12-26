@@ -10,6 +10,6 @@ export default defineConfig({
     include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["./test/setup.ts"],
     // Component tests run the dev auth mode against an MSW-mocked API.
-    env: { VITE_AUTH_MODE: "dev", VITE_API_URL: "http://api.test" },
+    env: { VITE_AUTH_MODE: "dev", VITE_API_URL: "http://api.test", VITE_AUTH_PROVIDERS: "google" },
   },
 });

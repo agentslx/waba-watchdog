@@ -94,7 +94,9 @@
     "verifying": "Đang xác minh…",
     "resend": "Gửi mã mới",
     "resendIn": "Gửi mã mới sau {seconds, plural, other {# giây}}",
-    "resent": "Chúng tôi đã gửi mã mới. Vui lòng dùng email gần nhất."
+    "resent": "Chúng tôi đã gửi mã mới. Vui lòng dùng email gần nhất.",
+    "continueWithGoogle": "Tiếp tục với Google",
+    "orDivider": "hoặc"
   },
   "errors": {
     "unauthorized": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
@@ -116,7 +118,10 @@
     "generic": "Hệ thống đã gặp sự cố. Vui lòng thử lại.",
     "retry": "Thử lại",
     "blockedTitle": "Không thể thiết lập không gian làm việc của bạn",
-    "loadFailedTitle": "Không thể tải không gian làm việc của bạn"
+    "loadFailedTitle": "Không thể tải không gian làm việc của bạn",
+    "oidc_cancelled": "Bạn đã hủy đăng nhập bằng Google. Bạn có thể thử lại hoặc dùng email.",
+    "oidc_unverified_email": "Email của tài khoản Google này chưa được xác minh. Hãy xác minh với Google hoặc đăng nhập bằng mã gửi qua email.",
+    "oidc_failed": "Không thể đăng nhập bằng Google. Vui lòng thử lại hoặc dùng email."
   },
   "onboarding": {
     "title": "Thiết lập không gian làm việc",

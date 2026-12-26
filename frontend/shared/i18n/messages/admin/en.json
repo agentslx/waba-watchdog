@@ -46,7 +46,9 @@
     "resend": "Send a new code",
     "resendIn": "Send a new code in {seconds, plural, one {# second} other {# seconds}}",
     "resent": "We sent a new code. Use the most recent email.",
-    "changeEmail": "Use a different email"
+    "changeEmail": "Use a different email",
+    "continueWithGoogle": "Continue with Google",
+    "orDivider": "or"
   },
   "search": {
     "clear": "Clear search"
@@ -148,6 +150,9 @@
     "too_many_attempts": "Too many incorrect attempts. Request a new code.",
     "rate_limited": "Too many requests. Wait a moment and try again.",
     "session_expired": "Your session has ended. Sign in again.",
-    "csrf_rejected": "The request was blocked for your security. Reload the page and try again."
+    "csrf_rejected": "The request was blocked for your security. Reload the page and try again.",
+    "oidc_cancelled": "Google sign-in was cancelled. You can try again or use your email instead.",
+    "oidc_unverified_email": "The email address of this Google account is not verified. Verify it with Google, or sign in with an email code.",
+    "oidc_failed": "We couldn't sign you in with Google. Please try again or use your email instead."
   }
 }

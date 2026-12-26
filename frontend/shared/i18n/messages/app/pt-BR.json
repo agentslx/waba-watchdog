@@ -94,7 +94,9 @@
     "verifying": "Verificando…",
     "resend": "Enviar novo código",
     "resendIn": "Enviar novo código em {seconds, plural, one {# segundo} other {# segundos}}",
-    "resent": "Enviamos um novo código. Use o e-mail mais recente."
+    "resent": "Enviamos um novo código. Use o e-mail mais recente.",
+    "continueWithGoogle": "Continuar com o Google",
+    "orDivider": "ou"
   },
   "errors": {
     "unauthorized": "Sua sessão expirou. Entre novamente.",
@@ -116,7 +118,10 @@
     "generic": "Ocorreu um erro do nosso lado. Tente novamente.",
     "retry": "Tentar novamente",
     "blockedTitle": "Não foi possível configurar seu espaço de trabalho",
-    "loadFailedTitle": "Não foi possível carregar seu espaço de trabalho"
+    "loadFailedTitle": "Não foi possível carregar seu espaço de trabalho",
+    "oidc_cancelled": "O login com o Google foi cancelado. Tente novamente ou use seu e-mail.",
+    "oidc_unverified_email": "O e-mail desta conta do Google não está verificado. Verifique-o no Google ou entre com um código por e-mail.",
+    "oidc_failed": "Não foi possível entrar com o Google. Tente novamente ou use seu e-mail."
   },
   "onboarding": {
     "title": "Configure seu espaço de trabalho",

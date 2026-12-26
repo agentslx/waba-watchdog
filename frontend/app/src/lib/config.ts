@@ -8,7 +8,12 @@
 // API: NEXT_PUBLIC_API_URL (default http://localhost:8082, the workspace Lambda);
 // NEXT_PUBLIC_BILLING_API_URL (default NEXT_PUBLIC_API_URL, else http://localhost:8083);
 // NEXT_PUBLIC_AUTH_API_URL (default NEXT_PUBLIC_API_URL, else http://localhost:8085).
+// Sign-in providers: NEXT_PUBLIC_AUTH_PROVIDERS (comma separated, `google`; default none).
+// Shows "Continue with Google" in the email auth mode; the backend must have the
+// provider configured (docs/runbooks/auth.md, "Google sign-in").
 // Landing site: NEXT_PUBLIC_SITE_URL (default https://waba-watchdog.pages.dev).
+
+import { type OidcProvider, parseOidcProviders } from "@waba/auth";
 
 export type AuthMode = "email" | "dev";
 
@@ -20,6 +25,8 @@ export interface AppConfig {
   billingApiUrl: string;
   /** Base URL of the `auth` Lambda (routes start with /auth). */
   authApiUrl: string;
+  /** Sign-in providers offered next to the email code (shown in the email auth mode only). */
+  authProviders: OidcProvider[];
   /** Public landing site (pricing section, Plan comparison). */
   siteUrl: string;
 }
@@ -41,7 +48,8 @@ export function resolveConfig(env: Record<string, string | undefined>): AppConfi
   const billingApiUrl = stripSlash(env.NEXT_PUBLIC_BILLING_API_URL?.trim() || apiOrigin || "http://localhost:8083");
   const authApiUrl = stripSlash(env.NEXT_PUBLIC_AUTH_API_URL?.trim() || apiOrigin || "http://localhost:8085");
   const siteUrl = stripSlash(env.NEXT_PUBLIC_SITE_URL?.trim() || "https://waba-watchdog.pages.dev");
-  return { authMode, apiUrl, billingApiUrl, authApiUrl, siteUrl };
+  const authProviders = parseOidcProviders(env.NEXT_PUBLIC_AUTH_PROVIDERS);
+  return { authMode, apiUrl, billingApiUrl, authApiUrl, authProviders, siteUrl };
 }
 
 // Each NEXT_PUBLIC_* must be referenced literally for Next.js to inline it.
@@ -51,5 +59,6 @@ export const config: AppConfig = resolveConfig({
   NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
   NEXT_PUBLIC_BILLING_API_URL: process.env.NEXT_PUBLIC_BILLING_API_URL,
   NEXT_PUBLIC_AUTH_API_URL: process.env.NEXT_PUBLIC_AUTH_API_URL,
+  NEXT_PUBLIC_AUTH_PROVIDERS: process.env.NEXT_PUBLIC_AUTH_PROVIDERS,
   NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
 });

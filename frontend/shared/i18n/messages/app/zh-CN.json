@@ -94,7 +94,9 @@
     "verifying": "正在验证…",
     "resend": "重新发送验证码",
     "resendIn": "{seconds, plural, other {# 秒}}后可重新发送验证码",
-    "resent": "新的验证码已发送，请使用最新一封邮件中的验证码。"
+    "resent": "新的验证码已发送，请使用最新一封邮件中的验证码。",
+    "continueWithGoogle": "使用 Google 账号继续",
+    "orDivider": "或"
   },
   "errors": {
     "unauthorized": "您的会话已过期，请重新登录。",
@@ -116,7 +118,10 @@
     "generic": "系统出现问题，请稍后重试。",
     "retry": "重试",
     "blockedTitle": "无法为您创建工作区",
-    "loadFailedTitle": "无法加载您的工作区"
+    "loadFailedTitle": "无法加载您的工作区",
+    "oidc_cancelled": "已取消 Google 登录。您可以重试，或改用邮箱登录。",
+    "oidc_unverified_email": "该 Google 账号的邮箱尚未验证。请先在 Google 完成验证，或使用邮箱验证码登录。",
+    "oidc_failed": "无法通过 Google 登录。请重试，或改用邮箱登录。"
   },
   "onboarding": {
     "title": "设置您的工作区",

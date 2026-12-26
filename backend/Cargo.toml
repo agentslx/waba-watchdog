@@ -44,12 +44,15 @@ iso_currency = "0.7.1"
 # Pure-Rust crypto (no C toolchain), so builds cross-compile for Lambda arm64.
 jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto"] }
 lambda_http = "1.0.1"
+# OIDC login (Google, ...). No bundled HTTP client: `auth` passes its reqwest (rustls, no redirects).
+openidconnect = { version = "4.1.0", default-features = false }
 # CSPRNG (OS-seeded ChaCha `rand::rng()`): login codes, refresh tokens.
 rand = "0.10.5"
 # rustls only (no OpenSSL), so builds cross-compile for Lambda arm64.
 regex-lite = "0.1.8"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json", "http2"] }
 # Errors only (no release health, logs, metrics); rustls like reqwest above.
+chrono = { version = "0.4.42", default-features = false, features = ["std"] }
 sentry = { version = "0.49.6", default-features = false, features = ["backtrace", "contexts", "panic", "reqwest", "rustls", "tracing"] }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = "1.0.145"

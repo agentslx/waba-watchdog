@@ -304,6 +304,35 @@ describe("domain list", () => {
       expect(d.secrets).toContain("auth_verification_keys");
   });
 
+  it("wires Continue with Google (44) only when a client id is configured", async () => {
+    const { domains, secrets } = await import("../src/domains.js");
+    const ctx = {
+      stack: "dev",
+      appEnv: "dev",
+      authIssuer: "https://i",
+      authAudience: "waba-watchdog",
+      authCookieSameSite: "Strict",
+      sesFromAddress: "login@example.invalid",
+      corsAllowedOrigins: "https://app.example,https://admin.example",
+      apiUrl: "https://api.example",
+    };
+    const auth = domains.find((d) => d.name === "auth")!;
+    expect(auth.secrets).toContain("oidc_google_client_secret");
+    expect(secrets.oidc_google_client_secret.required).toBe(false);
+    // Edge: /auth/ covers GET /auth/oidc/google/{start,callback}.
+    expect(auth.routes).toEqual([{ prefix: "/auth/", rateLimit: true }]);
+    const off = auth.env!(ctx);
+    expect(off.AUTH_OIDC_PROVIDERS).toBeUndefined();
+    expect(off.AUTH_PUBLIC_URL).toBe("https://api.example");
+    const on = auth.env!({ ...ctx, googleClientId: "123.apps.googleusercontent.com" });
+    expect(on).toMatchObject({
+      AUTH_OIDC_PROVIDERS: "google",
+      AUTH_OIDC_GOOGLE_CLIENT_ID: "123.apps.googleusercontent.com",
+      AUTH_PUBLIC_URL: "https://api.example",
+      AUTH_ALLOWED_ORIGINS: "https://app.example,https://admin.example",
+    });
+  });
+
   it("requires the internal token (a placeholder would be a valid token)", async () => {
     const { secrets } = await import("../src/domains.js");
     expect(secrets.internal_api_token.required).toBe(true);

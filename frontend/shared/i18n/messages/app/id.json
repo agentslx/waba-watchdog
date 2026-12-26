@@ -94,7 +94,9 @@
     "verifying": "Memverifikasi…",
     "resend": "Kirim kode baru",
     "resendIn": "Kirim kode baru dalam {seconds, plural, other {# detik}}",
-    "resent": "Kami telah mengirim kode baru. Gunakan email yang terbaru."
+    "resent": "Kami telah mengirim kode baru. Gunakan email yang terbaru.",
+    "continueWithGoogle": "Lanjutkan dengan Google",
+    "orDivider": "atau"
   },
   "errors": {
     "unauthorized": "Sesi Anda telah berakhir. Silakan masuk kembali.",
@@ -116,7 +118,10 @@
     "generic": "Terjadi kesalahan di sistem kami. Silakan coba lagi.",
     "retry": "Coba lagi",
     "blockedTitle": "Ruang kerja Anda tidak dapat disiapkan",
-    "loadFailedTitle": "Ruang kerja Anda gagal dimuat"
+    "loadFailedTitle": "Ruang kerja Anda gagal dimuat",
+    "oidc_cancelled": "Masuk dengan Google dibatalkan. Coba lagi atau gunakan email Anda.",
+    "oidc_unverified_email": "Alamat email akun Google ini belum diverifikasi. Verifikasi di Google, atau masuk dengan kode melalui email.",
+    "oidc_failed": "Kami tidak dapat memproses masuk dengan Google. Coba lagi atau gunakan email Anda."
   },
   "onboarding": {
     "title": "Siapkan ruang kerja Anda",

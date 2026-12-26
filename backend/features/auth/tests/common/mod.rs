@@ -2,9 +2,11 @@
 //! recording notifier. Codes are read from the sent email, like a user does.
 #![allow(dead_code)]
 
+pub mod oidc;
+
 use std::sync::Arc;
 
-use auth::config::Config;
+use auth::config::{Config, OidcProviderConfig};
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, header};
@@ -22,6 +24,8 @@ pub const T0: i64 = 4_000_000_000;
 pub const ORIGIN: &str = "http://localhost:3000";
 pub const ISSUER: &str = "https://api.example.test";
 pub const AUDIENCE: &str = "waba-watchdog";
+/// Public origin of the auth API (OIDC redirect URIs).
+pub const PUBLIC_URL: &str = "https://api.example.test";
 // Fake keys, test only.
 const SIGNING_KEY: &str = "t1:MC4CAQAwBQYDK2VwBCIEIAKYrS8PZcUm0+9qTkENj4sjWOGlbN7GpS2QJKVN7K6C";
 const VERIFICATION_KEYS: &str = "t1:ThmABKUueHfBfBT5luHMUQ1JdnzI9Qf4DzZtAi8xsg4=";
@@ -35,6 +39,11 @@ pub struct TestApp {
 }
 
 pub fn app() -> TestApp {
+    app_with(vec![])
+}
+
+/// The router with these OIDC providers (see `oidc::FakeOidc`).
+pub fn app_with(oidc_providers: Vec<OidcProviderConfig>) -> TestApp {
     let db = Db::memory();
     let clock = FakeClock::at(T0);
     let mail = Arc::new(RecordingNotifier::new());
@@ -51,6 +60,8 @@ pub fn app() -> TestApp {
         code_key: CODE_KEY.to_vec(),
         allowed_origins: vec![ORIGIN.to_owned(), "http://localhost:5173".to_owned()],
         cookie_same_site: "Strict".to_owned(),
+        oidc_providers,
+        public_url: PUBLIC_URL.to_owned(),
     });
     TestApp {
         db,
@@ -67,14 +78,32 @@ pub struct Res {
     /// Raw `Set-Cookie` header, if any.
     pub set_cookie: Option<String>,
     pub retry_after: Option<String>,
+    /// Every `Set-Cookie` header.
+    pub set_cookies: Vec<String>,
+    pub location: Option<String>,
 }
 
 impl Res {
     /// `waba_refresh` value from `Set-Cookie` (empty when cleared).
     pub fn refresh_cookie(&self) -> Option<String> {
-        let c = self.set_cookie.as_deref()?;
-        let first = c.split(';').next()?;
-        first.strip_prefix("waba_refresh=").map(str::to_owned)
+        self.cookie("waba_refresh")
+    }
+
+    /// Value of cookie `name` from the `Set-Cookie` headers.
+    pub fn cookie(&self, name: &str) -> Option<String> {
+        self.cookie_header(name)?
+            .split(';')
+            .next()?
+            .split_once('=')
+            .map(|(_, v)| v.to_owned())
+    }
+
+    /// Full `Set-Cookie` header of cookie `name`.
+    pub fn cookie_header(&self, name: &str) -> Option<&str> {
+        self.set_cookies
+            .iter()
+            .find(|c| c.split('=').next() == Some(name))
+            .map(String::as_str)
     }
 }
 
@@ -120,6 +149,22 @@ impl TestApp {
             None => req.body(Body::empty()),
         }
         .unwrap();
+        self.send(req).await
+    }
+
+    /// GET (top-level browser navigation: no Origin, no CSRF header).
+    pub async fn get(&self, path_and_query: &str, cookie: Option<&str>) -> Res {
+        let mut req = Request::builder()
+            .method("GET")
+            .uri(path_and_query)
+            .header("x-forwarded-for", "203.0.113.7, 10.0.0.1");
+        if let Some(c) = cookie {
+            req = req.header(header::COOKIE, c);
+        }
+        self.send(req.body(Body::empty()).unwrap()).await
+    }
+
+    async fn send(&self, req: Request<Body>) -> Res {
         let res = self.router.clone().oneshot(req).await.unwrap();
         let status = res.status().as_u16();
         let h = |name| {
@@ -129,6 +174,13 @@ impl TestApp {
         };
         let set_cookie = h(header::SET_COOKIE);
         let retry_after = h(header::RETRY_AFTER);
+        let location = h(header::LOCATION);
+        let set_cookies = res
+            .headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .map(|v| v.to_str().unwrap().to_owned())
+            .collect();
         let bytes = res.into_body().collect().await.unwrap().to_bytes();
         let text = String::from_utf8(bytes.to_vec()).unwrap();
         Res {
@@ -136,6 +188,8 @@ impl TestApp {
             body: serde_json::from_str(&text).unwrap_or(Value::String(text)),
             set_cookie,
             retry_after,
+            set_cookies,
+            location,
         }
     }
 

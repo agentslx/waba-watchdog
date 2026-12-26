@@ -127,6 +127,8 @@ export interface BuildEnvInput {
   release?: string;
   /** Public API base URL (edge Worker). */
   apiUrl?: pulumi.Input<string>;
+  /** Sign-in providers shown in app + admin ("google" when `googleClientId` is set). */
+  authProviders?: string;
   urls: Record<SiteName, pulumi.Input<string>>;
   sentryDsn: Partial<Record<SiteName, string>>;
   analytics: {
@@ -167,6 +169,7 @@ export function pagesBuildEnv(input: BuildEnvInput): Record<SiteName, pulumi.Out
         NEXT_PUBLIC_APP_ENV: input.appEnv,
         NEXT_PUBLIC_API_URL: input.apiUrl,
         NEXT_PUBLIC_SITE_URL: input.urls.landing,
+        NEXT_PUBLIC_AUTH_PROVIDERS: input.authProviders,
         NEXT_PUBLIC_GA4_MEASUREMENT_ID: a.ga4MeasurementId,
         NEXT_PUBLIC_POSTHOG_KEY: a.posthogKey,
         NEXT_PUBLIC_POSTHOG_HOST: a.posthogHost,
@@ -179,6 +182,7 @@ export function pagesBuildEnv(input: BuildEnvInput): Record<SiteName, pulumi.Out
       {
         VITE_APP_ENV: input.appEnv,
         VITE_API_URL: input.apiUrl,
+        VITE_AUTH_PROVIDERS: input.authProviders,
         ...sentry("VITE_", "admin"),
       },
       input.extra.admin,

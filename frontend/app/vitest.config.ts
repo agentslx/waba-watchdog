@@ -10,6 +10,6 @@ export default defineConfig({
     include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["./test/setup.ts"],
     // Component tests run the dev auth mode against an MSW-mocked API.
-    env: { NEXT_PUBLIC_AUTH_MODE: "dev", NEXT_PUBLIC_API_URL: "http://api.test" },
+    env: { NEXT_PUBLIC_AUTH_MODE: "dev", NEXT_PUBLIC_API_URL: "http://api.test", NEXT_PUBLIC_AUTH_PROVIDERS: "google" },
   },
 });

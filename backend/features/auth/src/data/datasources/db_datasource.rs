@@ -2,7 +2,10 @@
 //!
 //! - `auth_user`: one item per user (key: user id). Email + platform roles.
 //! - `login_identity`: (subject / method) -> user id. For the email code the
-//!   subject is the normalized email.
+//!   subject is the normalized email; for an OIDC provider (method `google`)
+//!   the provider's `sub`.
+//! - `oidc_pending_login`: provider sign-in between start and callback (key:
+//!   SHA-256 of `state`): nonce, PKCE verifier, return URL. TTL 10 min.
 //! - `login_code`: the pending code of an email (key: email). Hashed code,
 //!   attempts, used flag. TTL one day after expiry (logic checks `expires_at`).
 //! - `session_family`: child of its user (key: user id / family id).
@@ -110,6 +113,27 @@ impl Entity for RefreshTokenRow {
     fn expires_at(&self) -> Option<i64> {
         // Kept a day past expiry so late reuse is still detected.
         Some(self.expires_at + DAY)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PendingLoginRow {
+    pub state_hash: String,
+    pub provider: String,
+    pub nonce: String,
+    pub pkce_verifier: String,
+    pub return_to: String,
+    pub created_at: i64,
+    pub expires_at: i64,
+}
+
+impl Entity for PendingLoginRow {
+    const TABLE: &'static str = "oidc_pending_login";
+    fn key(&self) -> Key {
+        Key::single(&self.state_hash)
+    }
+    fn expires_at(&self) -> Option<i64> {
+        Some(self.expires_at)
     }
 }
 

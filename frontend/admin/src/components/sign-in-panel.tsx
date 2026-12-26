@@ -1,11 +1,19 @@
-import type { AuthErrorCode, SessionStore } from "@waba/auth";
-import { EmailCodeForm, type EmailCodeLabels } from "@waba/auth/react";
+import {
+  type AuthErrorCode,
+  type OidcErrorCode,
+  oidcStartUrl,
+  readOidcError,
+  type SessionStore,
+  withoutOidcError,
+} from "@waba/auth";
+import { EmailCodeForm, type EmailCodeLabels, GoogleSignInLink, OrDivider } from "@waba/auth/react";
 import { Button, Callout, Field, Input } from "@waba/ui";
-import { FlaskConical, Info } from "lucide-react";
-import { type FormEvent, useMemo, useState } from "react";
+import { CircleAlert, FlaskConical, Info } from "lucide-react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { API_ERROR_CODES, type ApiErrorCode } from "@/lib/api";
 import { useAuth } from "@/lib/auth/context";
+import { config } from "@/lib/config";
 import { useOptionalDevSignIn } from "@/lib/auth/dev-auth";
 import { devIdentity } from "@/lib/auth/dev-token";
 import { useLocale } from "@/lib/locale";
@@ -78,10 +86,36 @@ function CodeSignIn({ store }: { store: SessionStore }) {
   return <EmailCodeForm store={store} locale={locale} labels={labels} errorMessage={errorMessage} onSignedIn={() => {}} />;
 }
 
+/** The "Continue with Google" error on the address (read once, then removed from it). */
+function useProviderError(): OidcErrorCode | null {
+  const [code, setCode] = useState<OidcErrorCode | null>(null);
+  useEffect(() => {
+    const found = readOidcError(window.location.search);
+    if (!found) return;
+    setCode(found);
+    window.history.replaceState(window.history.state, "", withoutOidcError(window.location.href));
+  }, []);
+  return code;
+}
+
+/** "Continue with Google", back to this admin page (signed in, or with `?auth_error=`). */
+function ProviderSignIn() {
+  const { t } = useTranslation();
+  if (!config.authProviders.includes("google")) return null;
+  const here = `${window.location.origin}${window.location.pathname}${window.location.search}`;
+  return (
+    <>
+      <GoogleSignInLink href={oidcStartUrl(config.authApiUrl, "google", here)} label={t("auth.continueWithGoogle")} />
+      <OrDivider label={t("auth.orDivider")} />
+    </>
+  );
+}
+
 /** Sign-in screen for the build's auth mode. `notice`: why the user is here again. */
 export function SignInPanel({ notice }: { notice?: string }) {
   const { t } = useTranslation();
   const { store } = useAuth();
+  const providerError = useProviderError();
   return (
     <CenteredCard>
       <div className="space-y-5">
@@ -94,7 +128,19 @@ export function SignInPanel({ notice }: { notice?: string }) {
             {notice}
           </Callout>
         ) : null}
-        {store ? <CodeSignIn store={store} /> : <DevSignInForm />}
+        {providerError ? (
+          <Callout tone="danger" role="alert" icon={<CircleAlert className="size-4" />}>
+            {t(`errors.${providerError}`)}
+          </Callout>
+        ) : null}
+        {store ? (
+          <>
+            <ProviderSignIn />
+            <CodeSignIn store={store} />
+          </>
+        ) : (
+          <DevSignInForm />
+        )}
       </div>
     </CenteredCard>
   );
