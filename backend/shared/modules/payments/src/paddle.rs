@@ -239,7 +239,7 @@ impl Paddle {
         let res = req
             .send()
             .await
-            .map_err(|e| Error::Backend(e.to_string()))?;
+            .map_err(|e| Error::Backend(e.without_url().to_string()))?;
         let status = res.status();
         if status == reqwest::StatusCode::NOT_FOUND {
             return Err(Error::NotFound);

@@ -371,6 +371,29 @@ async fn find_queries_by_code_over_active_and_archived_and_skips_bad_codes() {
     assert_eq!(p.find_discount("WEL COME&x=1").await.unwrap(), None);
 }
 
+/// A transport error never carries the URL: discount codes typed by
+/// buyers sit in the query string and must not reach logs or Sentry.
+#[tokio::test]
+async fn transport_errors_leave_the_url_out() {
+    // A free local port nobody listens on (wiremock pools its servers).
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let p = support::paddle(
+        &format!("http://127.0.0.1:{port}"),
+        &infra_clock::FakeClock::at(T0),
+    );
+    match p.find_discount("SUMMER50").await {
+        Err(Error::Backend(msg)) => {
+            assert!(!msg.contains("SUMMER50"), "{msg}");
+            assert!(!msg.contains("/discounts"), "{msg}");
+        }
+        other => panic!("expected a backend error, got {other:?}"),
+    }
+}
+
 #[tokio::test]
 async fn provider_errors_are_backend_errors() {
     let (p, server, _c) = paddle_with_server().await;
