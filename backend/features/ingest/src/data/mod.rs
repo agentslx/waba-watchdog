@@ -1,6 +1,7 @@
 //! Repository implementations over datasources (db, Meta Graph API, the
 //! `workspace` read model, the event bus, feature flags).
 
+pub mod billing_impl;
 pub mod connections_impl;
 pub mod datasources;
 pub mod feature_flags;

@@ -9,6 +9,10 @@ use billing::domain::entities::plan::{
     AGENCY_BULK_FROM, AGENCY_INCLUDED_WABAS, AGENCY_MAX_WABAS, SELF_SERVE, TRIAL_DAYS, TRIAL_PLAN,
     catalog, self_serve,
 };
+use billing::domain::entities::regional_band::{
+    ANNUAL_MONTHS_PAID, Band, MIN_MONTHLY_USD, band_price, offered,
+};
+use billing::domain::entities::subscription::Cycle;
 use serde::Deserialize;
 use shared_entities::entitlements::{Feature, Limits, PlanId};
 
@@ -17,6 +21,29 @@ struct AppCatalog {
     trial_days: i64,
     trial_plan: PlanId,
     plans: Vec<AppPlan>,
+    min_monthly_usd: u32,
+    annual_months_paid: u32,
+    regional_bands: Vec<AppBand>,
+    prices: Vec<AppPrice>,
+}
+
+#[derive(Deserialize)]
+struct AppBand {
+    id: Band,
+    percent_off: u32,
+    countries: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct AppPrice {
+    band: Band,
+    plan: PlanId,
+    monthly: Option<u32>,
+    annual: u32,
+    #[serde(default)]
+    extra_waba_monthly: Option<u32>,
+    #[serde(default)]
+    bulk_waba_monthly: Option<u32>,
 }
 
 #[derive(Deserialize)]
@@ -100,4 +127,51 @@ fn self_serve_list_matches_the_catalog() {
         infra_payments::SELF_SERVE_PLANS.to_vec(),
         SELF_SERVE.iter().map(|p| p.as_str()).collect::<Vec<_>>()
     );
+}
+
+#[test]
+fn regional_bands_and_band_prices_agree() {
+    let app = app_catalog();
+    assert_eq!(app.min_monthly_usd, MIN_MONTHLY_USD);
+    assert_eq!(app.annual_months_paid, ANNUAL_MONTHS_PAID);
+    assert_eq!(
+        app.regional_bands.iter().map(|b| b.id).collect::<Vec<_>>(),
+        Band::ALL.to_vec()
+    );
+    for b in &app.regional_bands {
+        assert_eq!(b.percent_off, b.id.percent_off(), "{:?} percent", b.id);
+        assert_eq!(
+            b.countries,
+            b.id.countries().to_vec(),
+            "{:?} countries",
+            b.id
+        );
+    }
+    let sold: Vec<(Band, PlanId)> = Band::ALL
+        .iter()
+        .flat_map(|&b| SELF_SERVE.iter().map(move |&p| (b, p)))
+        .collect();
+    assert_eq!(
+        app.prices
+            .iter()
+            .map(|p| (p.band, p.plan))
+            .collect::<Vec<_>>(),
+        sold
+    );
+    for p in &app.prices {
+        let ours = band_price(p.plan, p.band).expect("self-serve Plans have a price");
+        let what = format!("{:?} {}", p.band, p.plan);
+        assert_eq!(ours.monthly, p.monthly, "{what} monthly");
+        assert_eq!(ours.annual, p.annual, "{what} annual");
+        assert_eq!(
+            ours.extra_waba_monthly, p.extra_waba_monthly,
+            "{what} extra"
+        );
+        assert_eq!(ours.bulk_waba_monthly, p.bulk_waba_monthly, "{what} bulk");
+        assert_eq!(
+            offered(p.plan, Cycle::Monthly, p.band),
+            p.monthly.is_some(),
+            "{what} monthly offered"
+        );
+    }
 }

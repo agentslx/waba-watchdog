@@ -10,6 +10,10 @@
 //! - `paddle`: [`paddle::Paddle`], Paddle Billing (API v1, Paddle.js overlay
 //!   checkout, `Paddle-Signature` webhooks).
 //!
+//! Price bands (ticket 34): besides the list prices, a provider may hold
+//! regional price sets ("bands", e.g. `b`, `c`). A checkout or change names
+//! its band; discounts restricted to a Plan cover that Plan in every band.
+//!
 //! Discounts (ticket 11): create, update, archive, read by id or code. The
 //! provider is the source of truth; callers keep copies for display only.
 //!
@@ -91,6 +95,10 @@ pub struct CheckoutRequest {
     pub cycle: BillingCycle,
     /// 1, or on Agency the total number of WABAs (at least the included ones).
     pub quantity: u32,
+    /// Regional price set (lowercase id, e.g. `"b"`); `None` = list prices.
+    /// The caller decides it (never the browser); see
+    /// [`PaymentProvider::offers`].
+    pub price_band: Option<String>,
     pub customer_email: String,
     /// Existing provider customer, if the Workspace already has one.
     pub customer_id: Option<CustomerId>,
@@ -144,6 +152,8 @@ pub struct SubscriptionChange {
     pub cycle: BillingCycle,
     /// As in [`CheckoutRequest::quantity`].
     pub quantity: u32,
+    /// As in [`CheckoutRequest::price_band`].
+    pub price_band: Option<String>,
 }
 
 /// Hosted page where the customer manages payment method, invoices, cancel.
@@ -324,7 +334,13 @@ pub enum Error {
 
 #[async_trait]
 pub trait PaymentProvider: Send + Sync {
-    /// Validates the request and prices it in provider price ids. No I/O.
+    /// The provider has prices for `plan` and `cycle` in `price_band`
+    /// (`None` = list prices, always complete). Agency counts only with its
+    /// per-WABA prices. No I/O.
+    fn offers(&self, plan: &str, cycle: BillingCycle, price_band: Option<&str>) -> bool;
+
+    /// Validates the request and prices it in provider price ids (of
+    /// `price_band`; `Invalid` when that band has no such price). No I/O.
     fn create_checkout(&self, request: &CheckoutRequest) -> Result<Checkout, Error>;
 
     /// Switches a live Subscription to another Plan, cycle or quantity,

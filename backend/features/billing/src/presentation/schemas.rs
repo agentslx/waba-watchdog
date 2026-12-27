@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use shared_entities::entitlements::{Entitlements, PlanId};
 
 use crate::domain::entities::overrides::Override;
+use crate::domain::entities::regional_band::Band;
 use crate::domain::entities::subscription::{Cycle, PaidSubscription, SubscriptionStatus};
 use crate::domain::repositories::{CheckoutSession, Payer};
 use crate::domain::usecases::current_plan::PlanSummary;
@@ -51,6 +52,11 @@ pub struct PlanResponse {
     /// Last Subscription from the payment provider (also once canceled).
     pub subscription: Option<SubscriptionBody>,
     pub founding_offer: FoundingOfferBody,
+    /// Regional Band whose prices the Workspace pays now (`A` list, `B`
+    /// -30%, `C` -50%), from its monitored Phone Numbers. Only on `GET
+    /// /billing` and the Plan change answer.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub price_band: Option<Band>,
 }
 
 /// Founding-member price for this Workspace.
@@ -179,10 +185,20 @@ pub struct WebhookAck {
     pub status: &'static str,
 }
 
+impl PlanResponse {
+    pub fn new(s: PlanSummary, band: Band) -> Self {
+        PlanResponse {
+            price_band: Some(band),
+            ..PlanResponse::from(s)
+        }
+    }
+}
+
 impl From<PlanSummary> for PlanResponse {
     fn from(s: PlanSummary) -> Self {
         let o = s.over_limit;
         PlanResponse {
+            price_band: None,
             workspace_id: s.workspace_id,
             plan: s.plan,
             base_plan: s.base_plan,

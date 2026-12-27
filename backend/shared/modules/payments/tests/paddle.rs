@@ -21,6 +21,7 @@ fn request(plan: &str, cycle: BillingCycle, quantity: u32) -> CheckoutRequest {
         plan: plan.to_owned(),
         cycle,
         quantity,
+        price_band: None,
         customer_email: "ann@acme.example".to_owned(),
         customer_id: None,
         discount_code: None,
@@ -103,6 +104,120 @@ fn price_book_needs_every_price() {
     assert!(PriceBook::parse("pro_monthly=pri_1").is_err());
     let unknown = format!("{},gold_monthly=pri_x", support::PRICES);
     assert!(PriceBook::parse(&unknown).is_err());
+}
+
+#[test]
+fn price_book_band_keys_need_a_short_lowercase_band_and_unique_ids() {
+    let with = |extra: &str| PriceBook::parse(&format!("{},{extra}", support::PRICES));
+    assert!(with("pro_monthly_c=pri_pro_m_c").is_ok());
+    assert!(with("agency_extra_waba_annual_c2=pri_x").is_ok());
+    for bad in [
+        "pro_monthly_C=pri_x",
+        "pro_monthly_=pri_x",
+        "pro_monthly_toolongband=pri_x",
+        "pro_monthlyb=pri_x",
+        // Same key twice, or one price id for two keys.
+        "pro_monthly_b=pri_other",
+        "pro_monthly_c=pri_pro_m",
+    ] {
+        assert!(with(bad).is_err(), "{bad}");
+    }
+}
+
+#[tokio::test]
+async fn a_price_band_prices_checkouts_and_changes_with_its_own_ids() {
+    let (p, server, _c) = paddle_with_server().await;
+    let band = Some(support::BAND.to_owned());
+    let m = BillingCycle::Monthly;
+    let banded = |plan: &str, cycle, n| {
+        p.create_checkout(&CheckoutRequest {
+            price_band: band.clone(),
+            ..request(plan, cycle, n)
+        })
+        .map(|c| c.items)
+    };
+    assert_eq!(banded("pro", m, 1).unwrap(), items(&[("pri_pro_m_b", 1)]));
+    assert_eq!(
+        banded("agency", BillingCycle::Annual, 51).unwrap(),
+        items(&[
+            ("pri_agency_y_b", 1),
+            ("pri_extra_y_b", 40),
+            ("pri_bulk_y_b", 1)
+        ])
+    );
+    // Band `b` has no Starter monthly price; band `c` none at all.
+    assert!(matches!(banded("starter", m, 1), Err(Error::Invalid(_))));
+    assert!(p.offers("starter", BillingCycle::Annual, Some("b")));
+    assert!(!p.offers("starter", m, Some("b")));
+    assert!(p.offers("starter", m, None));
+    assert!(p.offers("agency", m, Some("b")));
+    assert!(!p.offers("pro", m, Some("c")));
+    assert!(!p.offers("scale", m, None));
+
+    Mock::given(method("PATCH"))
+        .and(path("/subscriptions/sub_1"))
+        .and(body_partial_json(
+            json!({"items": [{"price_id": "pri_pro_y_b", "quantity": 1}]}),
+        ))
+        .respond_with(ResponseTemplate::new(500))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let change = SubscriptionChange {
+        plan: "pro".to_owned(),
+        cycle: BillingCycle::Annual,
+        quantity: 1,
+        price_band: band.clone(),
+    };
+    let sub = SubscriptionId::new("sub_1");
+    assert!(matches!(
+        p.change_subscription(&sub, &change).await,
+        Err(Error::Backend(_))
+    ));
+    let missing = SubscriptionChange {
+        price_band: Some("c".to_owned()),
+        ..change
+    };
+    assert!(matches!(
+        p.change_subscription(&sub, &missing).await,
+        Err(Error::Invalid(_))
+    ));
+}
+
+#[tokio::test]
+async fn a_webhook_with_a_band_price_reads_as_its_plan() {
+    let (p, _s, _c) = paddle_with_server().await;
+    let event = infra_payments::WebhookEvent {
+        id: "evt_b".to_owned(),
+        event_type: infra_payments::WebhookEventType::SubscriptionCreated,
+        occurred_at_ms: T0 * 1000,
+        subscription: Some(infra_payments::Subscription {
+            id: SubscriptionId::new("sub_b"),
+            customer_id: infra_payments::CustomerId::new("ctm_b"),
+            workspace_id: Some("ws_1".to_owned()),
+            workspace_token: None,
+            plan: "agency".to_owned(),
+            cycle: BillingCycle::Annual,
+            status: infra_payments::SubscriptionStatus::Active,
+            quantity: 12,
+            current_period_ends_at: None,
+            cancel_at_period_end: false,
+            discount_id: None,
+        }),
+    };
+    let mut body: serde_json::Value = serde_json::from_str(&support::webhook_body(&event)).unwrap();
+    for item in body["data"]["items"].as_array_mut().unwrap() {
+        let id = item["price"]["id"].as_str().unwrap().to_owned();
+        item["price"]["id"] = json!(format!("{id}_b"));
+    }
+    let body = body.to_string();
+    let got = p
+        .verify_webhook(&WebhookRequest {
+            signature: Some(signature_header(WEBHOOK_SECRET, T0, &body)),
+            body,
+        })
+        .unwrap();
+    assert_eq!(got.subscription, event.subscription);
 }
 
 fn body() -> String {
@@ -248,6 +363,7 @@ async fn api_calls_send_the_key_and_version_and_change_prorates_now() {
                 plan: "agency".to_owned(),
                 cycle: BillingCycle::Monthly,
                 quantity: 11,
+                price_band: None,
             },
         )
         .await
@@ -302,7 +418,11 @@ async fn a_discount_is_created_with_paddle_fields_and_plan_prices() {
             "recur": true,
             "maximum_recurring_intervals": null,
             "usage_limit": 100,
-            "restrict_to": ["pri_pro_y", "pri_agency_y", "pri_extra_y", "pri_bulk_y"],
+            "restrict_to": [
+                "pri_pro_y", "pri_pro_y_b",
+                "pri_agency_y", "pri_extra_y", "pri_bulk_y",
+                "pri_agency_y_b", "pri_extra_y_b", "pri_bulk_y_b"
+            ],
             "expires_at": "2027-01-02T00:00:00Z",
             "custom_data": {"note": "first 100"}
         })))

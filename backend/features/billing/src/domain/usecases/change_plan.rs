@@ -2,10 +2,16 @@
 //! WABA count). The provider prorates immediately; the returned snapshot is
 //! applied at once so the app shows the new Plan without waiting for the
 //! webhook (which then matches and changes nothing).
+//!
+//! Prices: the Workspace's Regional Band now (`usecases::price_band`), not
+//! the one the Subscription was bought in. A same Plan, cycle and WABA
+//! count is `AlreadyOnPlan` even when the band moved: band changes never
+//! re-price a Subscription by themselves.
 
 use shared_entities::entitlements::PlanId;
 
 use crate::domain::entities::plan_state::PlanState;
+use crate::domain::entities::regional_band::{Band, offered};
 use crate::domain::entities::subscription::Cycle;
 use crate::domain::repositories::{
     EntitlementsPublisher, PaymentError, PaymentGateway, PlanStateRepository, StorageError,
@@ -35,6 +41,8 @@ pub struct PlanChange {
     pub plan: PlanId,
     pub cycle: Cycle,
     pub wabas: Option<u32>,
+    /// The caller's Regional Band.
+    pub band: Band,
 }
 
 pub async fn change_plan(
@@ -46,6 +54,9 @@ pub async fn change_plan(
     publisher: &dyn EntitlementsPublisher,
 ) -> Result<(), ChangeError> {
     let wabas = units(change.plan, change.wabas).map_err(ChangeError::Order)?;
+    if !offered(change.plan, change.cycle, change.band) {
+        return Err(ChangeError::Order(OrderError::CycleNotOffered));
+    }
     let live = state
         .live_subscription()
         .ok_or(ChangeError::NoSubscription)?;
@@ -57,7 +68,14 @@ pub async fn change_plan(
     // any real event Paddle sends for this Subscription from now on wins.
     let stamp_ms = (now * 1000 - LOCAL_SNAPSHOT_MARGIN_MS).max(live.event_at_ms + 1);
     let updated = gateway
-        .change(&live.id, change.plan, change.cycle, wabas, stamp_ms)
+        .change(
+            &live.id,
+            change.plan,
+            change.cycle,
+            wabas,
+            change.band,
+            stamp_ms,
+        )
         .await?;
     apply_subscription(&state.workspace_id, &updated, now, plans, publisher).await?;
     Ok(())

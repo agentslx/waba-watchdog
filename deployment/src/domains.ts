@@ -214,7 +214,7 @@ export const domains: DomainSpec[] = [
     // Templates and may wait out short Meta throttling: 30 s.
     name: "ingest",
     timeoutSeconds: 30,
-    // Observations, `workspace.currency_suggested`.
+    // Observations, `workspace.currency_suggested`, `regional_band.countries`.
     publishes: true,
     secrets: ["cipher_master_keys", "phone_hash_key", "auth_verification_keys"],
     tables: {
@@ -269,7 +269,9 @@ export const domains: DomainSpec[] = [
     publishes: true,
     secrets: ["checkout_binding_key", "auth_verification_keys", "paddle_api_key", "paddle_webhook_secret"],
     // `lint.ai_usage`: AI Lints counted by `templates` (usage view).
-    subscribes: ["workspace.created", "lint.ai_usage"],
+    // `regional_band.countries`: monitored Phone Number countries from
+    // `ingest` (Regional Band, ticket 34).
+    subscribes: ["workspace.created", "lint.ai_usage", "regional_band.countries"],
     tables: {
       billing_webhook_event: "readwrite",
       billing_plan: "readwrite",
@@ -278,6 +280,7 @@ export const domains: DomainSpec[] = [
       billing_discount: "readwrite",
       billing_founding_offer: "readwrite",
       billing_founding_member: "readwrite",
+      billing_band_countries: "readwrite",
       [AUDIT_ENTRY]: "readwrite",
       [HEALTH_COUNTER]: "readwrite",
     },

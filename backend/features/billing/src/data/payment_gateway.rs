@@ -12,6 +12,7 @@ use infra_payments::{
 use shared_entities::entitlements::PlanId;
 
 use crate::domain::entities::discount::{Discount, DiscountTerms, DiscountValue, PlanCycle};
+use crate::domain::entities::regional_band::Band;
 use crate::domain::entities::subscription::{Cycle, PaidSubscription, SubscriptionStatus};
 use crate::domain::repositories::{
     CheckoutLine, CheckoutOrder, CheckoutSession, Payer, PaymentError, PaymentEvent,
@@ -148,6 +149,11 @@ fn kind(t: &WebhookEventType) -> String {
 
 #[async_trait]
 impl PaymentGateway for ProviderGateway {
+    fn offers(&self, plan: PlanId, c: Cycle, band: Band) -> bool {
+        self.provider
+            .offers(plan.as_str(), cycle(c), band.price_band())
+    }
+
     fn checkout(&self, order: &CheckoutOrder) -> Result<CheckoutSession, PaymentError> {
         let c = self
             .provider
@@ -157,6 +163,7 @@ impl PaymentGateway for ProviderGateway {
                 plan: order.plan.as_str().to_owned(),
                 cycle: cycle(order.cycle),
                 quantity: order.wabas,
+                price_band: order.band.price_band().map(str::to_owned),
                 customer_email: order.email.clone(),
                 customer_id: order.customer_id.clone().map(CustomerId::new),
                 discount_code: order.discount_code.clone(),
@@ -193,6 +200,7 @@ impl PaymentGateway for ProviderGateway {
         plan: PlanId,
         c: Cycle,
         wabas: u32,
+        band: Band,
         stamp_ms: i64,
     ) -> Result<PaidSubscription, PaymentError> {
         let s = self
@@ -203,6 +211,7 @@ impl PaymentGateway for ProviderGateway {
                     plan: plan.as_str().to_owned(),
                     cycle: cycle(c),
                     quantity: wabas,
+                    price_band: band.price_band().map(str::to_owned),
                 },
             )
             .await

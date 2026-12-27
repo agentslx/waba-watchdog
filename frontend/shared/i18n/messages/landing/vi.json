@@ -148,7 +148,7 @@
     "contactTitle": "Scale và Enterprise",
     "contactBody": "Hạn mức chi tiêu cao hơn, quy tắc tùy chỉnh, SSO, SLA và DPA. Hãy cho chúng tôi biết về hệ thống của bạn để nhận báo giá.",
     "regionalTitle": "Giá theo khu vực",
-    "regionalBody": "Giá được niêm yết bằng USD. Nếu phần lớn số điện thoại bạn giám sát thuộc Mỹ Latinh, Nam Á hoặc Đông Nam Á, châu Phi hay một phần Trung Đông, bạn được giảm tới {discount}. Mức giảm được áp dụng tự động khi thanh toán, dựa trên mã quốc gia của các số điện thoại.",
+    "regionalBody": "Giá được niêm yết bằng USD. Nếu tất cả số điện thoại bạn giám sát đều thuộc Mỹ Latinh, Nam Á hoặc Đông Nam Á, châu Phi hay một phần Trung Đông, bạn được giảm tới {discount}. Mức giảm được áp dụng tự động khi thanh toán, dựa trên mã quốc gia của các số điện thoại.",
     "taxNote": "Có thể phát sinh thuế khi thanh toán. Việc thanh toán do Paddle xử lý."
   },
   "roi": {

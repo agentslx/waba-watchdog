@@ -8,9 +8,11 @@ use crate::domain::entities::connection::{
 };
 use crate::domain::entities::connection_health::{HealthScope, Signal};
 use crate::domain::repositories::{
-    ClaimError, ConnectionAdmin, CurrencySuggestions, GraphError, HealthRecorder, Memberships,
+    BandCountryReports, ClaimError, ConnectionAdmin, CurrencySuggestions, GraphError,
+    HealthRecorder, Memberships,
     MetaGraph, RepositoryError,
 };
+use crate::domain::usecases::report_band_countries::report_band_countries;
 
 pub struct Ports<'a> {
     pub memberships: &'a dyn Memberships,
@@ -18,6 +20,8 @@ pub struct Ports<'a> {
     pub graph: &'a dyn MetaGraph,
     pub suggestions: &'a dyn CurrencySuggestions,
     pub health: &'a dyn HealthRecorder,
+    /// Countries of the monitored Phone Numbers, to `billing`.
+    pub band_countries: &'a dyn BandCountryReports,
 }
 
 /// Records a health signal, best effort (a failure is logged only).
@@ -220,6 +224,7 @@ pub async fn connect_polling(
     {
         tracing::warn!(error = %e, "currency suggestion not published");
     }
+    report_band_countries(ports.connections, ports.band_countries, &workspace_id, now).await;
 
     Ok(Connected {
         connection,
@@ -277,6 +282,7 @@ pub async fn remove_connection(
     ports: &Ports<'_>,
     user_id: &str,
     connection_id: &str,
+    now: i64,
 ) -> Result<(), ConnectionError> {
     let workspace_id = managed_workspace(ports, user_id).await?;
     ports
@@ -288,5 +294,6 @@ pub async fn remove_connection(
         .connections
         .remove(&workspace_id, connection_id)
         .await?;
+    report_band_countries(ports.connections, ports.band_countries, &workspace_id, now).await;
     Ok(())
 }

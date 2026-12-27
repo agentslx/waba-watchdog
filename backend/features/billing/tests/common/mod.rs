@@ -35,7 +35,15 @@ pub const PADDLE_KEY: &str = "pdl_sdbx_apikey_fake";
 pub const PADDLE_PRICES: &str = "starter_monthly=pri_starter_m,starter_annual=pri_starter_y,\
 pro_monthly=pri_pro_m,pro_annual=pri_pro_y,agency_monthly=pri_agency_m,agency_annual=pri_agency_y,\
 agency_extra_waba_monthly=pri_extra_m,agency_extra_waba_annual=pri_extra_y,\
-agency_bulk_waba_monthly=pri_bulk_m,agency_bulk_waba_annual=pri_bulk_y";
+agency_bulk_waba_monthly=pri_bulk_m,agency_bulk_waba_annual=pri_bulk_y,\
+starter_annual_b=pri_starter_y_b,pro_monthly_b=pri_pro_m_b,pro_annual_b=pri_pro_y_b,\
+agency_monthly_b=pri_agency_m_b,agency_annual_b=pri_agency_y_b,\
+agency_extra_waba_monthly_b=pri_extra_m_b,agency_extra_waba_annual_b=pri_extra_y_b,\
+agency_bulk_waba_monthly_b=pri_bulk_m_b,agency_bulk_waba_annual_b=pri_bulk_y_b,\
+starter_annual_c=pri_starter_y_c,pro_monthly_c=pri_pro_m_c,pro_annual_c=pri_pro_y_c,\
+agency_monthly_c=pri_agency_m_c,agency_annual_c=pri_agency_y_c,\
+agency_extra_waba_monthly_c=pri_extra_m_c,agency_extra_waba_annual_c=pri_extra_y_c,\
+agency_bulk_waba_monthly_c=pri_bulk_m_c,agency_bulk_waba_annual_c=pri_bulk_y_c";
 pub const APP_URL: &str = "https://app.example";
 /// Fake `checkout_binding_key`.
 pub const BINDING_KEY: &str = "fake-checkout-binding-key-for-tests-only";
@@ -85,6 +93,16 @@ pub async fn app() -> TestApp {
 pub async fn app_with_fake_payments() -> (TestApp, MemoryPayments) {
     let clock = FakeClock::at(T0);
     let fake = MemoryPayments::with_clock(Arc::new(clock.clone()));
+    let unused = MockServer::start().await;
+    (build(Arc::new(fake.clone()), unused, clock).await, fake)
+}
+
+/// Like [`app_with_fake_payments`], but the fake holds prices only for
+/// these provider price bands (`"b"`, `"c"`) besides the list prices.
+pub async fn app_with_price_bands(bands: &[&str]) -> (TestApp, MemoryPayments) {
+    let clock = FakeClock::at(T0);
+    let fake = MemoryPayments::with_clock(Arc::new(clock.clone()));
+    fake.set_price_bands(bands);
     let unused = MockServer::start().await;
     (build(Arc::new(fake.clone()), unused, clock).await, fake)
 }
@@ -334,6 +352,31 @@ impl TestApp {
         )
         .unwrap()
         .with_id(format!("workspace.created:{workspace_id}"))
+        .workspace(workspace_id);
+        self.lambda(sns_event(&[envelope])).await.unwrap();
+    }
+
+    /// Delivers `regional_band.countries` (from `ingest`) as SNS does.
+    pub async fn deliver_band_countries(
+        &self,
+        workspace_id: &str,
+        countries: &[Option<&str>],
+        as_of: i64,
+    ) {
+        use shared_entities::regional_band::{self, BandCountries};
+        let payload = BandCountries::of_numbers(
+            workspace_id,
+            countries.iter().map(|c| c.map(str::to_owned)),
+            as_of,
+        );
+        let envelope = Envelope::new(
+            regional_band::event_types::BAND_COUNTRIES,
+            regional_band::VERSION,
+            as_of,
+            &payload,
+        )
+        .unwrap()
+        .with_id(format!("regional_band.countries:{workspace_id}:{as_of}"))
         .workspace(workspace_id);
         self.lambda(sns_event(&[envelope])).await.unwrap();
     }

@@ -3,7 +3,7 @@
 // Errors carry a stable `code` that the UI translates under `errors.*`.
 import { check, createJsonApi, JsonApiError, type Decoder, decoder } from "@waba/auth";
 import type { AppLocale } from "@waba/i18n";
-import type { BillingCycle, PlanId } from "@waba/plans";
+import type { BillingCycle, PlanId, RegionalBandId } from "@waba/plans";
 import type { Auth } from "./auth/context";
 import { config } from "./config";
 
@@ -55,6 +55,11 @@ export interface Billing {
   subscription: Subscription | null;
   /** Founding-member offer: a lifetime discount on annual Plans for the first paying Workspaces. */
   founding_offer: FoundingOffer;
+  /**
+   * Regional Band whose prices this Workspace pays (`A` list, `B` -30%, `C` -50%), decided by
+   * the backend from the countries of the monitored Phone Numbers. Checkout charges it.
+   */
+  price_band: RegionalBandId;
 }
 
 export interface FoundingOffer {
@@ -219,6 +224,8 @@ export const API_ERROR_CODES = [
   "invalid_body",
   "invalid_plan",
   "invalid_quantity",
+  // The Workspace's Regional Band sells this Plan annual-only.
+  "cycle_not_offered",
   "subscription_exists",
   "no_subscription",
   "already_on_plan",
@@ -281,6 +288,7 @@ const billingShape = check.shape({
   any_over_limit: check.boolean,
   subscription: check.nullable(check.shape({ plan: check.string, cycle: check.string, status: check.string })),
   founding_offer: check.shape({ available: check.boolean, percent_off: check.number, member: check.boolean }),
+  price_band: check.string,
 });
 const decodeBilling = decoder<Billing>("Billing", billingShape);
 const decodeCheckout = decoder<CheckoutSession>(

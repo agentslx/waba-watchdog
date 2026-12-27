@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { agencyPrice, annualSavingsUsd, PLANS, planPrice } from "./catalog.ts";
+import {
+  agencyPrice,
+  annualSavingsUsd,
+  cycleOffered,
+  MAX_REGIONAL_DISCOUNT,
+  PLANS,
+  planPrice,
+  REGIONAL_BANDS,
+  regionalUsd,
+} from "./catalog.ts";
 
 describe("planPrice", () => {
   it("Pro costs $49 per month on monthly billing", () => {
@@ -65,5 +74,58 @@ describe("catalog", () => {
   it("has no paid monthly price under $15", () => {
     const paid = PLANS.flatMap((p) => (p.pricing.kind === "fixed" && p.pricing.monthlyUsd > 0 ? [p.pricing.monthlyUsd] : []));
     expect(Math.min(...paid)).toBeGreaterThanOrEqual(15);
+  });
+});
+
+describe("regional bands", () => {
+  it("bands A, B and C take 0%, 30% and 50% off, up to 50%", () => {
+    expect(REGIONAL_BANDS.map((b) => [b.id, b.percentOff])).toEqual([
+      ["A", 0],
+      ["B", 30],
+      ["C", 50],
+    ]);
+    expect(MAX_REGIONAL_DISCOUNT).toBe(0.5);
+  });
+
+  it("lists each country in at most one band, as ISO alpha-2 codes; A is everything else", () => {
+    const all = REGIONAL_BANDS.flatMap((b) => b.countries);
+    expect(new Set(all).size).toBe(all.length);
+    expect(all.every((c) => /^[A-Z]{2}$/.test(c))).toBe(true);
+    expect(REGIONAL_BANDS[0]!.countries).toEqual([]);
+    expect(REGIONAL_BANDS[1]!.countries).toContain("BR");
+    expect(REGIONAL_BANDS[2]!.countries).toContain("IN");
+  });
+
+  it("rounds a regional amount to whole dollars (half up)", () => {
+    expect(regionalUsd(49, "A")).toBe(49);
+    expect(regionalUsd(49, "B")).toBe(34);
+    expect(regionalUsd(49, "C")).toBe(25);
+    expect(regionalUsd(9, "C")).toBe(5);
+  });
+
+  it("regional annual billing is 10 regional months", () => {
+    expect(planPrice("pro", "monthly", "C")).toEqual({ totalUsd: 25, perMonthUsd: 25 });
+    expect(planPrice("pro", "annual", "B")?.totalUsd).toBe(340);
+    expect(planPrice("pro", "annual", "A")?.totalUsd).toBe(490);
+  });
+
+  it("Agency's base and per-WABA prices are regional too", () => {
+    // 104 + 40 x 6 + 10 x 4
+    expect(agencyPrice(60, "monthly", "B").totalUsd).toBe(384);
+    // 750 + 1 x 50
+    expect(agencyPrice(11, "annual", "C").totalUsd).toBe(800);
+  });
+
+  it("offers no monthly price under $15: discounted Starter is annual-only", () => {
+    expect(cycleOffered("starter", "monthly", "A")).toBe(true);
+    expect(cycleOffered("starter", "monthly", "B")).toBe(false);
+    expect(cycleOffered("starter", "monthly", "C")).toBe(false);
+    expect(cycleOffered("starter", "annual", "C")).toBe(true);
+    expect(cycleOffered("pro", "monthly", "C")).toBe(true);
+    expect(cycleOffered("free", "monthly", "C")).toBe(true);
+    for (const band of REGIONAL_BANDS)
+      for (const plan of PLANS)
+        if (plan.pricing.kind === "fixed" && plan.pricing.monthlyUsd > 0 && cycleOffered(plan.id, "monthly", band.id))
+          expect(planPrice(plan.id, "monthly", band.id)!.totalUsd).toBeGreaterThanOrEqual(15);
   });
 });

@@ -159,5 +159,134 @@
         "sla"
       ]
     }
+  ],
+  "min_monthly_usd": 15,
+  "annual_months_paid": 10,
+  "regional_bands": [
+    {
+      "id": "A",
+      "percent_off": 0,
+      "countries": []
+    },
+    {
+      "id": "B",
+      "percent_off": 30,
+      "countries": [
+        "BR",
+        "MX",
+        "CL",
+        "TR",
+        "MY",
+        "TH",
+        "ZA",
+        "JO",
+        "LB",
+        "IQ",
+        "PS",
+        "CR",
+        "PA",
+        "UY",
+        "DO",
+        "KZ"
+      ]
+    },
+    {
+      "id": "C",
+      "percent_off": 50,
+      "countries": [
+        "IN",
+        "ID",
+        "VN",
+        "PH",
+        "PK",
+        "BD",
+        "EG",
+        "NG",
+        "CO",
+        "PE",
+        "AR",
+        "LK",
+        "NP",
+        "KE",
+        "GH",
+        "MA",
+        "DZ",
+        "TN",
+        "EC",
+        "BO",
+        "PY",
+        "GT",
+        "HN",
+        "SV",
+        "NI",
+        "KH",
+        "UZ",
+        "ET",
+        "TZ",
+        "UG"
+      ]
+    }
+  ],
+  "prices": [
+    {
+      "band": "A",
+      "plan": "starter",
+      "monthly": 19,
+      "annual": 190
+    },
+    {
+      "band": "A",
+      "plan": "pro",
+      "monthly": 49,
+      "annual": 490
+    },
+    {
+      "band": "A",
+      "plan": "agency",
+      "monthly": 149,
+      "annual": 1490,
+      "extra_waba_monthly": 9,
+      "bulk_waba_monthly": 6
+    },
+    {
+      "band": "B",
+      "plan": "starter",
+      "monthly": null,
+      "annual": 130
+    },
+    {
+      "band": "B",
+      "plan": "pro",
+      "monthly": 34,
+      "annual": 340
+    },
+    {
+      "band": "B",
+      "plan": "agency",
+      "monthly": 104,
+      "annual": 1040,
+      "extra_waba_monthly": 6,
+      "bulk_waba_monthly": 4
+    },
+    {
+      "band": "C",
+      "plan": "starter",
+      "monthly": null,
+      "annual": 100
+    },
+    {
+      "band": "C",
+      "plan": "pro",
+      "monthly": 25,
+      "annual": 250
+    },
+    {
+      "band": "C",
+      "plan": "agency",
+      "monthly": 75,
+      "annual": 750,
+      "extra_waba_monthly": 5,
+      "bulk_waba_monthly": 3
+    }
   ]
 }

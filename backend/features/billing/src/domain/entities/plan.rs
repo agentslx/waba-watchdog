@@ -1,9 +1,10 @@
 //! Plan catalog: which Entitlements each Plan grants. Must equal the app
 //! catalog (`frontend/shared/plans`, checked by `tests/catalog.rs`).
 //! Source: docs/design.md section 9, docs/research/pricing-strategy.md.
-//! Prices live with the payment provider (Paddle price ids in config) and
-//! `@waba/plans`, not here; only the Agency WABA tiers are needed here (they
-//! decide the WABA Entitlement and the Paddle quantities).
+//! Prices are charged by the payment provider (Paddle price ids in config)
+//! and shown from `@waba/plans`; the whole-dollar amounts per Regional Band
+//! live in `regional_band` (the $15 monthly minimum needs them). The Agency
+//! WABA tiers here decide the WABA Entitlement and the Paddle quantities.
 
 use shared_entities::entitlements::{Entitlements, Feature, Limit, Limits, PlanId};
 

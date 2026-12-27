@@ -352,8 +352,9 @@ describe("domain list", () => {
     expect(by("workspace").publishes).toBe(true);
     const billing = by("billing");
     expect(billing.publishes).toBe(true);
-    // + AI Lints counted by templates (36) for the usage view.
-    expect(billing.subscribes).toEqual(["workspace.created", "lint.ai_usage"]);
+    // + AI Lints counted by templates (36) for the usage view, + monitored
+    // Phone Number countries from ingest for the Regional Band (34).
+    expect(billing.subscribes).toEqual(["workspace.created", "lint.ai_usage", "regional_band.countries"]);
     expect(billing.secrets).toEqual([
       "checkout_binding_key",
       "auth_verification_keys",

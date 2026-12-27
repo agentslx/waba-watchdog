@@ -148,7 +148,7 @@
     "contactTitle": "Scale dan Enterprise",
     "contactBody": "Batas pengeluaran lebih tinggi, aturan khusus, SSO, SLA, dan DPA. Ceritakan kebutuhan Anda dan kami siapkan penawaran.",
     "regionalTitle": "Harga regional",
-    "regionalBody": "Harga dalam USD. Jika sebagian besar nomor telepon yang Anda pantau berada di Amerika Latin, Asia Selatan atau Asia Tenggara, Afrika, atau sebagian Timur Tengah, Anda membayar hingga {discount} lebih murah. Diskon diterapkan otomatis saat checkout berdasarkan kode negara nomor Anda.",
+    "regionalBody": "Harga dalam USD. Jika semua nomor telepon yang Anda pantau berada di Amerika Latin, Asia Selatan atau Asia Tenggara, Afrika, atau sebagian Timur Tengah, Anda membayar hingga {discount} lebih murah. Diskon diterapkan otomatis saat checkout berdasarkan kode negara nomor Anda.",
     "taxNote": "Pajak dapat dikenakan saat checkout. Pembayaran diproses oleh Paddle."
   },
   "roi": {

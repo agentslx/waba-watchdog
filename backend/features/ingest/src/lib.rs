@@ -28,6 +28,7 @@ use infra_event_bus::EventBus;
 use infra_health::HealthCounters;
 use infra_meta_graph::GraphClient;
 
+use crate::data::billing_impl::BusBandCountryReports;
 use crate::data::datasources::meta_graph_datasource::GraphMetaApi;
 use crate::data::feature_flags::SharedFeatureFlags;
 use crate::data::health_impl::DbHealthStore;
@@ -90,6 +91,7 @@ pub fn app(infra: Infra) -> Router {
         connections: Arc::new(infra.connections()),
         graph: Arc::new(GraphMetaApi::new(infra.graph.clone())),
         suggestions: Arc::new(BusCurrencySuggestions::new(infra.bus.clone())),
+        band_countries: Arc::new(BusBandCountryReports::new(infra.bus.clone())),
         flags: Arc::new(SharedFeatureFlags::new(infra.flags.clone())),
         health,
         verifier: infra.verifier.clone(),

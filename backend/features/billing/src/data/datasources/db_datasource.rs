@@ -20,6 +20,9 @@
 //!   discount id, limit, `claimed` seat counter (atomic add).
 //! - `billing_founding_member`: one row per Workspace holding a founding
 //!   seat; its conditional put makes a claim count once.
+//! - `billing_band_countries`: newest countries of the Workspace's
+//!   monitored Phone Numbers (Regional Band input, `regional_band.countries`
+//!   events). Key: workspace id.
 //!
 //! Usage rows are written by later tickets (connect WABA, spend, lint) via
 //! events; missing rows read as zero (Members as 1: the owner).
@@ -244,6 +247,24 @@ pub struct FoundingMemberRow {
 
 impl Entity for FoundingMemberRow {
     const TABLE: &'static str = "billing_founding_member";
+    fn key(&self) -> Key {
+        Key::single(&self.workspace_id)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BandCountriesRow {
+    pub workspace_id: String,
+    /// ISO 3166-1 alpha-2, sorted.
+    pub countries: Vec<String>,
+    pub unknown_numbers: u32,
+    pub phone_numbers: u32,
+    /// Unix seconds of the snapshot (newest wins).
+    pub as_of: i64,
+}
+
+impl Entity for BandCountriesRow {
+    const TABLE: &'static str = "billing_band_countries";
     fn key(&self) -> Key {
         Key::single(&self.workspace_id)
     }

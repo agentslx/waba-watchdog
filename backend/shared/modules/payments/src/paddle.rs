@@ -4,6 +4,11 @@
 //!   `items`, `customer`, `customData.{workspace_id, workspace_token}`;
 //!   Paddle copies the checkout's custom data to the Subscription). [`Paddle`] only prices
 //!   the request; no API call.
+//! - Price bands: `PADDLE_PRICE_IDS` keys `<line>_<cycle>` are the list
+//!   prices, `<line>_<cycle>_<band>` regional ones (own Paddle prices, not
+//!   Paddle's per-country overrides: the band comes from our data, not from
+//!   the buyer's IP or address). Webhooks map any band's price id back to
+//!   its Plan.
 //! - Agency: one base price plus two per-WABA prices as quantities: "extra
 //!   WABA" for WABAs `included + 1 ..= bulk_from - 1` and "bulk WABA" from
 //!   `bulk_from` on (Paddle has no tiered prices).
@@ -73,10 +78,13 @@ enum Line {
     BulkWaba,
 }
 
-/// Paddle price ids per Plan line and cycle.
+/// Price band of a price id: `None` = list prices.
+type Band = Option<String>;
+
+/// Paddle price ids per Plan line, cycle and price band.
 #[derive(Debug, Clone)]
 pub struct PriceBook {
-    by_line: HashMap<(Line, BillingCycle), String>,
+    by_line: HashMap<(Line, BillingCycle, Band), String>,
     by_price: HashMap<String, (Line, BillingCycle)>,
 }
 
@@ -88,61 +96,131 @@ const LINES: [(&str, Line); 5] = [
     ("agency_bulk_waba", Line::BulkWaba),
 ];
 
+/// `<line>_<cycle>[_<band>]` -> parts. A band id is 1..=8 of `[a-z0-9]`.
+fn price_key(key: &str) -> Result<(Line, BillingCycle, Band), String> {
+    let (name, cycle, rest) = [
+        ("_monthly", BillingCycle::Monthly),
+        ("_annual", BillingCycle::Annual),
+    ]
+    .into_iter()
+    .filter_map(|(marker, cycle)| {
+        let at = key.rfind(marker)?;
+        Some((&key[..at], cycle, &key[at + marker.len()..]))
+    })
+    .max_by_key(|(name, _, _)| name.len())
+    .ok_or_else(|| format!("price key needs _monthly or _annual: {key}"))?;
+    let band = match rest {
+        "" => None,
+        b => {
+            let id = b
+                .strip_prefix('_')
+                .filter(|id| valid_band(id))
+                .ok_or_else(|| format!("bad price band in key: {key}"))?;
+            Some(id.to_owned())
+        }
+    };
+    let line = LINES
+        .iter()
+        .find(|(n, _)| *n == name)
+        .map(|(_, l)| *l)
+        .ok_or_else(|| format!("unknown price key: {key}"))?;
+    Ok((line, cycle, band))
+}
+
+fn valid_band(id: &str) -> bool {
+    (1..=8).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+}
+
 impl PriceBook {
     /// `"starter_monthly=pri_..,starter_annual=pri_..,..."`: keys
-    /// `<starter|pro|agency|agency_extra_waba|agency_bulk_waba>_<monthly|annual>`,
-    /// all ten required.
+    /// `<starter|pro|agency|agency_extra_waba|agency_bulk_waba>_<monthly|annual>`
+    /// are the list prices, all ten required. A key with a band suffix
+    /// (`pro_monthly_b`) is a regional price; a band may be partial (the
+    /// caller checks [`PaymentProvider::offers`]).
     pub fn parse(spec: &str) -> Result<Self, String> {
         let mut by_line = HashMap::new();
         for pair in spec.split(',').map(str::trim).filter(|p| !p.is_empty()) {
             let (key, price) = pair
                 .split_once('=')
                 .ok_or_else(|| format!("price entry without '=': {pair}"))?;
-            let (name, cycle) = if let Some(n) = key.strip_suffix("_monthly") {
-                (n, BillingCycle::Monthly)
-            } else if let Some(n) = key.strip_suffix("_annual") {
-                (n, BillingCycle::Annual)
-            } else {
-                return Err(format!("price key needs _monthly or _annual: {key}"));
-            };
-            let line = LINES
-                .iter()
-                .find(|(n, _)| *n == name)
-                .map(|(_, l)| *l)
-                .ok_or_else(|| format!("unknown price key: {key}"))?;
+            let line = price_key(key.trim())?;
             let price = price.trim();
             if price.is_empty() {
                 return Err(format!("empty price id for {key}"));
             }
-            by_line.insert((line, cycle), price.to_owned());
+            if by_line.insert(line, price.to_owned()).is_some() {
+                return Err(format!("price key given twice: {key}"));
+            }
         }
         for (name, line) in LINES {
             for cycle in [BillingCycle::Monthly, BillingCycle::Annual] {
-                if !by_line.contains_key(&(line, cycle)) {
+                if !by_line.contains_key(&(line, cycle, None)) {
                     return Err(format!("missing price {name}_{}", cycle.as_str()));
                 }
             }
         }
-        let by_price = by_line.iter().map(|(k, v)| (v.clone(), *k)).collect();
+        let mut by_price = HashMap::new();
+        for ((line, cycle, _), id) in &by_line {
+            if by_price.insert(id.clone(), (*line, *cycle)).is_some() {
+                return Err(format!("price id used twice: {id}"));
+            }
+        }
         Ok(PriceBook { by_line, by_price })
     }
 
-    fn price(&self, line: Line, cycle: BillingCycle) -> &str {
-        &self.by_line[&(line, cycle)]
+    fn price(&self, line: Line, cycle: BillingCycle, band: Option<&str>) -> Option<&str> {
+        self.by_line
+            .get(&(line, cycle, band.map(str::to_owned)))
+            .map(String::as_str)
     }
 
-    /// Price ids a discount restricted to `p` covers.
+    fn bands(&self) -> Vec<Band> {
+        let mut bands: Vec<Band> = self.by_line.keys().map(|(_, _, b)| b.clone()).collect();
+        bands.sort();
+        bands.dedup();
+        bands
+    }
+
+    /// Lines a checkout of `plan` needs.
+    fn lines(plan: &'static str) -> Vec<Line> {
+        if plan == "agency" {
+            vec![Line::Base(plan), Line::ExtraWaba, Line::BulkWaba]
+        } else {
+            vec![Line::Base(plan)]
+        }
+    }
+
+    fn offers(&self, plan: &str, cycle: BillingCycle, band: Option<&str>) -> bool {
+        SELF_SERVE_PLANS
+            .into_iter()
+            .find(|p| *p == plan)
+            .is_some_and(|plan| {
+                Self::lines(plan)
+                    .into_iter()
+                    .all(|line| self.price(line, cycle, band).is_some())
+            })
+    }
+
+    /// Price ids a discount restricted to `p` covers: the Plan's lines of
+    /// that cycle, list prices first, then every band.
     fn discount_prices(&self, p: &PlanPrice) -> Vec<String> {
-        let mut ids = vec![self.price(Line::Base(p.plan), p.cycle).to_owned()];
-        if p.plan == "agency" {
-            ids.push(self.price(Line::ExtraWaba, p.cycle).to_owned());
-            ids.push(self.price(Line::BulkWaba, p.cycle).to_owned());
+        let mut ids = Vec::new();
+        for band in self.bands() {
+            for line in Self::lines(p.plan) {
+                if let Some(id) = self.price(line, p.cycle, band.as_deref()) {
+                    ids.push(id.to_owned());
+                }
+            }
         }
         ids
     }
 
-    /// Plans of a discount's `restrict_to` (base prices only; per-WABA and
-    /// unknown ids, e.g. products set in the dashboard, are dropped).
+    /// Plans of a discount's `restrict_to` (base prices of any band;
+    /// per-WABA and unknown ids, e.g. products set in the dashboard, are
+    /// dropped).
     fn plan_prices(&self, ids: &[String]) -> Vec<PlanPrice> {
         let mut out: Vec<PlanPrice> = Vec::new();
         for id in ids {
@@ -193,14 +271,25 @@ impl Paddle {
         plan: &str,
         cycle: BillingCycle,
         quantity: u32,
+        band: Option<&str>,
     ) -> Result<Vec<CheckoutItem>, Error> {
         let plan = SELF_SERVE_PLANS
             .into_iter()
             .find(|p| *p == plan)
             .ok_or_else(|| Error::Invalid(format!("plan {plan} is not self-serve")))?;
         let prices = &self.config.prices;
+        if !prices.offers(plan, cycle, band) {
+            return Err(Error::Invalid(format!(
+                "no {plan} {} price in band {}",
+                cycle.as_str(),
+                band.unwrap_or("list")
+            )));
+        }
         let item = |line, quantity| CheckoutItem {
-            price_id: prices.price(line, cycle).to_owned(),
+            price_id: prices
+                .price(line, cycle, band)
+                .expect("offers checked every line")
+                .to_owned(),
             quantity,
         };
         let mut items = vec![item(Line::Base(plan), 1)];
@@ -599,8 +688,17 @@ fn event_type(t: &str) -> WebhookEventType {
 
 #[async_trait]
 impl PaymentProvider for Paddle {
+    fn offers(&self, plan: &str, cycle: BillingCycle, price_band: Option<&str>) -> bool {
+        self.config.prices.offers(plan, cycle, price_band)
+    }
+
     fn create_checkout(&self, request: &CheckoutRequest) -> Result<Checkout, Error> {
-        let items = self.items(&request.plan, request.cycle, request.quantity)?;
+        let items = self.items(
+            &request.plan,
+            request.cycle,
+            request.quantity,
+            request.price_band.as_deref(),
+        )?;
         Ok(Checkout {
             items,
             workspace_id: request.workspace_id.clone(),
@@ -621,7 +719,12 @@ impl PaymentProvider for Paddle {
         id: &SubscriptionId,
         change: &SubscriptionChange,
     ) -> Result<Subscription, Error> {
-        let items = self.items(&change.plan, change.cycle, change.quantity)?;
+        let items = self.items(
+            &change.plan,
+            change.cycle,
+            change.quantity,
+            change.price_band.as_deref(),
+        )?;
         let body = json!({ "items": items, "proration_billing_mode": "prorated_immediately" });
         let data = self
             .send(

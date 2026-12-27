@@ -5,10 +5,12 @@ use infra_audit::{Actor, AuditEntry, AuditLog};
 use infra_db::{Cursor, Db, Error as DbError, Query, Range, Transaction};
 use shared_entities::entitlements::{ChangeReason, PlanId};
 
+use shared_entities::regional_band::BandCountries;
+
 use crate::data::datasources::db_datasource::{
-    DISCOUNTS_BY_CREATED, DISCOUNTS_PARTITION, DiscountRow, FOUNDING_OFFER_ID, FoundingMemberRow,
-    FoundingOfferRow, MonthlyUsageRow, OVERRIDES_BY_EXPIRY, OVERRIDES_PARTITION, OverrideRow,
-    PlanStateRow, SubscriptionRow, TRIALS_BY_END, TRIALS_PARTITION, UsageGaugesRow,
+    BandCountriesRow, DISCOUNTS_BY_CREATED, DISCOUNTS_PARTITION, DiscountRow, FOUNDING_OFFER_ID,
+    FoundingMemberRow, FoundingOfferRow, MonthlyUsageRow, OVERRIDES_BY_EXPIRY, OVERRIDES_PARTITION,
+    OverrideRow, PlanStateRow, SubscriptionRow, TRIALS_BY_END, TRIALS_PARTITION, UsageGaugesRow,
     WebhookEventRow, plan_key,
 };
 use crate::domain::entities::discount::{
@@ -20,8 +22,9 @@ use crate::domain::entities::plan_state::{PlanState, Trial};
 use crate::domain::entities::subscription::{Cycle, PaidSubscription, SubscriptionStatus};
 use crate::domain::entities::usage::Usage;
 use crate::domain::repositories::{
-    AuditRecord, AuditedChange, Change, DiscountPage, DiscountRepository, FoundingRepository,
-    PageError, PlanStateRepository, ProcessedEvents, StorageError, UsageRepository,
+    AuditRecord, AuditedChange, BandCountriesRepository, Change, DiscountPage, DiscountRepository,
+    FoundingRepository, PageError, PlanStateRepository, ProcessedEvents, StorageError,
+    UsageRepository,
 };
 
 /// Retries of a read-modify-write when another write won the race.
@@ -676,6 +679,66 @@ impl FoundingRepository for DbFoundingRepository {
         }
         Err(StorageError(
             "founding seat claim: too much contention".to_owned(),
+        ))
+    }
+}
+
+fn to_band_row(c: &BandCountries) -> BandCountriesRow {
+    BandCountriesRow {
+        workspace_id: c.workspace_id.clone(),
+        countries: c.countries.clone(),
+        unknown_numbers: c.unknown_numbers,
+        phone_numbers: c.phone_numbers,
+        as_of: c.as_of,
+    }
+}
+
+pub struct DbBandCountriesRepository {
+    db: Db,
+}
+
+impl DbBandCountriesRepository {
+    pub fn new(db: Db) -> Self {
+        Self { db }
+    }
+}
+
+#[async_trait]
+impl BandCountriesRepository for DbBandCountriesRepository {
+    async fn get(&self, workspace_id: &str) -> Result<Option<BandCountries>, StorageError> {
+        Ok(self
+            .db
+            .table::<BandCountriesRow>()
+            .get(&infra_db::Key::single(workspace_id))
+            .await
+            .map_err(storage)?
+            .map(|r| BandCountries {
+                workspace_id: r.workspace_id,
+                countries: r.countries,
+                unknown_numbers: r.unknown_numbers,
+                phone_numbers: r.phone_numbers,
+                as_of: r.as_of,
+            }))
+    }
+
+    async fn save_if_newer(&self, countries: &BandCountries) -> Result<(), StorageError> {
+        let table = self.db.table::<BandCountriesRow>();
+        let row = to_band_row(countries);
+        let key = infra_db::Key::single(&countries.workspace_id);
+        for _ in 0..VERSION_RETRIES {
+            let result = match table.get_versioned(&key).await.map_err(storage)? {
+                Some(current) if current.item.as_of > row.as_of => return Ok(()),
+                Some(current) => table.put_if_version(&row, &current.version).await,
+                None => table.put_if_absent(&row).await,
+            };
+            match result {
+                Ok(_) => return Ok(()),
+                Err(DbError::ConditionFailed) => continue,
+                Err(e) => return Err(storage(e)),
+            }
+        }
+        Err(StorageError(
+            "band countries: too many concurrent writes".to_owned(),
         ))
     }
 }

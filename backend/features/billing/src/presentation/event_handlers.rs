@@ -4,6 +4,8 @@
 //!   redelivery with the same event id).
 //! - SNS `lint.ai_usage` (from `templates`) -> AI Lints of the month in the
 //!   usage view (`GET /billing` `usage.llm_lints`), once per event id.
+//! - SNS `regional_band.countries` (from `ingest`) -> newest countries of
+//!   the monitored Phone Numbers (Regional Band); older snapshots ignored.
 //! - Schedule `end-expired-trials` -> close ended trials (back to Free).
 //! - Schedule `end-expired-overrides` -> remove expired admin overrides.
 
@@ -12,6 +14,7 @@ use infra_event_bus::{Envelope, EventHandler, HandlerError};
 use infra_health::{HealthCounters, counters};
 use infra_runtime::{ScheduleEvent, ScheduleHandler};
 use shared_entities::lint::{self, AiLintUsage};
+use shared_entities::regional_band::{self, BandCountries};
 use shared_entities::workspace::{self, WorkspaceCreated};
 
 use crate::domain::usecases::end_expired_overrides::end_expired_overrides;
@@ -57,6 +60,11 @@ impl EventHandler for OnWorkspaceEvent {
                     self.state.clock.now(),
                 )
                 .await?;
+        } else if e.event_type == regional_band::event_types::BAND_COUNTRIES
+            && e.version == regional_band::VERSION
+        {
+            let c: BandCountries = e.decode()?;
+            self.state.band_countries.save_if_newer(&c).await?;
         }
         Ok(())
     }

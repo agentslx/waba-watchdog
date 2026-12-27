@@ -5,19 +5,27 @@
 // with one, it switches the Subscription (prorated, after a confirmation). The Plan changes
 // when Paddle reports the payment by webhook, so after a checkout the billing state is
 // re-read a few times. A Discount Code (validated by the backend) or, on annual Plans, the
-// founding-member discount goes to Paddle with the checkout.
+// founding-member discount goes to Paddle with the checkout. Prices follow the Workspace's
+// Regional Band from GET /billing (`price_band`, decided by the backend from the monitored
+// Phone Numbers' countries); a Plan the band sells annual-only (no monthly price under $15)
+// shows and orders its annual price on the monthly toggle too.
 import { type AppLocale, formatCurrency, formatNumber, formatPercent } from "@waba/i18n";
 import {
   agencyPrice,
+  agencyTiers,
   BILLING_CYCLES,
   type BillingCycle,
+  cycleOffered,
+  DEFAULT_BAND,
   getPlan,
   type Plan,
   type PlanId,
   planPrice,
+  REGIONAL_BANDS,
+  type RegionalBandId,
 } from "@waba/plans";
 import { Button, Callout, Card, cn, Field, Input } from "@waba/ui";
-import { Check, CircleAlert, CircleCheck, Info } from "lucide-react";
+import { Check, CircleAlert, CircleCheck, Globe, Info } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 import { ApiError, type ApiErrorCode, authorized, type Billing, changePlan, createCheckout, type PlanOrder } from "@/lib/api";
@@ -36,8 +44,9 @@ const REFRESH_EVERY_MS = 2000;
 /** Paddle code rule: letters and digits, at most 32. */
 const CODE_PATTERN = /^[A-Za-z0-9]{1,32}$/;
 
-const AGENCY = getPlan("agency");
-const TIERS = AGENCY.pricing.kind === "fixed" ? AGENCY.pricing.extraWaba! : null;
+/** The band the backend reports; anything unknown pays list prices. */
+const bandOf = (billing: Billing | null): RegionalBandId =>
+  REGIONAL_BANDS.find((b) => b.id === billing?.price_band)?.id ?? DEFAULT_BAND;
 
 type CodeError = "format" | Extract<ApiErrorCode, `discount_code_${string}`>;
 
@@ -90,9 +99,14 @@ export function PricingPlans() {
   const billingState = useBilling();
   const billing = billingState?.status === "ready" ? billingState.billing : null;
   const live = liveSubscription(billing);
+  const band = bandOf(billing);
+  const tiers = agencyTiers(band);
+  const bandPercent = REGIONAL_BANDS.find((b) => b.id === band)!.percentOff;
+  /** The cycle a card sells: the toggle's, or annual where the band has no monthly price. */
+  const cycleFor = (plan: PlanId): BillingCycle => (plan === "free" || cycleOffered(plan, cycle, band) ? cycle : "annual");
 
   const [cycle, setCycle] = useState<BillingCycle>(live?.cycle ?? "monthly");
-  const [wabasText, setWabasText] = useState(String(live?.plan === "agency" ? live.wabas : (TIERS?.included ?? 10)));
+  const [wabasText, setWabasText] = useState(String(live?.plan === "agency" ? live.wabas : tiers.included));
   const [busy, setBusy] = useState<PlanId | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [confirm, setConfirm] = useState<PlanOrder | null>(null);
@@ -111,12 +125,12 @@ export function PricingPlans() {
   }, [liveCycle]);
 
   const wabas = Number(wabasText);
-  const wabasValid = TIERS !== null && Number.isInteger(wabas) && wabas >= TIERS.included && wabas <= TIERS.max;
+  const wabasValid = Number.isInteger(wabas) && wabas >= tiers.included && wabas <= tiers.max;
 
   const code = codeOpen ? codeText.trim().toUpperCase() : "";
   const founding = billing?.founding_offer;
-  // Plan changes of a live Subscription keep its price; a Discount Code replaces the offer.
-  const foundingShown = cycle === "annual" && !live && !code && founding?.available === true;
+  // A Discount Code replaces the offer; Plan changes of a live Subscription keep their discount.
+  const foundingShown = (c: BillingCycle) => c === "annual" && !live && !code && founding?.available === true;
   const foundingPercent = founding ? formatPercent(locale, founding.percent_off / 100) : "";
 
   const fail = (e: unknown) => {
@@ -138,7 +152,8 @@ export function PricingPlans() {
     refreshing.current = false;
   };
 
-  const order = (plan: PlanId): PlanOrder => (plan === "agency" ? { plan, cycle, wabas } : { plan, cycle });
+  const order = (plan: PlanId): PlanOrder =>
+    plan === "agency" ? { plan, cycle: cycleFor(plan), wabas } : { plan, cycle: cycleFor(plan) };
 
   const buy = async (plan: PlanId) => {
     setNotice(null);
@@ -183,7 +198,7 @@ export function PricingPlans() {
 
   const isCurrent = (plan: PlanId) =>
     live
-      ? live.plan === plan && live.cycle === cycle && (plan !== "agency" || live.wabas === wabas)
+      ? live.plan === plan && live.cycle === cycleFor(plan) && (plan !== "agency" || live.wabas === wabas)
       : plan === "free" && billing?.base_plan === "free";
 
   const cycleLabel: Record<BillingCycle, string> = { monthly: t("monthly"), annual: t("annual") };
@@ -191,6 +206,14 @@ export function PricingPlans() {
   return (
     <div className="space-y-6">
       {notice ? <NoticeCallout notice={notice} /> : null}
+
+      {band !== DEFAULT_BAND ? (
+        <div data-testid="regional-band">
+          <Callout tone="info" title={t("regionalTitle")} icon={<Globe className="size-5" />}>
+            {t("regionalBody", { percent: formatPercent(locale, bandPercent / 100) })}
+          </Callout>
+        </div>
+      ) : null}
 
       <fieldset className="flex flex-col items-start gap-2">
         <legend className="sr-only">{t("cycleLegend")}</legend>
@@ -265,7 +288,7 @@ export function PricingPlans() {
                   </Button>
                 </div>
               </Field>
-              {cycle === "annual" && founding?.available ? (
+              {founding?.available && CARD_PLANS.some((p) => p !== "free" && cycleFor(p) === "annual") ? (
                 <p className="text-xs text-muted-foreground">{t("discountReplacesFounding")}</p>
               ) : null}
             </div>
@@ -301,9 +324,13 @@ export function PricingPlans() {
       <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {CARD_PLANS.map((id) => {
           const plan = getPlan(id);
-          const price = id === "agency" ? agencyPrice(wabasValid ? wabas : (TIERS?.included ?? 10), cycle) : planPrice(id, cycle)!;
+          const cardCycle = cycleFor(id);
+          const annualOnly = cardCycle !== cycle;
+          const price =
+            id === "agency" ? agencyPrice(wabasValid ? wabas : tiers.included, cardCycle, band) : planPrice(id, cardCycle, band)!;
           const current = isCurrent(id);
-          const discounted = foundingShown && id !== "free" && founding ? foundingTotal(price.totalUsd, founding.percent_off) : null;
+          const discounted =
+            foundingShown(cardCycle) && id !== "free" && founding ? foundingTotal(price.totalUsd, founding.percent_off) : null;
           const name = tp(`names.${id}`);
           const titleId = `${cycleName}-${id}`;
           return (
@@ -346,35 +373,40 @@ export function PricingPlans() {
                   ? t("freeForever")
                   : discounted !== null
                     ? t("foundingBilledYearly", { amount: money(discounted), listAmount: money(price.totalUsd) })
-                    : cycle === "annual"
+                    : cardCycle === "annual"
                       ? t("billedYearly", { amount: money(price.totalUsd) })
                       : t("billedMonthly")}
               </p>
+              {annualOnly ? (
+                <p className="mt-1 text-xs text-muted-foreground" data-testid={`annual-only-${id}`}>
+                  {t("annualOnly")}
+                </p>
+              ) : null}
               {discounted !== null ? (
                 <p className="mt-1 text-xs text-success" data-testid={`founding-${id}`}>
                   {t("foundingNote", { percent: foundingPercent })}
                 </p>
               ) : null}
 
-              {id === "agency" && TIERS ? (
+              {id === "agency" ? (
                 <div className="mt-4">
                   <Field
                     id={wabasId}
                     label={t("agencyWabas")}
                     hint={t("agencyWabasHint", {
-                      included: TIERS.included,
-                      price: money(TIERS.monthlyUsd),
-                      bulkPrice: money(TIERS.bulkMonthlyUsd),
-                      bulkFrom: TIERS.bulkFrom,
+                      included: tiers.included,
+                      price: money(tiers.monthlyUsd),
+                      bulkPrice: money(tiers.bulkMonthlyUsd),
+                      bulkFrom: tiers.bulkFrom,
                     })}
-                    error={wabasValid ? undefined : t("agencyWabasInvalid", { min: formatNumber(locale, TIERS.included), max: formatNumber(locale, TIERS.max) })}
+                    error={wabasValid ? undefined : t("agencyWabasInvalid", { min: formatNumber(locale, tiers.included), max: formatNumber(locale, tiers.max) })}
                   >
                     <Input
                       id={wabasId}
                       type="number"
                       inputMode="numeric"
-                      min={TIERS.included}
-                      max={TIERS.max}
+                      min={tiers.included}
+                      max={tiers.max}
                       step={1}
                       value={wabasText}
                       onChange={(e) => setWabasText(e.target.value)}
@@ -386,7 +418,7 @@ export function PricingPlans() {
               ) : null}
 
               <ul className="mt-4 flex-1 space-y-2 text-sm text-foreground">
-                {[...limitLines(plan, t, money, wabasValid ? wabas : (TIERS?.included ?? 10)), ...plan.features.map((f) => tp(`features.${f}`))].map(
+                {[...limitLines(plan, t, money, wabasValid ? wabas : tiers.included), ...plan.features.map((f) => tp(`features.${f}`))].map(
                   (line) => (
                     <li key={line} className="flex items-start gap-2">
                       <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />

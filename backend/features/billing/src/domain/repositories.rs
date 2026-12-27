@@ -1,9 +1,11 @@
 use async_trait::async_trait;
 use shared_entities::entitlements::{EntitlementsChanged, PlanId};
+use shared_entities::regional_band::BandCountries;
 
 use crate::domain::entities::discount::{Discount, DiscountRecord, DiscountTerms};
 use crate::domain::entities::founding::{FoundingOffer, SeatClaim};
 use crate::domain::entities::plan_state::PlanState;
+use crate::domain::entities::regional_band::Band;
 use crate::domain::entities::subscription::{Cycle, PaidSubscription};
 use crate::domain::entities::usage::Usage;
 
@@ -164,6 +166,8 @@ pub struct CheckoutOrder {
     pub cycle: Cycle,
     /// 1, or on Agency the total WABAs.
     pub wabas: u32,
+    /// Regional Band whose prices are charged (decided server-side).
+    pub band: Band,
     pub email: String,
     /// Provider customer of an earlier Subscription, reused.
     pub customer_id: Option<String>,
@@ -241,16 +245,21 @@ pub enum PaymentError {
 /// The payment provider (Paddle) as `billing` needs it.
 #[async_trait]
 pub trait PaymentGateway: Send + Sync {
+    /// The provider has prices for `plan` on `cycle` in `band`. No I/O.
+    fn offers(&self, plan: PlanId, cycle: Cycle, band: Band) -> bool;
+
     fn checkout(&self, order: &CheckoutOrder) -> Result<CheckoutSession, PaymentError>;
 
-    /// Moves a live Subscription to `plan`/`cycle`/`wabas`, prorated now.
-    /// The result.s `event_at_ms` is `stamp_ms` (ordering against webhooks).
+    /// Moves a live Subscription to `plan`/`cycle`/`wabas` at `band`'s
+    /// prices, prorated now. The result's `event_at_ms` is `stamp_ms`
+    /// (ordering against webhooks).
     async fn change(
         &self,
         subscription_id: &str,
         plan: PlanId,
         cycle: Cycle,
         wabas: u32,
+        band: Band,
         stamp_ms: i64,
     ) -> Result<PaidSubscription, PaymentError>;
 
@@ -333,4 +342,16 @@ pub trait FoundingRepository: Send + Sync {
         subscription_id: &str,
         at: i64,
     ) -> Result<SeatClaim, StorageError>;
+}
+
+/// The newest countries of each Workspace's monitored Phone Numbers (input
+/// of its Regional Band).
+#[async_trait]
+pub trait BandCountriesRepository: Send + Sync {
+    async fn get(&self, workspace_id: &str) -> Result<Option<BandCountries>, StorageError>;
+
+    /// Stores `countries` unless a snapshot with a later `as_of` is stored
+    /// (out-of-order and redelivered events are safe). Same `as_of`: the
+    /// later write wins.
+    async fn save_if_newer(&self, countries: &BandCountries) -> Result<(), StorageError>;
 }
