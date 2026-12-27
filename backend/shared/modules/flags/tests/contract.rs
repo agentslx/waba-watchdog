@@ -126,7 +126,44 @@ async fn readers_cache_until_the_ttl_passes(db: Db) {
     assert!(fresh.enabled(NAME, None).await);
 }
 
+/// Same table and key as a flag row, but a shape the reader cannot decode:
+/// stands in for any read error at the Workspace scope.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Unreadable {
+    name: String,
+    scope: String,
+    enabled: String,
+}
+
+impl infra_db::Entity for Unreadable {
+    const TABLE: &'static str = <infra_flags::FlagRow as infra_db::Entity>::TABLE;
+    const INDEXES: &'static [infra_db::Index] = <infra_flags::FlagRow as infra_db::Entity>::INDEXES;
+    fn key(&self) -> infra_db::Key {
+        infra_db::Key::new(&self.name, &self.scope)
+    }
+}
+
+async fn a_read_error_is_off_even_when_global_is_on(db: Db) {
+    let store = FlagStore::new(db.clone());
+    store
+        .set(NAME, &Scope::Global, Some(true), 1, "u")
+        .await
+        .unwrap();
+    db.table::<Unreadable>()
+        .put(&Unreadable {
+            name: NAME.to_owned(),
+            scope: "ws_b".to_owned(),
+            enabled: "garbage".to_owned(),
+        })
+        .await
+        .unwrap();
+    let flags = Flags::new(db).with_ttl(Duration::ZERO);
+    assert!(!flags.enabled(NAME, Some("ws_b")).await);
+    assert!(flags.enabled(NAME, Some("ws_a")).await);
+}
+
 infra_db::contract_suite!(
+    a_read_error_is_off_even_when_global_is_on,
     unknown_flags_are_off,
     workspace_value_wins_over_global,
     set_returns_the_previous_value_and_none_clears,

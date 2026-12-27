@@ -12,5 +12,6 @@ thiserror.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+serde.workspace = true
 infra-db = { workspace = true, features = ["dynamodb"] }
 tokio.workspace = true
