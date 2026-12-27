@@ -57,7 +57,10 @@
       "service": "Service"
     },
     "emptyTitle": "Chưa có mẫu tin nhắn nào",
-    "emptyBody": "Mẫu tin nhắn sẽ hiển thị tại đây sau khi bạn kết nối WABA đầu tiên."
+    "emptyBody": "Mẫu tin nhắn sẽ hiển thị tại đây sau khi bạn kết nối WABA đầu tiên.",
+    "lintTitle": "Lint bản nháp mẫu tin nhắn",
+    "lintBody": "Kiểm tra nội dung mới có dấu hiệu Marketing hay không trước khi gửi cho Meta.",
+    "lintLink": "Mở Lint"
   },
   "settings": {
     "title": "Cài đặt không gian làm việc",
@@ -205,7 +208,12 @@
     "mfa_expired": "Bước đăng nhập này đã hết hạn. Vui lòng đăng nhập lại.",
     "mfa_already_enabled": "Xác minh hai bước đã được bật.",
     "mfa_not_enabled": "Xác minh hai bước chưa được bật.",
-    "mfa_enrollment_expired": "Phiên thiết lập đã hết hạn. Hãy bắt đầu lại để nhận mã QR mới."
+    "mfa_enrollment_expired": "Phiên thiết lập đã hết hạn. Hãy bắt đầu lại để nhận mã QR mới.",
+    "workspace_not_found": "Không tìm thấy không gian làm việc của bạn. Vui lòng tải lại trang và thử lại.",
+    "lint_language_unsupported": "Lint chưa hỗ trợ ngôn ngữ này.",
+    "lint_draft_invalid": "Vui lòng kiểm tra bản nháp: phần nội dung là bắt buộc và mỗi phần phải nằm trong giới hạn của Meta (tiêu đề và chân trang 60 ký tự, nội dung 1.024 ký tự, nút 25 ký tự).",
+    "lint_not_in_plan": "Gói dịch vụ hiện tại của bạn không bao gồm Lint. Hãy nâng cấp gói để kiểm tra bản nháp mẫu tin nhắn.",
+    "lint_limit_reached": "Bạn đã dùng hết lượt Lint của gói trong tháng này. Hãy nâng cấp gói để có thêm lượt hoặc chờ sang tháng sau."
   },
   "onboarding": {
     "title": "Thiết lập không gian làm việc",
@@ -379,5 +387,108 @@
     "foundingBadge": "Giá thành viên sáng lập",
     "foundingNote": "Giảm {percent} trọn đời cho 100 khách hàng trả theo năm đầu tiên.",
     "foundingBilledYearly": "Thanh toán {amount} mỗi năm thay vì {listAmount}"
+  },
+  "lint": {
+    "title": "Lint bản nháp mẫu tin nhắn",
+    "description": "Phát hiện nội dung Meta có thể phân loại là Marketing trước khi bạn gửi mẫu tin nhắn, kèm gợi ý viết lại an toàn cho Utility.",
+    "formLabel": "Bản nháp mẫu tin nhắn",
+    "draftTitle": "Bản nháp mẫu tin nhắn",
+    "pickLater": "Dán bản nháp của bạn vào bên dưới. Bạn có thể chọn mẫu tin nhắn có sẵn sau khi các mẫu tin nhắn của WABA được đồng bộ.",
+    "languageLabel": "Ngôn ngữ của mẫu tin nhắn",
+    "languageHint": "Lint áp dụng bộ quy tắc của ngôn ngữ này.",
+    "headerLabel": "Tiêu đề (không bắt buộc)",
+    "bodyLabel": "Nội dung",
+    "bodyHint": "Viết biến dưới dạng số thứ tự đặt trong cặp ngoặc nhọn kép, giống trong WhatsApp Manager.",
+    "bodyRequired": "Vui lòng nhập nội dung của mẫu tin nhắn.",
+    "footerLabel": "Chân trang (không bắt buộc)",
+    "buttonsLabel": "Nội dung nút (không bắt buộc)",
+    "buttonsHint": "Mỗi dòng là nội dung của một nút.",
+    "samplesTitle": "Giá trị mẫu của biến",
+    "samplesEmpty": "Bản nháp này chưa có biến. Khi bạn thêm biến vào nội dung, hãy nhập giá trị mẫu cho từng biến tại đây.",
+    "sampleLabel": "Giá trị mẫu của biến {name}",
+    "submit": "Chạy Lint",
+    "running": "Đang chạy Lint…",
+    "emptyResults": "Kết quả sẽ hiển thị tại đây sau khi bạn chạy Lint.",
+    "resultsTitle": "Kết quả Lint",
+    "findingsTitle": "{count, plural, other {# vấn đề}}",
+    "rewriteLabel": "Gợi ý viết lại:",
+    "advisory": "Lint chỉ đưa ra gợi ý. WABA Watchdog không bao giờ chỉnh sửa hay gửi mẫu tin nhắn của bạn trên Meta.",
+    "verdict": {
+      "looks_utility": {
+        "title": "Không phát hiện dấu hiệu Marketing",
+        "body": "Bộ quy tắc không tìm thấy nội dung thường khiến mẫu tin nhắn bị xếp vào danh mục Marketing. Quyết định cuối cùng vẫn thuộc về Meta."
+      },
+      "needs_review": {
+        "title": "Nên xem lại trước khi gửi",
+        "body": "Có {count, plural, other {# vấn đề}} có thể khiến Meta xem mẫu tin nhắn này là Marketing."
+      },
+      "likely_marketing": {
+        "title": "Nhiều khả năng bị phân loại là Marketing",
+        "body": "Có {count, plural, other {# vấn đề}} cho thấy rõ tính chất Marketing. Hãy viết lại trước khi gửi mẫu tin nhắn."
+      }
+    },
+    "severity": {
+      "high": "Cao",
+      "medium": "Trung bình",
+      "low": "Thấp"
+    },
+    "where": {
+      "header": "Tiêu đề",
+      "body": "Nội dung",
+      "footer": "Chân trang",
+      "button": "Nút {number}",
+      "sample": "Giá trị mẫu của biến {name}"
+    },
+    "parts": {
+      "header": "Tiêu đề",
+      "body": "Nội dung",
+      "footer": "Chân trang",
+      "button": "Nút {number}",
+      "sample": "Giá trị mẫu của biến {name}"
+    },
+    "signals": {
+      "promotion": {
+        "label": "Ngôn từ khuyến mãi",
+        "why": "Ưu đãi, đợt giảm giá và sản phẩm mới chính là những gì Meta tìm kiếm ở tin nhắn Marketing. Mẫu tin nhắn Utility chỉ nên thông báo về việc khách hàng đã thực hiện hoặc đã yêu cầu."
+      },
+      "discount": {
+        "label": "Giảm giá hoặc ưu đãi về giá",
+        "why": "Giảm giá, mã giảm giá và hạ giá đều là nội dung khuyến mãi. Mẫu tin nhắn có những nội dung này thường bị phân loại là Marketing."
+      },
+      "call_to_action": {
+        "label": "Lời kêu gọi mua hàng",
+        "why": "Lời kêu gọi mua hàng hay đăng ký thúc đẩy một giao dịch mới. Hành động Utility gắn với đơn hàng, tài khoản hoặc lịch đặt đã có."
+      },
+      "urgency": {
+        "label": "Thúc giục, tạo áp lực",
+        "why": "Tạo áp lực thời gian, như ưu đãi có hạn hoặc lời nhắc cơ hội cuối cùng, là cách viết điển hình của Marketing."
+      },
+      "emoji": {
+        "label": "Quá nhiều emoji",
+        "why": "Nhiều emoji khiến tin nhắn trông như một chiến dịch quảng cáo. Tin nhắn Utility thường chỉ là văn bản thuần."
+      },
+      "url": {
+        "label": "Link chiến dịch hoặc link rút gọn",
+        "why": "Link rút gọn và tham số theo dõi chiến dịch (utm_) dẫn đến chương trình khuyến mãi chứ không phải giao dịch của khách hàng."
+      },
+      "variable_sample": {
+        "label": "Thiếu giá trị mẫu của biến",
+        "why": "Meta xét duyệt mẫu tin nhắn kèm các giá trị mẫu. Nếu thiếu giá trị mẫu thực tế, người duyệt phải đoán và kết quả thường là Marketing."
+      }
+    },
+    "usage": {
+      "unlimited": "Lượt Lint trong tháng: {used}. Không giới hạn trong gói của bạn.",
+      "remaining": "Còn {remaining}/{limit} lượt Lint trong tháng này",
+      "notIncluded": "Gói dịch vụ của bạn không bao gồm Lint."
+    },
+    "refused": {
+      "lint_not_in_plan": {
+        "title": "Gói của bạn không bao gồm Lint"
+      },
+      "lint_limit_reached": {
+        "title": "Đã hết lượt Lint trong tháng"
+      },
+      "upgrade": "So sánh các gói"
+    }
   }
 }

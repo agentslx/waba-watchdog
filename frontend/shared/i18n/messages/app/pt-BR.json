@@ -57,7 +57,10 @@
       "service": "Service"
     },
     "emptyTitle": "Nenhum modelo ainda",
-    "emptyBody": "Os modelos aparecerão aqui depois que você conectar sua primeira WABA."
+    "emptyBody": "Os modelos aparecerão aqui depois que você conectar sua primeira WABA.",
+    "lintTitle": "Lint de um rascunho de modelo",
+    "lintBody": "Verifique se um texto novo tem sinais de Marketing antes de enviá-lo à Meta.",
+    "lintLink": "Abrir Lint"
   },
   "settings": {
     "title": "Configurações do espaço de trabalho",
@@ -205,7 +208,12 @@
     "mfa_expired": "Esta etapa do login expirou. Faça login novamente.",
     "mfa_already_enabled": "A verificação em duas etapas já está ativada.",
     "mfa_not_enabled": "A verificação em duas etapas não está ativada.",
-    "mfa_enrollment_expired": "Esta configuração expirou. Comece de novo para receber um novo QR code."
+    "mfa_enrollment_expired": "Esta configuração expirou. Comece de novo para receber um novo QR code.",
+    "workspace_not_found": "Não encontramos seu espaço de trabalho. Recarregue a página e tente novamente.",
+    "lint_language_unsupported": "O Lint ainda não é compatível com este idioma.",
+    "lint_draft_invalid": "Revise o rascunho: o corpo é obrigatório e cada parte precisa respeitar os limites da Meta (cabeçalho e rodapé, 60 caracteres; corpo, 1.024; botões, 25).",
+    "lint_not_in_plan": "Seu plano atual não inclui o Lint. Faça upgrade para revisar seus rascunhos de modelos.",
+    "lint_limit_reached": "Você já usou todas as revisões Lint do seu plano neste mês. Faça upgrade para ter mais ou aguarde o próximo mês."
   },
   "onboarding": {
     "title": "Configure seu espaço de trabalho",
@@ -379,5 +387,108 @@
     "foundingBadge": "Preço de membro fundador",
     "foundingNote": "{percent} de desconto vitalício para nossos primeiros 100 clientes do plano anual.",
     "foundingBilledYearly": "{amount} cobrados por ano em vez de {listAmount}"
+  },
+  "lint": {
+    "title": "Lint de um rascunho de modelo",
+    "description": "Encontre textos que a Meta pode classificar como Marketing antes de enviar um modelo e receba sugestões de redação seguras para Utility.",
+    "formLabel": "Rascunho do modelo",
+    "draftTitle": "Rascunho do modelo",
+    "pickLater": "Cole seu rascunho abaixo. Você poderá escolher um modelo existente assim que os modelos da sua WABA forem sincronizados.",
+    "languageLabel": "Idioma do modelo",
+    "languageHint": "O Lint aplica as regras deste idioma.",
+    "headerLabel": "Cabeçalho (opcional)",
+    "bodyLabel": "Corpo",
+    "bodyHint": "Escreva as variáveis como marcadores numerados entre chaves duplas, como no WhatsApp Manager.",
+    "bodyRequired": "Informe o texto do corpo do modelo.",
+    "footerLabel": "Rodapé (opcional)",
+    "buttonsLabel": "Textos dos botões (opcional)",
+    "buttonsHint": "Um texto de botão por linha.",
+    "samplesTitle": "Exemplos das variáveis",
+    "samplesEmpty": "Este rascunho ainda não tem variáveis. Quando você as adicionar ao corpo, informe aqui um exemplo para cada uma.",
+    "sampleLabel": "Exemplo da variável {name}",
+    "submit": "Executar Lint",
+    "running": "Executando o Lint…",
+    "emptyResults": "Os apontamentos aparecem aqui depois que você executar o Lint.",
+    "resultsTitle": "Resultado do Lint",
+    "findingsTitle": "{count, plural, one {# apontamento} other {# apontamentos}}",
+    "rewriteLabel": "Sugestão de redação:",
+    "advisory": "O Lint apenas sugere alterações. O WABA Watchdog nunca edita nem envia seus modelos na Meta.",
+    "verdict": {
+      "looks_utility": {
+        "title": "Nenhum sinal de Marketing encontrado",
+        "body": "As regras não encontraram textos que costumam levar à categoria Marketing. A decisão final continua sendo da Meta."
+      },
+      "needs_review": {
+        "title": "Revise antes de enviar",
+        "body": "{count, plural, one {# apontamento pode} other {# apontamentos podem}} fazer a Meta interpretar este modelo como Marketing."
+      },
+      "likely_marketing": {
+        "title": "Provavelmente será classificado como Marketing",
+        "body": "{count, plural, one {# apontamento indica} other {# apontamentos indicam}} claramente Marketing. Reescreva esses trechos antes de enviar o modelo."
+      }
+    },
+    "severity": {
+      "high": "Alta",
+      "medium": "Média",
+      "low": "Baixa"
+    },
+    "where": {
+      "header": "Cabeçalho",
+      "body": "Corpo",
+      "footer": "Rodapé",
+      "button": "Botão {number}",
+      "sample": "Exemplo da variável {name}"
+    },
+    "parts": {
+      "header": "Cabeçalho",
+      "body": "Corpo",
+      "footer": "Rodapé",
+      "button": "Botão {number}",
+      "sample": "Exemplo da variável {name}"
+    },
+    "signals": {
+      "promotion": {
+        "label": "Linguagem promocional",
+        "why": "Ofertas, liquidações e lançamentos são exatamente o que a Meta procura em mensagens de Marketing. Um modelo Utility deve apenas informar algo que o cliente já fez ou solicitou."
+      },
+      "discount": {
+        "label": "Desconto ou oferta de preço",
+        "why": "Descontos, cupons e reduções de preço são conteúdo promocional. Um modelo que os contém costuma ser classificado como Marketing."
+      },
+      "call_to_action": {
+        "label": "Chamada para venda",
+        "why": "Convites para comprar ou se cadastrar estimulam uma nova compra. Ações Utility se referem a um pedido, conta ou reserva que já existe."
+      },
+      "urgency": {
+        "label": "Urgência ou pressão",
+        "why": "Pressão de tempo, como ofertas por tempo limitado ou avisos de última chance, é um padrão típico de Marketing."
+      },
+      "emoji": {
+        "label": "Muitos emojis",
+        "why": "Vários emojis fazem a mensagem parecer uma campanha. Mensagens Utility costumam ser texto simples."
+      },
+      "url": {
+        "label": "Link de campanha ou encurtado",
+        "why": "Encurtadores de link e parâmetros de rastreamento de campanha (utm_) apontam para uma promoção, e não para a transação do cliente."
+      },
+      "variable_sample": {
+        "label": "Exemplo de variável ausente",
+        "why": "A Meta analisa o modelo junto com os exemplos. Sem um exemplo realista, a análise precisa adivinhar, o que muitas vezes termina em Marketing."
+      }
+    },
+    "usage": {
+      "unlimited": "Revisões Lint neste mês: {used}. Ilimitadas no seu plano.",
+      "remaining": "Restam {remaining} de {limit} revisões Lint neste mês",
+      "notIncluded": "Seu plano não inclui o Lint."
+    },
+    "refused": {
+      "lint_not_in_plan": {
+        "title": "O Lint não faz parte do seu plano"
+      },
+      "lint_limit_reached": {
+        "title": "Revisões Lint do mês esgotadas"
+      },
+      "upgrade": "Comparar planos"
+    }
   }
 }

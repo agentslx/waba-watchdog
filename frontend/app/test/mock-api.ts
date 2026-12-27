@@ -1,3 +1,6 @@
+// Lint (`templates` API): GET/POST /templates/lint over `MOCK_LINT_PHRASES`, usage per
+// Workspace, `setLintLimit` for the refused cases (403 lint_not_in_plan, 429 lint_limit_reached).
+//
 // In-memory fake of the `auth`, `workspace` and `billing` APIs as MSW handlers,
 // shared by Vitest (msw/node) and Playwright (@msw/playwright). Mirrors the
 // backend contract: /auth/* (email code, refresh cookie as mock state, see
@@ -32,6 +35,48 @@ function knownZone(zone: string): boolean {
 import { type BillingCycle, getPlan, type PlanId, TRIAL_DAYS, TRIAL_PLAN } from "@waba/plans";
 import { http, HttpResponse } from "msw";
 import type { Profile, Billing, CheckoutOrder, CheckoutSession, FoundingOffer, PlanOrder, Subscription } from "../src/lib/api";
+import type { Finding, LintRequest, LintResult, LintUsage } from "../src/lib/lint-api";
+
+/**
+ * Lint fake (`templates` API): a few phrases per language instead of the backend rule set.
+ * Findings carry code point offsets like the backend. Usage counts per Workspace; a test
+ * can set the monthly limit (`setLintLimit`: a number, "unlimited", or null = not in Plan).
+ */
+export const MOCK_LINT_PHRASES: Record<string, { phrase: string; rule: string; signal: Finding["signal"]; severity: Finding["severity"] }[]> = {
+  en: [
+    { phrase: "special offer", rule: "promotion", signal: "promotion", severity: "high" },
+    { phrase: "hurry", rule: "urgency", signal: "urgency", severity: "high" },
+    { phrase: "shop now", rule: "call-to-action", signal: "call_to_action", severity: "medium" },
+  ],
+  "es-419": [{ phrase: "oferta especial", rule: "promotion", signal: "promotion", severity: "high" }],
+  "pt-BR": [{ phrase: "oferta especial", rule: "promotion", signal: "promotion", severity: "high" }],
+  id: [{ phrase: "penawaran spesial", rule: "promotion", signal: "promotion", severity: "high" }],
+  "zh-CN": [{ phrase: "限时", rule: "urgency", signal: "urgency", severity: "high" }],
+  vi: [{ phrase: "khuyến mãi", rule: "promotion", signal: "promotion", severity: "high" }],
+};
+
+function mockFindings(language: string, part: Finding["location"]["part"], text: string, extra: Partial<Finding["location"]> = {}): Finding[] {
+  const chars = Array.from(text.toLowerCase());
+  const out: Finding[] = [];
+  for (const p of MOCK_LINT_PHRASES[language] ?? []) {
+    const needle = Array.from(p.phrase);
+    for (let i = 0; i + needle.length <= chars.length; i++) {
+      if (needle.every((c, j) => chars[i + j] === c)) {
+        out.push({
+          source: "rules",
+          rule_id: p.rule,
+          signal: p.signal,
+          severity: p.severity,
+          location: { part, ...extra, start: i, end: i + needle.length },
+          text: Array.from(text).slice(i, i + needle.length).join(""),
+          rewrite: `Rewrite for ${p.rule}`,
+          note: null,
+        });
+      }
+    }
+  }
+  return out;
+}
 
 /** Fake Paddle discount id of the founding-member offer. */
 export const FOUNDING_DISCOUNT_ID = "dsc_01fakefoundingmember000000";
@@ -47,7 +92,10 @@ export const DISCOUNT_CODES: Record<string, (order: PlanOrder) => string | null>
 const NO_FOUNDING: FoundingOffer = { available: false, percent_off: 40, member: false };
 
 /** Fake Paddle customer portal session URL. */
-export const PORTAL_URL = "https://sandbox-customer-portal.paddle.com/cpl_fake?token=pga_fake";
+/** `/templates/lint` at an origin root only: `*\/templates/lint` would also catch the page `/<locale>/templates/lint/`. */
+const LINT_API = /^https?:\/\/[^/]+\/templates\/lint$/;
+
+export const PORTAL_URL ="https://sandbox-customer-portal.paddle.com/cpl_fake?token=pga_fake";
 
 const DAY = 86_400;
 /** 2026-12-26 00:00 UTC, the day the seeded Workspaces are created. */
@@ -174,6 +222,24 @@ export class MockApi {
   readonly checkouts: CheckoutOrder[] = [];
   private foundingOffer: FoundingOffer = NO_FOUNDING;
   readonly planChanges: PlanOrder[] = [];
+  /** Bodies sent to POST /templates/lint, in order. */
+  readonly lints: LintRequest[] = [];
+  private readonly lintUsed = new Map<string, number>();
+  private readonly lintLimits = new Map<string, LintUsage["limit"]>();
+
+  /** Monthly Lint limit of `email`'s Workspace (default "unlimited"; null = not in the Plan). */
+  setLintLimit(email: string, limit: LintUsage["limit"]): void {
+    const profile = this.profile(email);
+    if (!profile) throw new Error(`seed ${email} first`);
+    this.lintLimits.set(profile.workspace.id, limit);
+  }
+
+  private lintUsage(workspaceId: string): LintUsage {
+    const used = this.lintUsed.get(workspaceId) ?? 0;
+    const limit = this.lintLimits.has(workspaceId) ? this.lintLimits.get(workspaceId)! : "unlimited";
+    const remaining = limit === null ? 0 : typeof limit === "number" ? Math.max(0, limit - used) : null;
+    return { period: "2026-12", used, limit, remaining };
+  }
 
   /** Sets the billing state of `email`'s Workspace (default: `trialBilling`). */
   setBilling(email: string, billing: (workspaceId: string) => Billing): void {
@@ -313,6 +379,39 @@ export class MockApi {
         const next = subscribedBilling(order.plan, order.cycle, { ...sub, plan: order.plan, cycle: order.cycle, wabas: order.wabas ?? 1 })(id);
         this.billings.set(id, next);
         return HttpResponse.json(next);
+      }),
+      http.get(LINT_API, ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        return HttpResponse.json({ languages: Object.keys(MOCK_LINT_PHRASES), usage: this.lintUsage(profile.workspace.id) });
+      }),
+      http.post(LINT_API, async ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        const body = (await request.json()) as LintRequest;
+        if (!MOCK_LINT_PHRASES[body.language]) return error(422, "lint_language_unsupported");
+        if (!body.draft?.body?.trim() || Array.from(body.draft.body).length > 1024) return error(422, "lint_draft_invalid");
+        const id = profile.workspace.id;
+        const usage = this.lintUsage(id);
+        if (usage.limit === null) return HttpResponse.json({ code: "lint_not_in_plan", usage }, { status: 403 });
+        if (usage.remaining === 0) return HttpResponse.json({ code: "lint_limit_reached", usage }, { status: 429 });
+        this.lints.push(body);
+        this.lintUsed.set(id, usage.used + 1);
+        const { header, footer, buttons = [] } = body.draft;
+        const findings = [
+          ...(header ? mockFindings(body.language, "header", header) : []),
+          ...mockFindings(body.language, "body", body.draft.body),
+          ...(footer ? mockFindings(body.language, "footer", footer) : []),
+          ...buttons.flatMap((b, index) => mockFindings(body.language, "button", b, { index })),
+          ...Object.entries(body.samples ?? {}).flatMap(([variable, v]) => mockFindings(body.language, "sample", v, { variable })),
+        ];
+        const verdict = findings.some((f) => f.severity === "high")
+          ? "likely_marketing"
+          : findings.length
+            ? "needs_review"
+            : "looks_utility";
+        const result: LintResult = { language: body.language, verdict, findings, usage: this.lintUsage(id) };
+        return HttpResponse.json(result);
       }),
       http.post("*/billing/portal", ({ request }) => {
         const profile = this.authed(request);

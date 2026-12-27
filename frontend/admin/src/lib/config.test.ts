@@ -16,10 +16,15 @@ describe("resolveConfig", () => {
     expect(c.apiUrl).toBe("http://localhost:8084");
     expect(c.authApiUrl).toBe("http://localhost:8085");
     expect(c.billingApiUrl).toBe("http://localhost:8083");
+    expect(c.templatesApiUrl).toBe("http://localhost:8086");
   });
 
   it("takes the billing API origin for Plan overrides", () => {
     expect(resolveConfig({ VITE_BILLING_API_URL: "https://api.example/" }).billingApiUrl).toBe("https://api.example");
+  });
+
+  it("takes the templates API origin for Lint rules", () => {
+    expect(resolveConfig({ VITE_TEMPLATES_API_URL: "https://api.example/" }).templatesApiUrl).toBe("https://api.example");
   });
 
   it("sends the Cloudflare Access cookie only when the API is behind Access", () => {

@@ -445,7 +445,7 @@ describe("domain list", () => {
 
   it("puts only the admin API routes behind Cloudflare Access", async () => {
     const { accessPrefixes, domains } = await import("../src/domains.js");
-    expect(accessPrefixes(domains).sort()).toEqual(["/admin", "/billing/admin/"]);
+    expect(accessPrefixes(domains).sort()).toEqual(["/admin", "/billing/admin/", "/templates/admin/"]);
   });
 
   it("requires the Paddle secrets (a placeholder webhook secret could sign webhooks)", async () => {

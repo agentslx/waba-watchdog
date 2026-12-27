@@ -30,6 +30,14 @@ describe("resolveConfig", () => {
     ).toBe("https://billing.example.com");
   });
 
+  it("sends Lint calls to the local templates server unless an API origin is set", () => {
+    expect(resolveConfig({}).templatesApiUrl).toBe("http://localhost:8086");
+    expect(resolveConfig({ NEXT_PUBLIC_API_URL: "https://api.example.com" }).templatesApiUrl).toBe("https://api.example.com");
+    expect(resolveConfig({ NEXT_PUBLIC_TEMPLATES_API_URL: "https://lint.example.com/" }).templatesApiUrl).toBe(
+      "https://lint.example.com",
+    );
+  });
+
   it("sends auth calls to the local auth server unless an API origin is set", () => {
     expect(resolveConfig({}).authApiUrl).toBe("http://localhost:8085");
     expect(resolveConfig({ NEXT_PUBLIC_API_URL: "https://api.example.com" }).authApiUrl).toBe("https://api.example.com");

@@ -7,6 +7,7 @@ const PAGES = [
   { path: "", section: "dashboard", nav: "dashboard" },
   { path: "alerts/", section: "alerts", nav: "alerts" },
   { path: "templates/", section: "templates", nav: "templates" },
+  { path: "templates/lint/", section: "lint", nav: "templates" },
   { path: "plan/", section: "plan", nav: "plan" },
   { path: "plan/pricing/", section: "pricing", nav: "plan" },
   { path: "settings/", section: "settings", nav: "settings" },

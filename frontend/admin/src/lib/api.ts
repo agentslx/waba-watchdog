@@ -1,7 +1,8 @@
 // Client for the `admin` API (backend/features/admin; contract in
 // .scratch/waba-watchdog-mvp/issues/08-admin-portal-shell.md, Comments) and
 // the `billing` admin routes (Plan overrides; ticket 12, Discount Codes and the
-// founding-member offer; ticket 11, Comments).
+// founding-member offer; ticket 11, Comments) and the `templates` admin routes
+// (Lint rules per language, ticket 35).
 // Errors carry a stable `code` that the UI translates under `errors.*`.
 import { createJsonApi, type Decoder, JsonApiError } from "@waba/auth";
 import type { Auth } from "./auth/context";
@@ -100,6 +101,16 @@ export const API_ERROR_CODES = [
   "invalid_usage_limit",
   "code_exists",
   "payments_unavailable",
+  // Lint rules (`templates`).
+  "lint_language_unsupported",
+  "lint_rule_invalid_id",
+  "lint_rule_invalid_terms",
+  "lint_rule_invalid_pattern",
+  "lint_rule_invalid_rewrite",
+  "lint_rule_invalid_note",
+  "lint_rule_invalid_threshold",
+  "lint_rule_not_found",
+  "lint_rule_conflict",
   // Cloudflare Access in front of the admin API (edge Worker).
   "access_required",
   "network",
@@ -124,7 +135,7 @@ const api = createJsonApi(API_ERROR_CODES, ApiError, {
 /** Runs an API call with the session's access token (one refresh + retry on 401, then `unauthorized`). */
 export const authorized: <T>(auth: Pick<Auth, "getToken">, call: (token: string) => Promise<T>) => Promise<T> = api.authorized;
 
-const request = <T,>(base: string, method: "GET" | "PUT" | "POST", path: string, token: string | null, body?: unknown, decode?: Decoder<T>) =>
+const request = <T,>(base: string, method: "GET" | "PUT" | "POST" | "DELETE", path: string, token: string | null, body?: unknown, decode?: Decoder<T>) =>
   api.request<T>(`${base}${path}`, method, token, body, decode);
 
 const get = <T,>(path: string, token: string | null) => request<T>(config.apiUrl, "GET", path, token);
@@ -390,3 +401,74 @@ export const getFounding = (token: string | null) => billing<FoundingOffer>("GET
 
 export const setUpFounding = (token: string | null, reason: string | null) =>
   billing<FoundingOffer>("POST", "/billing/admin/founding", token, reason ? { reason } : {});
+
+// ---- Lint rules per language (`templates` Lambda, ticket 35) ----
+
+/** Lint languages (app tags), in display order. */
+export const LINT_LANGUAGES = ["en", "es-419", "pt-BR", "id", "zh-CN", "vi"] as const;
+export type LintLanguage = (typeof LINT_LANGUAGES)[number];
+export const RULE_KINDS = ["phrase", "pattern", "emoji", "url", "variable_sample"] as const;
+export type RuleKind = (typeof RULE_KINDS)[number];
+export const RULE_SIGNALS = ["promotion", "discount", "call_to_action", "urgency", "emoji", "url", "variable_sample"] as const;
+export type RuleSignal = (typeof RULE_SIGNALS)[number];
+export const RULE_SEVERITIES = ["high", "medium", "low"] as const;
+export type RuleSeverity = (typeof RULE_SEVERITIES)[number];
+
+/** Slug, unique per language (backend rule). */
+export const RULE_ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
+/** Kinds whose rules need at least one term. */
+export const KINDS_WITH_TERMS: readonly RuleKind[] = ["phrase", "pattern", "url"];
+
+export interface LintRule {
+  id: string;
+  language: LintLanguage;
+  kind: RuleKind;
+  signal: RuleSignal;
+  severity: RuleSeverity;
+  enabled: boolean;
+  /** Phrases (`phrase`), regular expressions (`pattern`) or link parts (`url`). */
+  terms: string[];
+  /** `emoji`: how many emojis are fine. */
+  threshold: number;
+  /** Utility-safe rewrite, in the rule's language. */
+  rewrite: string;
+  note: string | null;
+  /** Unix seconds; 0 for the seeded defaults. */
+  updated_at: number;
+  /** Operator email; null for the seeded defaults. */
+  updated_by: string | null;
+}
+
+export interface LintRuleInput {
+  kind: RuleKind;
+  signal: RuleSignal;
+  severity: RuleSeverity;
+  enabled: boolean;
+  terms: string[];
+  threshold: number;
+  rewrite: string;
+  note?: string | null;
+  reason?: string | null;
+}
+
+const templates = <T,>(method: "GET" | "PUT" | "DELETE", path: string, token: string | null, body?: unknown) =>
+  request<T>(config.templatesApiUrl, method, path, token, body);
+
+const rulePath = (language: LintLanguage, id: string) =>
+  `/templates/admin/lint-rules/${encodeURIComponent(language)}/${encodeURIComponent(id)}`;
+
+/** Every rule of a language (the backend seeds the defaults on first read). */
+export const listLintRules = (token: string | null, language: LintLanguage) =>
+  templates<{ language: LintLanguage; items: LintRule[] }>(
+    "GET",
+    `/templates/admin/lint-rules?language=${encodeURIComponent(language)}`,
+    token,
+  );
+
+/** Creates or replaces a rule (audited). */
+export const saveLintRule = (token: string | null, language: LintLanguage, id: string, input: LintRuleInput) =>
+  templates<LintRule>("PUT", rulePath(language, id), token, input);
+
+/** Deletes a rule (audited); 204. */
+export const deleteLintRule = (token: string | null, language: LintLanguage, id: string, reason: string | null) =>
+  templates<null>("DELETE", `${rulePath(language, id)}${reason ? `?reason=${encodeURIComponent(reason)}` : ""}`, token);

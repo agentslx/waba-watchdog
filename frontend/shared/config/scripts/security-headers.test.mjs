@@ -43,6 +43,7 @@ describe("app", () => {
       ...env,
       NEXT_PUBLIC_AUTH_API_URL: "https://api.watchdog.example",
       NEXT_PUBLIC_BILLING_API_URL: "https://api.watchdog.example",
+      NEXT_PUBLIC_TEMPLATES_API_URL: "https://api.watchdog.example",
     });
     assert.ok(directive(set, "connect-src").includes("https://api.watchdog.example"));
     assert.ok(!directive(set, "connect-src").includes("http://localhost:*"));

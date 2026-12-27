@@ -24,7 +24,7 @@ Feature wiring (one style for every feature):
 - `app(infra)` (`lib.rs`): wires `Infra` into repositories / state and returns the router. No env reads, no I/O.
 - Tests build `Infra { .. }` directly with in-memory impls (`Db::memory()`, `MemoryBus`, `FakeClock`, `FakeTokenVerifier`, wiremock URLs) and call `app(infra)`.
 
-Local ports (`PORT` overrides): ingest 8081, workspace 8082, billing 8083, admin 8084, auth 8085. Next features take 8086, 8087, ...
+Local ports (`PORT` overrides): ingest 8081, workspace 8082, billing 8083, admin 8084, auth 8085, templates 8086. Next features take 8087, 8088, ...
 
 CORS: only the edge Worker sets CORS headers (`edge/src/cors.ts`); Lambdas never add a CORS layer. Locally `infra_runtime::App::run` adds one dev-only layer when `DEV_CORS_ORIGINS` is set (comma separated exact origins; one invalid origin fails the start; refused with `APP_ENV=prod` and on Lambda). The `make dev*` targets set it to the app and admin dev origins, so the frontends can call the local servers directly (or go through `make edge-dev`).
 

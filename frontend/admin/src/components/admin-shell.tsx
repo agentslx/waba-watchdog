@@ -2,7 +2,7 @@
 // bottom), and on small screens a top bar with the menu button only. Language,
 // Two-Step Verification and sign out live on the Profile page.
 import { navItemClass, RailProfileEntry, SidebarShell } from "@waba/ui";
-import { Activity, Building2, Flag, History, ShieldCheck, TicketPercent, Users } from "lucide-react";
+import { Activity, Building2, Flag, History, ShieldCheck, SpellCheck, TicketPercent, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { href, type Section, useLinkHandler, useRouter } from "@/lib/router";
@@ -15,6 +15,7 @@ const NAV_ITEMS: ReadonlyArray<{ section: NavSection; icon: typeof Users }> = [
   { section: "workspaces", icon: Building2 },
   { section: "users", icon: Users },
   { section: "discounts", icon: TicketPercent },
+  { section: "lint-rules", icon: SpellCheck },
   { section: "flags", icon: Flag },
   { section: "audit", icon: History },
   { section: "health", icon: Activity },

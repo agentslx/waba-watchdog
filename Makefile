@@ -28,13 +28,13 @@ DEV_AUTH_MODE ?= dev
 # call them directly (`infra_runtime::dev_cors`; refused with APP_ENV=prod and
 # on Lambda). Behind `make edge-dev` it is not needed.
 DEV_CORS ?= http://localhost:3000,http://localhost:3001,http://localhost:5173
-dev dev-workspace dev-billing dev-admin dev-auth: export DEV_CORS_ORIGINS ?= $(DEV_CORS)
+dev dev-workspace dev-billing dev-admin dev-auth dev-templates: export DEV_CORS_ORIGINS ?= $(DEV_CORS)
 
 # DynamoDB Local from compose.yaml. The DynamoDB contract suite runs only when
 # DYNAMODB_ENDPOINT is set (CI sets it; locally use `make test-dynamodb`).
 DYNAMODB_LOCAL := http://localhost:8000
 
-.PHONY: dev dev-workspace dev-billing dev-admin dev-auth make-admin auth-keygen db test test-dynamodb lint fmt lambda notify-test seed replay
+.PHONY: dev dev-workspace dev-billing dev-admin dev-auth dev-templates make-admin auth-keygen db test test-dynamodb lint fmt lambda notify-test seed replay
 
 ## Run one feature as a local server (FEATURE=ingest by default). Starts DynamoDB Local first if Docker runs.
 dev:
@@ -113,6 +113,11 @@ dev-billing:
 ## DynamoDB Local to see signed-up users: `make db`, then DYNAMODB_ENDPOINT=http://localhost:8000 for both.
 dev-admin:
 	cd backend && AUTH_MODE=$(DEV_AUTH_MODE) cargo run -p admin
+
+## templates API on :8086 (Lint; dev auth). It finds the caller's Workspace in the workspace tables,
+## so point both at the same table (DynamoDB Local: DYNAMODB_ENDPOINT=http://localhost:8000 for both).
+dev-templates:
+	cd backend && AUTH_MODE=$(DEV_AUTH_MODE) cargo run -p templates
 
 ## Build one feature as an arm64 Lambda (needs cargo-lambda + zig).
 lambda:
