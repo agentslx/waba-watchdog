@@ -96,13 +96,15 @@ pub async fn csrf_guard(State(state): State<AppState>, req: Request, next: Next)
     next.run(req).await
 }
 
-/// First `X-Forwarded-For` entry (the edge sets it to the client IP;
-/// Function URLs only accept the edge's signed calls).
+/// Client IP for the per-IP limits: `X-Edge-Client-Ip`, set by the edge
+/// Worker from `CF-Connecting-IP` (a client-sent value is dropped there, and
+/// Function URLs only accept the edge's signed calls). `X-Forwarded-For` is
+/// never read: its first entry depends on the AWS front end. No header
+/// (local server without the edge) = one shared `unknown` bucket.
 pub fn client_ip(headers: &HeaderMap) -> String {
     headers
-        .get("x-forwarded-for")
+        .get("x-edge-client-ip")
         .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.split(',').next())
         .map(|ip| ip.trim().to_owned())
         .filter(|ip| !ip.is_empty())
         .unwrap_or_else(|| "unknown".to_owned())

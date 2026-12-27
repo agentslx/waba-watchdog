@@ -133,6 +133,12 @@ describe("edge Worker stack", () => {
     expect(s.mainModule).toBe("index.js");
     expect(s.content).toBe("export default {}");
     expect(s.compatibilityDate).toBe("2026-12-01");
+    // No platform log of request URLs (query strings can carry tokens).
+    expect(s.observability).toEqual({
+      enabled: true,
+      redactQueryString: true,
+      logs: { enabled: true, invocationLogs: false },
+    });
     expect(binding("ROUTES").type).toBe("json");
     expect(JSON.parse(binding("ROUTES").json)).toEqual([
       { prefix: "/webhooks/meta/", domain: "ingest", origin: "https://ingest0id.lambda-url.us-east-1.on.aws" },

@@ -7,3 +7,7 @@ We store everything in one DynamoDB table (always-free 25GB, never pauses, condi
 - Neon Postgres: free compute hours run out when webhooks/cron keep it awake 24/7.
 - Supabase: free projects pause after 7 idle days — fatal for a watchdog.
 - Raw single-table access in domain code: rejected, harder to read and to migrate.
+
+## Addendum (2026-12-27): per-entity IAM
+
+With one table, IAM cannot scope a Lambda by table ARN. The deployment grants each Lambda DynamoDB actions only on items whose partition key starts with one of its entities: `dynamodb:LeadingKeys` = `<entity>#*` (`deployment/src/backend.ts`, `leadingKeys`; entity list per domain in `deployment/src/domains.ts`, checked against the crates by `make deploy-test`). This is the one place outside the DynamoDB impl that knows a piece of the key layout: every `PK` and `GSI<n>PK` starts with `<entity>#`. Feature code and tests still never see it. A layout change in `backend/shared/modules/db/src/dynamodb.rs` must keep that prefix or change the grant in the same commit.

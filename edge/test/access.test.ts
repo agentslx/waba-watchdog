@@ -139,6 +139,60 @@ describe("Cloudflare Access on admin routes", () => {
     expect(d.upstream()).toHaveLength(0);
   });
 
+  // IN-01: a path trick must not pick the open `/billing` route and still
+  // reach the admin handlers behind it.
+  it.each([
+    "/billing//admin/workspaces/ws_1",
+    "//billing/admin/workspaces/ws_1",
+    "/billing/./admin/workspaces/ws_1",
+    "/billing/x/../admin/workspaces/ws_1",
+    "/billing/%2e/admin/workspaces/ws_1",
+    "/billing/%61dmin/workspaces/ws_1",
+    "/billing/admin%2Fworkspaces/ws_1",
+    "/billing/ADMIN/workspaces/ws_1",
+    "/billing/Admin/workspaces/ws_1",
+    "/billing/admin./workspaces/ws_1",
+    "/billing/admin%2e/workspaces/ws_1",
+    "/billing/admin%5Cworkspaces/ws_1",
+    "/billing\\admin/workspaces/ws_1",
+    "//admin/me",
+    "/./admin/me",
+    "/%2Fadmin/me",
+    "/%61dmin/me",
+    "/ADMIN/me",
+    "/admin./me",
+    "/admin%00/me",
+  ])("%s without an Access JWT -> refused, nothing forwarded", async (path) => {
+    const d = deps();
+    const res = await handle(get(path), env(), d);
+    expect([400, 401, 404]).toContain(res.status);
+    expect(d.upstream()).toHaveLength(0);
+  });
+
+  it.each([
+    ["/billing//admin/workspaces/ws_1", `${BILLING_URL}/billing/admin/workspaces/ws_1`],
+    ["/billing/%61dmin/workspaces/ws_1", `${BILLING_URL}/billing/admin/workspaces/ws_1`],
+    ["//admin/me", `${ADMIN_URL}/admin/me`],
+    ["/./admin/me", `${ADMIN_URL}/admin/me`],
+  ])("%s with a valid Access JWT -> forwarded as the checked path %s", async (path, target) => {
+    const d = deps();
+    const res = await handle(get(path, await jwt({})), env(), d);
+    expect(res.status).toBe(200);
+    expect(d.upstream().map((c) => c.request.url)).toEqual([target]);
+  });
+
+  it("an unknown kid refetches the JWKS at most once a minute", async () => {
+    const d = deps();
+    await handle(get("/admin/me", await jwt({})), env(), d);
+    expect(d.jwksCalls()).toBe(1);
+    for (let i = 0; i < 5; i++) {
+      const res = await handle(get("/admin/me", await jwt({}, { kid: `kid-random-${i}` })), env(), d);
+      expect(res.status).toBe(401);
+    }
+    expect(d.jwksCalls()).toBe(2);
+    expect(d.upstream()).toHaveLength(1);
+  });
+
   it("preflights are answered without a token", async () => {
     const d = deps();
     const res = await handle(

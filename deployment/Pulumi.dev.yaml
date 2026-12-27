@@ -6,21 +6,34 @@ config:
   # Own auth (docs/runbooks/auth.md). Keys: `make auth-keygen`, set with --secret.
   # waba-watchdog:authIssuer: https://api-dev.<domain>
   # waba-watchdog:sesFromAddress: WABA Watchdog <login@<domain>>
+  # SES domain identity of sesFromAddress (Easy DKIM): one per account, dev owns it.
+  # DNS stays a human step: `pulumi stack output sesDkimRecords` (docs/runbooks/auth.md).
+  waba-watchdog:sesCreateIdentity: true
   # Continue with Google (docs/runbooks/auth.md "Google sign-in"); unset = email code only:
   # waba-watchdog:googleClientId: <id>.apps.googleusercontent.com
   # waba-watchdog:oidcGoogleClientSecret: <--secret>
   # Different sites (pages.dev app, workers.dev API) until a custom domain exists.
   waba-watchdog:authCookieSameSite: None
   # waba-watchdog:authSigningKey / authVerificationKeys / authCodeKey: <--secret>
-  waba-watchdog:corsAllowedOrigins: http://localhost:3000
+  # Extra CORS / auth CSRF origins besides the Pages app and admin (added
+  # automatically). Leave unset: a localhost origin here trusts any local web
+  # app on that port with credentials. Local dev: `make edge-dev`.
+  # waba-watchdog:corsAllowedOrigins: https://staging.<domain>
   # The budget is account-wide (one AWS account for dev and prod); dev owns it.
   waba-watchdog:budgetEnabled: true
   waba-watchdog:budgetLimitUsd: 1
   # waba-watchdog:budgetEmail: <set with `pulumi config set budgetEmail ...`>
   # waba-watchdog:cipherMasterKeys: <set with `pulumi config set --secret cipherMasterKeys ...`>
   # waba-watchdog:phoneHashKey: <--secret "1:$(openssl rand -base64 32)", docs/runbooks/phone-hash-key.md>
+  # Both default to true; dev opts out.
   waba-watchdog:tableDeletionProtection: false
   waba-watchdog:tablePointInTimeRecovery: false
+  # DLQ alarms (CloudWatch, 10 free per account) by email; default budgetEmail.
+  # Confirm the SNS subscription email once. Runbook: docs/runbooks/dlq.md.
+  # waba-watchdog:alarmEmail: ops@<domain>
+  # Reserved concurrency per domain ("*" = default). Only if the account limit
+  # is >= 100 + the sum (`aws lambda get-account-settings`); deployment/README.md.
+  # waba-watchdog:lambdaReservedConcurrency: {"*": 2}
   # Edge Worker (edge/, ADR-0004). Not created until cloudflareAccountId is
   # set. API token: env CLOUDFLARE_API_TOKEN (or `--secret cloudflare:apiToken`).
   # waba-watchdog:cloudflareAccountId: <Cloudflare account id>

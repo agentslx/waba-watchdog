@@ -17,6 +17,10 @@ Spec: `.scratch/waba-watchdog-mvp/spec.md`
 
 ## Comments
 
+> **Superseded in parts (2026-12-27, code review SP-10).** The text below is history; where it differs, this note and the code win.
+> - Failure path is now publish-then-mark (ADR-0003, `docs/design.md` section 5): dedupe markers are written only after the publish succeeded, so a crash means a re-publish, never a lost fact. Consumers dedupe by event id. Code: `backend/features/ingest/src/domain/usecases/record_observations.rs`, `receive_webhook.rs`.
+
+
 **Done (agent).** New crate `infra-event-bus` (`shared/modules/event-bus`, features `memory` default, `sns`; `aws-sdk-sns 1.96.0`). `infra-runtime` gets `App::on_events`. `ingest` now normalizes stored payloads into Observations and publishes them. Tests: event-bus contract 5 cases x 2 impls + SNS error case, memory extras 3, runtime Lambda dispatch 5, ingest normalize 15, ingest Seam 1 observations 12 (old 19 still green).
 
 Event types (all `version` 1, `shared_entities::observation::{event_types, VERSION}`):
@@ -30,7 +34,7 @@ Decisions later tickets must know:
 - **Envelope** (`infra_event_bus::Envelope`, JSON = SNS body): `{id, type, version, occurred_at (Unix s), workspace_id?, connection_id?, payload}`. SNS message attributes: `event_type` (String), `event_version` (Number), `workspace_id`, `connection_id` (String, only when set). Max 256 KiB (both impls reject bigger with `Error::TooLarge`).
 - **Envelope id** for Observations = hex sha256(`workspace_id|natural_key`): stable for the same fact, so consumers can dedupe SNS redeliveries by id.
 - **Dedupe**: table `observation_dedupe` (row `ingest::data::datasources::db_datasource::ObservationDedupeRow`), key (workspace_id, natural key), put_if_absent, TTL 7d. Natural keys from `Observation::natural_key()`: `message_status|wamid|status`; template category `...|impending|current|correct` / `...|applied|previous|new`; phone and template quality include entry `time`. Scope is the Workspace, so the same WABA via two connections publishes once per Workspace.
-- **Failure path**: if a publish fails, its natural key and the payload dedupe key are released and the webhook returns 500, so Meta's retry re-processes the body; already published facts stay deduped. A Lambda crash between the conditional put and the publish still loses that one fact (Safety Poll covers templates; spend reconciles daily).
+- **Failure path**: if a publish fails, its natural key and the payload dedupe key are released and the webhook returns 500, so Meta's retry re-processes the body; already published facts stay deduped. A Lambda crash between the conditional put and the publish still loses that one fact (Safety Poll covers templates; spend reconciles daily). *(Superseded, see the note under Comments.)*
 - **Lenient parsing**: non-JSON body, other `object`, unknown change fields (`account_update`, ...), unknown statuses (`playing`, ...), statuses without id/timestamp and unreadable values are logged (`webhook part ignored`) and skipped; the webhook still returns 200. Meta ids are read from strings or exact JSON integers (u64/i64), never floats. Inbound `messages`/`contacts` are ignored silently.
 - **How a domain subscribes**: implement `infra_event_bus::EventHandler`, register with `infra_runtime::App::new(..).on_events(handler)`. On Lambda the runtime then dispatches SNS events to the handler and any other payload to the router (same Lambda serves HTTP). Without a handler the HTTP path is unchanged (`lambda_http::run`). Locally there is no cross-process bus: in-process wiring is `MemoryBus::subscribe(Filter::event_types([..]), handler)`. Usage in `backend/CLAUDE.md` "Event bus and Observations".
 - **Config**: `EVENT_BUS_TOPIC_ARN` set -> SNS, else memory bus. Pulumi (ticket 16) must create the topic, set the env on `ingest`, grant `sns:Publish`, and create per-domain subscriptions with a filter policy on `event_type` + a DLQ.

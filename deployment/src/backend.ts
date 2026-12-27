@@ -10,7 +10,7 @@
 import * as aws from "@pulumi/aws";
 import * as pulumi from "@pulumi/pulumi";
 
-import type { DomainContext, DomainSpec, SecretName } from "./domains.js";
+import type { DomainContext, DomainSpec, SecretName, TableAccess } from "./domains.js";
 import { secrets as secretSpecs } from "./domains.js";
 
 export const LOG_RETENTION_DAYS = 14;
@@ -31,7 +31,26 @@ export interface BackendArgs {
   artifact: (domain: string) => pulumi.asset.Archive;
   /** SSM values by secret name; required secrets must be present. */
   secretValues: Partial<Record<SecretName, pulumi.Input<string>>>;
+  /** Deletion protection also sets Pulumi `protect` (no destroy or replace). */
   table: { deletionProtection: boolean; pointInTimeRecovery: boolean };
+  /**
+   * Reserved concurrency per domain (`"*"` = every domain without its own
+   * value). Caps a function (flood, spend) and keeps that much for it in
+   * the shared account pool. Free. Omitted = no reservation (needs an
+   * account limit of at least 100 + the sum: deployment/README.md).
+   */
+  reservedConcurrency?: Record<string, number>;
+  /**
+   * Email for operational alarms (one per DLQ: a message there is a lost
+   * event). Omitted = no alarms. CloudWatch: 10 alarms free per account.
+   */
+  alarmEmail?: string;
+  /**
+   * Create the SES domain identity (Easy DKIM) of `sesFromAddress`. One per
+   * account and domain: the stack that owns it sets this (dev), the other
+   * reuses it. DNS records stay a human step (output `sesDkimRecords`).
+   */
+  sesIdentity?: boolean;
   /** Account-wide monthly cost budget; omitted = no budget in this stack. */
   budget?: { email: string; limitUsd: number };
   /**
@@ -50,6 +69,8 @@ export interface BackendOutputs {
   dlqUrls: Record<string, pulumi.Output<string>>;
   schedulerGroup: pulumi.Output<string>;
   schedulerRoleArn: pulumi.Output<string>;
+  /** CNAME records to add at the DNS host (only with `sesIdentity`). */
+  sesDkimRecords?: pulumi.Output<{ name: string; type: "CNAME"; value: string }[]>;
 }
 
 export function createBackend(args: BackendArgs): BackendOutputs {
@@ -93,7 +114,7 @@ export function createBackend(args: BackendArgs): BackendOutputs {
     deletionProtectionEnabled: args.table.deletionProtection,
     // Default encryption: AWS owned key (free). No customer-managed KMS.
     tags,
-  });
+  }, tableOptions(args.table));
 
   const topic = new aws.sns.Topic("events", { name: `${prefix}-events`, tags });
 
@@ -117,6 +138,34 @@ export function createBackend(args: BackendArgs): BackendOutputs {
     );
   }
 
+  const alarmTopic = args.alarmEmail
+    ? new aws.sns.Topic("alarms", { name: `${prefix}-alarms`, tags })
+    : undefined;
+  if (alarmTopic) {
+    new aws.sns.TopicSubscription("alarms-email", {
+      topic: alarmTopic.arn,
+      protocol: "email",
+      endpoint: args.alarmEmail!,
+    });
+  }
+
+  let sesDkimRecords: BackendOutputs["sesDkimRecords"];
+  if (args.sesIdentity) {
+    const domain = sesDomain(args.ctx.sesFromAddress);
+    const identity = new aws.sesv2.EmailIdentity("ses-identity", {
+      emailIdentity: domain,
+      dkimSigningAttributes: { nextSigningKeyLength: "RSA_2048_BIT" },
+      tags,
+    });
+    sesDkimRecords = identity.dkimSigningAttributes.apply((a) =>
+      (a.tokens ?? []).map((t) => ({
+        name: `${t}._domainkey.${domain}`,
+        type: "CNAME" as const,
+        value: `${t}.dkim.amazonses.com`,
+      })),
+    );
+  }
+
   const schedulerGroup = new aws.scheduler.ScheduleGroup("schedules", { name: prefix, tags });
   const schedulerRole = new aws.iam.Role("scheduler-role", {
     name: `${prefix}-scheduler`,
@@ -132,7 +181,7 @@ export function createBackend(args: BackendArgs): BackendOutputs {
 
   for (const d of domains) {
     const fnName = `${prefix}-${d.name}`;
-    const tableAccess = d.table ?? "readwrite";
+    const tables = Object.entries(d.tables ?? {});
     const async = (d.subscribes?.length ?? 0) > 0 || (d.schedules?.length ?? 0) > 0;
 
     const logGroup = new aws.cloudwatch.LogGroup(`${d.name}-logs`, {
@@ -165,21 +214,14 @@ export function createBackend(args: BackendArgs): BackendOutputs {
         Resource: pulumi.interpolate`${logGroup.arn}:*`,
       },
     ];
-    if (tableAccess !== "none") {
+    for (const access of ["read", "readwrite"] as const) {
+      const names = tables.filter(([, a]) => a === access).map(([n]) => n).sort();
+      if (names.length === 0) continue;
       statements.push({
         Effect: "Allow",
-        Action:
-          tableAccess === "read"
-            ? ["dynamodb:GetItem", "dynamodb:Query"]
-            : [
-                "dynamodb:GetItem",
-                "dynamodb:Query",
-                "dynamodb:PutItem",
-                "dynamodb:UpdateItem",
-                "dynamodb:DeleteItem",
-                "dynamodb:ConditionCheckItem",
-              ],
+        Action: DYNAMODB_ACTIONS[access],
         Resource: [table.arn, pulumi.interpolate`${table.arn}/index/*`],
+        Condition: { "ForAllValues:StringLike": { "dynamodb:LeadingKeys": names.map(leadingKeys) } },
       });
     }
     if (d.publishes) {
@@ -214,7 +256,7 @@ export function createBackend(args: BackendArgs): BackendOutputs {
     const env: Record<string, pulumi.Input<string>> = {
       APP_ENV: args.ctx.appEnv,
       RUST_LOG: "info",
-      ...(tableAccess !== "none" ? { DYNAMODB_TABLE: table.name } : {}),
+      ...(tables.length > 0 ? { DYNAMODB_TABLE: table.name } : {}),
       ...(d.publishes ? { EVENT_BUS_TOPIC_ARN: topic.arn } : {}),
       ...(d.secrets?.length ? { SSM_PREFIX: args.ssmPrefix } : {}),
       ...(args.sentry
@@ -242,6 +284,7 @@ export function createBackend(args: BackendArgs): BackendOutputs {
         environment: { variables: env },
         loggingConfig: { logFormat: "Text", logGroup: logGroup.name },
         deadLetterConfig: dlq ? { targetArn: dlq.arn } : undefined,
+        reservedConcurrentExecutions: reserved(args.reservedConcurrency, d.name),
         tags,
       },
       { dependsOn: [logGroup] },
@@ -258,6 +301,24 @@ export function createBackend(args: BackendArgs): BackendOutputs {
         maximumRetryAttempts: 2,
       });
       dlqUrls[d.name] = dlq.url;
+      if (alarmTopic) {
+        new aws.cloudwatch.MetricAlarm(`${d.name}-dlq-alarm`, {
+          name: `${fnName}-dlq-not-empty`,
+          alarmDescription: `Events for ${d.name} failed after retries and wait in ${fnName}-dlq (kept 14 days). Runbook: docs/runbooks/dlq.md`,
+          namespace: "AWS/SQS",
+          metricName: "ApproximateNumberOfMessagesVisible",
+          dimensions: { QueueName: dlq.name },
+          statistic: "Maximum",
+          period: 300,
+          evaluationPeriods: 1,
+          threshold: 0,
+          comparisonOperator: "GreaterThanThreshold",
+          treatMissingData: "notBreaching",
+          alarmActions: [alarmTopic.arn],
+          okActions: [alarmTopic.arn],
+          tags,
+        });
+      }
     }
 
     if (d.subscribes?.length && dlq) {
@@ -362,7 +423,45 @@ export function createBackend(args: BackendArgs): BackendOutputs {
     dlqUrls,
     schedulerGroup: schedulerGroup.name,
     schedulerRoleArn: schedulerRole.arn,
+    sesDkimRecords,
   };
+}
+
+const DYNAMODB_ACTIONS: Record<TableAccess, string[]> = {
+  read: ["dynamodb:GetItem", "dynamodb:Query"],
+  readwrite: [
+    "dynamodb:GetItem",
+    "dynamodb:Query",
+    "dynamodb:PutItem",
+    "dynamodb:UpdateItem",
+    "dynamodb:DeleteItem",
+    "dynamodb:ConditionCheckItem",
+  ],
+};
+
+/**
+ * `dynamodb:LeadingKeys` pattern for an entity's items. infra-db's DynamoDB
+ * impl starts every partition key, table and index, with `<table>#`
+ * (`backend/shared/modules/db/src/dynamodb.rs`); keep the two in step
+ * (ADR-0002). Entity names are `[a-z0-9_]`, so `<table>#*` matches only
+ * that entity.
+ */
+export function leadingKeys(entityTable: string): string {
+  if (!/^[a-z0-9_]+$/.test(entityTable)) throw new Error(`bad entity table name: ${entityTable}`);
+  return `${entityTable}#*`;
+}
+
+/** Pulumi options of the table: `protect` follows deletion protection (IN-09). */
+export function tableOptions(table: BackendArgs["table"]): pulumi.CustomResourceOptions {
+  return { protect: table.deletionProtection };
+}
+
+function reserved(config: Record<string, number> | undefined, domain: string): number | undefined {
+  const n = config?.[domain] ?? config?.["*"];
+  if (n !== undefined && (!Number.isInteger(n) || n < 0)) {
+    throw new Error(`reserved concurrency for ${domain} must be a whole number >= 0`);
+  }
+  return n;
 }
 
 function assumeRole(service: string): string {
@@ -382,6 +481,14 @@ function assertUniqueNames(domains: DomainSpec[]): void {
       if (!/^[a-z0-9-]+$/.test(s.name)) throw new Error(`bad schedule name: ${d.name}/${s.name}`);
     }
   }
+}
+
+/** `WABA Watchdog <login@x.com>` -> `x.com` (the SES domain identity). */
+export function sesDomain(from: string): string {
+  const address = fromAddress(from);
+  const at = address.lastIndexOf("@");
+  if (at < 1 || at === address.length - 1) throw new Error(`sesFromAddress has no domain: ${from}`);
+  return address.slice(at + 1).toLowerCase();
 }
 
 /** `WABA Watchdog <login@x.com>` -> `login@x.com` (the `ses:FromAddress` condition value). */

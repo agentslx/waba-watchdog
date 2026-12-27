@@ -1,5 +1,7 @@
 //! Single-table DynamoDB impl (ADR-0002). The physical key layout lives only
-//! in this file:
+//! in this file, except one fact: every `PK` and `GSI<n>PK` starts with
+//! `<table>#`, which the per-Lambda IAM grant relies on
+//! (`dynamodb:LeadingKeys`, `deployment/src/backend.ts`). Keep that prefix.
 //!
 //! | attribute          | value                                    |
 //! |--------------------|------------------------------------------|

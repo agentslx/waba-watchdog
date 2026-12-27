@@ -46,6 +46,7 @@ const testDomains: DomainSpec[] = [
     name: "ingest",
     publishes: true,
     secrets: ["cipher_master_keys"],
+    tables: { webhook_payload: "readwrite", meta_app_connection: "readwrite" },
     smoke: { method: "GET", path: "/x", expectStatus: 404 },
   },
   {
@@ -58,17 +59,19 @@ const testDomains: DomainSpec[] = [
     name: "billing",
     subscribes: ["observation.message_status", "observation.phone_quality_update"],
     schedules: [{ name: "trial-expiry", expression: "rate(1 hour)" }],
+    tables: { billing_plan: "readwrite" },
     smoke: { method: "GET", path: "/x", expectStatus: 200 },
   },
   {
     name: "auth",
     secrets: ["auth_signing_key", "auth_code_key"],
     sendsEmail: true,
+    tables: { auth_user: "readwrite" },
     smoke: { method: "POST", path: "/auth/refresh", expectStatus: 403 },
   },
   {
     name: "reader",
-    table: "read",
+    tables: { workspace: "read", feature_flag: "readwrite" },
     smoke: { method: "GET", path: "/x", expectStatus: 200 },
   },
 ];
@@ -95,7 +98,10 @@ function baseArgs(): BackendArgs {
       auth_verification_keys: "k1:ZmFrZS1wdWJsaWM=",
       auth_code_key: "ZmFrZS1jb2RlLWtleQ==",
     },
-    table: { deletionProtection: false, pointInTimeRecovery: false },
+    table: { deletionProtection: true, pointInTimeRecovery: false },
+    reservedConcurrency: { "*": 5, ingest: 20 },
+    alarmEmail: "ops@example.invalid",
+    sesIdentity: true,
     budget: { email: "ops@example.invalid", limitUsd: 1 },
     sentry: { dsn: "https://fakekey@o1.ingest.sentry.io/1", release: "waba-watchdog@abc123" },
   };
@@ -224,14 +230,70 @@ describe("backend stack", () => {
       expect.stringContaining("/auth_signing_key"),
       expect.stringContaining("/auth_code_key"),
     ]);
-    expect(actionsOf("reader")).not.toContain("dynamodb:PutItem");
+    // DynamoDB: only the items of the domain's own entities (LeadingKeys).
+    const dynamoOf = (d: string) =>
+      policyOf(d).Statement.filter((st: any) => [st.Action].flat().some((a: string) => a.startsWith("dynamodb:")));
+    const ingestDb = dynamoOf("ingest");
+    expect(ingestDb).toHaveLength(1);
+    expect(ingestDb[0].Condition).toEqual({
+      "ForAllValues:StringLike": { "dynamodb:LeadingKeys": ["meta_app_connection#*", "webhook_payload#*"] },
+    });
+    expect(ingestDb[0].Action).toContain("dynamodb:PutItem");
+    const readerDb = dynamoOf("reader");
+    const readOnly = readerDb.find((st: any) => !st.Action.includes("dynamodb:PutItem"));
+    expect(readOnly.Action).toEqual(["dynamodb:GetItem", "dynamodb:Query"]);
+    expect(readOnly.Condition["ForAllValues:StringLike"]["dynamodb:LeadingKeys"]).toEqual(["workspace#*"]);
+    const writes = readerDb.find((st: any) => st.Action.includes("dynamodb:PutItem"));
+    expect(writes.Condition["ForAllValues:StringLike"]["dynamodb:LeadingKeys"]).toEqual(["feature_flag#*"]);
+    // No unconditioned DynamoDB grant anywhere; no tables = no access.
+    for (const d of testDomains) for (const st of dynamoOf(d.name)) expect(st.Condition).toBeDefined();
+    expect(dynamoOf("workspace")).toEqual([]);
+    expect(one("aws:lambda/function:Function", "workspace").inputs.environment.variables.DYNAMODB_TABLE).toBeUndefined();
     for (const d of testDomains) expect(actionsOf(d.name)).not.toContain("*");
     const ssm = policyOf("ingest").Statement.find((s: any) => s.Action.includes("ssm:GetParameter"));
     expect(ssm.Resource).toEqual([expect.stringContaining("/waba-watchdog/dev/cipher_master_keys")]);
   });
 
+  it("protects the table from destroy and replace when deletion protection is on", () => {
+    const t = one("aws:dynamodb/table:Table", "table");
+    expect(t.inputs.deletionProtectionEnabled).toBe(true);
+  });
+
+  it("sets Pulumi protect exactly when deletion protection is on", async () => {
+    const { tableOptions } = await import("../src/backend.js");
+    expect(tableOptions({ deletionProtection: true, pointInTimeRecovery: true }).protect).toBe(true);
+    expect(tableOptions({ deletionProtection: false, pointInTimeRecovery: false }).protect).toBe(false);
+  });
+
+  it("creates the SES domain identity of the From address with Easy DKIM", async () => {
+    const id = one("aws:sesv2/emailIdentity:EmailIdentity", "ses-identity").inputs;
+    expect(id.emailIdentity).toBe("example.invalid");
+    expect(id.dkimSigningAttributes).toEqual({ nextSigningKeyLength: "RSA_2048_BIT" });
+    const { sesDomain } = await import("../src/backend.js");
+    expect(sesDomain("WABA Watchdog <login@Mail.Example.com>")).toBe("mail.example.com");
+    expect(() => sesDomain("no-domain")).toThrow(/no domain/);
+  });
+
+  it("reserves concurrency per domain with a default", () => {
+    expect(one("aws:lambda/function:Function", "ingest").inputs.reservedConcurrentExecutions).toBe(20);
+    expect(one("aws:lambda/function:Function", "auth").inputs.reservedConcurrentExecutions).toBe(5);
+  });
+
+  it("alarms by email when a DLQ holds a message", () => {
+    const alarms = ofType("aws:cloudwatch/metricAlarm:MetricAlarm");
+    expect(alarms.map((a) => a.name)).toEqual(["billing-dlq-alarm"]);
+    const a = alarms[0].inputs;
+    expect(a.namespace).toBe("AWS/SQS");
+    expect(a.metricName).toBe("ApproximateNumberOfMessagesVisible");
+    expect(a.dimensions.QueueName).toBe("waba-watchdog-dev-billing-dlq");
+    expect([a.comparisonOperator, a.threshold]).toEqual(["GreaterThanThreshold", 0]);
+    expect(a.alarmActions).toEqual([expect.stringContaining("waba-watchdog-dev-alarms")]);
+    const sub = one("aws:sns/topicSubscription:TopicSubscription", "alarms-email").inputs;
+    expect([sub.protocol, sub.endpoint]).toEqual(["email", "ops@example.invalid"]);
+  });
+
   it("subscribes a domain to its event types with a DLQ", () => {
-    const subs = ofType("aws:sns/topicSubscription:TopicSubscription");
+    const subs = ofType("aws:sns/topicSubscription:TopicSubscription").filter((x) => x.name !== "alarms-email");
     expect(subs.map((s) => s.name)).toEqual(["billing-sub"]);
     const sub = subs[0].inputs;
     expect(JSON.parse(sub.filterPolicy)).toEqual({
@@ -324,8 +386,8 @@ describe("domain list", () => {
       { prefix: "/billing/webhooks/paddle" },
     ]);
     const admin = by("admin");
-    // Writes feature flags and the audit log (12).
-    expect(admin.table ?? "readwrite").toBe("readwrite");
+    // Reads the workspace read model; writes feature flags and the audit log (12).
+    expect(admin.tables).toMatchObject({ workspace: "read", feature_flag: "readwrite", audit_entry: "readwrite" });
     expect(admin.publishes).toBeFalsy();
     expect(admin.routes).toEqual([{ prefix: "/admin", access: true }]);
     expect(admin.secrets).toEqual(["auth_verification_keys"]);

@@ -10,11 +10,15 @@ Spec: `.scratch/waba-watchdog-mvp/spec.md`
 
 - [x] All pages drafted, marked internally as pending lawyer review
 - [x] Terms state the product is advisory only and never acts on customer systems
-- [x] Subprocessors list matches the stack (AWS, Cloudflare, Clerk, Paddle, LLM provider, Sentry, analytics)
+- [x] Subprocessors list matches the stack (AWS, Cloudflare, Clerk, Paddle, LLM provider, Sentry, analytics) *(Superseded, see the note under Comments.)*
 - [x] Refund policy meets Paddle requirements
 - [x] All locales; i18n checks pass
 
 ## Comments
+
+> **Superseded in parts (2026-12-27, code review SP-09).** The text below is history; where it differs, this note and the code win.
+> - Clerk is gone (ticket 43, own auth). Subprocessors and cookies today (`frontend/landing/src/lib/legal-tables.ts`): no Clerk row; Google (Sign in with Google) is a subprocessor; our own necessary cookies `waba_refresh` and `waba_oidc` replace the Clerk cookies.
+
 
 Built: 9 pages x 6 locales at `/<page>/` (en) and `/<locale>/<page>/`: `about`, `contact`, `terms`, `privacy`, `refund`, `cookies`, `dpa`, `acceptable-use`, `subprocessors` (slugs in `landing/src/lib/links.ts`, `ALL_PAGES`). Routes `src/pages/[page].astro` and `src/pages/[locale]/[page].astro` -> `InfoPage.astro` -> `AboutPage` / `ContactPage` / `LegalPage`. All in sitemap with hreflang. Footer (ticket 13 links) now resolves; Header nav anchors point to the home page from subpages and the language switcher keeps the current page.
 
@@ -23,9 +27,9 @@ Content:
 - Terms: advisory-only section 3 (never sends messages, edits Templates, changes WhatsApp Manager/BSP settings, moves money; estimates not advice), Paddle reseller/Merchant of Record clause (Paddle's suggested wording), Acceptable Use and Refund Policy incorporated, liability cap 12 months fees or USD 100, governing law `{GOVERNING_LAW}` / `{VENUE}`, English governs. Named "Terms and Conditions" (not "of Service": the glossary keeps the capitalized Category name "Service" untranslated, so the check would force it into every locale).
 - Privacy: account data, encrypted Meta tokens, message metadata, no message content, Template data, billing via Paddle, analytics only with consent; retention from design (raw 30d, dedupe 7d, billing state 35d, logs 14d, history kept); AI section (LLM gets Template text only); GDPR/LGPD rights; SCC transfers.
 - Refund: `{REFUND_DAYS}` (14) day money-back on new subscriptions and annual renewals, renewals/downgrades, exceptions, abuse, request via Paddle receipt / paddle.net / email, chargebacks.
-- Cookies: consent first (banner = ticket 15), table of necessary (consent, Clerk, Paddle) and analytics cookies (GA4 `_ga`, `_ga_<id>`, PostHog `ph_<key>_posthog`, Clarity `_clck`, `_clsk`, `MUID`).
+- Cookies: consent first (banner = ticket 15), table of necessary (consent, Clerk *(Superseded, see the note under Comments.)*, Paddle) and analytics cookies (GA4 `_ga`, `_ga_<id>`, PostHog `ph_<key>_posthog`, Clarity `_clck`, `_clsk`, `MUID`).
 - DPA: Art. 28 terms + Annex 1 (processing, retention) + Annex 2 (TOMs). AUP: Meta policies, no spam, no disguising Marketing as Utility, no probing, no trial abuse.
-- Subprocessors table: AWS, Amazon SES, Cloudflare, Clerk, Paddle, `{LLM_PROVIDER}`, Sentry, Google Analytics, PostHog, Microsoft Clarity (rows in `src/lib/legal-tables.ts`, texts in the catalog).
+- Subprocessors table *(Superseded, see the note under Comments.)*: AWS, Amazon SES, Cloudflare, Clerk, Paddle, `{LLM_PROVIDER}`, Sentry, Google Analytics, PostHog, Microsoft Clarity (rows in `src/lib/legal-tables.ts`, texts in the catalog).
 - About (story, 4 principles, company, CTA) and Contact (3 mailto cards with translated subject: sales, support, privacy/legal; Paddle note; company details). No form.
 
 Placeholders: one file, `landing/src/lib/legal-config.ts` (`COMPANY_NAME`, `COMPANY_ADDRESS`, `CONTACT_EMAIL`, `PRIVACY_EMAIL`, `GOVERNING_LAW`, `VENUE`, `EU_REPRESENTATIVE`, `AWS_REGION`, `LLM_PROVIDER`, `LLM_PROVIDER_LOCATION`, `POSTHOG_REGION`, `REFUND_DAYS`, `LEGAL_LAST_UPDATED`). They are ICU arguments, so translations carry no names; unfilled ones show as `{NAME}` on the page. Unit test fails if a catalog uses an argument the config lacks.

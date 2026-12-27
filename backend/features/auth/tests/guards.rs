@@ -112,6 +112,40 @@ async fn codes_per_ip_are_rate_limited() {
     assert_eq!(res.status, 202);
 }
 
+/// The client IP is the edge's `X-Edge-Client-Ip` only. `X-Forwarded-For`
+/// is ignored, so a value a client or the AWS front end puts there cannot
+/// move a caller to another bucket.
+#[tokio::test]
+async fn the_ip_limit_keys_on_the_edge_client_ip_header_only() {
+    let app = app();
+    for i in 0..20 {
+        let opts = Opts {
+            forwarded_for: Some(format!("192.0.2.{i}")),
+            ..Opts::default()
+        };
+        let res = app
+            .post_with(
+                "/auth/request-code",
+                Some(json!({"email": format!("u{i}@acme.example")})),
+                opts,
+            )
+            .await;
+        assert_eq!(res.status, 202);
+    }
+    let opts = Opts {
+        forwarded_for: Some("192.0.2.99".to_owned()),
+        ..Opts::default()
+    };
+    let res = app
+        .post_with(
+            "/auth/request-code",
+            Some(json!({"email": "u21@acme.example"})),
+            opts,
+        )
+        .await;
+    assert_eq!(res.status, 429);
+}
+
 #[tokio::test]
 async fn code_entries_per_ip_are_rate_limited() {
     let app = app();

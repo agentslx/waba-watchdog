@@ -17,6 +17,10 @@ Spec: `.scratch/waba-watchdog-mvp/spec.md`
 
 ## Comments
 
+> **Superseded in parts (2026-12-27, code review SP-10).** The text below is history; where it differs, this note and the code win.
+> - Webhook dedupe no longer claims first: billing checks the event id, applies and publishes, and marks it (`billing_webhook_event`) only after success (`backend/features/billing/src/domain/usecases/handle_payment_event.rs`).
+
+
 **Done (agent).** Built:
 
 ### `infra-payments` (Paddle)
@@ -60,7 +64,7 @@ Spec: `.scratch/waba-watchdog-mvp/spec.md`
 - Webhook flow:
   1. Claim the event id in `billing_webhook_event` (conditional put, 30-day TTL).
   2. Publish, then save.
-  3. On error the claim is released, so the retry runs again.
+  3. On error the claim is released, so the retry runs again. *(Superseded, see the note under Comments.)*
 - State: `PlanState.subscription` holds the newest snapshot by provider event time (`apply_subscription`, Seam 2 in `tests/subscription_rules.rs`).
   - Same Subscription: only newer facts count.
   - Another Subscription: it replaces a live one only if it is live and newer; it always replaces an ended one.

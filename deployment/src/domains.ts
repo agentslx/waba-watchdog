@@ -24,7 +24,7 @@ export interface DomainContext {
    */
   googleClientId?: string;
   /** Comma separated app + admin origins (edge CORS, auth CSRF origin check). */
-  corsAllowedOrigins: string;
+  corsAllowedOrigins: pulumi.Input<string>;
   /**
    * Public API base URL (the edge Worker: `https://api.<domain>` or
    * `https://<script>.<account>.workers.dev`), for Lambdas that call another
@@ -83,6 +83,13 @@ export interface EdgeRoute {
   access?: boolean;
 }
 
+export type TableAccess = "read" | "readwrite";
+
+/** Rows of the shared infra modules (`infra-flags`, `infra-health`, `infra-audit`). */
+const FEATURE_FLAG = "feature_flag";
+const HEALTH_COUNTER = "health_counter";
+const AUDIT_ENTRY = "audit_entry";
+
 /** Secret names known to `infra-secrets` (SSM `<SSM_PREFIX>/<name>`). */
 export type SecretName = keyof typeof secrets;
 
@@ -91,8 +98,14 @@ export interface DomainSpec {
   name: string;
   memoryMb?: number;
   timeoutSeconds?: number;
-  /** DynamoDB access (default `readwrite`). Sets `DYNAMODB_TABLE`. */
-  table?: "readwrite" | "read" | "none";
+  /**
+   * DynamoDB entity tables (infra-db `Entity::TABLE` names) this Lambda
+   * reaches, with the access it needs. Grants only items of these entities
+   * (`dynamodb:LeadingKeys`, see `backend.ts`). None = no DynamoDB access.
+   * Sets `DYNAMODB_TABLE`. `deploy-test` checks the list against the crate
+   * and the infra modules it depends on.
+   */
+  tables?: Record<string, TableAccess>;
   /** Publishes to the event bus: sets `EVENT_BUS_TOPIC_ARN`, grants `sns:Publish`. */
   publishes?: boolean;
   /** Sends email via SES: grants `ses:SendEmail`, sets `SES_FROM_ADDRESS`. */
@@ -184,6 +197,12 @@ export const domains: DomainSpec[] = [
     timeoutSeconds: 15,
     publishes: true,
     secrets: ["cipher_master_keys", "phone_hash_key"],
+    tables: {
+      meta_app_connection: "readwrite",
+      webhook_dedupe: "readwrite",
+      webhook_payload: "readwrite",
+      observation_dedupe: "readwrite",
+    },
     routes: [{ prefix: "/webhooks/meta/" }],
     // Unknown connection: 404 from the Lambda (cold start read SSM keys).
     smoke: { method: "GET", path: "/webhooks/meta/smoke-test-unknown", expectStatus: 404 },
@@ -193,6 +212,7 @@ export const domains: DomainSpec[] = [
     // `workspace.created` (billing starts the trial).
     publishes: true,
     secrets: ["auth_verification_keys"],
+    tables: { user_profile: "readwrite", workspace: "readwrite", member: "readwrite" },
     env: authEnv,
     routes: [{ prefix: "/workspace" }, { prefix: "/workspace/email-check", rateLimit: true }],
     // Public route, no access token needed.
@@ -211,6 +231,17 @@ export const domains: DomainSpec[] = [
     publishes: true,
     secrets: ["checkout_binding_key", "auth_verification_keys", "paddle_api_key", "paddle_webhook_secret"],
     subscribes: ["workspace.created"],
+    tables: {
+      billing_webhook_event: "readwrite",
+      billing_plan: "readwrite",
+      billing_usage_gauges: "readwrite",
+      billing_usage_month: "readwrite",
+      billing_discount: "readwrite",
+      billing_founding_offer: "readwrite",
+      billing_founding_member: "readwrite",
+      [AUDIT_ENTRY]: "readwrite",
+      [HEALTH_COUNTER]: "readwrite",
+    },
     schedules: [
       { name: "end-expired-trials", expression: "rate(1 hour)" },
       { name: "end-expired-overrides", expression: "rate(1 hour)" },
@@ -245,6 +276,15 @@ export const domains: DomainSpec[] = [
     // feature flags and the audit log (ticket 12).
     name: "admin",
     secrets: ["auth_verification_keys"],
+    // Workspace read model (`workspace::directory`), flags, audit log, health.
+    tables: {
+      user_profile: "read",
+      workspace: "read",
+      member: "read",
+      [FEATURE_FLAG]: "readwrite",
+      [AUDIT_ENTRY]: "readwrite",
+      [HEALTH_COUNTER]: "read",
+    },
     env: authEnv,
     routes: [{ prefix: "/admin", access: true }],
     smoke: { method: "GET", path: "/admin/me", expectStatus: 401 },
@@ -263,6 +303,17 @@ export const domains: DomainSpec[] = [
       "oidc_google_client_secret",
     ],
     sendsEmail: true,
+    tables: {
+      auth_user: "readwrite",
+      login_identity: "readwrite",
+      login_code: "readwrite",
+      session_family: "readwrite",
+      refresh_token: "readwrite",
+      oidc_pending_login: "readwrite",
+      auth_rate_counter: "readwrite",
+      auth_totp: "readwrite",
+      mfa_challenge: "readwrite",
+    },
     env: (ctx) => ({
       AUTH_ISSUER: ctx.authIssuer,
       AUTH_AUDIENCE: ctx.authAudience,
