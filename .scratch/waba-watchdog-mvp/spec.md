@@ -57,7 +57,7 @@ The generic foundation (shared modules, workspace, billing, admin, frontend shel
 12. As a new user using a disposable email domain, I want a clear message that it is not accepted, so that I know to use a real address.
 13. As a user, I want to sign in with Google (when enabled), so that login is fast.
 14. As a new user, I want a Workspace created for me at first login, with me as owner, so that I can start right away.
-15. As an owner, I want to set my Workspace timezone at onboarding (default UTC), so that daily Budgets follow my business day.
+15. As an owner, I want to set my Workspace timezone at onboarding (preselected from my browser, else UTC; my language preselected from the UI locale), so that daily Budgets follow my business day.
 16. As an owner, I want to set the Workspace Currency (default: my WABA's Meta currency), so that all money is shown in a currency I understand.
 17. As a user, I want to choose my UI language, saved in my profile, so that the app and my Alerts use it.
 18. As an agency owner, I want the Workspace model to support more Members later, so that my team can join without migration pain.

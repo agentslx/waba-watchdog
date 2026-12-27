@@ -214,7 +214,6 @@
   "workspaceSettings": {
     "timezoneLabel": "Time zone",
     "timezoneHint": "Budget days and daily figures follow this time zone. A change applies to future days only.",
-    "useBrowserZone": "Use my time zone ({zone})",
     "currencyLabel": "Workspace Currency",
     "currencyHint": "All money is shown and budgeted in this currency. If you keep the default, it switches to your first WABA's currency.",
     "languageLabel": "Language",

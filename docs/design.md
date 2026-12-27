@@ -101,7 +101,7 @@ Retention (DynamoDB TTL): raw payloads 30d; dedupe keys 7d; per-`wamid` billing 
 - Country from `recipient_id` via the `phonenumber` crate, in `ingest` before anything is stored or published: the number is replaced by `recipient_country` (unknown → none, never guessed) and a Recipient Hash (keyed HMAC per Workspace, secret `phone_hash_key`, `docs/runbooks/phone-hash-key.md`). No end-user phone number is stored.
 - Service messages: 1,000 free per calendar month per phone number, then Utility rate.
 - **Workspace Currency**: default = WABA's Meta currency, user can change. Meta amounts stored in their original currency; convert with daily ECB rates (frankfurter.app) only when currencies differ.
-- **Budget day** = Workspace local date (timezone chosen at onboarding, default UTC; change affects future only). Counters keyed by local date at write time.
+- **Budget day** = Workspace local date (timezone chosen at onboarding, preselected from the browser if known, else UTC; change affects future only). Counters keyed by local date at write time.
 - With webhook: Estimated Spend real-time, `pricing_analytics` daily reconcile ("estimate vs Meta" accuracy shown). Without: `pricing_analytics` volume × Rate Card (Meta hides COST on BSP credit lines).
 - BSP Reconciliation: user uploads BSP invoice (CSV or form); compare to Meta-Reported Spend + Rate Card; FE guides every manual step.
 

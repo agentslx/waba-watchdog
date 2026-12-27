@@ -21,8 +21,9 @@ const FIELD_OF: Partial<Record<ApiErrorCode, FieldName>> = {
 /**
  * Time zone and Workspace Currency; at onboarding also the UI language (later it
  * is on the Profile page). `onboarding` completes onboarding on submit.
- * The time zone starts at the Workspace's (UTC for a new one, spec story 15);
- * a one-click button offers the browser's zone when it differs.
+ * At onboarding the time zone starts at the browser's (when it is a known zone,
+ * else UTC) and the language at the UI locale; both stay changeable. In settings
+ * the fields start at the saved values.
  */
 export function WorkspaceSettingsForm({ variant }: { variant: "onboarding" | "settings" }) {
   const t = useTranslations("workspaceSettings");
@@ -32,16 +33,15 @@ export function WorkspaceSettingsForm({ variant }: { variant: "onboarding" | "se
   const { profile, saveWorkspace, saveLanguage } = useProfile();
   const ws = profile.workspace;
 
-  const [timezone, setTimezone] = useState(ws.timezone);
-  const [browserZone] = useState(() => browserTimeZone());
   const onboarding = variant === "onboarding";
+  const [timezone, setTimezone] = useState(() => (onboarding ? browserTimeZone() : ws.timezone));
   const [currency, setCurrency] = useState(ws.currency);
   const [language, setLanguage] = useState<AppLocale>(profile.user.language ?? locale);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<ApiErrorCode | null>(null);
 
-  const zones = useMemo(() => timeZoneOptions(locale, [timezone, ws.timezone, browserZone]), [locale, timezone, ws.timezone, browserZone]);
+  const zones = useMemo(() => timeZoneOptions(locale, [timezone, ws.timezone]), [locale, timezone, ws.timezone]);
   const currencies = useMemo(() => currencyOptions(locale, [ws.currency]), [locale, ws.currency]);
   const errorField = error ? FIELD_OF[error] : undefined;
   const fieldError = (name: FieldName) => (errorField === name ? te(error!) : undefined);
@@ -102,13 +102,6 @@ export function WorkspaceSettingsForm({ variant }: { variant: "onboarding" | "se
           ))}
         </Select>
       </Field>
-      {browserZone && browserZone !== timezone ? (
-        <div className="-mt-3">
-          <Button variant="ghost" className="min-h-9 px-2 text-primary" onClick={() => setTimezone(browserZone)}>
-            {t("useBrowserZone", { zone: zones.find((z) => z.value === browserZone)?.label ?? browserZone })}
-          </Button>
-        </div>
-      ) : null}
 
       <Field id="currency" label={t("currencyLabel")} hint={hints.currency} error={fieldError("currency")}>
         <Select

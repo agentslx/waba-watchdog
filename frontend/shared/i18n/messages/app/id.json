@@ -214,7 +214,6 @@
   "workspaceSettings": {
     "timezoneLabel": "Zona waktu",
     "timezoneHint": "Hari anggaran dan angka harian mengikuti zona waktu ini. Perubahan hanya berlaku untuk hari-hari berikutnya.",
-    "useBrowserZone": "Gunakan zona waktu saya ({zone})",
     "currencyLabel": "Mata uang ruang kerja",
     "currencyHint": "Semua nominal ditampilkan dan dianggarkan dalam mata uang ini. Jika Anda mempertahankan default, mata uang akan mengikuti WABA pertama Anda.",
     "languageLabel": "Bahasa",
