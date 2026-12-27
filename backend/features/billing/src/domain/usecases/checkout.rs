@@ -6,6 +6,9 @@
 //! cycle) and passed on by code. Without a code, an annual checkout gets the
 //! founding-member discount by id while seats are left
 //! (`entities::founding`). A typed code replaces the founding price.
+//!
+//! The Workspace is always the caller's (never from the request); its
+//! `workspace_token` in the custom data proves that to the webhook.
 
 use shared_entities::entitlements::PlanId;
 
@@ -14,7 +17,8 @@ use crate::domain::entities::plan::{AGENCY_INCLUDED_WABAS, AGENCY_MAX_WABAS, sel
 use crate::domain::entities::plan_state::PlanState;
 use crate::domain::entities::subscription::Cycle;
 use crate::domain::repositories::{
-    CheckoutOrder, CheckoutSession, FoundingRepository, PaymentError, PaymentGateway, StorageError,
+    CheckoutBinding, CheckoutOrder, CheckoutSession, FoundingRepository, PaymentError,
+    PaymentGateway, StorageError,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -69,6 +73,7 @@ pub async fn start_checkout(
     now: i64,
     gateway: &dyn PaymentGateway,
     founding: &dyn FoundingRepository,
+    binding: &dyn CheckoutBinding,
 ) -> Result<CheckoutSession, OrderError> {
     let wabas = units(input.plan, input.wabas)?;
     if state.live_subscription().is_some() {
@@ -105,6 +110,7 @@ pub async fn start_checkout(
     };
     Ok(gateway.checkout(&CheckoutOrder {
         workspace_id: state.workspace_id.clone(),
+        workspace_token: binding.token(&state.workspace_id),
         plan: input.plan,
         cycle: input.cycle,
         wabas,

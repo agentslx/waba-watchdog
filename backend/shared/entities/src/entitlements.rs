@@ -1,5 +1,5 @@
 //! Plans and Entitlements as other domains see them (schema of the
-//! `entitlements.changed` event and of the `billing` internal read).
+//! `entitlements.changed` event).
 //!
 //! The Plan catalog itself (which Plan grants what) lives in `billing`.
 //! Exceeding an Entitlement never stops monitoring: consumers may show an

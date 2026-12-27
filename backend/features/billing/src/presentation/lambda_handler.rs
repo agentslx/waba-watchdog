@@ -8,16 +8,15 @@
 //! | `POST /billing/subscription`               | user      | change Plan/cycle/WABAs of a live Subscription |
 //! | `POST /billing/portal`                     | user      | Paddle customer portal URL                   |
 //! | `POST /billing/webhooks/paddle`            | signature | Paddle webhooks (`Paddle-Signature`)         |
-//! | `GET /billing/internal/workspaces/{id}`    | internal  | same as `GET /billing` for any Workspace     |
 //!
 //! User routes resolve the caller's Workspace through the `workspace` API
 //! and start the trial on first read if `workspace.created` has not arrived
-//! yet. Internal callers send `x-internal-token`.
+//! yet. Other domains keep a copy from `entitlements.changed`.
 
 use std::sync::Arc;
 
 use axum::body::Bytes;
-use axum::extract::{FromRef, Path, State};
+use axum::extract::{FromRef, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -25,14 +24,13 @@ use axum::{Json, Router};
 use infra_auth::{AuthUser, SharedVerifier};
 use infra_clock::SharedClock;
 use serde::de::DeserializeOwned;
-use subtle::ConstantTimeEq;
 
 use crate::domain::entities::discount::RedeemError;
 use crate::domain::entities::plan_state::PlanState;
 use crate::domain::repositories::{
-    DirectoryError, DiscountRepository, EntitlementsPublisher, FoundingRepository, PaymentError,
-    PaymentGateway, PlanStateRepository, ProcessedEvents, StorageError, UsageRepository,
-    WorkspaceDirectory,
+    CheckoutBinding, DirectoryError, DiscountRepository, EntitlementsPublisher, FoundingRepository,
+    PaymentError, PaymentGateway, PlanStateRepository, ProcessedEvents, StorageError,
+    UsageRepository, WorkspaceDirectory,
 };
 use crate::domain::usecases::change_plan::{ChangeError, PlanChange, change_plan};
 use crate::domain::usecases::checkout::{CheckoutInput, OrderError, start_checkout};
@@ -45,8 +43,6 @@ use crate::presentation::schemas::{
     WebhookAck,
 };
 
-/// Header carrying the internal service token.
-pub const INTERNAL_TOKEN_HEADER: &str = "x-internal-token";
 /// Paddle webhook signature header.
 pub const PADDLE_SIGNATURE_HEADER: &str = "paddle-signature";
 
@@ -66,8 +62,7 @@ pub struct AppState {
     pub founding: Arc<dyn FoundingRepository>,
     pub verifier: SharedVerifier,
     pub clock: SharedClock,
-    /// `None`: internal routes are disabled (always 401).
-    pub internal_token: Option<Arc<str>>,
+    pub binding: Arc<dyn CheckoutBinding>,
     /// App origin for the checkout success URL.
     pub app_url: Arc<str>,
 }
@@ -85,10 +80,6 @@ pub fn router(state: AppState) -> Router {
         .route("/billing/subscription", post(post_change_plan))
         .route("/billing/portal", post(post_portal))
         .route("/billing/webhooks/paddle", post(post_paddle_webhook))
-        .route(
-            "/billing/internal/workspaces/{workspace_id}",
-            get(get_internal),
-        )
         .with_state(state)
 }
 
@@ -247,6 +238,7 @@ async fn post_checkout(
         state.clock.now(),
         state.payments.as_ref(),
         state.founding.as_ref(),
+        state.binding.as_ref(),
     )
     .await;
     match result {
@@ -346,6 +338,7 @@ async fn post_paddle_webhook(
         state.processed.as_ref(),
         state.publisher.as_ref(),
         state.founding.as_ref(),
+        state.binding.as_ref(),
     )
     .await
     {
@@ -353,34 +346,7 @@ async fn post_paddle_webhook(
             status: outcome.as_str(),
         })
         .into_response(),
-        // 5xx: Paddle retries; the claim was released.
-        Err(e) => internal_error(e),
-    }
-}
-
-fn internal_caller(state: &AppState, headers: &HeaderMap) -> bool {
-    let (Some(expected), Some(given)) = (
-        state.internal_token.as_deref(),
-        headers
-            .get(INTERNAL_TOKEN_HEADER)
-            .and_then(|v| v.to_str().ok()),
-    ) else {
-        return false;
-    };
-    !expected.is_empty() && bool::from(expected.as_bytes().ct_eq(given.as_bytes()))
-}
-
-async fn get_internal(
-    State(state): State<AppState>,
-    Path(workspace_id): Path<String>,
-    headers: HeaderMap,
-) -> Response {
-    if !internal_caller(&state, &headers) {
-        return error(StatusCode::UNAUTHORIZED, "unauthorized");
-    }
-    match state.plans.get(&workspace_id).await {
-        Ok(Some(plan)) => summary(&state, &plan).await,
-        Ok(None) => error(StatusCode::NOT_FOUND, "not_found"),
+        // 5xx: Paddle retries; the event id was not marked.
         Err(e) => internal_error(e),
     }
 }

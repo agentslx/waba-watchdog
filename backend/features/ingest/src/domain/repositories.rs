@@ -23,8 +23,11 @@ pub trait ConnectionRepository: Send + Sync {
 pub trait PayloadRepository: Send + Sync {
     /// The same body (`sha256`) was already fully processed for this
     /// connection.
-    async fn is_processed(&self, connection_id: &str, sha256: &str)
-    -> Result<bool, RepositoryError>;
+    async fn is_processed(
+        &self,
+        connection_id: &str,
+        sha256: &str,
+    ) -> Result<bool, RepositoryError>;
 
     /// Stores the payload and its dedupe marker (atomic). Idempotent: a
     /// concurrent delivery that finished first is not an error.

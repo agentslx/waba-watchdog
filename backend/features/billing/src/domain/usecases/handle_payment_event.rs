@@ -2,10 +2,15 @@
 //! take the Subscription snapshot (newest by provider time wins) and
 //! announce Entitlement changes.
 //!
-//! Order: claim the event id (conditional put) -> publish -> save. A failure
-//! after the claim releases it, so the provider's retry runs again; publish
-//! before save means a retry re-announces the same change (same event id)
-//! instead of losing it.
+//! Order: skip if the event id is marked -> publish -> save -> mark the
+//! event id. Nothing is marked before the work is done, so an error or a
+//! crash anywhere makes the provider's retry run again (at-least-once);
+//! every step is idempotent (newest snapshot wins, seat claim once per
+//! Workspace) and a re-announce carries the same event id.
+//!
+//! The `workspace_id` custom data comes from the browser: it counts only
+//! with a valid `workspace_token` (or for the Subscription the Workspace
+//! already holds). Otherwise the event is acknowledged and ignored.
 //!
 //! A Subscription bought with the founding-member discount then claims its
 //! seat (once per Workspace, so a retry or a later update never counts it
@@ -14,8 +19,8 @@
 use crate::domain::entities::plan_state::{Applied, PlanState};
 use crate::domain::entities::subscription::PaidSubscription;
 use crate::domain::repositories::{
-    EntitlementsPublisher, FoundingRepository, PaymentEvent, PlanStateRepository, ProcessedEvents,
-    StorageError,
+    CheckoutBinding, EntitlementsPublisher, FoundingRepository, PaymentEvent, PlanStateRepository,
+    ProcessedEvents, StorageError, SubscriptionEvent,
 };
 use crate::domain::usecases::founding::claim_founding_seat;
 
@@ -46,12 +51,13 @@ pub async fn handle_payment_event(
     processed: &dyn ProcessedEvents,
     publisher: &dyn EntitlementsPublisher,
     founding: &dyn FoundingRepository,
+    binding: &dyn CheckoutBinding,
 ) -> Result<Outcome, StorageError> {
-    if !processed.claim(&event.id, now).await? {
+    if processed.is_processed(&event.id).await? {
         tracing::info!(event_id = %event.id, "payment event redelivered: dropped");
         return Ok(Outcome::Duplicate);
     }
-    let result = match &event.subscription {
+    let outcome = match &event.subscription {
         None => {
             tracing::info!(event_id = %event.id, kind = %event.kind, "payment event acknowledged");
             Ok(Outcome::Ignored)
@@ -62,28 +68,45 @@ pub async fn handle_payment_event(
                     "subscription without workspace_id custom data: ignored");
                 Ok(Outcome::Ignored)
             }
+            Some(ws) if !bound(ws, s, plans, binding).await? => {
+                tracing::warn!(event_id = %event.id, subscription_id = %s.subscription.id,
+                    "subscription workspace_token missing or invalid: ignored");
+                Ok(Outcome::Ignored)
+            }
             Some(ws) => {
-                match apply_subscription(ws, &s.subscription, now, plans, publisher).await {
-                    Ok(outcome) => claim_founding_seat(
-                        ws,
-                        &s.subscription,
-                        s.discount_id.as_deref(),
-                        now,
-                        founding,
-                    )
-                    .await
-                    .map(|()| outcome),
-                    Err(e) => Err(e),
-                }
+                // Bound: the Workspace is the one our checkout was made for.
+                let outcome =
+                    apply_subscription(ws, &s.subscription, now, plans, publisher).await?;
+                claim_founding_seat(ws, &s.subscription, s.discount_id.as_deref(), now, founding)
+                    .await?;
+                Ok(outcome)
             }
         },
-    };
-    if result.is_err()
-        && let Err(e) = processed.release(&event.id).await
+    }?;
+    processed.mark_processed(&event.id, now).await?;
+    Ok(outcome)
+}
+
+/// The Subscription may change `workspace_id`'s Plan: its token proves our
+/// checkout was opened for that Workspace, or the Workspace already holds
+/// this very Subscription (bound earlier; survives a key rotation).
+async fn bound(
+    workspace_id: &str,
+    s: &SubscriptionEvent,
+    plans: &dyn PlanStateRepository,
+    binding: &dyn CheckoutBinding,
+) -> Result<bool, StorageError> {
+    if s.workspace_token
+        .as_deref()
+        .is_some_and(|t| binding.verify(workspace_id, t))
     {
-        tracing::error!(event_id = %event.id, error = %e, "payment event claim not released");
+        return Ok(true);
     }
-    result
+    Ok(plans
+        .get(workspace_id)
+        .await?
+        .and_then(|p| p.subscription)
+        .is_some_and(|held| held.id == s.subscription.id))
 }
 
 /// Takes `sub` for `workspace_id` (also used right after a Plan change).

@@ -113,7 +113,7 @@ describe("pricing page", () => {
     expect(api.checkouts).toEqual([{ plan: "pro", cycle: "annual", locale: "pt-BR" }]);
     const session = paddle.sessions[0]!;
     expect(session.items).toEqual([{ price_id: "pri_pro_annual", quantity: 1 }]);
-    expect(session.custom_data).toEqual({ workspace_id: "ws_1" });
+    expect(session.custom_data).toEqual({ workspace_id: "ws_1", workspace_token: "v1.fake-ws_1" });
 
     paddle.report!("completed");
     expect(await screen.findByRole("status")).toHaveTextContent(m.completedTitle);
@@ -318,7 +318,7 @@ describe("Paddle.js options", () => {
         { price_id: "pri_agency_monthly", quantity: 1 },
         { price_id: "pri_extra_monthly", quantity: 2 },
       ],
-      custom_data: { workspace_id: "ws_1" },
+      custom_data: { workspace_id: "ws_1", workspace_token: "v1.fake-ws_1" },
       customer: { id: "ctm_1" },
       discount_code: null,
       discount_id: null,
@@ -331,7 +331,7 @@ describe("Paddle.js options", () => {
         { priceId: "pri_extra_monthly", quantity: 2 },
       ],
       customer: { id: "ctm_1" },
-      customData: { workspace_id: "ws_1" },
+      customData: { workspace_id: "ws_1", workspace_token: "v1.fake-ws_1" },
       settings: { displayMode: "overlay", successUrl: "https://app.example/vi/plan/?checkout=success", allowLogout: false },
     });
   });

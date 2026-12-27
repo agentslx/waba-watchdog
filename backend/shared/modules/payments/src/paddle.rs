@@ -1,7 +1,8 @@
 //! Paddle Billing (developer.paddle.com, API version 1).
 //!
 //! - Checkout: client-side, Paddle.js overlay (`Paddle.Checkout.open` with
-//!   `items`, `customer`, `customData.workspace_id`). [`Paddle`] only prices
+//!   `items`, `customer`, `customData.{workspace_id, workspace_token}`;
+//!   Paddle copies the checkout's custom data to the Subscription). [`Paddle`] only prices
 //!   the request; no API call.
 //! - Agency: one base price plus two per-WABA prices as quantities: "extra
 //!   WABA" for WABAs `included + 1 ..= bulk_from - 1` and "bulk WABA" from
@@ -607,16 +608,19 @@ impl RawSubscription {
             ),
             None => None,
         };
-        let workspace_id = self
-            .custom_data
-            .as_ref()
-            .and_then(|d| d.get("workspace_id"))
-            .and_then(Value::as_str)
-            .map(str::to_owned);
+        let custom = |key: &str| {
+            self.custom_data
+                .as_ref()
+                .and_then(|d| d.get(key))
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        };
+        let (workspace_id, workspace_token) = (custom("workspace_id"), custom("workspace_token"));
         Ok(Subscription {
             id: SubscriptionId::new(self.id),
             customer_id: CustomerId::new(self.customer_id),
             workspace_id,
+            workspace_token,
             plan: plan.to_owned(),
             cycle,
             status,
@@ -647,6 +651,7 @@ impl PaymentProvider for Paddle {
         Ok(Checkout {
             items,
             workspace_id: request.workspace_id.clone(),
+            workspace_token: request.workspace_token.clone(),
             customer: match &request.customer_id {
                 Some(id) => CheckoutCustomer::Id(id.clone()),
                 None => CheckoutCustomer::Email(request.customer_email.clone()),

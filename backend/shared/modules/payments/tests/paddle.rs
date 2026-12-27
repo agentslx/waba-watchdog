@@ -17,6 +17,7 @@ use wiremock::{Mock, ResponseTemplate};
 fn request(plan: &str, cycle: BillingCycle, quantity: u32) -> CheckoutRequest {
     CheckoutRequest {
         workspace_id: "ws_1".to_owned(),
+        workspace_token: "tok_ws_1".to_owned(),
         plan: plan.to_owned(),
         cycle,
         quantity,
@@ -201,6 +202,7 @@ async fn api_calls_send_the_key_and_version_and_change_prorates_now() {
         id: SubscriptionId::new("sub_1"),
         customer_id: infra_payments::CustomerId::new("ctm_1"),
         workspace_id: Some("ws_1".to_owned()),
+        workspace_token: Some("tok_ws_1".to_owned()),
         plan: "agency".to_owned(),
         cycle: BillingCycle::Monthly,
         status: infra_payments::SubscriptionStatus::Active,

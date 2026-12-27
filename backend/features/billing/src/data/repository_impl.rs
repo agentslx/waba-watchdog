@@ -12,7 +12,7 @@ use crate::data::datasources::db_datasource::{
 use crate::domain::entities::discount::{
     Discount, DiscountRecord, DiscountTerms, DiscountValue, PlanCycle,
 };
-use crate::domain::entities::founding::FoundingOffer;
+use crate::domain::entities::founding::{FoundingOffer, SeatClaim};
 use crate::domain::entities::overrides::{Admin, Override, OverrideTarget, OverrideValue};
 use crate::domain::entities::plan_state::{PlanState, Trial};
 use crate::domain::entities::subscription::{Cycle, PaidSubscription, SubscriptionStatus};
@@ -402,24 +402,26 @@ impl DbProcessedEvents {
 
 #[async_trait]
 impl ProcessedEvents for DbProcessedEvents {
-    async fn claim(&self, event_id: &str, now: i64) -> Result<bool, StorageError> {
+    async fn is_processed(&self, event_id: &str) -> Result<bool, StorageError> {
+        Ok(self
+            .db
+            .table::<WebhookEventRow>()
+            .get(&infra_db::Key::single(event_id))
+            .await
+            .map_err(storage)?
+            .is_some())
+    }
+
+    async fn mark_processed(&self, event_id: &str, now: i64) -> Result<(), StorageError> {
         let row = WebhookEventRow {
             event_id: event_id.to_owned(),
             received_at: now,
         };
         match self.db.table::<WebhookEventRow>().put_if_absent(&row).await {
-            Ok(_) => Ok(true),
-            Err(DbError::ConditionFailed) => Ok(false),
+            // A concurrent delivery finished first.
+            Ok(_) | Err(DbError::ConditionFailed) => Ok(()),
             Err(e) => Err(storage(e)),
         }
-    }
-
-    async fn release(&self, event_id: &str) -> Result<(), StorageError> {
-        self.db
-            .table::<WebhookEventRow>()
-            .delete(&infra_db::Key::single(event_id))
-            .await
-            .map_err(storage)
     }
 }
 
@@ -649,30 +651,45 @@ impl FoundingRepository for DbFoundingRepository {
         workspace_id: &str,
         subscription_id: &str,
         at: i64,
-    ) -> Result<bool, StorageError> {
-        let Some(offer) = self
-            .db
-            .table::<FoundingOfferRow>()
-            .get(&infra_db::Key::single(FOUNDING_OFFER_ID))
-            .await
-            .map_err(storage)?
-        else {
-            return Ok(false);
-        };
+    ) -> Result<SeatClaim, StorageError> {
         let member = FoundingMemberRow {
             workspace_id: workspace_id.to_owned(),
             subscription_id: subscription_id.to_owned(),
             claimed_at: at,
         };
-        // Seat and count in one transaction: the conditional put fails when
-        // the Workspace already has a seat, and then nothing is counted.
-        let tx = Transaction::new()
-            .put_if_absent(&member)
-            .add(&offer, "claimed", 1);
-        match self.db.transact(tx).await {
-            Ok(()) => Ok(true),
-            Err(DbError::ConditionFailed) => Ok(false),
-            Err(e) => Err(storage(e)),
+        // Seat and count in one transaction, conditional on both: no seat yet
+        // for the Workspace, and the counter unchanged since we read it below
+        // the limit (optimistic; a concurrent claim makes us re-read). So the
+        // counter never goes above the limit and a retry never counts twice.
+        for _ in 0..10 {
+            let Some(current) = self
+                .db
+                .table::<FoundingOfferRow>()
+                .get_versioned(&infra_db::Key::single(FOUNDING_OFFER_ID))
+                .await
+                .map_err(storage)?
+            else {
+                return Ok(SeatClaim::NoOffer);
+            };
+            if self.is_member(workspace_id).await? {
+                return Ok(SeatClaim::AlreadyMember);
+            }
+            let mut offer = current.item;
+            if offer.claimed >= i64::from(offer.limit) {
+                return Ok(SeatClaim::Full);
+            }
+            offer.claimed += 1;
+            let tx = Transaction::new()
+                .put_if_absent(&member)
+                .put_if_version(&offer, &current.version);
+            match self.db.transact(tx).await {
+                Ok(()) => return Ok(SeatClaim::Claimed),
+                Err(DbError::ConditionFailed) => continue,
+                Err(e) => return Err(storage(e)),
+            }
         }
+        Err(StorageError(
+            "founding seat claim: too much contention".to_owned(),
+        ))
     }
 }

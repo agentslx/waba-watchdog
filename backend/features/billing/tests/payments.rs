@@ -231,6 +231,61 @@ async fn transaction_events_and_unknown_workspaces_are_acknowledged_only() {
     assert_eq!(app.billing(ANN).await.body["base_plan"], "free");
 }
 
+/// `subscription_created_pro_monthly` with the browser-set custom data
+/// replaced by `custom_data`.
+fn with_custom_data(custom_data: Value) -> String {
+    let mut body: Value =
+        serde_json::from_str(&TestApp::raw_fixture("subscription_created_pro_monthly")).unwrap();
+    body["data"]["custom_data"] = custom_data;
+    body.to_string()
+}
+
+#[tokio::test]
+async fn a_subscription_for_another_workspace_without_its_token_is_ignored() {
+    let app = signed_in().await;
+    app.workspace_of(BEN, "ws_ben", T0).await;
+    app.billing(ANN).await;
+    app.billing(BEN).await;
+    at_fixture_time(&app, "subscription_created_pro_monthly");
+
+    // Ben opens a checkout for his Workspace, then edits the custom data in
+    // the browser to name Ann's Workspace (with his token, none, or junk).
+    for (i, custom) in [
+        json!({"workspace_id": WS, "workspace_token": common::workspace_token("ws_ben")}),
+        json!({"workspace_id": WS}),
+        json!({"workspace_id": WS, "workspace_token": "v1.00ff"}),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut body: Value = serde_json::from_str(&with_custom_data(custom.clone())).unwrap();
+        body["event_id"] = json!(format!("evt_01jfake00000000000forged{i}"));
+        let res = app.paddle_body(body.to_string()).await;
+        assert_eq!(res.status, 200, "{custom}");
+        assert_eq!(res.body, json!({"status": "ignored"}), "{custom}");
+    }
+    assert_eq!(app.billing(ANN).await.body["base_plan"], "free");
+    assert_eq!(app.billing(BEN).await.body["base_plan"], "free");
+}
+
+#[tokio::test]
+async fn updates_of_a_bound_subscription_need_no_token() {
+    let app = signed_in().await;
+    deliver(&app, "subscription_created_pro_monthly").await;
+
+    // e.g. after rotating `checkout_binding_key`: the Workspace already
+    // holds this Subscription, so its later events still apply.
+    let mut body: Value = serde_json::from_str(&TestApp::raw_fixture(
+        "subscription_updated_downgrade_starter",
+    ))
+    .unwrap();
+    body["data"]["custom_data"] = json!({"workspace_id": WS, "workspace_token": "v1.old"});
+    at_fixture_time(&app, "subscription_updated_downgrade_starter");
+    let res = app.paddle_body(body.to_string()).await;
+    assert_eq!(res.body, json!({"status": "processed"}));
+    assert_eq!(app.billing(ANN).await.body["base_plan"], "starter");
+}
+
 #[tokio::test]
 async fn a_signed_but_unreadable_webhook_is_a_bad_request() {
     let app = signed_in().await;
@@ -262,7 +317,7 @@ async fn checkout_prices_the_plan_for_paddle_js() {
                 {"price_id": "pri_extra_y", "quantity": 40},
                 {"price_id": "pri_bulk_y", "quantity": 10}
             ],
-            "custom_data": {"workspace_id": WS},
+            "custom_data": {"workspace_id": WS, "workspace_token": common::workspace_token(WS)},
             "customer": {"email": "ann@acme.example"},
             "discount_code": null,
             "discount_id": null,
@@ -446,4 +501,53 @@ async fn billing_routes_need_a_signed_in_user() {
     app.workspace_of(BEN, "ws_ben", T0).await;
     deliver(&app, "subscription_created_pro_monthly").await;
     assert_eq!(app.billing(BEN).await.body["base_plan"], "free");
+}
+
+/// Sets the clock to just after `fixture` happened (signature window).
+fn at_fixture_time(app: &TestApp, fixture: &str) {
+    let body: Value = serde_json::from_str(&TestApp::fixture(fixture)).unwrap();
+    let at = infra_payments::paddle::parse_rfc3339_ms(body["occurred_at"].as_str().unwrap())
+        .unwrap()
+        / 1000;
+    app.clock.set(at + 2);
+}
+
+#[tokio::test]
+async fn a_crash_while_announcing_does_not_drop_paddles_retry() {
+    let app = signed_in().await;
+    app.billing(ANN).await;
+    let before = changes(&app).len();
+    app.bus.stall_next(1);
+    at_fixture_time(&app, "subscription_created_pro_monthly");
+
+    // The Lambda dies while publishing (dropped future): no 2xx to Paddle.
+    let crashed = tokio::time::timeout(
+        std::time::Duration::from_millis(200),
+        app.paddle("subscription_created_pro_monthly"),
+    )
+    .await;
+    assert!(crashed.is_err());
+
+    // Paddle retries the same event: processed, not dropped as a duplicate.
+    let retry = deliver(&app, "subscription_created_pro_monthly").await;
+    assert_eq!(retry, json!({"status": "processed"}));
+    assert_eq!(app.billing(ANN).await.body["base_plan"], "pro");
+    assert_eq!(changes(&app).len(), before + 1);
+
+    let again = deliver(&app, "subscription_created_pro_monthly").await;
+    assert_eq!(again, json!({"status": "duplicate"}));
+}
+
+#[tokio::test]
+async fn a_bus_outage_answers_5xx_and_paddles_retry_applies_the_event() {
+    let app = signed_in().await;
+    app.bus.fail_next(1);
+    at_fixture_time(&app, "subscription_created_pro_monthly");
+
+    let failed = app.paddle("subscription_created_pro_monthly").await;
+    assert!(failed.status >= 500, "{}", failed.status);
+
+    let retry = deliver(&app, "subscription_created_pro_monthly").await;
+    assert_eq!(retry, json!({"status": "processed"}));
+    assert_eq!(app.billing(ANN).await.body["base_plan"], "pro");
 }

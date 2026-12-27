@@ -8,8 +8,24 @@
 //!   Workspace already holds one (it is "for life").
 //! - A seat is claimed when the provider reports a Subscription carrying the
 //!   discount: once per Workspace (webhook retries and later updates do not
-//!   count again). Checkouts opened before the 100th purchase completes can
-//!   still finish, so `claimed` may pass the limit; it is the true count.
+//!   count again). The claim is conditional: `claimed` never passes the
+//!   limit. Checkouts opened before the 100th purchase completes can still
+//!   finish with the discount (Paddle's `usage_limit` is checked when the
+//!   discount is applied, but `times_used` only grows when a transaction
+//!   completes); such a Subscription gets no seat ([`SeatClaim::Full`],
+//!   logged as an error for the operator). See docs/runbooks/paddle-setup.md.
+
+/// Result of claiming a founding seat.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SeatClaim {
+    Claimed,
+    /// The Workspace already holds a seat (retry, later update, re-buy).
+    AlreadyMember,
+    /// All seats taken: nothing counted.
+    Full,
+    /// No offer set up.
+    NoOffer,
+}
 
 use crate::domain::entities::discount::{DiscountTerms, DiscountValue, PlanCycle};
 use crate::domain::entities::plan::SELF_SERVE;
@@ -24,7 +40,7 @@ pub struct FoundingOffer {
     /// Provider discount id.
     pub discount_id: String,
     pub limit: u32,
-    /// Workspaces that bought with it (may exceed `limit`, see module docs).
+    /// Workspaces holding a seat (never above `limit`).
     pub claimed: u32,
 }
 

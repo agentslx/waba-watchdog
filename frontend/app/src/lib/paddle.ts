@@ -75,7 +75,8 @@ export function checkoutOptions(session: CheckoutSession): PaddleCheckoutOptions
   return {
     items: session.items.map((i) => ({ priceId: i.price_id, quantity: i.quantity })),
     customer: "id" in session.customer ? { id: session.customer.id } : { email: session.customer.email },
-    customData: { workspace_id: session.custom_data.workspace_id },
+    // Unchanged: `workspace_token` binds the checkout to the Workspace (checked by the webhook).
+    customData: { ...session.custom_data },
     // Paddle takes one discount: a code the user entered, or the founding-member discount id.
     ...(session.discount_code
       ? { discountCode: session.discount_code }

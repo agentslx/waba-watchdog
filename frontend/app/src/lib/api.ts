@@ -92,7 +92,8 @@ export type CheckoutOrder = PlanOrder & { locale: AppLocale; discount_code?: str
 /** `POST /billing/checkout`: Paddle.js checkout arguments priced by the backend. */
 export interface CheckoutSession {
   items: { price_id: string; quantity: number }[];
-  custom_data: { workspace_id: string };
+  /** Passed to Paddle unchanged; `workspace_token` is signed by the backend. */
+  custom_data: { workspace_id: string; workspace_token: string };
   customer: { email: string } | { id: string };
   discount_code: string | null;
   /** Paddle discount applied automatically (founding-member offer); excludes `discount_code`. */

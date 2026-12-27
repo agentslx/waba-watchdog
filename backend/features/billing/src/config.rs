@@ -11,9 +11,9 @@
 //!   in-memory bus.
 //! - `WORKSPACE_API_URL`: base URL of the `workspace` API (default
 //!   `http://localhost:8082`).
-//! - Secret `internal_api_token` (env `INTERNAL_API_TOKEN`, or SSM
-//!   `<SSM_PREFIX>/internal_api_token`): enables the internal read; unset
-//!   disables it.
+//! - Secret `checkout_binding_key` (env `CHECKOUT_BINDING_KEY`, or SSM):
+//!   `<key>[,<older key>...]`, each 32+ chars; signs the checkout's
+//!   `workspace_token` (`data::checkout_binding`). Required.
 //! - `CORS_ALLOWED_ORIGINS`: comma separated app origins
 //!   and admin portal origins (default `http://localhost:3000,http://localhost:5173`).
 //! - `APP_URL`: app origin for the checkout success URL (default
@@ -39,6 +39,7 @@ use infra_payments::paddle::{
 };
 use infra_payments::{MemoryPayments, PaymentProvider};
 
+use crate::data::checkout_binding::HmacCheckoutBinding;
 use crate::domain::entities::plan::{AGENCY_BULK_FROM, AGENCY_INCLUDED_WABAS};
 
 pub struct Config {
@@ -47,7 +48,8 @@ pub struct Config {
     pub bus: Arc<dyn EventBus>,
     pub clock: SharedClock,
     pub workspace_api_url: String,
-    pub internal_token: Option<String>,
+    /// Signs and checks the checkout's `workspace_token`.
+    pub checkout_binding: Arc<HmacCheckoutBinding>,
     pub cors_origins: Vec<String>,
     pub payments: Arc<dyn PaymentProvider>,
     /// App origin (no trailing slash).
@@ -129,14 +131,15 @@ impl Config {
             Err(_) => Arc::new(MemoryBus::new()),
         };
         let secrets = infra_secrets::from_env().await;
-        let internal_token = match secrets.get(infra_secrets::names::INTERNAL_API_TOKEN).await {
-            Ok(t) => Some(t),
-            Err(infra_secrets::Error::NotFound(_)) => {
-                tracing::warn!("no internal_api_token: internal read disabled");
-                None
-            }
-            Err(e) => return Err(e.to_string()),
-        };
+        let checkout_binding = Arc::new(
+            HmacCheckoutBinding::parse(
+                &secrets
+                    .get(infra_secrets::names::CHECKOUT_BINDING_KEY)
+                    .await
+                    .map_err(|e| format!("checkout_binding_key: {e}"))?,
+            )
+            .map_err(|e| e.to_string())?,
+        );
         let workspace_api_url = std::env::var("WORKSPACE_API_URL")
             .unwrap_or_else(|_| "http://localhost:8082".to_owned());
         let cors_origins = std::env::var("CORS_ALLOWED_ORIGINS")
@@ -168,7 +171,7 @@ impl Config {
             bus,
             clock,
             workspace_api_url,
-            internal_token,
+            checkout_binding,
             cors_origins,
             payments,
             app_url,

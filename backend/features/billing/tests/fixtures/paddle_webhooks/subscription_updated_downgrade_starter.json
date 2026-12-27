@@ -69,7 +69,8 @@
       }
     ],
     "custom_data": {
-      "workspace_id": "ws_ann"
+      "workspace_id": "ws_ann",
+      "workspace_token": "<signed>"
     },
     "management_urls": {
       "update_payment_method": "https://sandbox-buyer-portal.paddle.com/subscriptions/sub_01jfakesubscriptionann0000/update-payment-method",

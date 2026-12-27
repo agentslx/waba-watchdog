@@ -2,7 +2,7 @@ use async_trait::async_trait;
 use shared_entities::entitlements::{EntitlementsChanged, PlanId};
 
 use crate::domain::entities::discount::{Discount, DiscountRecord, DiscountTerms};
-use crate::domain::entities::founding::FoundingOffer;
+use crate::domain::entities::founding::{FoundingOffer, SeatClaim};
 use crate::domain::entities::plan_state::PlanState;
 use crate::domain::entities::subscription::{Cycle, PaidSubscription};
 use crate::domain::entities::usage::Usage;
@@ -118,17 +118,27 @@ pub trait WorkspaceDirectory: Send + Sync {
 /// Provider webhook ids already handled (dedupe of redeliveries).
 #[async_trait]
 pub trait ProcessedEvents: Send + Sync {
-    /// Records `event_id`; `false` when it was already recorded.
-    async fn claim(&self, event_id: &str, now: i64) -> Result<bool, StorageError>;
+    /// `event_id` was already fully processed.
+    async fn is_processed(&self, event_id: &str) -> Result<bool, StorageError>;
 
-    /// Forgets a claim whose processing failed, so a redelivery retries it.
-    async fn release(&self, event_id: &str) -> Result<(), StorageError>;
+    /// Records `event_id` once its processing succeeded. Idempotent.
+    async fn mark_processed(&self, event_id: &str, now: i64) -> Result<(), StorageError>;
+}
+
+/// Binds a checkout to the Workspace `billing` opened it for. The browser
+/// passes the checkout's custom data to the provider and could change it, so
+/// a webhook's `workspace_id` counts only with a valid token.
+pub trait CheckoutBinding: Send + Sync {
+    fn token(&self, workspace_id: &str) -> String;
+    fn verify(&self, workspace_id: &str, token: &str) -> bool;
 }
 
 /// A checkout to price: the Workspace buys `plan` for `cycle`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CheckoutOrder {
     pub workspace_id: String,
+    /// [`CheckoutBinding::token`] of `workspace_id`.
+    pub workspace_token: String,
     pub plan: PlanId,
     pub cycle: Cycle,
     /// 1, or on Agency the total WABAs.
@@ -160,6 +170,7 @@ pub enum Payer {
 pub struct CheckoutSession {
     pub items: Vec<CheckoutLine>,
     pub workspace_id: String,
+    pub workspace_token: String,
     pub payer: Payer,
     pub discount_code: Option<String>,
     pub discount_id: Option<String>,
@@ -180,8 +191,9 @@ pub struct PaymentEvent {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SubscriptionEvent {
     /// From the checkout's custom data; `None` for Subscriptions not made
-    /// by our checkout.
+    /// by our checkout. Untrusted until `workspace_token` is verified.
     pub workspace_id: Option<String>,
+    pub workspace_token: Option<String>,
     /// `event_at_ms` is the provider's event time.
     pub subscription: PaidSubscription,
     /// Provider discount on the Subscription, if any.
@@ -291,12 +303,13 @@ pub trait FoundingRepository: Send + Sync {
     /// Whether `workspace_id` holds a founding seat.
     async fn is_member(&self, workspace_id: &str) -> Result<bool, StorageError>;
 
-    /// Gives `workspace_id` a seat and counts it, atomically and once per
-    /// Workspace. `false` when it already had one (nothing counted).
+    /// Gives `workspace_id` a seat and counts it, atomically, once per
+    /// Workspace and only while `claimed < limit` (the counter never passes
+    /// the limit, also under concurrent claims).
     async fn claim(
         &self,
         workspace_id: &str,
         subscription_id: &str,
         at: i64,
-    ) -> Result<bool, StorageError>;
+    ) -> Result<SeatClaim, StorageError>;
 }

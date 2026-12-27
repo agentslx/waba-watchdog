@@ -101,9 +101,15 @@ async fn workspace_created_event_starts_the_trial() {
     let changes = changes(&app);
     assert_eq!(changes.len(), 1);
     assert_eq!(changes[0].1.reason, ChangeReason::TrialStarted);
-    let res = app.internal(WS, Some(common::INTERNAL_TOKEN)).await;
+    app.workspace_of(ANN, WS, T0).await;
+    let res = app.billing(ANN).await;
     assert_eq!(res.body["plan"], "pro");
     assert_eq!(res.body["trial"]["ends_at"], T0 + 14 * DAY);
+    assert_eq!(
+        app.bus.published().len(),
+        1,
+        "the read does not start a second trial"
+    );
 }
 
 #[tokio::test]
@@ -204,7 +210,8 @@ async fn job_leaves_running_trials_alone() {
     let changes = changes(&app);
     assert_eq!(changes.len(), 1);
     assert_eq!(changes[0].1.workspace_id, "ws_old");
-    let res = app.internal("ws_new", Some(common::INTERNAL_TOKEN)).await;
+    app.workspace_of(ANN, "ws_new", T0 + 10 * DAY).await;
+    let res = app.billing(ANN).await;
     assert_eq!(res.body["plan"], "pro");
     assert_eq!(res.body["trial"]["days_left"], 10);
 }

@@ -7,7 +7,7 @@
 //! cases, ports) <- `data` (tables, bus, workspace API).
 //!
 //! Entry points: HTTP (`GET /billing`, checkout, Plan change, portal, Paddle
-//! webhooks, internal read), SNS
+//! webhooks), SNS
 //! `workspace.created`, schedule `end-expired-trials`. Publishes
 //! `entitlements.changed`.
 
@@ -83,7 +83,7 @@ pub fn app(config: Config) -> Billing {
         directory: Arc::new(WorkspaceApi::new(config.workspace_api_url)),
         verifier: config.verifier,
         clock: config.clock,
-        internal_token: config.internal_token.map(Arc::from),
+        binding: config.checkout_binding,
     };
     let origins: Vec<HeaderValue> = config
         .cors_origins

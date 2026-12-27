@@ -51,6 +51,7 @@ fn paid(ws: &str, discount: Option<&str>) -> Subscription {
         id: SubscriptionId::new(format!("sub_{ws}")),
         customer_id: CustomerId::new(format!("ctm_{ws}")),
         workspace_id: Some(ws.to_owned()),
+        workspace_token: Some(common::workspace_token(ws)),
         plan: "pro".to_owned(),
         cycle: BillingCycle::Annual,
         status: SubscriptionStatus::Active,
@@ -254,7 +255,7 @@ async fn the_hundredth_buyer_takes_the_last_seat_and_the_next_pays_the_list_pric
 }
 
 #[tokio::test]
-async fn two_purchases_racing_for_the_last_seat_are_both_counted() {
+async fn two_purchases_racing_for_the_last_seat_never_count_past_the_limit() {
     let (app, fake) = setup().await;
     let id = set_up(&app).await;
     ninety_nine_claimed(&app, &fake, &id).await;
@@ -271,17 +272,14 @@ async fn two_purchases_racing_for_the_last_seat_are_both_counted() {
         (a["status"].clone(), b["status"].clone()),
         (json!("processed"), json!("processed"))
     );
-    // Paddle charged both the founding price, so both count: 101.
-    assert_eq!(offer(&app).await["claimed"], 101);
+    // Both Plans apply, but the counter is a hard cap: one seat, not 101.
+    assert_eq!(offer(&app).await["claimed"], 100);
     assert_eq!(offer(&app).await["remaining"], 0);
-    assert_eq!(
-        app.billing(ANN).await.body["founding_offer"]["member"],
-        true
-    );
-    assert_eq!(
-        app.billing(BEN).await.body["founding_offer"]["member"],
-        true
-    );
+    assert_eq!(app.billing(ANN).await.body["plan"], "pro");
+    assert_eq!(app.billing(BEN).await.body["plan"], "pro");
+    let ann = app.billing(ANN).await.body["founding_offer"]["member"] == json!(true);
+    let ben = app.billing(BEN).await.body["founding_offer"]["member"] == json!(true);
+    assert!(ann ^ ben, "exactly one seat: ann {ann}, ben {ben}");
     assert_eq!(
         annual_checkout(&app, CAROL).await["discount_id"],
         Value::Null

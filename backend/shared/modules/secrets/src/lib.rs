@@ -30,8 +30,8 @@ pub use memory::MemorySecrets;
 pub mod names {
     /// Cipher keyring, `"<version>:<base64 32 bytes>,..."` (see `infra-cipher`).
     pub const CIPHER_MASTER_KEYS: &str = "cipher_master_keys";
-    /// Shared token for service-to-service reads (`x-internal-token`).
-    pub const INTERNAL_API_TOKEN: &str = "internal_api_token";
+    /// HMAC key(s) binding a Paddle checkout to its Workspace (`billing` only).
+    pub const CHECKOUT_BINDING_KEY: &str = "checkout_binding_key";
     /// Access token signing key, `"<kid>:<base64 PKCS#8 DER Ed25519>"` (`auth` feature only).
     pub const AUTH_SIGNING_KEY: &str = "auth_signing_key";
     /// Access token public keys, `"<kid>:<base64 32 bytes>,..."` (every verifier).

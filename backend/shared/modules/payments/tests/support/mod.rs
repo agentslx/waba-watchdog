@@ -146,7 +146,7 @@ pub fn subscription_json(s: &Subscription) -> Value {
             json!({"action": "cancel", "effective_at": s.current_period_ends_at.map(|t| rfc3339_ms(t * 1000)), "resume_at": null})
         } else { Value::Null },
         "items": items,
-        "custom_data": s.workspace_id.as_ref().map(|w| json!({"workspace_id": w})),
+        "custom_data": s.workspace_id.as_ref().map(|w| json!({"workspace_id": w, "workspace_token": s.workspace_token})),
         "management_urls": {"update_payment_method": null, "cancel": "https://sandbox-buyer-portal.paddle.com/fake"},
         "discount": s.discount_id.as_ref().map(|d| json!({
             "id": d.as_str(), "starts_at": rfc3339_ms(T0 * 1000), "ends_at": null

@@ -9,6 +9,8 @@ use std::sync::Arc;
 use axum::body::Body;
 use axum::http::Request;
 use billing::config::Config;
+use billing::data::checkout_binding::HmacCheckoutBinding;
+use billing::domain::repositories::CheckoutBinding;
 use infra_auth::testing::FakeTokenVerifier;
 use infra_auth::{User, UserId};
 use infra_clock::{DAY, FakeClock};
@@ -27,7 +29,6 @@ pub const BEN: &str = "token-ben";
 pub const CAROL: &str = "token-carol";
 /// Platform admin (role `admin`).
 pub const OP: &str = "token-op";
-pub const INTERNAL_TOKEN: &str = "fake-internal-token";
 /// Fake Paddle values (fixtures use these price ids).
 pub const PADDLE_SECRET: &str = "pdl_ntfset_fake_secret";
 pub const PADDLE_KEY: &str = "pdl_sdbx_apikey_fake";
@@ -36,6 +37,17 @@ pro_monthly=pri_pro_m,pro_annual=pri_pro_y,agency_monthly=pri_agency_m,agency_an
 agency_extra_waba_monthly=pri_extra_m,agency_extra_waba_annual=pri_extra_y,\
 agency_bulk_waba_monthly=pri_bulk_m,agency_bulk_waba_annual=pri_bulk_y";
 pub const APP_URL: &str = "https://app.example";
+/// Fake `checkout_binding_key`.
+pub const BINDING_KEY: &str = "fake-checkout-binding-key-for-tests-only";
+
+pub fn binding() -> HmacCheckoutBinding {
+    HmacCheckoutBinding::parse(BINDING_KEY).unwrap()
+}
+
+/// The `workspace_token` billing puts into a checkout for `workspace_id`.
+pub fn workspace_token(workspace_id: &str) -> String {
+    binding().token(workspace_id)
+}
 
 /// 2027-01-01T00:00:00Z
 pub const T0: i64 = 1_798_761_600;
@@ -111,7 +123,7 @@ async fn build(
         bus: Arc::new(bus.clone()),
         clock: Arc::new(clock.clone()),
         workspace_api_url: workspace_api.uri(),
-        internal_token: Some(INTERNAL_TOKEN.to_owned()),
+        checkout_binding: Arc::new(binding()),
         cors_origins: vec!["http://localhost:3000".to_owned()],
         payments,
         app_url: APP_URL.to_owned(),
@@ -256,8 +268,24 @@ impl TestApp {
         .await
     }
 
-    /// A recorded-shape Paddle webhook body from `tests/fixtures/paddle_webhooks`.
+    /// A recorded-shape Paddle webhook body from `tests/fixtures/paddle_webhooks`,
+    /// as our checkout makes it: `custom_data.workspace_token` is filled in
+    /// for the fixture's `workspace_id` (fixtures keep the placeholder
+    /// `"workspace_token": "<signed>"`).
     pub fn fixture(name: &str) -> String {
+        let raw = Self::raw_fixture(name);
+        let ws =
+            serde_json::from_str::<Value>(&raw).unwrap()["data"]["custom_data"]["workspace_id"]
+                .as_str()
+                .map(workspace_token);
+        match ws {
+            Some(token) => raw.replace("<signed>", &token),
+            None => raw,
+        }
+    }
+
+    /// The fixture exactly as stored (placeholder token: not valid).
+    pub fn raw_fixture(name: &str) -> String {
         let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures/paddle_webhooks")
             .join(format!("{name}.json"));
@@ -283,15 +311,6 @@ impl TestApp {
         }
         self.request("POST", "/billing/webhooks/paddle", &headers, body)
             .await
-    }
-
-    /// Internal read of a Workspace's Plan and Entitlements.
-    pub async fn internal(&self, workspace_id: &str, token: Option<&str>) -> Res {
-        let uri = format!("/billing/internal/workspaces/{workspace_id}");
-        match token {
-            Some(t) => self.get(&uri, &[("x-internal-token", t)]).await,
-            None => self.get(&uri, &[]).await,
-        }
     }
 
     /// Delivers `workspace.created` as SNS does (Lambda event).
