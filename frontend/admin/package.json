@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && write-security-headers admin dist",
     "serve": "serve dist -s -l 4330",
     "lint": "eslint . --max-warnings 0 && check-logical-css src",
     "typecheck": "tsc -p tsconfig.json",

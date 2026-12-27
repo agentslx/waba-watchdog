@@ -3,12 +3,14 @@
 // mode; `signIn` gives the browser a live session (the mock's refresh cookie),
 // so the page restores it through POST /auth/refresh on load.
 import { defineNetworkFixture, type NetworkFixture } from "@msw/playwright";
-import { test as base } from "@playwright/test";
+import { expect, test as base } from "@playwright/test";
+import { collectCspViolations } from "@waba/config/e2e-csp";
 import { MockApi } from "../test/mock-api";
 
 interface Fixtures {
   api: MockApi;
   network: NetworkFixture;
+  csp: void;
   /** Signs in as `email` (an onboarded account unless `onboarded: false`). */
   signIn(email: string, options?: Parameters<MockApi["seed"]>[1]): Promise<void>;
 }
@@ -19,6 +21,15 @@ export const test = base.extend<Fixtures>({
   api: async ({}, use) => {
     await use(new MockApi());
   },
+  // Every test runs under the built CSP; anything the browser refused fails it.
+  csp: [
+    async ({ context }, use) => {
+      const violations = collectCspViolations(context);
+      await use();
+      expect(violations).toEqual([]);
+    },
+    { auto: true },
+  ],
   network: [
     async ({ context, api }, use) => {
       const network = defineNetworkFixture({ context, handlers: api.handlers() });

@@ -1,7 +1,8 @@
 // Consent gating against the static build: no request to GA4, PostHog or Clarity
 // before consent or after reject; all three after accept. Provider domains are stubbed.
 // Needs the fake analytics ids that `make fe-e2e` puts into the build.
-import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { homePath, LANDING_LOCALES, LANDING_MESSAGES } from "../src/lib/i18n.ts";
 
 const PROVIDERS = { ga4: /googletagmanager\.com/, posthog: /posthog\.com/, clarity: /clarity\.ms/ } as const;

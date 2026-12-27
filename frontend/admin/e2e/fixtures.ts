@@ -3,7 +3,8 @@
 // the email-code login; `signIn` gives the browser a live session (the mock's
 // refresh cookie) and stores the UI language before the page loads.
 import { defineNetworkFixture, type NetworkFixture } from "@msw/playwright";
-import { test as base } from "@playwright/test";
+import { expect, test as base } from "@playwright/test";
+import { collectCspViolations } from "@waba/config/e2e-csp";
 import type { AdminLocale } from "@waba/i18n";
 import { LOCALE_STORAGE_KEY } from "../src/i18n";
 import { MockApi } from "../test/mock-api";
@@ -11,6 +12,7 @@ import { MockApi } from "../test/mock-api";
 interface Fixtures {
   api: MockApi;
   network: NetworkFixture;
+  csp: void;
   /** Signs in as `email` (admin role unless `admin: false`) with UI language `locale`. */
   signIn(email: string, options?: { admin?: boolean; locale?: AdminLocale }): Promise<void>;
 }
@@ -21,6 +23,15 @@ export const test = base.extend<Fixtures>({
   api: async ({}, use) => {
     await use(new MockApi());
   },
+  // Every test runs under the built CSP; anything the browser refused fails it.
+  csp: [
+    async ({ context }, use) => {
+      const violations = collectCspViolations(context);
+      await use();
+      expect(violations).toEqual([]);
+    },
+    { auto: true },
+  ],
   network: [
     async ({ context, api }, use) => {
       const network = defineNetworkFixture({ context, handlers: api.handlers() });

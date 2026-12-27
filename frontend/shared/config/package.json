@@ -7,10 +7,13 @@
     "./eslint": "./eslint.js",
     "./tsconfig.base.json": "./tsconfig.base.json",
     "./tsconfig.nextjs.json": "./tsconfig.nextjs.json",
-    "./tailwind.css": "./tailwind.css"
+    "./tailwind.css": "./tailwind.css",
+    "./security-headers": "./scripts/security-headers.mjs",
+    "./e2e-csp": "./e2e/csp.ts"
   },
   "bin": {
-    "check-logical-css": "./scripts/check-logical-css.mjs"
+    "check-logical-css": "./scripts/check-logical-css.mjs",
+    "write-security-headers": "./scripts/security-headers.mjs"
   },
   "dependencies": {
     "@eslint/js": "^9.39.5",
@@ -23,5 +26,8 @@
   "peerDependencies": {
     "eslint": "^9.39.0",
     "tailwindcss": "^4.3.0"
+  },
+  "scripts": {
+    "test": "node --test scripts/*.test.mjs"
   }
 }

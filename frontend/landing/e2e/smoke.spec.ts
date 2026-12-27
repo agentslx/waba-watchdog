@@ -1,4 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 // Landing smoke per locale on the static build. Copy differs per locale, so the
 // checks use structure (ids, test ids, roles) and digits, never translated text.
