@@ -166,3 +166,40 @@ fn signing_key_debug_hides_the_key() {
     let key = SigningKey::parse(KEY_A).unwrap();
     assert!(!format!("{key:?}").contains("MC4C"));
 }
+
+#[tokio::test]
+async fn second_factor_and_session_claims_round_trip() {
+    let clock = FakeClock::at(T0);
+    let mfa = user(vec!["admin".into()])
+        .with_amr(&["email", "otp"])
+        .with_mfa_enrolled(true)
+        .with_session("fam-1");
+    let signed = signer(KEY_A, ISSUER, AUDIENCE).sign(&mfa, T0).unwrap();
+    let got = verifier(PUB_A, &clock).verify(&signed).await.unwrap();
+    assert_eq!(got.amr, vec!["email".to_owned(), "otp".to_owned()]);
+    assert!(got.has_mfa());
+    assert!(got.mfa_enrolled);
+    assert_eq!(got.session_id.as_deref(), Some("fam-1"));
+
+    // Without the claims: no second factor, no session id.
+    let got = verifier(PUB_A, &clock).verify(&token(KEY_A)).await.unwrap();
+    assert!(got.amr.is_empty() && !got.has_mfa() && !got.mfa_enrolled);
+    assert_eq!(got.session_id, None);
+}
+
+#[tokio::test]
+async fn amr_cannot_be_added_without_the_signature() {
+    let clock = FakeClock::at(T0);
+    let token = token(KEY_A);
+    let parts: Vec<&str> = token.split('.').collect();
+    let mut claims: serde_json::Value =
+        serde_json::from_slice(&URL_SAFE_NO_PAD.decode(parts[1]).unwrap()).unwrap();
+    claims["amr"] = serde_json::json!(["email", "otp"]);
+    let tampered = format!(
+        "{}.{}.{}",
+        parts[0],
+        URL_SAFE_NO_PAD.encode(claims.to_string()),
+        parts[2]
+    );
+    assert!(invalid(verifier(PUB_A, &clock).verify(&tampered).await));
+}

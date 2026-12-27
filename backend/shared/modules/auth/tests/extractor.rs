@@ -38,7 +38,30 @@ fn fake() -> SharedVerifier {
                     "root@example.com",
                     true,
                     vec!["admin".into()],
-                ),
+                )
+                .with_amr(&["email", "otp"])
+                .with_mfa_enrolled(true),
+            )
+            .with(
+                "t-root-no-2fa",
+                User::new(
+                    UserId::new("u3"),
+                    "root3@example.com",
+                    true,
+                    vec!["admin".into()],
+                )
+                .with_amr(&["email"]),
+            )
+            .with(
+                "t-root-step-up",
+                User::new(
+                    UserId::new("u4"),
+                    "root4@example.com",
+                    true,
+                    vec!["admin".into()],
+                )
+                .with_amr(&["google"])
+                .with_mfa_enrolled(true),
             ),
     )
 }
@@ -109,6 +132,36 @@ async fn admin_route_needs_admin_role() {
         (403, r#"{"code":"forbidden"}"#.into())
     );
     assert_eq!(call(fake(), "/admin", None).await.0, 401);
+}
+
+#[tokio::test]
+async fn admin_route_needs_a_second_factor() {
+    // Admin without TOTP enrolled: the portal must send them to enrollment.
+    assert_eq!(
+        call(fake(), "/admin", Some("Bearer t-root-no-2fa")).await,
+        (403, r#"{"code":"mfa_enrollment_required"}"#.into())
+    );
+    // Enrolled, but this session did not pass the second factor.
+    assert_eq!(
+        call(fake(), "/admin", Some("Bearer t-root-step-up")).await,
+        (403, r#"{"code":"mfa_required"}"#.into())
+    );
+    // Plain user routes never need it.
+    assert_eq!(
+        call(fake(), "/me", Some("Bearer t-root-no-2fa")).await.0,
+        200
+    );
+}
+
+#[tokio::test]
+async fn dev_tokens_bypass_the_second_factor() {
+    // Local dev only (AUTH_MODE=dev is refused in prod and on Lambda).
+    let token = DevTokenVerifier::token("dev_1", "dev@example.com", true, Some("admin"));
+    let verifier: SharedVerifier = Arc::new(DevTokenVerifier);
+    assert_eq!(
+        call(verifier, "/admin", Some(&format!("Bearer {token}"))).await,
+        (200, "dev@example.com".into())
+    );
 }
 
 #[tokio::test]

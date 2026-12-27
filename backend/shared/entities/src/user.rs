@@ -40,7 +40,17 @@ pub struct User {
     /// Platform roles stored on our user record (e.g. `admin`). Not
     /// Workspace roles: those live on the Member.
     pub roles: Vec<String>,
+    /// How this session was authenticated (RFC 8176 `amr`): the first factor
+    /// (`email`, `google`, ...) plus [`AMR_OTP`] after a second factor.
+    pub amr: Vec<String>,
+    /// The user has a second factor (TOTP) enrolled.
+    pub mfa_enrolled: bool,
+    /// Session the token belongs to (`sid`), if the issuer set one. Opaque.
+    pub session_id: Option<String>,
 }
+
+/// `amr` value of a passed second factor (TOTP or recovery code).
+pub const AMR_OTP: &str = "otp";
 
 impl User {
     pub fn new(id: UserId, email: &str, email_verified: bool, roles: Vec<String>) -> Self {
@@ -49,7 +59,30 @@ impl User {
             email: email.trim().to_lowercase(),
             email_verified,
             roles,
+            amr: vec![],
+            mfa_enrolled: false,
+            session_id: None,
         }
+    }
+
+    pub fn with_amr(mut self, amr: &[&str]) -> Self {
+        self.amr = amr.iter().map(|m| (*m).to_owned()).collect();
+        self
+    }
+
+    pub fn with_mfa_enrolled(mut self, enrolled: bool) -> Self {
+        self.mfa_enrolled = enrolled;
+        self
+    }
+
+    pub fn with_session(mut self, session_id: impl Into<String>) -> Self {
+        self.session_id = Some(session_id.into());
+        self
+    }
+
+    /// This session passed a second factor.
+    pub fn has_mfa(&self) -> bool {
+        self.amr.iter().any(|m| m == AMR_OTP)
     }
 
     pub fn is_admin(&self) -> bool {
