@@ -35,40 +35,13 @@ fn corrupt(what: &str) -> StorageError {
     StorageError(format!("stored {what} is invalid"))
 }
 
-fn reason_str(r: ChangeReason) -> &'static str {
-    match r {
-        ChangeReason::TrialStarted => "trial_started",
-        ChangeReason::TrialEnded => "trial_ended",
-        ChangeReason::PlanChanged => "plan_changed",
-        ChangeReason::OverrideChanged => "override_changed",
-        ChangeReason::OverrideExpired => "override_expired",
-    }
-}
-
-pub fn cycle_str(c: Cycle) -> &'static str {
-    match c {
-        Cycle::Monthly => "monthly",
-        Cycle::Annual => "annual",
-    }
-}
-
-pub fn status_str(s: SubscriptionStatus) -> &'static str {
-    match s {
-        SubscriptionStatus::Trialing => "trialing",
-        SubscriptionStatus::Active => "active",
-        SubscriptionStatus::PastDue => "past_due",
-        SubscriptionStatus::Paused => "paused",
-        SubscriptionStatus::Canceled => "canceled",
-    }
-}
-
 fn to_subscription_row(s: &PaidSubscription) -> SubscriptionRow {
     SubscriptionRow {
         id: s.id.clone(),
         customer_id: s.customer_id.clone(),
         plan: s.plan.as_str().to_owned(),
-        cycle: cycle_str(s.cycle).to_owned(),
-        status: status_str(s.status).to_owned(),
+        cycle: s.cycle.as_str().to_owned(),
+        status: s.status.as_str().to_owned(),
         wabas: s.wabas,
         current_period_ends_at: s.current_period_ends_at,
         cancel_at_period_end: s.cancel_at_period_end,
@@ -77,21 +50,9 @@ fn to_subscription_row(s: &PaidSubscription) -> SubscriptionRow {
 }
 
 fn to_subscription(r: SubscriptionRow) -> Result<PaidSubscription, StorageError> {
-    let cycle = match r.cycle.as_str() {
-        "monthly" => Cycle::Monthly,
-        "annual" => Cycle::Annual,
-        _ => return Err(corrupt("subscription cycle")),
-    };
-    let status = [
-        SubscriptionStatus::Trialing,
-        SubscriptionStatus::Active,
-        SubscriptionStatus::PastDue,
-        SubscriptionStatus::Paused,
-        SubscriptionStatus::Canceled,
-    ]
-    .into_iter()
-    .find(|s| status_str(*s) == r.status)
-    .ok_or_else(|| corrupt("subscription status"))?;
+    let cycle = Cycle::parse(&r.cycle).ok_or_else(|| corrupt("subscription cycle"))?;
+    let status =
+        SubscriptionStatus::parse(&r.status).ok_or_else(|| corrupt("subscription status"))?;
     Ok(PaidSubscription {
         plan: PlanId::parse(&r.plan).ok_or_else(|| corrupt("subscription plan"))?,
         id: r.id,
@@ -161,7 +122,7 @@ fn to_row(s: &PlanState) -> PlanStateRow {
         trial_ends_at: s.trial.map(|t| t.ends_at),
         trial_ended_at: s.trial_ended_at,
         changed_at: s.changed_at,
-        last_reason: reason_str(s.last_reason).to_owned(),
+        last_reason: s.last_reason.as_str().to_owned(),
         subscription: s.subscription.as_ref().map(to_subscription_row),
     }
 }
@@ -177,14 +138,8 @@ fn to_state(r: PlanStateRow) -> Result<PlanState, StorageError> {
         (None, _, None) => None,
         _ => return Err(corrupt("trial")),
     };
-    let last_reason = match r.last_reason.as_str() {
-        "trial_started" => ChangeReason::TrialStarted,
-        "trial_ended" => ChangeReason::TrialEnded,
-        "plan_changed" => ChangeReason::PlanChanged,
-        "override_changed" => ChangeReason::OverrideChanged,
-        "override_expired" => ChangeReason::OverrideExpired,
-        _ => return Err(corrupt("change reason")),
-    };
+    let last_reason =
+        ChangeReason::parse(&r.last_reason).ok_or_else(|| corrupt("change reason"))?;
     let subscription = r.subscription.map(to_subscription).transpose()?;
     let overrides = r
         .overrides
@@ -428,29 +383,24 @@ impl ProcessedEvents for DbProcessedEvents {
 }
 
 fn plan_cycle_str(p: &PlanCycle) -> String {
-    format!("{}:{}", p.plan.as_str(), cycle_str(p.cycle))
+    format!("{}:{}", p.plan.as_str(), p.cycle.as_str())
 }
 
 fn parse_plan_cycle(s: &str) -> Result<PlanCycle, StorageError> {
     let (plan, cycle) = s.split_once(':').ok_or_else(|| corrupt("discount plan"))?;
     Ok(PlanCycle {
         plan: PlanId::parse(plan).ok_or_else(|| corrupt("discount plan"))?,
-        cycle: match cycle {
-            "monthly" => Cycle::Monthly,
-            "annual" => Cycle::Annual,
-            _ => return Err(corrupt("discount cycle")),
-        },
+        cycle: Cycle::parse(cycle).ok_or_else(|| corrupt("discount cycle"))?,
     })
 }
 
 fn discount_row(r: &DiscountRecord) -> DiscountRow {
     let d = &r.discount;
     let t = &d.terms;
-    let (kind, percent, amount_cents, currency) = match &t.value {
-        DiscountValue::Percent(p) => ("percentage", Some(*p), None, None),
-        DiscountValue::Flat { cents, currency } => {
-            ("flat", None, Some(*cents), Some(currency.clone()))
-        }
+    let kind = t.value.kind();
+    let (percent, amount_cents, currency) = match &t.value {
+        DiscountValue::Percent(p) => (Some(*p), None, None),
+        DiscountValue::Flat { cents, currency } => (None, Some(*cents), Some(currency.clone())),
     };
     DiscountRow {
         id: d.id.clone(),
@@ -477,8 +427,10 @@ fn discount_row(r: &DiscountRecord) -> DiscountRow {
 
 fn to_discount_record(r: DiscountRow) -> Result<DiscountRecord, StorageError> {
     let value = match (r.kind.as_str(), r.percent, r.amount_cents, r.currency) {
-        ("percentage", Some(p), _, _) => DiscountValue::Percent(p),
-        ("flat", _, Some(cents), Some(currency)) => DiscountValue::Flat { cents, currency },
+        (DiscountValue::PERCENTAGE, Some(p), _, _) => DiscountValue::Percent(p),
+        (DiscountValue::FLAT, _, Some(cents), Some(currency)) => {
+            DiscountValue::Flat { cents, currency }
+        }
         _ => return Err(corrupt("discount value")),
     };
     let created_by = match (r.created_by_id, r.created_by_email) {

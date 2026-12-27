@@ -149,9 +149,10 @@ fn discount_body(r: DiscountRecord, now: i64) -> DiscountBody {
     let status = r.discount.status(now).as_str();
     let d = r.discount;
     let t = d.terms;
-    let (kind, percent, amount_cents, currency) = match t.value {
-        DiscountValue::Percent(p) => ("percentage", Some(p), None, None),
-        DiscountValue::Flat { cents, currency } => ("flat", None, Some(cents), Some(currency)),
+    let kind = t.value.kind();
+    let (percent, amount_cents, currency) = match t.value {
+        DiscountValue::Percent(p) => (Some(p), None, None),
+        DiscountValue::Flat { cents, currency } => (None, Some(cents), Some(currency)),
     };
     DiscountBody {
         id: d.id,
@@ -249,12 +250,12 @@ fn parse_input(body: &Bytes) -> Result<(DiscountInput, Option<String>), Response
     let b: DiscountInputBody = serde_json::from_slice(body)
         .map_err(|_| error(StatusCode::BAD_REQUEST, "invalid_discount"))?;
     let value = match (b.kind.as_str(), b.percent, b.amount_cents) {
-        ("percentage", Some(p), None) => DiscountValue::Percent(p),
-        ("flat", None, Some(cents)) => DiscountValue::Flat {
+        (DiscountValue::PERCENTAGE, Some(p), None) => DiscountValue::Percent(p),
+        (DiscountValue::FLAT, None, Some(cents)) => DiscountValue::Flat {
             cents,
             currency: "USD".to_owned(),
         },
-        ("percentage" | "flat", _, _) => {
+        (DiscountValue::PERCENTAGE | DiscountValue::FLAT, _, _) => {
             return Err(error(StatusCode::BAD_REQUEST, "invalid_amount"));
         }
         _ => return Err(error(StatusCode::BAD_REQUEST, "invalid_discount")),

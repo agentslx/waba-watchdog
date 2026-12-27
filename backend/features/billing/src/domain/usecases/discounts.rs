@@ -90,11 +90,10 @@ impl AdminAction {
 
 /// Audit view of terms (also the shape the admin reads).
 pub fn terms_json(t: &DiscountTerms) -> Value {
-    let (kind, percent, amount_cents, currency) = match &t.value {
-        DiscountValue::Percent(p) => ("percentage", json!(p), Value::Null, Value::Null),
-        DiscountValue::Flat { cents, currency } => {
-            ("flat", Value::Null, json!(cents), json!(currency))
-        }
+    let kind = t.value.kind();
+    let (percent, amount_cents, currency) = match &t.value {
+        DiscountValue::Percent(p) => (json!(p), Value::Null, Value::Null),
+        DiscountValue::Flat { cents, currency } => (Value::Null, json!(cents), json!(currency)),
     };
     json!({
         "code": t.code,
