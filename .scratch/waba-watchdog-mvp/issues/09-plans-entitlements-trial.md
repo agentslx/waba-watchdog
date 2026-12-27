@@ -17,6 +17,10 @@ Spec: `.scratch/waba-watchdog-mvp/spec.md`
 
 ## Comments
 
+> **Superseded in parts (2026-12-27, code review SP-10).** The text below is history; where it differs, this note and the code win.
+> - The internal read route `GET /billing/internal/workspaces/{id}` and secret `internal_api_token` were removed: other domains keep a local copy from `entitlements.changed` (`backend/CLAUDE.md`, "Plans and Entitlements"); `backend/features/billing/tests/api.rs` checks the route is 404.
+
+
 **Done (agent).** Built:
 - New crates: `infra-clock`, `infra-payments`, and the feature `billing` (port 8083, `make dev-billing`).
 - `infra-runtime` now has `on_schedule`.
@@ -52,7 +56,7 @@ Spec: `.scratch/waba-watchdog-mvp/spec.md`
 - **Event `entitlements.changed`** (version 1, scoped to the Workspace):
   - Full snapshot: `{workspace_id, plan, base_plan, trial_ends_at?, reason: trial_started|trial_ended|plan_changed, entitlements, changed_at}`.
   - Id `entitlements.changed:<ws>:<changed_at>`. Keep the latest by `changed_at`.
-- **Internal read:** `GET /billing/internal/workspaces/{id}` with header `x-internal-token`.
+- **Internal read:** `GET /billing/internal/workspaces/{id}` with header `x-internal-token`. *(Superseded, see the note under Comments.)*
   - The token is secret `internal_api_token` (env `INTERNAL_API_TOKEN` / SSM). When it is unset the route always answers 401.
   - Answers with the same body as the user route. 404 `not_found` means the Workspace has no Plan yet; treat it as Free.
 - **User route:** `GET /billing` (bearer token). Body:

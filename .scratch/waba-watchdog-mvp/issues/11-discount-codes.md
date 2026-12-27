@@ -16,6 +16,10 @@ Spec: `.scratch/waba-watchdog-mvp/spec.md`
 
 ## Comments
 
+> **Superseded in parts (2026-12-27, code review SP-10).** The text below is history; where it differs, this note and the code win.
+> - The founding-member counter is a hard cap now: the claim is one conditional transaction (`put_if_absent` member row + `put_if_version` counter only while `claimed < 100`), so `claimed` never passes 100 (`backend/features/billing/src/data/repository_impl.rs`).
+
+
 **Done (agent).** Built:
 
 ### `infra-payments` (discounts)
@@ -37,7 +41,7 @@ Spec: `.scratch/waba-watchdog-mvp/spec.md`
 - Input: code `[A-Z0-9]{1,32}` (uppercased), percent 1..100 or USD cents, Plans x cycles (empty = all), expiry in the future, usage limit (not below `times_used`), recur + intervals (null = for life), regions note (internal, Paddle cannot restrict by country). Errors 400 `invalid_*`/`reason_too_long`, 409 `code_exists`, 404, 503.
 - Audit (one transaction with the copy): `billing.discount.created|updated|expired`, `billing.founding.set_up`. `AuditRecord.workspace_id` is now optional.
 - Checkout: a typed code is checked with Paddle and refused with 422 `discount_code_invalid|expired|used_up|not_applicable`. Without a code, an annual checkout gets the founding discount by id. A typed code replaces the founding price. The founding discount's random code cannot be typed.
-- Founding member: tables `billing_founding_offer` (discount id, limit 100, `claimed` atomic counter) and `billing_founding_member` (one row per Workspace). Offered while `claimed < 100`, or always to a Workspace that holds a seat ("for life"). A webhook Subscription with the discount (active/trialing/past_due) claims a seat: `put_if_absent` member + atomic add in one transaction, so retries and later updates never count twice. Checkouts opened before the last seat went can still finish: `claimed` is the true count and may pass 100; Paddle `usage_limit` 100 is a second cap.
+- Founding member: tables `billing_founding_offer` (discount id, limit 100, `claimed` atomic counter) and `billing_founding_member` (one row per Workspace). Offered while `claimed < 100`, or always to a Workspace that holds a seat ("for life"). A webhook Subscription with the discount (active/trialing/past_due) claims a seat: `put_if_absent` member + atomic add in one transaction, so retries and later updates never count twice. Checkouts opened before the last seat went can still finish: `claimed` is the true count and may pass 100; Paddle `usage_limit` 100 is a second cap. *(Superseded, see the note under Comments.)*
 - `GET /billing` gains `founding_offer{available, percent_off, member}`; checkout response gains `discount_id`.
 - Tests (Seam 1, fake payments + fake clock): `tests/discounts.rs` (13: create/list/audit, flat, validation, duplicate in any case, edit + audit, rename conflict, expire twice, valid/invalid/expired by date/used up/not applicable at checkout, refresh, paging, auth) and `tests/founding.rs` (8: not set up, set up once, applied/replaced, 99 -> 100 -> next pays list price, 2 concurrent buyers at 99 -> 101, retries and updates count once, other discounts don't count, Paddle fixture `subscription_created_founding_pro_annual`).
 

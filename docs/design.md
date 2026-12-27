@@ -17,18 +17,18 @@ Scope note: the MVP includes **all** features in `IDEA_VI.md` (BRIEF.md was a su
 |---|---|
 | Compute | AWS Lambda, Rust, arm64, `provided.al2023`, built with `cargo-lambda` (ADR-0001) |
 | HTTP | axum + `lambda_http`; runs as plain local server too |
-| Exposure | Function URLs, `AWS_IAM` auth, behind a TypeScript Cloudflare Worker at `api.<domain>` signing SigV4 (ADR-0004). No API Gateway. |
+| Exposure | Function URLs, `AWS_IAM` auth, behind a TypeScript Cloudflare Worker at `api.<domain>` signing SigV4 (ADR-0004). Worker IAM user: `lambda:InvokeFunctionUrl` (`lambda:FunctionUrlAuthType=AWS_IAM`) and `lambda:InvokeFunction` (`lambda:InvokedViaFunctionUrl=true`) on the routed functions only. No API Gateway. |
 | DB | DynamoDB on-demand, single table, behind per-entity tables API (ADR-0002). TTL for retention. |
 | Cross-domain events | SNS topic + filter policies → Lambda (ADR-0003). In-memory impl for local. |
 | Schedules | EventBridge Scheduler → each domain Lambda (same binary handles HTTP, SNS, schedule events) |
 | Secrets | SSM Parameter Store SecureString (standard tier, AWS-managed key), read at cold start, cached. No customer-managed KMS (costs $1/mo). |
 | Credential encryption | AES-256-GCM envelope in app; AAD = `workspace_id|connection_id`; `key_version` for rotation. Tokens never returned to frontend (last 4 chars only). |
-| Auth | Own auth, built in Rust (ADR-0009), part of the template: passwordless email code (SES, hashed, 10-min expiry, attempt limits) verified **before** account creation; Google via OIDC (more providers later); own signed access token (key in SSM) + rotating refresh cookie, revocable; internal user ids with a Login Identity mapping; disposable-email blocklist. Admin = `role=admin` on our user. |
+| Auth | Own auth, built in Rust (ADR-0009), part of the template: passwordless email code (SES, hashed, 10-min expiry, attempt limits) verified **before** account creation; Google via OIDC (more providers later); own signed access token (key in SSM) + rotating refresh cookie, revocable; internal user ids with a Login Identity mapping; disposable-email blocklist. Two-Step Verification (TOTP + Recovery Codes, ticket 46). Admin = `role=admin` on our user **and** a two-step verified session (`amr` has `otp`). |
 | Payments | Paddle only, MoR (ADR-0006) |
 | LLM | Rig used directly, OpenAI-compatible providers via config, cheap models by default (ADR-0007). Long agent runs = async job + stream/poll. Agent tools read-only, tenant-scoped. |
 | Email | AWS SES for login codes and product emails |
 | Frontend hosting | Cloudflare Pages (app, admin, landing). Vercel Hobby rejected: no commercial use. |
-| Admin protection | Cloudflare Access (free ≤50 users) + our `role=admin` check + `admin` Lambda |
+| Admin protection | Cloudflare Access (free ≤50 users) on the portal and the admin API paths, checked again by the edge Worker + our `role=admin` check with a two-step verified session + `admin` Lambda |
 | IaC | Pulumi (TypeScript), local file state in `deployment/.pulumi-state/` (git-ignored, Dropbox-synced, no concurrent `up`), `passphrase` secrets provider (not `awskms`). Stacks: `dev`, `prod`, one AWS account. |
 | Observability | `tracing` JSON logs → CloudWatch (14-day retention set by Pulumi), Sentry free tier (FE + BE), AWS Budgets alert at $1, free-tier usage view in admin |
 | Analytics | GA4, PostHog Cloud, Microsoft Clarity, Google Search Console; consent banner with Google Consent Mode v2 (nothing runs before consent); all behind a frontend `analytics` package |
@@ -43,7 +43,8 @@ backend/                          # one Cargo workspace; every module/feature is
     entities/                     # entities shared across features (user.rs, ...)
     modules/                      # each = trait + impls in one crate, impls behind cargo features
       db/  event-bus/  secrets/  cipher/  auth/  notifier/  payments/
-      i18n/ (Fluent)  runtime/  observability/  meta-graph/
+      i18n/ (Fluent)  runtime/  observability/  http/  clock/
+      flags/  health/  audit/  meta-graph/ (planned)
   features/<domain>/              # one crate + one binary = one Lambda
     presentation/  lambda_handler.rs  schemas.rs
     domain/        usecases/<usecase>.rs  entities/<private_entity>.rs  (+ repository traits)
@@ -67,14 +68,15 @@ Dependency rule: `domain` depends on no infra crate. Enforced in CI.
 | Lambda | Owns |
 |---|---|
 | `ingest` | Meta webhook GET verify / POST. No user auth. Verify HMAC on raw body, dedupe, store raw, publish to bus. |
-| `workspace` | Users, Workspaces, Members, Meta App Connections, WABAs, encrypted credentials, app subscription to WABA, Data Mode, onboarding |
+| `auth` | Users (internal ids), Login Identities, login codes, sessions and refresh tokens, Google OIDC, Two-Step Verification (TOTP, Recovery Codes), access token signing (ADR-0009) |
+| `workspace` | Profiles (user record: email, language), Workspaces, Members, Meta App Connections, WABAs, encrypted credentials, app subscription to WABA, Data Mode, onboarding |
 | `templates` | Template state + snapshots, Category history, Reclassification detection, Lint (rules + LLM), Appeal Pack |
 | `spend` | Message billing state, Rate Card, FX, Estimated vs Meta-Reported Spend, Budgets, BSP Reconciliation, Frequency-Cap Failure counts, Quality Rating |
 | `alerts` | Alert rules, Channels, outbox delivery, Action Webhooks, Playbooks, history |
 | `billing` | Plans, Entitlements, trial, Paddle webhooks, Discount Codes |
 | `admin` | Admin APIs: workspaces/users, plans and overrides, rate card upload, lint rules, alert defaults, playbook content, feature flags, system health |
 
-Template (generic) part: `workspace`, `billing`, `admin`, all shared modules except `meta-graph`. Product part: `ingest`, `templates`, `spend`, `alerts`, `meta-graph`, rate card.
+Template (generic) part: `auth`, `workspace`, `billing`, `admin`, all shared modules except `meta-graph`. Product part: `ingest`, `templates`, `spend`, `alerts`, `meta-graph`, rate card.
 
 ## 5. Data acquisition (ADR-0005)
 

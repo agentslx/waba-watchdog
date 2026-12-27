@@ -206,7 +206,7 @@ The generic foundation (shared modules, workspace, billing, admin, frontend shel
 - Credentials: AES-256-GCM envelope encryption in the app. The master key is in SSM SecureString (standard tier). AAD = Workspace id + connection id. `key_version` for rotation. Never returned to clients except the last 4 characters.
 - Webhook POST: verify `X-Hub-Signature-256` on the raw body with the connection's App Secret before parsing. GET: per-connection verify token, stored hashed.
 - Lambdas exposed only via Function URLs with IAM auth. A TypeScript Cloudflare Worker routes `api.<domain>` paths to each Lambda and signs with SigV4; it also carries the Meta webhook with the raw body intact (ADR-0004).
-- Own auth built in Rust (ADR-0009), part of the template: passwordless email code verified before account creation, Google login via OIDC, own access token + rotating refresh cookie (revocable), internal user ids mapped from Login Identities, disposable-domain blocklist, admin role on our own user. Admin APIs additionally require Cloudflare Access on the portal. No hosted auth vendor.
+- Own auth built in Rust (ADR-0009), part of the template: passwordless email code verified before account creation, Google login via OIDC, own access token + rotating refresh cookie (revocable), internal user ids mapped from Login Identities, disposable-domain blocklist, admin role on our own user. Two-Step Verification (TOTP + Recovery Codes, ticket 46); admin APIs need the admin role and a two-step verified session (`amr` has `otp`), and additionally Cloudflare Access on the portal and the admin API paths. No hosted auth vendor.
 - A WABA belongs to at most one Workspace globally.
 
 ### Cross-domain events
@@ -283,7 +283,7 @@ The generic foundation (shared modules, workspace, billing, admin, frontend shel
 
 ### Deployment and operations
 - Pulumi (TypeScript): stacks `dev`/`prod`, local file state (git-ignored), passphrase secrets provider. Builds each feature with cargo-lambda.
-- Pulumi provisions: Lambdas + Function URLs, DynamoDB, SNS + DLQs, Scheduler rules, SSM params, SES, IAM, CloudWatch retention (14d), AWS Budgets, Cloudflare Pages projects, the Worker, Access.
+- Pulumi provisions: Lambdas + Function URLs, DynamoDB, SNS + DLQs (with alarms), Scheduler rules, SSM params, SES (domain identity with Easy DKIM; DNS records and the sandbox exit stay human steps), IAM, CloudWatch retention (14d), AWS Budgets, Cloudflare Pages projects, the Worker, Access.
 - Sentry for frontend and backend. GitHub Actions CI.
 
 ### Template extraction (ADR-0008)

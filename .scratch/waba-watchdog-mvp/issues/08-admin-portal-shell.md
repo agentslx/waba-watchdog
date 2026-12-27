@@ -9,11 +9,15 @@ Spec: `.scratch/waba-watchdog-mvp/spec.md`
 **Status:** done
 
 - [x] frontend/admin with react-i18next (en, vi) using shared packages
-- [x] `admin` Lambda requires the Clerk admin role claim; non-admin → 403
+- [x] `admin` Lambda requires the Clerk admin role claim; non-admin → 403 *(Superseded, see the note under Comments.)*
 - [x] List/search Workspaces and users with basic details
 - [x] Seam-1 tests for authorization; Playwright smoke with mocked API
 
 ## Comments
+
+> **Superseded in parts (2026-12-27, code review SP-10).** The text below is history; where it differs, this note and the code win.
+> - There is no Clerk (ticket 43, ADR-0009). `AdminUser` requires our own access token with role `admin` and a two-step verified session (`amr` has `otp`, ticket 46): `backend/shared/modules/auth/src/lib.rs`.
+
 
 **Done (agent).** Built: feature `admin` (`backend/features/admin`, one Lambda, port **8084**), read model `workspace::directory`, two new indexes on `workspace` tables, `frontend/admin` (Vite 8 + React 19 + react-i18next), admin catalogs (en, vi), Makefile/CI wiring.
 
