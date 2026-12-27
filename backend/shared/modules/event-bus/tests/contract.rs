@@ -125,6 +125,23 @@ mod cases {
         assert!(matches!(err, Error::TooLarge(_)), "{err:?}");
         assert!(p.delivered().await.is_empty());
     }
+
+    pub async fn message_attributes_count_against_the_limit(p: &dyn Probe) {
+        // Body alone just fits; with its attributes (as SNS counts) it does not.
+        let make = |big: &str| {
+            Envelope::new("t", 1, 1, &json!({ "big": big }))
+                .unwrap()
+                .workspace("ws_1")
+        };
+        let overhead = make("").to_json().len();
+        let envelope = make(&"x".repeat(MAX_MESSAGE_BYTES - overhead - 5));
+        assert!(envelope.to_json().len() <= MAX_MESSAGE_BYTES);
+
+        let err = p.bus().publish(&envelope).await.unwrap_err();
+
+        assert!(matches!(err, Error::TooLarge(_)), "{err:?}");
+        assert!(p.delivered().await.is_empty());
+    }
 }
 
 /// Runs every case against a fresh probe from `$make` (an async expr).
@@ -137,6 +154,7 @@ macro_rules! contract {
             contract!(@case $make, unscoped_event_has_no_scope_attributes);
             contract!(@case $make, events_are_delivered_in_publish_order);
             contract!(@case $make, oversized_message_is_rejected_and_not_sent);
+            contract!(@case $make, message_attributes_count_against_the_limit);
         }
     };
     (@case $make:expr, $case:ident) => {

@@ -144,11 +144,18 @@ impl Envelope {
         out
     }
 
-    /// Serialized body, checked against [`MAX_MESSAGE_BYTES`].
+    /// Serialized body. Body plus message attributes (names, types, values,
+    /// as SNS counts them) must fit in [`MAX_MESSAGE_BYTES`].
     pub fn checked_json(&self) -> Result<String, Error> {
         let json = self.to_json();
-        if json.len() > MAX_MESSAGE_BYTES {
-            return Err(Error::TooLarge(json.len()));
+        let attributes: usize = self
+            .attributes()
+            .iter()
+            .map(|a| a.name.len() + a.data_type.len() + a.value.len())
+            .sum();
+        let size = json.len() + attributes;
+        if size > MAX_MESSAGE_BYTES {
+            return Err(Error::TooLarge(size));
         }
         Ok(json)
     }
