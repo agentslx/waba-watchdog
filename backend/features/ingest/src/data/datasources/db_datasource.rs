@@ -24,12 +24,17 @@ pub struct MetaAppConnectionRow {
     pub created_at: i64,
 }
 
+/// Key of one Meta App Connection (also for tests reading it back).
+pub fn connection_key(connection_id: &str) -> Key {
+    Key::single(connection_id)
+}
+
 impl Entity for MetaAppConnectionRow {
     const TABLE: &'static str = "meta_app_connection";
     const INDEXES: &'static [Index] = &[CONNECTIONS_BY_WORKSPACE];
 
     fn key(&self) -> Key {
-        Key::single(&self.connection_id)
+        connection_key(&self.connection_id)
     }
 
     fn index_key(&self, index: &Index) -> Option<Key> {
