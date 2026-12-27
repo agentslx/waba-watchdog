@@ -177,11 +177,16 @@ function CheckoutReturned() {
   const billing = useBilling();
   const [returned, setReturned] = useState(false);
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("checkout") !== "success") return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("checkout") !== "success") return;
     setReturned(true);
+    // Shown once: a reload or a shared link must not confirm the payment again.
+    url.searchParams.delete("checkout");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
     // The webhook usually lands within seconds: read the Plan again.
     const timer = setTimeout(() => void billing?.refresh(), 3000);
     return () => clearTimeout(timer);
+    // Once, on the return from Paddle (the address is read and cleaned here).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   if (!returned) return null;

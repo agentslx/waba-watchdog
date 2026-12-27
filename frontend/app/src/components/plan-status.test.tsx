@@ -112,6 +112,14 @@ describe("Plan page", () => {
     expect(screen.queryByText("Your usage is above what your Plan includes")).not.toBeInTheDocument();
   });
 
+  it("confirms a returned checkout once, then removes `checkout` from the address", async () => {
+    window.history.replaceState(null, "", "/en/plan/?checkout=success&tab=x#top");
+    renderSignedIn("en", <PlanOverview />);
+    expect(await screen.findByText(APP_MESSAGES.en.plan.checkoutSuccessTitle)).toBeInTheDocument();
+    expect(window.location.pathname + window.location.search + window.location.hash).toBe("/en/plan/?tab=x#top");
+    window.history.replaceState(null, "", "/");
+  });
+
   it("after the trial says the Workspace is on Free and monitoring continues", async () => {
     api.seed(EMAIL);
     api.setBilling(EMAIL, endedTrialBilling);
