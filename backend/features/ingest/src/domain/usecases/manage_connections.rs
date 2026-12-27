@@ -9,8 +9,7 @@ use crate::domain::entities::connection::{
 use crate::domain::entities::connection_health::{HealthScope, Signal};
 use crate::domain::repositories::{
     BandCountryReports, ClaimError, ConnectionAdmin, CurrencySuggestions, GraphError,
-    HealthRecorder, Memberships,
-    MetaGraph, RepositoryError,
+    HealthRecorder, Memberships, MetaGraph, RepositoryError,
 };
 use crate::domain::usecases::report_band_countries::report_band_countries;
 
