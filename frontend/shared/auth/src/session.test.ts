@@ -1,8 +1,8 @@
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { AuthError, createAuthClient } from "./client.ts";
+import { AuthError, createAuthClient, isMfaRequired, type Session } from "./client.ts";
 import { REFRESH_MARGIN_MS, SessionStore, withToken } from "./session.ts";
-import { ACCESS_TOKEN_SECONDS, MOCK_CODE, MockAuthApi } from "./testing.ts";
+import { ACCESS_TOKEN_SECONDS, MOCK_CODE, MOCK_TOTP_CODE, MockAuthApi, mockRecoveryCodes } from "./testing.ts";
 
 let api = new MockAuthApi();
 const server = setupServer(...api.handlers());
@@ -40,7 +40,7 @@ describe("SessionStore", () => {
     await s.restore();
     await s.requestCode("Ann@Acme.example ", "vi");
     expect(api.sent).toEqual([{ email: "ann@acme.example", locale: "vi" }]);
-    const session = await s.verifyCode("ann@acme.example", MOCK_CODE);
+    const session = (await s.verifyCode("ann@acme.example", MOCK_CODE)) as Session;
     expect(session.new_user).toBe(true);
     expect(s.getSnapshot().status).toBe("signedIn");
 
@@ -157,4 +157,64 @@ it("sends the CSRF header and credentials on every call", async () => {
   expect(inits.map((i) => (i?.headers as Record<string, string>)["X-Requested-With"])).toEqual(["fetch", "fetch"]);
   expect(inits.map((i) => i?.credentials)).toEqual(["include", "include"]);
   fetchSpy.mockRestore();
+});
+
+describe("two-step verification (TOTP)", () => {
+  const client = () => createAuthClient("http://auth.test/");
+
+  it("asks for step 2 after the email code, then signs in with a TOTP code", async () => {
+    api.seedUser("op@watchdog.example", ["admin"], { totp: true });
+    const { store: s } = store();
+    await s.restore();
+    await s.requestCode("op@watchdog.example", "en");
+    const result = await s.verifyCode("op@watchdog.example", MOCK_CODE);
+    expect(isMfaRequired(result)).toBe(true);
+    expect(s.getSnapshot()).toEqual({ status: "signedOut", user: null, mfaPending: true });
+    expect(await s.getToken()).toBeNull();
+
+    await expect(s.verifyMfa("000000")).rejects.toMatchObject({ status: 401, code: "invalid_code" });
+    expect(s.getSnapshot().mfaPending).toBe(true);
+    await s.verifyMfa(MOCK_TOTP_CODE);
+    expect(s.getSnapshot().status).toBe("signedIn");
+    expect(api.claims(`Bearer ${await s.getToken()}`)).toMatchObject({ amr: ["email", "otp"] });
+  });
+
+  it("goes back to step 1 when the challenge expired", async () => {
+    const { store: s } = store();
+    await s.restore();
+    s.markMfaPending();
+    await expect(s.verifyMfa(MOCK_TOTP_CODE)).rejects.toMatchObject({ code: "mfa_expired" });
+    expect(s.getSnapshot()).toEqual({ status: "signedOut", user: null });
+  });
+
+  it("accepts a recovery code once", async () => {
+    api.seedUser("op@watchdog.example", ["admin"], { totp: true });
+    const [first] = mockRecoveryCodes(1);
+    api.pendingMfaEmail = "op@watchdog.example";
+    const { store: s } = store();
+    await s.restore();
+    s.markMfaPending();
+    await s.verifyMfa(first!);
+    expect(s.getSnapshot().status).toBe("signedIn");
+    api.pendingMfaEmail = "op@watchdog.example";
+    await expect(client().verifyMfa(first!)).rejects.toMatchObject({ code: "invalid_code" });
+  });
+
+  it("enrolls with a bearer token: status, start, confirm, regenerate, disable", async () => {
+    api.startSession("ann@acme.example");
+    const c = client();
+    const { access_token: token } = await c.refresh();
+    expect(await c.totpStatus(token)).toEqual({ enabled: false, recovery_codes_left: 0 });
+    const enrollment = await c.startTotpEnrollment(token);
+    expect(enrollment.otpauth_uri).toMatch(/^otpauth:\/\/totp\/WABA%20Watchdog:ann%40acme\.example\?/);
+    await expect(c.confirmTotp(token, "000000")).rejects.toMatchObject({ status: 422, code: "invalid_code" });
+    const codes = await c.confirmTotp(token, MOCK_TOTP_CODE);
+    expect(codes).toHaveLength(10);
+    await expect(c.startTotpEnrollment(token)).rejects.toMatchObject({ code: "mfa_already_enabled" });
+    const fresh = await c.regenerateRecoveryCodes(token, codes[0]!);
+    expect(fresh).not.toContain(codes[1]);
+    await c.disableTotp(token, MOCK_TOTP_CODE);
+    expect(await c.totpStatus(token)).toEqual({ enabled: false, recovery_codes_left: 0 });
+    await expect(c.totpStatus("mock.unknown")).rejects.toMatchObject({ status: 401, code: "unauthorized" });
+  });
 });

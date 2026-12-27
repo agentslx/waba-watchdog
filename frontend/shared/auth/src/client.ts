@@ -1,7 +1,9 @@
-// HTTP client for the `auth` Lambda (backend/features/auth). Every call is a POST
-// with `credentials: "include"` (the refresh cookie `waba_refresh` is HttpOnly,
-// Path=/auth: JavaScript never sees it) and the CSRF header `X-Requested-With`.
-// Errors carry the backend's stable `code` (`{"code": ...}`), or `network`.
+// HTTP client for the `auth` Lambda (backend/features/auth). Every call sends
+// `credentials: "include"` (the refresh cookie `waba_refresh` and the step-2
+// cookie `waba_mfa` are HttpOnly: JavaScript never sees them) and the CSRF
+// header `X-Requested-With`. Two-factor settings calls also send the access
+// token (`Authorization: Bearer`). Errors carry the backend's stable `code`
+// (`{"code": ...}`), or `network`.
 
 /** Error codes of the auth API, plus `network` (unreachable) and `generic` (anything else). */
 export const AUTH_ERROR_CODES = [
@@ -14,6 +16,12 @@ export const AUTH_ERROR_CODES = [
   "too_many_attempts",
   "session_expired",
   "csrf_rejected",
+  // Two-factor authentication (TOTP).
+  "unauthorized",
+  "mfa_expired",
+  "mfa_already_enabled",
+  "mfa_not_enabled",
+  "mfa_enrollment_expired",
   "network",
   "generic",
 ] as const;
@@ -47,9 +55,43 @@ export interface Session {
   new_user: boolean;
 }
 
+/** `verify-code` for a user with TOTP: step 2 is needed (challenge in the HttpOnly `waba_mfa` cookie). */
+export interface MfaRequired {
+  mfa_required: true;
+  /** Seconds left for step 2. */
+  expires_in: number;
+}
+
+export type SignInResult = Session | MfaRequired;
+
+export const isMfaRequired = (r: SignInResult): r is MfaRequired => "mfa_required" in r && r.mfa_required === true;
+
+export interface TotpStatus {
+  enabled: boolean;
+  recovery_codes_left: number;
+}
+
+/** Shown once while enrolling; the secret is never returned after the confirm. */
+export interface TotpEnrollment {
+  /** `otpauth://totp/...`, the QR code content. */
+  otpauth_uri: string;
+  /** Base32 secret for typing into the app by hand. */
+  manual_key: string;
+  expires_in: number;
+}
+
 export interface AuthClient {
   requestCode(email: string, locale: string): Promise<void>;
-  verifyCode(email: string, code: string): Promise<Session>;
+  /** A session, or {@link MfaRequired} when the user has TOTP. */
+  verifyCode(email: string, code: string): Promise<SignInResult>;
+  /** Step 2 of a sign-in: a TOTP code or a recovery code. */
+  verifyMfa(code: string): Promise<Session>;
+  totpStatus(token: string): Promise<TotpStatus>;
+  startTotpEnrollment(token: string): Promise<TotpEnrollment>;
+  /** Turns TOTP on; returns the recovery codes (shown once). */
+  confirmTotp(token: string, code: string): Promise<string[]>;
+  regenerateRecoveryCodes(token: string, code: string): Promise<string[]>;
+  disableTotp(token: string, code: string): Promise<void>;
   /** Rotates the refresh cookie and returns a new access token. */
   refresh(): Promise<Session>;
   logout(): Promise<void>;
@@ -80,13 +122,14 @@ async function exclusive<T>(fn: () => Promise<T>): Promise<T> {
 export function createAuthClient(baseUrl: string): AuthClient {
   const root = baseUrl.replace(/\/+$/, "");
 
-  async function post<T>(path: string, body?: unknown): Promise<T> {
+  async function call<T>(method: "GET" | "POST", path: string, body?: unknown, token?: string): Promise<T> {
     const headers: Record<string, string> = { [CSRF_HEADER]: CSRF_VALUE };
     if (body !== undefined) headers["content-type"] = "application/json";
+    if (token) headers.authorization = `Bearer ${token}`;
     let res: Response;
     try {
       res = await fetch(`${root}/auth/${path}`, {
-        method: "POST",
+        method,
         credentials: "include",
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
@@ -103,12 +146,23 @@ export function createAuthClient(baseUrl: string): AuthClient {
     }
     return data as T;
   }
+  const post = <T>(path: string, body?: unknown) => call<T>("POST", path, body);
+  const codes = async (path: string, token: string, code: string) =>
+    (await call<{ recovery_codes: string[] }>("POST", path, { code: code.trim() }, token)).recovery_codes;
 
   return {
     requestCode: async (email, locale) => {
       await post("request-code", { email: email.trim(), locale });
     },
-    verifyCode: (email, code) => post<Session>("verify-code", { email: email.trim(), code }),
+    verifyCode: (email, code) => post<SignInResult>("verify-code", { email: email.trim(), code }),
+    verifyMfa: (code) => exclusive(() => post<Session>("mfa/verify", { code: code.trim() })),
+    totpStatus: (token) => call<TotpStatus>("GET", "mfa/totp", undefined, token),
+    startTotpEnrollment: (token) => call<TotpEnrollment>("POST", "mfa/totp/enroll", undefined, token),
+    confirmTotp: (token, code) => codes("mfa/totp/confirm", token, code),
+    regenerateRecoveryCodes: (token, code) => codes("mfa/recovery-codes", token, code),
+    disableTotp: async (token, code) => {
+      await call<void>("POST", "mfa/totp/disable", { code: code.trim() }, token);
+    },
     refresh: () => exclusive(() => post<Session>("refresh")),
     logout: () => exclusive(() => post<void>("logout")),
     logoutAll: () => exclusive(() => post<void>("logout-all")),

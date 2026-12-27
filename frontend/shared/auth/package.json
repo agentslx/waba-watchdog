@@ -19,7 +19,9 @@
     "react": "^19.0.0"
   },
   "peerDependenciesMeta": {
-    "msw": { "optional": true }
+    "msw": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/react": "^19.3.4",
@@ -31,5 +33,8 @@
     "react": "^19.3.1",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "uqr": "^0.1.3"
   }
 }
