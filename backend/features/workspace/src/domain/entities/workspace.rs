@@ -97,6 +97,31 @@ impl Default for WorkspaceSettings {
     }
 }
 
+/// Validated settings change; `None` = unchanged. Applied to the freshly
+/// read settings inside the storage write, so a parallel change to another
+/// field is kept.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SettingsPatch {
+    pub timezone: Option<Timezone>,
+    pub currency: Option<Currency>,
+    pub onboarding_completed: Option<bool>,
+}
+
+impl SettingsPatch {
+    pub fn apply(&self, settings: &mut WorkspaceSettings) {
+        if let Some(tz) = &self.timezone {
+            settings.timezone = tz.clone();
+        }
+        if let Some(c) = &self.currency {
+            settings.currency = c.clone();
+            settings.currency_source = CurrencySource::User;
+        }
+        if let Some(done) = self.onboarding_completed {
+            settings.onboarding_completed = done;
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Workspace {
     pub id: WorkspaceId,

@@ -136,3 +136,40 @@ async fn accepts_all_six_launch_languages_only() {
         assert_eq!(res.body, json!({"code": "invalid_language"}));
     }
 }
+
+/// Seam 2: two PATCHes that both read the Workspace before either wrote.
+/// Each changes only its own field; the second write must not put back the
+/// stale value of the first one's field.
+#[tokio::test]
+async fn parallel_updates_from_stale_reads_keep_both_changes() {
+    use shared_entities::UserId;
+    use workspace::data::repository_impl::DbProfileRepository;
+    use workspace::domain::repositories::ProfileRepository;
+    use workspace::domain::usecases::update_settings::{SettingsChange, update_workspace_settings};
+
+    let app = app();
+    let ann_id = app.get("/workspace", Some(ANN)).await.body["user"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let repo = DbProfileRepository::new(app.db.clone());
+    let stale = repo.find(&UserId::new(ann_id)).await.unwrap().unwrap();
+
+    let a = SettingsChange {
+        timezone: Some("Asia/Jakarta".into()),
+        ..Default::default()
+    };
+    let b = SettingsChange {
+        currency: Some("IDR".into()),
+        ..Default::default()
+    };
+    update_workspace_settings(stale.clone(), a, &repo)
+        .await
+        .unwrap();
+    let res = update_workspace_settings(stale, b, &repo).await.unwrap();
+
+    assert_eq!(res.workspace.settings.timezone.as_str(), "Asia/Jakarta");
+    let ws = app.get("/workspace", Some(ANN)).await.body["workspace"].clone();
+    assert_eq!(ws["timezone"], "Asia/Jakarta");
+    assert_eq!(ws["currency"], "IDR");
+}

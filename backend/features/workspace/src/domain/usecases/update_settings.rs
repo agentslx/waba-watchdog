@@ -2,7 +2,7 @@
 //! validated as a whole: one bad field rejects the update.
 
 use crate::domain::entities::profile::{Language, Profile};
-use crate::domain::entities::workspace::{Currency, CurrencySource, Timezone};
+use crate::domain::entities::workspace::{Currency, SettingsPatch, Timezone};
 use crate::domain::repositories::{ProfileRepository, StorageError};
 
 /// Raw fields from the request; `None` = unchanged.
@@ -44,19 +44,13 @@ pub async fn update_workspace_settings(
         .map(|c| Currency::parse(&c).ok_or(UpdateError::InvalidCurrency))
         .transpose()?;
 
-    let settings = &mut profile.workspace.settings;
-    if let Some(tz) = timezone {
-        settings.timezone = tz;
-    }
-    if let Some(c) = currency {
-        settings.currency = c;
-        settings.currency_source = CurrencySource::User;
-    }
-    if let Some(done) = change.onboarding_completed {
-        settings.onboarding_completed = done;
-    }
-    profiles
-        .save_settings(&profile.workspace.id, &profile.workspace.settings)
+    let patch = SettingsPatch {
+        timezone,
+        currency,
+        onboarding_completed: change.onboarding_completed,
+    };
+    profile.workspace.settings = profiles
+        .update_settings(&profile.workspace.id, &patch)
         .await?;
     Ok(profile)
 }
