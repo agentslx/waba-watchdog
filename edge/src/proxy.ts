@@ -4,7 +4,7 @@
 
 import { ACCESS_RETURN_PATH, accessReturn, verifyAccess, type AccessEnv } from "./access.js";
 import { applyCors, isPreflight, parseOrigins, preflight } from "./cors.js";
-import { matchRoute, validateRoutes, type RouteSpec } from "./routes.js";
+import { canonicalPath, routeFor, validateRoutes, type RouteSpec } from "./routes.js";
 import { functionUrlRegion, signFunctionUrlRequest } from "./sign.js";
 
 export interface Env extends AccessEnv {
@@ -30,6 +30,14 @@ export interface Deps {
  */
 export const CLIENT_AUTHORIZATION = "x-client-authorization";
 
+/**
+ * The client IP for the Lambdas' rate limits: `CF-Connecting-IP`, set only
+ * by the edge (a client-sent value is dropped). The Lambdas read only this
+ * header, never `X-Forwarded-For`, whose first entry depends on what the
+ * Function URL front end does with it.
+ */
+export const CLIENT_IP = "x-edge-client-ip";
+
 /** Lambda Function URL request payload limit (6 MB). */
 const MAX_BODY_BYTES = 6 * 1024 * 1024;
 
@@ -52,6 +60,7 @@ const DROP_REQUEST = new Set([
   "content-length",
   "authorization",
   CLIENT_AUTHORIZATION,
+  CLIENT_IP,
   "x-forwarded-for",
   "x-forwarded-host",
   "x-forwarded-proto",
@@ -64,13 +73,17 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
   const allowed = parseOrigins(env.CORS_ALLOWED_ORIGINS);
   const origin = request.headers.get("Origin");
   const url = new URL(request.url);
-  const route = matchRoute(routes, url.pathname);
 
   const reply = (status: number, code: string, extra?: Record<string, string>) => {
     const headers = new Headers({ "Content-Type": "application/json", ...extra });
     applyCors(headers, origin, allowed);
     return new Response(JSON.stringify({ code }), { status, headers });
   };
+
+  // One canonical path for routing, Access, rate limit and upstream (IN-01).
+  const path = canonicalPath(url.pathname);
+  if (path === null) return reply(400, "bad_path");
+  const route = routeFor(routes, path);
 
   if (!route) return reply(404, "not_found");
   if (isPreflight(request)) return preflight(request, allowed);
@@ -79,7 +92,7 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
   if (route.access) {
     const access = await verifyAccess(request, env, deps);
     if (!access.ok) return reply(access.status, access.code);
-    if (url.pathname === ACCESS_RETURN_PATH && request.method === "GET") return accessReturn(url, allowed);
+    if (path === ACCESS_RETURN_PATH && request.method === "GET") return accessReturn(url, allowed);
   }
 
   const clientIp = request.headers.get("CF-Connecting-IP") ?? "unknown";
@@ -89,10 +102,13 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
   }
 
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
+  // Refuse a declared oversize body before reading it; chunked bodies are checked after.
+  const declared = Number(request.headers.get("Content-Length") ?? "0");
+  if (hasBody && declared > MAX_BODY_BYTES) return reply(413, "payload_too_large");
   const body = hasBody ? await request.arrayBuffer() : null;
   if (body && body.byteLength > MAX_BODY_BYTES) return reply(413, "payload_too_large");
 
-  const target = upstreamUrl(route, url);
+  const target = upstreamUrl(route, path, url.search);
   const headers = forwardHeaders(request.headers, { clientIp, host: url.host, proto: url.protocol });
 
   const region = functionUrlRegion(target);
@@ -143,11 +159,11 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
   });
 }
 
-/** Same path and query on the route's origin; repeated slashes collapsed (SigV4 canonical path). */
-export function upstreamUrl(route: RouteSpec, incoming: URL): URL {
+/** The canonical path (the one that was routed and checked) and the query, on the route's origin. */
+export function upstreamUrl(route: RouteSpec, path: string, search: string): URL {
   const target = new URL(route.origin);
-  target.pathname = incoming.pathname.replace(/\/{2,}/g, "/");
-  target.search = incoming.search;
+  target.pathname = path;
+  target.search = search;
   return target;
 }
 
@@ -176,6 +192,7 @@ export function forwardHeaders(
   });
   const auth = incoming.get("Authorization");
   if (auth) out.set(CLIENT_AUTHORIZATION, auth);
+  out.set(CLIENT_IP, client.clientIp);
   out.set("X-Forwarded-For", client.clientIp);
   out.set("X-Forwarded-Host", client.host);
   out.set("X-Forwarded-Proto", client.proto.replace(/:$/, ""));

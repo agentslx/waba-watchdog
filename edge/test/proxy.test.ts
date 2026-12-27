@@ -33,6 +33,8 @@ describe("routing", () => {
     ["/workspace/me", `${WORKSPACE_URL}/workspace/me`],
     ["/workspace/email-check", `${WORKSPACE_URL}/workspace/email-check`],
     ["/workspace//me?x=1&y=%20", `${WORKSPACE_URL}/workspace/me?x=1&y=%20`],
+    ["/%77orkspace/m%65", `${WORKSPACE_URL}/workspace/me`],
+    ["/workspace/a%20b", `${WORKSPACE_URL}/workspace/a%20b`],
     ["/billing", `${BILLING_URL}/billing`],
     ["/billing/checkout", `${BILLING_URL}/billing/checkout`],
     ["/billing/admin/workspaces/ws_1/overrides", `${BILLING_URL}/billing/admin/workspaces/ws_1/overrides`],
@@ -44,13 +46,24 @@ describe("routing", () => {
     expect(deps.calls.map((c) => c.request.url)).toEqual([target]);
   });
 
-  it.each(["/", "/workspaces", "/webhooks/meta", "/webhook", "/admin/x", "/%77orkspace"])(
+  it.each(["/", "/workspaces", "/webhooks/meta", "/webhook", "/admin/x", "/Workspace"])(
     "unknown path %s -> 404, nothing forwarded",
     async (path) => {
       const deps = recordingDeps();
       const res = await handle(new Request(`${API}${path}`), testEnv(), deps);
       expect(res.status).toBe(404);
       expect(await res.json()).toEqual({ code: "not_found" });
+      expect(deps.calls).toHaveLength(0);
+    },
+  );
+
+  it.each(["/workspace%2Fme", "/workspace/me.", "/workspace/%00"])(
+    "path trick %s -> 400 bad_path, nothing forwarded",
+    async (path) => {
+      const deps = recordingDeps();
+      const res = await handle(new Request(`${API}${path}`), testEnv(), deps);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ code: "bad_path" });
       expect(deps.calls).toHaveLength(0);
     },
   );
@@ -355,6 +368,34 @@ describe("raw body passthrough", () => {
   });
 });
 
+describe("declared body size", () => {
+  it("refuses a declared oversize body before reading it", async () => {
+    const deps = recordingDeps();
+    let pulled = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(c) {
+        pulled += 1;
+        c.enqueue(new Uint8Array(1024));
+        c.close();
+      },
+    });
+    const res = await handle(
+      new Request(`${API}/webhooks/meta/conn-1`, {
+        method: "POST",
+        headers: { "content-length": String(6 * 1024 * 1024 + 1) },
+        body: stream,
+        duplex: "half",
+      } as RequestInit),
+      testEnv(),
+      deps,
+    );
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ code: "payload_too_large" });
+    expect(deps.calls).toHaveLength(0);
+    expect(pulled).toBeLessThanOrEqual(1);
+  });
+});
+
 describe("forwarded headers", () => {
   it("strips hop-by-hop, client X-Forwarded-*, cf-* and x-amz-* headers; sets X-Forwarded-*", async () => {
     const deps = recordingDeps();
@@ -368,6 +409,7 @@ describe("forwarded headers", () => {
           upgrade: "h2c",
           "proxy-authorization": "Basic x",
           "x-forwarded-for": "6.6.6.6",
+          "x-edge-client-ip": "6.6.6.6",
           "x-real-ip": "6.6.6.6",
           forwarded: "for=6.6.6.6",
           "cf-connecting-ip": "203.0.113.7",
@@ -396,6 +438,7 @@ describe("forwarded headers", () => {
     ]) {
       expect(h.has(name), name).toBe(false);
     }
+    expect(h.get("x-edge-client-ip")).toBe("203.0.113.7");
     expect(h.get("x-forwarded-for")).toBe("203.0.113.7");
     expect(h.get("x-forwarded-host")).toBe("api.example.test");
     expect(h.get("x-forwarded-proto")).toBe("https");
@@ -548,6 +591,50 @@ describe("rate limiting", () => {
     expect(res.headers.get("retry-after")).toBe("60");
     expect(await res.json()).toEqual({ code: "rate_limited" });
   });
+
+  // IN-01: a path trick must not pick the unlimited parent route.
+  it.each([
+    "/billing//checkout",
+    "//billing/checkout",
+    "/billing/./checkout",
+    "/billing/%63heckout",
+    "/billing/checkout/",
+    "/workspace//email-check",
+    "/workspace/./email-check",
+    "/workspace/%65mail-check",
+  ])("%s is rate limited like the canonical route", async (path) => {
+    const { limiter, keys } = fakeLimiter(0);
+    const deps = recordingDeps();
+    const res = await handle(
+      new Request(`${API}${path}`, { method: "POST", headers: { "cf-connecting-ip": "198.51.100.1" }, body: "{}" }),
+      testEnv({
+        AUTH_RATE_LIMITER: limiter,
+        ROUTES: [...(testEnv().ROUTES as object[]), { prefix: "/billing/checkout", domain: "billing", origin: BILLING_URL, rateLimit: true }],
+      }),
+      deps,
+    );
+    expect(res.status).toBe(429);
+    expect(keys).toHaveLength(1);
+    expect(deps.calls).toHaveLength(0);
+  });
+
+  it.each(["/billing/CHECKOUT", "/Workspace/email-check", "/workspace/Email-Check", "/billing/checkout.", "/billing/checkout%2F"])(
+    "%s (case or dot variant of a limited route) -> refused, nothing forwarded",
+    async (path) => {
+      const { limiter } = fakeLimiter(0);
+      const deps = recordingDeps();
+      const res = await handle(
+        new Request(`${API}${path}`, { method: "POST", body: "{}" }),
+        testEnv({
+          AUTH_RATE_LIMITER: limiter,
+          ROUTES: [...(testEnv().ROUTES as object[]), { prefix: "/billing/checkout", domain: "billing", origin: BILLING_URL, rateLimit: true }],
+        }),
+        deps,
+      );
+      expect([400, 404, 429]).toContain(res.status);
+      expect(deps.calls).toHaveLength(0);
+    },
+  );
 
   it("does not limit other routes", async () => {
     const { limiter, keys } = fakeLimiter(0);

@@ -24,13 +24,17 @@ export const ACCESS_RETURN_PATH = "/admin/access-return";
 /** JWKS cache per team (keys rotate every 6 weeks, old ones overlap 7 days). */
 const JWKS_TTL_MS = 60 * 60 * 1000;
 const CLOCK_SKEW_SECS = 60;
+/** At most one forced JWKS refetch (unknown `kid`) per team in this window. */
+const FORCED_REFETCH_MIN_MS = 60 * 1000;
 
 type Jwks = { keys: (JsonWebKey & { kid?: string })[] };
 const jwksCache = new Map<string, { at: number; keys: Map<string, CryptoKey> }>();
+const lastForcedFetch = new Map<string, number>();
 
 /** For tests: forget cached keys. */
 export function clearJwksCache(): void {
   jwksCache.clear();
+  lastForcedFetch.clear();
 }
 
 export type AccessResult = { ok: true } | { ok: false; status: number; code: string };
@@ -105,8 +109,13 @@ export async function verifyAccess(
   let key: CryptoKey | undefined;
   try {
     key = (await loadKeys(team, deps.fetch, now.getTime(), false)).get(header.kid);
-    // Unknown kid: keys may have rotated since the cache was filled.
-    key ??= (await loadKeys(team, deps.fetch, now.getTime(), true)).get(header.kid);
+    // Unknown kid: keys may have rotated since the cache was filled. Refetch
+    // at most once a minute, so random `kid`s cannot make a JWKS call each.
+    const last = lastForcedFetch.get(team);
+    if (!key && (last === undefined || now.getTime() - last >= FORCED_REFETCH_MIN_MS)) {
+      lastForcedFetch.set(team, now.getTime());
+      key = (await loadKeys(team, deps.fetch, now.getTime(), true)).get(header.kid);
+    }
   } catch (e) {
     console.error(`edge: Access JWKS unavailable: ${e instanceof Error ? e.message : "error"}`);
     return { ok: false, status: 503, code: "access_unavailable" };
