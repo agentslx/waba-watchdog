@@ -2334,6 +2334,7 @@ dependencies = [
  "async-trait",
  "aws-config",
  "aws-sdk-sesv2",
+ "infra-env",
  "infra-http",
  "reqwest",
  "serde_json",
@@ -2915,6 +2916,7 @@ dependencies = [
 name = "notify-test"
 version = "0.1.0"
 dependencies = [
+ "infra-http",
  "infra-i18n",
  "infra-notifier",
  "tokio",

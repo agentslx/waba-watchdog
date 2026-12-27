@@ -73,29 +73,38 @@ pub struct AuditEntry {
 }
 
 impl AuditEntry {
-    /// New entry with a fresh id.
-    #[allow(clippy::too_many_arguments)]
-    pub fn new(
-        at: i64,
-        actor: Actor,
-        action: &str,
-        target: &str,
-        workspace_id: Option<&str>,
-        before: Value,
-        after: Value,
-        reason: Option<String>,
-    ) -> Self {
+    /// New global entry with a fresh id, no change values and no reason. Add
+    /// the rest by name: `.workspace(..)`, `.change(before, after)`, `.reason(..)`.
+    pub fn new(at: i64, actor: Actor, action: &str, target: &str) -> Self {
         Self {
             id: uuid::Uuid::new_v4().simple().to_string(),
             at,
             actor,
             action: action.to_owned(),
             target: target.to_owned(),
-            workspace_id: workspace_id.map(str::to_owned),
-            before,
-            after,
-            reason,
+            workspace_id: None,
+            before: Value::Null,
+            after: Value::Null,
+            reason: None,
         }
+    }
+
+    /// The Workspace concerned (`None`: a global change).
+    pub fn workspace(mut self, workspace_id: Option<&str>) -> Self {
+        self.workspace_id = workspace_id.map(str::to_owned);
+        self
+    }
+
+    /// Value before and after the change.
+    pub fn change(mut self, before: Value, after: Value) -> Self {
+        self.before = before;
+        self.after = after;
+        self
+    }
+
+    pub fn reason(mut self, reason: Option<String>) -> Self {
+        self.reason = reason;
+        self
     }
 }
 

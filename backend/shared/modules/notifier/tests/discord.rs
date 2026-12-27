@@ -1,10 +1,7 @@
 //! Discord webhook: embed shape, checked at the fake HTTP server.
 #![cfg(feature = "discord")]
 
-use infra_notifier::{
-    DEFAULT_TIMEOUT, Destination, DiscordWebhook, Link, Notification, Notifier, Secret, Severity,
-    http_client,
-};
+use infra_notifier::{Destination, DiscordWebhook, Link, Notification, Notifier, Secret, Severity};
 use serde_json::{Value, json};
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
@@ -37,7 +34,8 @@ async fn posts_one_embed_with_color_links_and_no_mentions() {
             },
         ],
     };
-    DiscordWebhook::new(http_client(DEFAULT_TIMEOUT))
+    DiscordWebhook::new(infra_http::client(infra_http::DEFAULT_TIMEOUT))
+        .with_unchecked_urls()
         .send(&to, &notification)
         .await
         .expect("delivered");

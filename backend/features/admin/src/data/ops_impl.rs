@@ -101,11 +101,10 @@ impl AuditRepository for SharedAudit {
             Actor::new(i.actor.id, i.actor.email),
             &i.action,
             &i.target,
-            i.workspace_id.as_deref(),
-            i.before,
-            i.after,
-            i.reason,
-        );
+        )
+        .workspace(i.workspace_id.as_deref())
+        .change(i.before, i.after)
+        .reason(i.reason);
         self.log.record(&entry).await.map_err(audit_err)
     }
 

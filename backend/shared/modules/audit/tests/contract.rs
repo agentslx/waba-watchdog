@@ -13,11 +13,10 @@ fn entry(at: i64, ws: Option<&str>, action: &str) -> AuditEntry {
         Actor::new("user_op", "op@watchdog.example"),
         action,
         "plan",
-        ws,
-        json!({"plan": "free"}),
-        json!({"plan": "pro"}),
-        Some("pilot customer".to_owned()),
     )
+    .workspace(ws)
+    .change(json!({"plan": "free"}), json!({"plan": "pro"}))
+    .reason(Some("pilot customer".to_owned()))
 }
 
 async fn lists_newest_first_with_every_field(db: Db) {
