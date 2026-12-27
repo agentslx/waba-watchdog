@@ -9,5 +9,7 @@ export function startLandingAnalytics(): void {
     posthogKey: import.meta.env.PUBLIC_POSTHOG_KEY,
     posthogHost: import.meta.env.PUBLIC_POSTHOG_HOST,
     clarityProjectId: import.meta.env.PUBLIC_CLARITY_PROJECT_ID,
+    // Marketing pages show no personal or customer data: replays keep the text (inputs stay masked).
+    maskAllText: false,
   }).page(location.pathname);
 }

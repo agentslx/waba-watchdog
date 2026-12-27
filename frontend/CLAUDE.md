@@ -57,6 +57,7 @@ Commands (repo root): `make fe-install`, `make fe-dev`, `make fe-dev-landing`, `
 
 - Nothing loads, stores or sends before consent. Never add a tracking script or SDK directly; add a provider in `shared/analytics/src/providers` behind the consent gate.
 - Events: only names in `ANALYTICS_EVENTS` / `AnalyticsEvents` (`src/events.ts`), typed props, no PII (opaque ids only). App: `track()` from `app/src/lib/analytics.ts`.
+- Session replay masking is set in code: PostHog `maskAllInputs` + `maskTextSelector: "*"`, Clarity `data-clarity-mask` on `<html>` at consent (`maskAllText`, default on; only landing turns it off). Never rely on dashboard settings alone.
 - Providers come from public env vars (app `NEXT_PUBLIC_`, landing `PUBLIC_`): `GA4_MEASUREMENT_ID`, `POSTHOG_KEY`, `POSTHOG_HOST`, `CLARITY_PROJECT_ID`; none set = no-op. Landing also `PUBLIC_GOOGLE_SITE_VERIFICATION`.
 - Banner: `ConsentBanner` (`@waba/analytics/react`), strings from the `consent` catalog section. Any element with `data-consent-settings` reopens the preferences. Choice: localStorage `waba_consent`.
 - e2e: `make fe-e2e` builds with fake ids; `e2e/consent.spec.ts` checks gating. Other suites start with a stored "reject all" (`playwright.config.ts` storageState).

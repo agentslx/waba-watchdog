@@ -1,7 +1,9 @@
 // Microsoft Clarity. The tag is fetched only after analytics consent, then the
 // Consent API v2 is told analytics storage is granted (ad storage stays denied).
 // Withdrawal: consent denied, which makes Clarity drop its cookies.
-// Text masking is set in the Clarity project (Settings > Masking: Strict recommended).
+// Text masking: by default the whole page is marked `data-clarity-mask` on consent,
+// so masking does not depend on the project setting (Settings > Masking: Strict
+// is still recommended).
 import type { AnalyticsProvider } from "../analytics.ts";
 import { deleteCookies, loadScript } from "./dom.ts";
 
@@ -10,7 +12,12 @@ type ClarityWindow = Window & { clarity?: ClarityFn };
 
 export const CLARITY_SCRIPT_HOST = "www.clarity.ms";
 
-export function clarityProvider(projectId: string): AnalyticsProvider {
+export interface ClarityOptions {
+  /** Mask all page text in recordings (default true). */
+  maskAllText?: boolean;
+}
+
+export function clarityProvider(projectId: string, { maskAllText = true }: ClarityOptions = {}): AnalyticsProvider {
   let loaded = false;
   const clarity = (...args: unknown[]) => (window as ClarityWindow).clarity?.(...args);
 
@@ -20,6 +27,8 @@ export function clarityProvider(projectId: string): AnalyticsProvider {
       const win = window as ClarityWindow;
       if (!loaded) {
         loaded = true;
+        // Before the tag runs, so the first snapshot is already masked.
+        if (maskAllText) document.documentElement.setAttribute("data-clarity-mask", "true");
         // Standard Clarity queue stub: calls wait until the tag runs.
         win.clarity =
           win.clarity ??
