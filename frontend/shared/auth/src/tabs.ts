@@ -10,6 +10,8 @@
 //   on takes that session instead of refreshing again; sessions of a generation it
 //   already knew when it asked are never used. The access token travels in memory
 //   between same-origin tabs only, never into storage.
+// - `shareSignOut` / `onSignOut`: a sign-out in one tab signs out the others
+//   (a shared computer must not keep Workspace data open in another tab).
 import type { Session } from "./client.ts";
 
 export interface TabSync {
@@ -21,6 +23,10 @@ export interface TabSync {
   sharedSince(mark: number): Promise<Session | null>;
   /** Tells the other tabs about a session this tab just got by refreshing. */
   share(session: Session): void;
+  /** Tells the other tabs that this tab signed out. */
+  shareSignOut(): void;
+  /** Runs `listener` when another tab signed out; returns the unsubscribe. */
+  onSignOut(listener: () => void): () => void;
 }
 
 export interface TabSyncOptions {
@@ -111,6 +117,7 @@ export function browserTabSync(options: TabSyncOptions = {}): TabSync {
   };
   const generation = () => Math.max(storedGeneration(), seen);
 
+  const signOutListeners = new Set<() => void>();
   let channel: BroadcastChannel | null = null;
   if (name && typeof BroadcastChannel !== "undefined") {
     channel = new BroadcastChannel(name);
@@ -118,6 +125,11 @@ export function browserTabSync(options: TabSyncOptions = {}): TabSync {
     (channel as BroadcastChannel & { unref?: () => void }).unref?.();
     channel.onmessage = (event: MessageEvent<unknown>) => {
       const data = event.data as { type?: unknown; session?: Session; generation?: unknown } | null;
+      if (data?.type === "signedOut") {
+        last = null;
+        for (const l of signOutListeners) l();
+        return;
+      }
       if (data?.type !== "session" || !data.session?.access_token || typeof data.generation !== "number") return;
       seen = Math.max(seen, data.generation);
       if (!last || data.generation > last.generation) {
@@ -158,6 +170,18 @@ export function browserTabSync(options: TabSyncOptions = {}): TabSync {
       } catch {
         // Sharing is an optimization only.
       }
+    },
+    shareSignOut() {
+      last = null;
+      try {
+        channel?.postMessage({ type: "signedOut" });
+      } catch {
+        // Other tabs then sign out when their next refresh fails.
+      }
+    },
+    onSignOut(listener) {
+      signOutListeners.add(listener);
+      return () => signOutListeners.delete(listener);
     },
   };
 }

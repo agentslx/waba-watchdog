@@ -31,7 +31,13 @@ export class SessionStore {
   constructor(
     readonly client: AuthClient,
     private readonly now: () => number = () => Date.now(),
-  ) {}
+  ) {
+    // Another tab signed out: drop the token here too (a tab waiting for its
+    // second factor or already signed out has nothing to drop).
+    client.onSignOutElsewhere(() => {
+      if (this.state.status !== "signedOut") this.clear();
+    });
+  }
 
   getSnapshot = (): SessionState => this.state;
 
@@ -161,6 +167,7 @@ export class SessionStore {
       // The cookie stays only until it expires; nothing else to do offline.
     }
     this.clear();
+    this.client.shareSignOut();
   }
 
   /** Ends every session of the user, on all devices. Throws when the server could not be reached. */
@@ -171,6 +178,7 @@ export class SessionStore {
       if (!(e instanceof AuthError && e.status === 401)) throw e;
     }
     this.clear();
+    this.client.shareSignOut();
   }
 }
 

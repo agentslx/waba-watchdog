@@ -115,6 +115,10 @@ export interface AuthClient {
   refresh(): Promise<Session>;
   logout(): Promise<void>;
   logoutAll(): Promise<void>;
+  /** Tells the other tabs of this browser that the user signed out here. */
+  shareSignOut(): void;
+  /** Runs `listener` when another tab of this browser signed out; returns the unsubscribe. */
+  onSignOutElsewhere(listener: () => void): () => void;
 }
 
 /** CSRF header the backend requires on every auth call (a cross-site form cannot set it). */
@@ -188,5 +192,7 @@ export function createAuthClient(baseUrl: string, options: AuthClientOptions = {
     },
     logout: () => exclusive(() => post<void>("logout")),
     logoutAll: () => exclusive(() => post<void>("logout-all")),
+    shareSignOut: () => tabs.shareSignOut(),
+    onSignOutElsewhere: (listener) => tabs.onSignOut(listener),
   };
 }
