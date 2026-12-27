@@ -61,12 +61,36 @@ pub enum Error {
     Backend(String),
 }
 
-/// SSM when `SSM_PREFIX` is set (feature `ssm`), else process env.
+/// SSM when `SSM_PREFIX` is set (feature `ssm`), else process env. Env
+/// secrets are local dev only: with `APP_ENV=prod` or on Lambda
+/// ([`infra_env::deployed`]) and no SSM, every read fails with
+/// [`Error::Backend`], so the cold start fails instead of reading env.
 #[cfg(feature = "env")]
 pub async fn from_env() -> Arc<dyn Secrets> {
     #[cfg(feature = "ssm")]
-    if let Ok(prefix) = std::env::var("SSM_PREFIX") {
+    if let Some(prefix) = std::env::var("SSM_PREFIX")
+        .ok()
+        .filter(|p| !p.trim().is_empty())
+    {
         return Arc::new(ssm::SsmSecrets::from_env(prefix).await);
     }
+    if infra_env::deployed() {
+        return Arc::new(Refused);
+    }
     Arc::new(EnvSecrets::new())
+}
+
+/// What [`from_env`] gives when deployed without SSM.
+#[cfg(feature = "env")]
+struct Refused;
+
+#[cfg(feature = "env")]
+#[async_trait]
+impl Secrets for Refused {
+    async fn get(&self, _name: &str) -> Result<String, Error> {
+        Err(Error::Backend(
+            "env secrets are refused with APP_ENV=prod and on Lambda: set SSM_PREFIX (feature `ssm`)"
+                .to_owned(),
+        ))
+    }
 }

@@ -10,10 +10,11 @@ default = ["memory"]
 # In-process store for Seam-1 tests and local dev.
 memory = []
 # Single-table DynamoDB (ADR-0002). With `memory` also `DbConfig` (env selection).
-dynamodb = ["dep:aws-config", "dep:aws-sdk-dynamodb", "dep:tracing"]
+dynamodb = ["dep:aws-config", "dep:aws-sdk-dynamodb", "dep:tracing", "dep:infra-env"]
 
 [dependencies]
 infra-clock.workspace = true
+infra-env = { workspace = true, optional = true }
 async-trait.workspace = true
 serde.workspace = true
 serde_json.workspace = true

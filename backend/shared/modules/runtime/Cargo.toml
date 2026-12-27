@@ -10,6 +10,7 @@ publish.workspace = true
 testing = ["dep:tower", "dep:http-body-util"]
 
 [dependencies]
+infra-env.workspace = true
 infra-event-bus.workspace = true
 async-trait.workspace = true
 axum.workspace = true

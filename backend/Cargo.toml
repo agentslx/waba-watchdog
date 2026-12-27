@@ -25,6 +25,7 @@ infra-audit = { path = "shared/modules/audit" }
 infra-flags = { path = "shared/modules/flags" }
 infra-health = { path = "shared/modules/health" }
 infra-http = { path = "shared/modules/http" }
+infra-env = { path = "shared/modules/env" }
 # Feature crate used as a library: its `directory` read model (admin).
 workspace = { path = "features/workspace" }
 

@@ -21,6 +21,7 @@ infra-cipher.workspace = true
 infra-clock.workspace = true
 infra-http.workspace = true
 infra-db = { workspace = true, features = ["dynamodb"] }
+infra-env.workspace = true
 infra-i18n.workspace = true
 infra-notifier = { workspace = true, features = ["ses"] }
 infra-observability.workspace = true

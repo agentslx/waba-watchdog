@@ -99,12 +99,7 @@ fn store(tables: &mut Tables, write: &Write, new: Option<Row>) {
 
 #[async_trait]
 impl Backend for Memory {
-    async fn get(
-        &self,
-        table: &'static str,
-        key: &Key,
-        now: i64,
-    ) -> Result<Option<Stored>, Error> {
+    async fn get(&self, table: &'static str, key: &Key, now: i64) -> Result<Option<Stored>, Error> {
         Ok(self
             .lock()
             .get(table)

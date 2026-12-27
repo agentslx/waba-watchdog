@@ -88,8 +88,7 @@ pub(crate) struct RawPage {
 /// are expired, for every read and condition.
 #[async_trait]
 pub(crate) trait Backend: Send + Sync {
-    async fn get(&self, table: &'static str, key: &Key, now: i64)
-    -> Result<Option<Stored>, Error>;
+    async fn get(&self, table: &'static str, key: &Key, now: i64) -> Result<Option<Stored>, Error>;
     async fn query(&self, query: RawQuery, now: i64) -> Result<RawPage, Error>;
     /// Returns the stored item after the write (`None` for a delete).
     async fn write(&self, write: Write, now: i64) -> Result<Option<Stored>, Error>;

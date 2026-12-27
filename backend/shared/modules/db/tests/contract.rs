@@ -5,10 +5,10 @@
 //! DynamoDB Local (only when `DYNAMODB_ENDPOINT` is set; skipped otherwise).
 //! Cases only use the public API: no key layouts, no peeking into storage.
 
+use infra_clock::FakeClock;
 use infra_db::{
     Cursor, Db, Entity, Error, Index, Key, MAX_TRANSACTION_ITEMS, Query, Range, Transaction,
 };
-use infra_clock::FakeClock;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 

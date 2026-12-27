@@ -141,7 +141,9 @@ impl App {
     }
 }
 
-/// True when running inside the Lambda runtime (or its local emulator).
+/// True when running inside the Lambda runtime (or its local emulator): the
+/// same rule as [`infra_env::on_lambda`]. For "refuse local dev shortcuts"
+/// checks use [`infra_env::deployed`] (also covers `APP_ENV=prod`).
 pub fn on_lambda() -> bool {
-    std::env::var_os("AWS_LAMBDA_RUNTIME_API").is_some()
+    infra_env::on_lambda()
 }
