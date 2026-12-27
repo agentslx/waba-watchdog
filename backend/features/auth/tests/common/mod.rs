@@ -21,7 +21,7 @@ use infra_notifier::{Destination, RecordingNotifier};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
-/// Far in the future, so the in-memory db's wall-clock TTL never hides rows.
+/// Fake clock start (the in-memory db judges TTL by the same clock).
 pub const T0: i64 = 4_000_000_000;
 pub const ORIGIN: &str = "http://localhost:3000";
 pub const ISSUER: &str = "https://api.example.test";
@@ -58,8 +58,8 @@ pub fn app() -> TestApp {
 
 /// The router with these OIDC providers (see `oidc::FakeOidc`).
 pub fn app_with(oidc_providers: Vec<OidcProviderConfig>) -> TestApp {
-    let db = Db::memory();
     let clock = FakeClock::at(T0);
+    let db = Db::memory().with_clock(Arc::new(clock.clone()));
     let mail = Arc::new(RecordingNotifier::new());
     let router = auth::app(Infra {
         db: db.clone(),

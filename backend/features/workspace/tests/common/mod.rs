@@ -64,13 +64,14 @@ pub fn app() -> TestApp {
                 true,
             ),
         );
-    let db = Db::memory();
+    let clock: infra_clock::SharedClock = Arc::new(infra_clock::FakeClock::at(T0));
+    let db = Db::memory().with_clock(clock.clone());
     let bus = MemoryBus::new();
     let router = workspace::app(Infra {
         db: db.clone(),
         verifier: Arc::new(verifier),
         bus: Arc::new(bus.clone()),
-        clock: Arc::new(infra_clock::FakeClock::at(T0)),
+        clock,
     });
     TestApp { db, bus, router }
 }

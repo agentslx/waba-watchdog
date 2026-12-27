@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use async_trait::async_trait;
 use serde_json::Value;
 
-use crate::backend::{Backend, Condition, RawPage, RawQuery, Row, Stored, Write, now_unix};
+use crate::backend::{Backend, Condition, RawPage, RawQuery, Row, Stored, Write};
 use crate::{Cursor, Error, Key, Range};
 
 type Tables = HashMap<&'static str, BTreeMap<Key, Row>>;
@@ -99,8 +99,12 @@ fn store(tables: &mut Tables, write: &Write, new: Option<Row>) {
 
 #[async_trait]
 impl Backend for Memory {
-    async fn get(&self, table: &'static str, key: &Key) -> Result<Option<Stored>, Error> {
-        let now = now_unix();
+    async fn get(
+        &self,
+        table: &'static str,
+        key: &Key,
+        now: i64,
+    ) -> Result<Option<Stored>, Error> {
         Ok(self
             .lock()
             .get(table)
@@ -109,8 +113,7 @@ impl Backend for Memory {
             .map(stored))
     }
 
-    async fn query(&self, q: RawQuery) -> Result<RawPage, Error> {
-        let now = now_unix();
+    async fn query(&self, q: RawQuery, now: i64) -> Result<RawPage, Error> {
         let tables = self.lock();
         let Some(rows) = tables.get(q.table) else {
             return Ok(RawPage {
@@ -157,17 +160,16 @@ impl Backend for Memory {
         })
     }
 
-    async fn write(&self, write: Write) -> Result<Option<Stored>, Error> {
+    async fn write(&self, write: Write, now: i64) -> Result<Option<Stored>, Error> {
         let mut tables = self.lock();
-        let new = apply(&tables, &write, now_unix())?;
+        let new = apply(&tables, &write, now)?;
         let out = new.as_ref().map(stored);
         store(&mut tables, &write, new);
         Ok(out)
     }
 
-    async fn transact(&self, writes: Vec<Write>) -> Result<(), Error> {
+    async fn transact(&self, writes: Vec<Write>, now: i64) -> Result<(), Error> {
         let mut tables = self.lock();
-        let now = now_unix();
         let new = writes
             .iter()
             .map(|w| apply(&tables, w, now))

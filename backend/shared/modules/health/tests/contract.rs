@@ -81,6 +81,18 @@ async fn invalid_counter_names_are_refused() {
 }
 
 #[tokio::test]
+async fn retention_follows_the_injected_clock_not_the_wall_clock() {
+    // 2001: by wall time these rows expired long ago; the clock decides.
+    let clock = FakeClock::at(1_000_000_000);
+    let health = HealthCounters::new(Db::memory(), Arc::new(clock));
+    health.incr(counters::JOB_ERROR, 1).await;
+    assert_eq!(
+        health.days(1).await.unwrap()[0].count(counters::JOB_ERROR),
+        1
+    );
+}
+
+#[tokio::test]
 async fn days_is_capped() {
     let (health, _) = setup();
     assert_eq!(

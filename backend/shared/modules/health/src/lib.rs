@@ -105,8 +105,12 @@ pub fn valid_name(name: &str) -> bool {
 }
 
 impl HealthCounters {
+    /// `clock` also decides when rows expire (see [`Db::with_clock`]).
     pub fn new(db: Db, clock: SharedClock) -> Self {
-        Self { db, clock }
+        Self {
+            db: db.with_clock(clock.clone()),
+            clock,
+        }
     }
 
     /// Adds `by` to today's `counter`. Best effort: an error is logged,

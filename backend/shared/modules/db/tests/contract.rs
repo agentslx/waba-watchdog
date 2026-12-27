@@ -8,7 +8,9 @@
 use infra_db::{
     Cursor, Db, Entity, Error, Index, Key, MAX_TRANSACTION_ITEMS, Query, Range, Transaction,
 };
+use infra_clock::FakeClock;
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 
 /// A child entity keyed under its parent (Templates under a WABA).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -483,6 +485,33 @@ mod cases {
         ));
     }
 
+    pub async fn expiry_follows_the_injected_clock(db: Db) {
+        // 2001: long past by wall time. Only the injected clock counts.
+        let clock = FakeClock::at(1_000_000_000);
+        let db = db.with_clock(Arc::new(clock.clone()));
+        let keys = db.table::<DedupeKey>();
+        let key = DedupeKey {
+            id: "sha-clock".into(),
+            expires_at: 1_000_000_000 + 60,
+        };
+        keys.put(&key).await.unwrap();
+        assert_eq!(keys.get(&key.key()).await.unwrap(), Some(key.clone()));
+        assert!(matches!(
+            keys.put_if_absent(&key).await,
+            Err(Error::ConditionFailed)
+        ));
+
+        clock.advance(60);
+        assert_eq!(keys.get(&key.key()).await.unwrap(), None);
+        let page = keys.query(Query::partition("sha-clock")).await.unwrap();
+        assert!(page.items.is_empty());
+        let fresh = DedupeKey {
+            expires_at: 1_000_000_000 + 3600,
+            ..key
+        };
+        keys.put_if_absent(&fresh).await.unwrap();
+    }
+
     pub async fn transaction_applies_all_writes(db: Db) {
         let templates = db.table::<Template>();
         let counters = db.table::<DailySpend>();
@@ -649,6 +678,7 @@ contract!(
     concurrent_adds_are_not_lost,
     add_rejects_non_integer_field,
     expired_items_are_gone,
+    expiry_follows_the_injected_clock,
     transaction_applies_all_writes,
     transaction_is_all_or_nothing,
     transaction_limits,

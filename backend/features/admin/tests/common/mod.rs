@@ -75,8 +75,8 @@ pub fn app() -> TestApp {
                 vec![],
             ),
         );
-    let db = Db::memory();
     let clock = FakeClock::at(T0);
+    let db = Db::memory().with_clock(Arc::new(clock.clone()));
     let admin = admin::app(admin::Infra {
         db: db.clone(),
         verifier: Arc::new(verifier),

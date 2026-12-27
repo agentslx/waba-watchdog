@@ -84,19 +84,15 @@ pub(crate) struct RawPage {
     pub next: Option<Cursor>,
 }
 
+/// `now` (Unix seconds, from the `Db`'s injected clock) decides which items
+/// are expired, for every read and condition.
 #[async_trait]
 pub(crate) trait Backend: Send + Sync {
-    async fn get(&self, table: &'static str, key: &Key) -> Result<Option<Stored>, Error>;
-    async fn query(&self, query: RawQuery) -> Result<RawPage, Error>;
+    async fn get(&self, table: &'static str, key: &Key, now: i64)
+    -> Result<Option<Stored>, Error>;
+    async fn query(&self, query: RawQuery, now: i64) -> Result<RawPage, Error>;
     /// Returns the stored item after the write (`None` for a delete).
-    async fn write(&self, write: Write) -> Result<Option<Stored>, Error>;
+    async fn write(&self, write: Write, now: i64) -> Result<Option<Stored>, Error>;
     /// All-or-nothing. Callers guarantee 1..=100 writes on distinct items.
-    async fn transact(&self, writes: Vec<Write>) -> Result<(), Error>;
-}
-
-pub(crate) fn now_unix() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
+    async fn transact(&self, writes: Vec<Write>, now: i64) -> Result<(), Error>;
 }

@@ -13,6 +13,7 @@ memory = []
 dynamodb = ["dep:aws-config", "dep:aws-sdk-dynamodb", "dep:tracing"]
 
 [dependencies]
+infra-clock.workspace = true
 async-trait.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -23,6 +24,7 @@ aws-sdk-dynamodb = { workspace = true, optional = true }
 tracing = { workspace = true, optional = true }
 
 [dev-dependencies]
+infra-clock = { workspace = true, features = ["fake"] }
 tokio.workspace = true
 
 [[test]]

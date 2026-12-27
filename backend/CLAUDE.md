@@ -77,7 +77,7 @@ db.transact(Transaction::new().put_if_absent(&a).add(&seed, "micros", 5)).await?
 ```
 
 - Composition root: `infra_db::DbConfig::from_env()?` in `Config`, `.connect().await?` in `Infra::from_config` (features `memory` + `dynamodb`): `DYNAMODB_ENDPOINT` = DynamoDB Local (table `DYNAMODB_TABLE`, default `waba-watchdog`), else `DYNAMODB_TABLE` = AWS, else in-memory (refused with `APP_ENV=prod`). Tests: `Db::memory()`. Never read these env vars in a feature.
-- Expired items (TTL) are gone for every read and condition, in both impls.
+- Expired items (TTL) are gone for every read and condition, in both impls. "Now" comes from the `Db`'s clock (wall clock by default); a test with a `FakeClock` passes the same clock: `Db::memory().with_clock(clock.clone())`, so TTL follows the test's time.
 - Contract suite: `shared/modules/db/tests/contract.rs`. Add a case there for any new behavior. DynamoDB run: `make db test-dynamodb` (skipped unless `DYNAMODB_ENDPOINT` is set; CI runs it).
 
 ## Secrets and credential encryption (`infra-secrets`, `infra-cipher`)
