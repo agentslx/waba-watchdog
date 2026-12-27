@@ -40,6 +40,8 @@ base64 = "0.22.1"
 chrono-tz = "0.10.4"
 fluent-bundle = "0.16.0"
 fluent-syntax = "0.12.0"
+# Bounded concurrent lookups (`stream::buffered`) in read models.
+futures = { version = "0.3.34", default-features = false, features = ["std"] }
 aws-sdk-ssm = "1.106.0"
 hex = "0.4.3"
 hmac = "0.12.1"

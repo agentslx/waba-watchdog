@@ -151,6 +151,32 @@ async fn a_workspace_is_found_by_its_id() {
     assert_eq!(ids(&res.body), Vec::<String>::new());
 }
 
+/// Admin assumes no Workspace id format: any exact id is found.
+#[tokio::test]
+async fn a_workspace_is_found_by_an_id_of_any_shape() {
+    let app = app();
+    let (user_id, _) = seed(&app.db, 1, "ann@acme.example", false).await;
+    app.db
+        .table::<WorkspaceRow>()
+        .put(&WorkspaceRow {
+            workspace_id: "team-42".to_owned(),
+            timezone: "UTC".to_owned(),
+            currency: "USD".to_owned(),
+            currency_source: "default".to_owned(),
+            onboarding_completed: false,
+            created_by: user_id,
+            created_at: 1_798_000_100,
+        })
+        .await
+        .unwrap();
+
+    let res = app.get("/admin/workspaces?q=team-42", Some(ADMIN)).await;
+    assert_eq!(ids(&res.body), vec!["team-42"]);
+    // No match as an id: falls back to the owner email prefix.
+    let res = app.get("/admin/workspaces?q=ann", Some(ADMIN)).await;
+    assert_eq!(ids(&res.body), vec!["ws_001"]);
+}
+
 #[tokio::test]
 async fn workspace_detail_lists_its_members() {
     let app = app();

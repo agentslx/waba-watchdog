@@ -19,6 +19,7 @@ infra-observability.workspace = true
 infra-runtime.workspace = true
 async-trait.workspace = true
 base64.workspace = true
+futures.workspace = true
 axum.workspace = true
 chrono-tz.workspace = true
 iso_currency.workspace = true
