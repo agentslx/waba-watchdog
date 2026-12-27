@@ -11,6 +11,8 @@ export function useLoad<T>(load: (token: string | null) => Promise<T>, key: stri
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
+    // A new key or a reload: never show the previous response under it.
+    setState({ kind: "loading" });
     void (async () => {
       try {
         const data = await authorized(auth, load);
