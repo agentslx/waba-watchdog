@@ -1,0 +1,60 @@
+//! The product's feature flags (WABA Watchdog). Product code: the
+//! mechanism is [`crate::flags`].
+//!
+//! Rules: every new user-facing product feature gets an entry here (admin
+//! tools do not). Every LLM-backed feature is `costly` and defaults off.
+//! Descriptions: `flags.catalog.<name>` in the admin portal catalogs.
+
+use crate::flags::{FlagDef, FlagScope};
+
+/// Rule-based Lint of Template drafts (ticket 35).
+pub const LINT_RULES: &str = "lint_rules";
+/// LLM review on top of the Lint rules (ticket 36).
+pub const AI_LINT: &str = "ai_lint";
+/// Connect a WABA in Polling Data Mode (ticket 20).
+pub const WABA_CONNECTIONS: &str = "waba_connections";
+/// Webhook Data Mode onboarding (ticket 21).
+pub const WEBHOOK_MODE: &str = "webhook_mode";
+/// Tech Provider Data Mode, Meta one-click signup (ticket 41).
+pub const TECH_PROVIDER: &str = "tech_provider";
+/// Appeal Pack export (ticket 37).
+pub const APPEAL_PACK: &str = "appeal_pack";
+/// LLM-drafted appeal text in the Appeal Pack (ticket 37).
+pub const APPEAL_PACK_AI_TEXT: &str = "appeal_pack_ai_text";
+/// BSP Reconciliation of a BSP invoice (ticket 39).
+pub const BSP_RECONCILIATION: &str = "bsp_reconciliation";
+
+const fn basic(name: &'static str) -> FlagDef {
+    FlagDef {
+        name,
+        default: true,
+        scope: FlagScope::Workspace,
+        client_visible: true,
+        costly: false,
+    }
+}
+
+const fn llm(name: &'static str) -> FlagDef {
+    FlagDef {
+        name,
+        default: false,
+        scope: FlagScope::Workspace,
+        client_visible: true,
+        costly: true,
+    }
+}
+
+pub const CATALOG: &[FlagDef] = &[
+    basic(LINT_RULES),
+    llm(AI_LINT),
+    basic(WABA_CONNECTIONS),
+    basic(WEBHOOK_MODE),
+    // Needs Meta's Tech Provider approval first: off until then.
+    FlagDef {
+        default: false,
+        ..basic(TECH_PROVIDER)
+    },
+    basic(APPEAL_PACK),
+    llm(APPEAL_PACK_AI_TEXT),
+    basic(BSP_RECONCILIATION),
+];

@@ -14,6 +14,7 @@ import { LOCALE_INFO, formatNumber } from "@waba/i18n";
 import { Badge, Button, Callout, Card, cn, Field, Input, Select, Spinner, type Tone } from "@waba/ui";
 import { CircleAlert, CircleCheck, Lightbulb, Sparkles, TriangleAlert } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { useFeature } from "@/lib/features";
 import { type FormEvent, type TextareaHTMLAttributes, useEffect, useId, useMemo, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { useAuth } from "@/lib/auth/context";
@@ -301,7 +302,26 @@ function Refused({ code }: { code: "lint_not_in_plan" | "lint_limit_reached" }) 
   );
 }
 
+/** Lint is switched off for this Workspace (feature flag `lint_rules`). */
+function LintDisabled() {
+  const t = useTranslations("lint.disabled");
+  return (
+    <Callout tone="info" icon={<CircleAlert className="size-5" />} title={t("title")} role="status">
+      {t("body")}
+    </Callout>
+  );
+}
+
 export function LintWorkbench() {
+  const lintOn = useFeature("lint_rules");
+  const [refused, setRefused] = useState(false);
+  if (lintOn === false || refused) return <LintDisabled />;
+  return <Workbench onDisabled={() => setRefused(true)} />;
+}
+
+/** `onDisabled`: the backend said `feature_disabled` (flag changed since it was read). */
+function Workbench({ onDisabled }: { onDisabled(): void }) {
+  const aiOn = useFeature("ai_lint") === true;
   const t = useTranslations("lint");
   const tErrors = useTranslations("errors");
   const auth = useAuth();
@@ -330,12 +350,15 @@ export function LintWorkbench() {
         setUsage(info.usage);
         setAi(info.ai);
       })
-      .catch(() => {
-        // Usage is a hint only; the Lint itself reports errors.
+      .catch((err) => {
+        if (err instanceof LintApiError && err.code === "feature_disabled") onDisabled();
+        // Otherwise usage is a hint only; the Lint itself reports errors.
       });
     return () => {
       cancelled = true;
     };
+    // `onDisabled` only flips a flag in the parent.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth]);
 
   // Polls the pending AI review until it is done or failed.
@@ -393,7 +416,7 @@ export function LintWorkbench() {
     setError(null);
     setReviewId(null);
     setAiView(null);
-    const withAi = aiWanted && aiAllowed(ai);
+    const withAi = aiOn && aiWanted && aiAllowed(ai);
     const snapshot = { ...draft, samples: { ...draft.samples } };
     const samples = Object.fromEntries(variables.map((v) => [v, snapshot.samples[v] ?? ""]));
     try {
@@ -417,9 +440,14 @@ export function LintWorkbench() {
         setAiView({ kind: "pending" });
         setReviewId(res.ai.review_id);
       } else if (res.ai.state === "failed") setAiView({ kind: "failed", failure: "provider_error" });
+      else if (res.ai.state === "disabled") setAiView(null);
       else if (res.ai.state !== "off") setAiView({ kind: res.ai.state });
     } catch (err) {
       const code = err instanceof LintApiError ? err.code : "generic";
+      if (code === "feature_disabled") {
+        onDisabled();
+        return;
+      }
       setError(code);
       setResult(null);
       if (code === "lint_not_in_plan" || code === "lint_limit_reached")
@@ -496,7 +524,7 @@ export function LintWorkbench() {
             ))
           )}
         </Card>
-        {ai ? <AiOption ai={ai} wanted={aiWanted} onChange={setAiWanted} /> : null}
+        {ai && aiOn ? <AiOption ai={ai} wanted={aiWanted} onChange={setAiWanted} /> : null}
         <div className="flex items-center gap-3">
           <Button type="submit" disabled={busy}>
             {t("submit")}

@@ -3,6 +3,10 @@
 // AI Lint: `ai: true` starts a review (GET /templates/lint/reviews/{id}: `running` on the
 // first poll, then `done` with `MOCK_AI_PHRASES` findings merged, or the failure set with
 // `setAiOutcome`); `setAiAvailable`, `setAiLimit` (default 20; null = not in the Plan).
+// Feature flags: GET /workspace/features answers `MOCK_FEATURES` (every flag the app
+// reads, on, so other tests need no setup) changed per test with `setFeature`; Lint
+// follows them like the backend (`lint_rules` off: 403 feature_disabled; `ai_lint` off:
+// `ai.state = "disabled"`, `ai.available: false`).
 //
 // In-memory fake of the `auth`, `workspace` and `billing` APIs as MSW handlers,
 // shared by Vitest (msw/node) and Playwright (@msw/playwright). Mirrors the
@@ -114,6 +118,9 @@ const NO_FOUNDING: FoundingOffer = { available: false, percent_off: 40, member: 
 /** Fake Paddle customer portal session URL. */
 /** `/templates/lint` at an origin root only: `*\/templates/lint` would also catch the page `/<locale>/templates/lint/`. */
 const LINT_API = /^https?:\/\/[^/]+\/templates\/lint$/;
+
+/** The fake's feature flags (the backend defaults AI Lint off; the fake turns it on). */
+export const MOCK_FEATURES = { lint_rules: true, ai_lint: true, waba_connections: true, tech_provider: false } as const;
 const REVIEW_API = /^https?:\/\/[^/]+\/templates\/lint\/reviews\/[^/]+$/;
 
 const verdictOf = (findings: Finding[]): LintResult["verdict"] =>
@@ -251,10 +258,18 @@ export class MockApi {
   private readonly lintUsed = new Map<string, number>();
   private readonly lintLimits = new Map<string, LintUsage["limit"]>();
   private aiAvailable = true;
+  private readonly features: Record<string, boolean> = { ...MOCK_FEATURES };
+  /** Calls of GET /workspace/features. */
+  featureReads = 0;
   private aiOutcome: "done" | ReviewFailure = "done";
   private readonly aiUsed = new Map<string, number>();
   private readonly aiLimits = new Map<string, LintUsage["limit"]>();
   private readonly reviews = new Map<string, { workspaceId: string; polls: number; result: LintResult }>();
+
+  /** Sets a feature flag for every Workspace (see `MOCK_FEATURES`). */
+  setFeature(name: keyof typeof MOCK_FEATURES, enabled: boolean): void {
+    this.features[name] = enabled;
+  }
 
   /** A model is configured (default true). */
   setAiAvailable(available: boolean): void {
@@ -359,6 +374,12 @@ export class MockApi {
         const profile = this.authed(request);
         return profile instanceof Response ? profile : HttpResponse.json(profile);
       }),
+      http.get("*/workspace/features", ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        this.featureReads += 1;
+        return HttpResponse.json({ features: { ...this.features } }, { headers: { "cache-control": "private, max-age=30" } });
+      }),
       http.patch("*/workspace", async ({ request }) => {
         const profile = this.authed(request);
         if (profile instanceof Response) return profile;
@@ -437,16 +458,18 @@ export class MockApi {
         const profile = this.authed(request);
         if (profile instanceof Response) return profile;
         const id = profile.workspace.id;
+        if (!this.features.lint_rules) return error(403, "feature_disabled");
         return HttpResponse.json({
           languages: Object.keys(MOCK_LINT_PHRASES),
           usage: this.lintUsage(id),
-          ai: { available: this.aiAvailable, usage: this.aiUsage(id) },
+          ai: { available: this.aiAvailable && !!this.features.ai_lint, usage: this.aiUsage(id) },
         });
       }),
       http.post(LINT_API, async ({ request }) => {
         const profile = this.authed(request);
         if (profile instanceof Response) return profile;
         const body = (await request.json()) as LintRequest;
+        if (!this.features.lint_rules) return error(403, "feature_disabled");
         if (!MOCK_LINT_PHRASES[body.language]) return error(422, "lint_language_unsupported");
         if (!body.draft?.body?.trim() || Array.from(body.draft.body).length > 1024) return error(422, "lint_draft_invalid");
         const id = profile.workspace.id;
@@ -466,7 +489,8 @@ export class MockApi {
         let ai: LintResult["ai"] = { state: "off", usage: this.aiUsage(id) };
         if (body.ai) {
           const aiUsage = this.aiUsage(id);
-          if (!this.aiAvailable) ai = { state: "unavailable", usage: aiUsage };
+          if (!this.features.ai_lint) ai = { state: "disabled", usage: aiUsage };
+          else if (!this.aiAvailable) ai = { state: "unavailable", usage: aiUsage };
           else if (aiUsage.limit === null) ai = { state: "not_in_plan", usage: aiUsage };
           else if (aiUsage.remaining === 0) ai = { state: "limit_reached", usage: aiUsage };
           else {

@@ -92,7 +92,8 @@ pub struct LintInfoResponse {
 
 #[derive(Debug, Serialize)]
 pub struct AiInfoJson {
-    /// A model is configured (else only the rules run).
+    /// A model is configured and the `ai_lint` flag is on (else only the
+    /// rules run).
     pub available: bool,
     /// AI Lints this month; `limit: null` = not in the Plan.
     pub usage: UsageJson,
@@ -101,7 +102,8 @@ pub struct AiInfoJson {
 /// The AI Lint part of a Lint response.
 #[derive(Debug, Serialize)]
 pub struct AiJson {
-    /// `off` (not asked), `unavailable` (no model), `not_in_plan`,
+    /// `off` (not asked), `disabled` (feature flag `ai_lint` off, not
+    /// counted), `unavailable` (no model), `not_in_plan`,
     /// `limit_reached`, `pending` (poll `GET /templates/lint/reviews/{id}`)
     /// or `failed` (could not be queued; not counted).
     pub state: &'static str,

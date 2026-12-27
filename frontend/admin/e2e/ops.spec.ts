@@ -43,17 +43,26 @@ for (const locale of ADMIN_LOCALES) {
       await expect(table.getByText("Agency pilot")).toBeVisible();
     });
 
-    test("set and toggle a feature flag", async ({ page }) => {
+    test("lists the flag catalog and overrides a flag with a reason", async ({ page }) => {
       await page.goto("/flags");
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.flags.title);
-      await expect(page.getByText(m.flags.emptyTitle)).toBeVisible();
-      await page.getByLabel(m.flags.nameLabel).fill("new_dashboard");
-      await page.getByRole("button", { name: m.flags.submit }).click();
       const table = page.getByRole("table", { name: m.flags.tableLabel });
-      await expect(table.getByText("new_dashboard")).toBeVisible();
-      await expect(table.getByText(m.flags.on, { exact: true })).toBeVisible();
-      await table.getByRole("button", { name: new RegExp(`^${m.flags.turnOff} new_dashboard`) }).click();
-      await expect(table.getByText(m.flags.off, { exact: true })).toBeVisible();
+      const aiRow = table.getByRole("row").filter({ hasText: "ai_lint" });
+      await expect(aiRow.getByText(m.flags.catalog.ai_lint)).toBeVisible();
+      await expect(aiRow.getByText(m.flags.costlyBadge, { exact: true })).toBeVisible();
+      // Default off, nothing set, off in effect.
+      await expect(aiRow.getByText(m.flags.off, { exact: true })).toHaveCount(2);
+
+      await aiRow.getByRole("button", { name: m.flags.change }).click();
+      await expect(page.getByLabel(m.flags.flagLabel, { exact: true })).toHaveValue("ai_lint");
+      await page.getByLabel(m.flags.scopeLabel, { exact: true }).selectOption("workspace");
+      await page.getByLabel(m.flags.workspaceLabel, { exact: true }).fill("ws_pilot");
+      await page.getByRole("button", { name: m.flags.submit }).click();
+      await expect(page.getByText(m.flags.reasonRequired)).toBeVisible();
+      await page.getByLabel(m.flags.reasonLabel, { exact: true }).fill("Pilot");
+      await page.getByRole("button", { name: m.flags.submit }).click();
+      await expect(aiRow.getByText("ws_pilot")).toBeVisible();
+      await expect(aiRow.getByText(m.flags.on, { exact: true })).toBeVisible();
       await expectNoHorizontalScroll(page);
     });
 

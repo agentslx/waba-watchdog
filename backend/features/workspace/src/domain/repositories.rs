@@ -43,6 +43,14 @@ pub trait ProfileRepository: Send + Sync {
     -> Result<(), StorageError>;
 }
 
+/// Feature flags the app may read, effective for one Workspace.
+#[async_trait]
+pub trait FeatureFlags: Send + Sync {
+    /// Client-visible catalog flags with their effective value, in catalog
+    /// order. Never fails: a read error gives the catalog's safe fallback.
+    async fn client_features(&self, workspace_id: &WorkspaceId) -> Vec<(&'static str, bool)>;
+}
+
 /// Announces Workspace lifecycle facts to other domains (event bus).
 #[async_trait]
 pub trait WorkspaceEvents: Send + Sync {

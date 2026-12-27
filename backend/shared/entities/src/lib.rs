@@ -5,6 +5,8 @@
 
 pub mod email_policy;
 pub mod entitlements;
+pub mod flag_catalog;
+pub mod flags;
 pub mod lint;
 pub mod observation;
 pub mod user;

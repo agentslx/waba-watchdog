@@ -1,10 +1,16 @@
-//! Feature flags: boolean switches, global and per Workspace. A
-//! Workspace's own value wins over the global one; a flag never set is off.
+//! Feature flags: boolean switches from a declared catalog
+//! (`shared_entities::flags::FlagDef`; the product list is
+//! `shared_entities::flag_catalog::CATALOG`), overridden globally and per
+//! Workspace. Effective value: Workspace override > global override >
+//! catalog default (`shared_entities::flags::effective`).
 //!
 //! - [`Flags`]: the reader any domain holds (one per Lambda, cold start).
 //!   Values are cached in-process for [`DEFAULT_TTL`], so a toggle reaches
-//!   every Lambda within that time. A read error counts as "off" (logged).
-//! - [`FlagStore`]: writes and lists settings (admin portal).
+//!   every Lambda within that time. A name not in the catalog is off. A
+//!   read error gives the catalog default, but a costly (LLM) flag is then
+//!   off (`shared_entities::flags::on_read_error`, logged).
+//! - [`FlagStore`]: writes and lists stored overrides (admin portal). It
+//!   checks the name shape only; the catalog check is the caller's.
 //!
 //! Storage: table `feature_flag` over the tables API (ADR-0002), key
 //! `<name>` / `<"global" | workspace id>`, index `flags_all` (one partition)
@@ -12,8 +18,8 @@
 //! table; nobody else declares it.
 //!
 //! ```ignore
-//! let flags = infra_flags::Flags::new(db.clone());           // composition root
-//! if flags.enabled("new_dashboard", Some(workspace_id)).await { .. }
+//! let flags = infra_flags::Flags::new(db.clone(), flag_catalog::CATALOG); // composition root
+//! if flags.enabled(flag_catalog::LINT_RULES, Some(workspace_id)).await { .. }
 //! ```
 
 use std::collections::HashMap;
@@ -22,6 +28,9 @@ use std::time::{Duration, Instant};
 
 use infra_db::{Db, Entity, Index, Key, Query, Transaction};
 use serde::{Deserialize, Serialize};
+use shared_entities::flags::{FlagDef, FlagScope, Lookup, effective, on_read_error};
+
+pub use shared_entities::flags::valid_name;
 
 /// How long a reader trusts a cached value.
 pub const DEFAULT_TTL: Duration = Duration::from_secs(30);
@@ -60,17 +69,6 @@ impl Scope {
             Scope::Workspace(k.to_owned())
         }
     }
-}
-
-/// `[a-z0-9_.-]`, starts with a letter, at most 64 chars.
-pub fn valid_name(name: &str) -> bool {
-    let b = name.as_bytes();
-    !b.is_empty()
-        && b.len() <= 64
-        && b[0].is_ascii_lowercase()
-        && b.iter().all(|c| {
-            c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'_' | b'.' | b'-')
-        })
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -249,14 +247,16 @@ type CacheKey = (String, String);
 /// Cached flag reader for any domain.
 pub struct Flags {
     store: FlagStore,
+    catalog: &'static [FlagDef],
     ttl: Duration,
     cache: Mutex<HashMap<CacheKey, (Instant, Option<bool>)>>,
 }
 
 impl Flags {
-    pub fn new(db: Db) -> Self {
+    pub fn new(db: Db, catalog: &'static [FlagDef]) -> Self {
         Self {
             store: FlagStore::new(db),
+            catalog,
             ttl: DEFAULT_TTL,
             cache: Mutex::new(HashMap::new()),
         }
@@ -268,23 +268,54 @@ impl Flags {
         self
     }
 
+    pub fn catalog(&self) -> &'static [FlagDef] {
+        self.catalog
+    }
+
     /// Whether `name` is on for `workspace_id` (or globally when `None`).
-    /// A read error at any scope answers `false` (never falls through to the
-    /// global value).
+    /// Not in the catalog: off. A read error at any scope answers
+    /// `on_read_error` (the default; costly = off), never the other scope.
     pub async fn enabled(&self, name: &str, workspace_id: Option<&str>) -> bool {
-        let answer = async {
-            if let Some(ws) = workspace_id
-                && let Some(v) = self.value(name, &Scope::Workspace(ws.to_owned())).await?
-            {
-                return Ok(v);
+        match Lookup::of(self.catalog, name) {
+            Lookup::Known(def) => self.resolve(def, workspace_id).await,
+            Lookup::Unknown => {
+                tracing::warn!(flag = name, "feature flag not in the catalog: off");
+                false
             }
-            Ok::<_, Error>(self.value(name, &Scope::Global).await?.unwrap_or(false))
+        }
+    }
+
+    /// Every catalog flag with its effective value, in catalog order.
+    pub async fn all(&self, workspace_id: Option<&str>) -> Vec<(&'static FlagDef, bool)> {
+        let mut out = Vec::with_capacity(self.catalog.len());
+        for def in self.catalog {
+            out.push((def, self.resolve(def, workspace_id).await));
+        }
+        out
+    }
+
+    async fn resolve(&self, def: &FlagDef, workspace_id: Option<&str>) -> bool {
+        let answer = async {
+            let workspace = match workspace_id {
+                Some(ws) if def.scope == FlagScope::Workspace => {
+                    self.value(def.name, &Scope::Workspace(ws.to_owned()))
+                        .await?
+                }
+                _ => None,
+            };
+            // The Workspace value wins: no global read when it is set.
+            let global = match workspace {
+                Some(_) => None,
+                None => self.value(def.name, &Scope::Global).await?,
+            };
+            Ok::<_, Error>(effective(def, global, workspace))
         };
         match answer.await {
             Ok(v) => v,
             Err(e) => {
-                tracing::warn!(flag = name, error = %e, "feature flag read failed: off");
-                false
+                let v = on_read_error(def);
+                tracing::warn!(flag = def.name, value = v, error = %e, "feature flag read failed: fallback");
+                v
             }
         }
     }

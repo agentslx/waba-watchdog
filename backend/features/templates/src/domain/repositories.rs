@@ -62,6 +62,14 @@ pub trait EntitlementsRepository: Send + Sync {
     async fn record(&self, change: &EntitlementsChanged) -> Result<(), StoreError>;
 }
 
+/// Feature flags (catalog `shared_entities::flag_catalog`), effective for a
+/// Workspace. Never fails: a read error gives the flag's safe fallback
+/// (LLM flags: off).
+#[async_trait]
+pub trait FeatureFlags: Send + Sync {
+    async fn enabled(&self, name: &str, workspace_id: &str) -> bool;
+}
+
 /// The caller's Workspace (owned by the `workspace` feature).
 #[async_trait]
 pub trait WorkspaceLookup: Send + Sync {

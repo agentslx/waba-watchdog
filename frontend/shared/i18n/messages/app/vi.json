@@ -214,7 +214,8 @@
     "lint_draft_invalid": "Vui lòng kiểm tra bản nháp: phần nội dung là bắt buộc và mỗi phần phải nằm trong giới hạn của Meta (tiêu đề và chân trang 60 ký tự, nội dung 1.024 ký tự, nút 25 ký tự).",
     "lint_not_in_plan": "Gói dịch vụ hiện tại của bạn không bao gồm Lint. Hãy nâng cấp gói để kiểm tra bản nháp mẫu tin nhắn.",
     "lint_limit_reached": "Bạn đã dùng hết lượt Lint của gói trong tháng này. Hãy nâng cấp gói để có thêm lượt hoặc chờ sang tháng sau.",
-    "lint_review_not_found": "Không tìm thấy lượt rà soát bằng AI này."
+    "lint_review_not_found": "Không tìm thấy lượt rà soát bằng AI này.",
+    "feature_disabled": "Tính năng này hiện chưa khả dụng cho không gian làm việc của bạn."
   },
   "onboarding": {
     "title": "Thiết lập không gian làm việc",
@@ -522,6 +523,10 @@
           "body": "Bạn đã dùng hết lượt Lint bằng AI của gói trong tháng này. Kết quả từ bộ quy tắc bên dưới vẫn đầy đủ; hãy nâng cấp gói để có thêm lượt."
         }
       }
+    },
+    "disabled": {
+      "title": "Lint hiện không khả dụng",
+      "body": "Lint đang tạm tắt cho không gian làm việc của bạn. Vui lòng quay lại sau."
     }
   }
 }

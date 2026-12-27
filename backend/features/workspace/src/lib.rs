@@ -20,6 +20,7 @@ use infra_db::Db;
 use infra_event_bus::EventBus;
 
 use crate::data::event_publisher::BusWorkspaceEvents;
+use crate::data::feature_flags::SharedFeatureFlags;
 use crate::data::repository_impl::DbProfileRepository;
 use crate::presentation::lambda_handler::{self, AppState};
 
@@ -33,6 +34,8 @@ pub struct Infra {
     pub bus: Arc<dyn EventBus>,
     /// Provisioning time (tests: `FakeClock`).
     pub clock: SharedClock,
+    /// Feature flag reader (catalog `shared_entities::flag_catalog::CATALOG`).
+    pub flags: Arc<infra_flags::Flags>,
 }
 
 /// Composition root: wires data impls into the use cases and returns the
@@ -41,6 +44,7 @@ pub fn app(infra: Infra) -> Router {
     let state = AppState {
         profiles: Arc::new(DbProfileRepository::new(infra.db)),
         events: Arc::new(BusWorkspaceEvents::new(infra.bus)),
+        features: Arc::new(SharedFeatureFlags::new(infra.flags)),
         verifier: infra.verifier,
         clock: infra.clock,
     };

@@ -8,8 +8,15 @@
 //!
 //! AI Lint (`ai: true`): the rules answer at once; the LLM review runs as
 //! an async job and the app polls the review. `ai.state` says why there is
-//! none (`unavailable`: no model configured; `not_in_plan`;
-//! `limit_reached`), never failing the rule Lint. Counted against the
+//! none (`disabled`: feature flag `ai_lint` off; `unavailable`: no model
+//! configured; `not_in_plan`; `limit_reached`), never failing the rule
+//! Lint. A disabled AI Lint is never counted.
+//!
+//! Feature flags (`shared_entities::flag_catalog`), checked after auth and
+//! before any Entitlement is counted: `lint_rules` off -> 403
+//! `feature_disabled` on every route here; `ai_lint` off -> `ai.state =
+//! "disabled"`, `GET` says `ai.available: false`, and queued jobs fail
+//! without calling the model (the AI Lint is given back). Counted against the
 //! monthly AI Lint Entitlement; a failed review is given back. 404
 //! `lint_review_not_found`.
 //!
@@ -30,12 +37,13 @@ use axum::{Json, Router};
 use infra_auth::{AuthUser, SharedVerifier};
 use infra_clock::SharedClock;
 use infra_runtime::http::{error_response as error, json_body};
+use shared_entities::flag_catalog::{AI_LINT, LINT_RULES};
 
 use crate::domain::entities::lint::{LintLanguage, TemplateDraft};
 use crate::domain::entities::review::ReviewStatus;
 use crate::domain::repositories::{
-    AiLintUsageReporter, EntitlementsRepository, LintReviewRepository, LintRuleRepository,
-    LintUsageRepository, LlmReviewer, ReviewQueue, StoreError, WorkspaceLookup,
+    AiLintUsageReporter, EntitlementsRepository, FeatureFlags, LintReviewRepository,
+    LintRuleRepository, LintUsageRepository, LlmReviewer, ReviewQueue, StoreError, WorkspaceLookup,
 };
 use crate::domain::usecases::ai_review::{AiDeps, AiStart, ai_review, ai_usage, start_ai_review};
 use crate::domain::usecases::lint_template::{LintDeps, LintError, lint_template, lint_usage};
@@ -57,6 +65,7 @@ pub struct AppState {
     pub reporter: Arc<dyn AiLintUsageReporter>,
     pub entitlements: Arc<dyn EntitlementsRepository>,
     pub workspaces: Arc<dyn WorkspaceLookup>,
+    pub flags: Arc<dyn FeatureFlags>,
     pub verifier: SharedVerifier,
     pub clock: SharedClock,
 }
@@ -109,8 +118,18 @@ async fn workspace_of(state: &AppState, user_id: &str) -> Result<String, Respons
     }
 }
 
+/// The caller's Workspace, refused with 403 `feature_disabled` while the
+/// `lint_rules` flag is off for it.
+async fn lint_workspace(state: &AppState, user_id: &str) -> Result<String, Response> {
+    let ws = workspace_of(state, user_id).await?;
+    if !state.flags.enabled(LINT_RULES, &ws).await {
+        return Err(error(StatusCode::FORBIDDEN, "feature_disabled"));
+    }
+    Ok(ws)
+}
+
 async fn get_lint(State(state): State<AppState>, AuthUser(user): AuthUser) -> Response {
-    let ws = match workspace_of(&state, user.id.as_str()).await {
+    let ws = match lint_workspace(&state, user.id.as_str()).await {
         Ok(ws) => ws,
         Err(r) => return r,
     };
@@ -127,7 +146,7 @@ async fn get_lint(State(state): State<AppState>, AuthUser(user): AuthUser) -> Re
         languages: LintLanguage::ALL.iter().map(|l| l.as_str()).collect(),
         usage: UsageJson::from(&usage),
         ai: AiInfoJson {
-            available: state.reviewer.is_some(),
+            available: state.reviewer.is_some() && state.flags.enabled(AI_LINT, &ws).await,
             usage: UsageJson::from(&ai),
         },
     })
@@ -149,7 +168,7 @@ async fn post_lint(
             "lint_language_unsupported",
         );
     };
-    let ws = match workspace_of(&state, user.id.as_str()).await {
+    let ws = match lint_workspace(&state, user.id.as_str()).await {
         Ok(ws) => ws,
         Err(r) => return r,
     };
@@ -201,6 +220,9 @@ async fn ai_part(
     if !wants_ai {
         return Ok(json("off", None, ai_usage(&deps, ws, now).await?));
     }
+    if !state.flags.enabled(AI_LINT, ws).await {
+        return Ok(json("disabled", None, ai_usage(&deps, ws, now).await?));
+    }
     let id = uuid::Uuid::new_v4().to_string();
     Ok(
         match start_ai_review(&deps, ws, id, language, draft, now).await? {
@@ -224,7 +246,7 @@ async fn get_review(
     AuthUser(user): AuthUser,
     Path(id): Path<String>,
 ) -> Response {
-    let ws = match workspace_of(&state, user.id.as_str()).await {
+    let ws = match lint_workspace(&state, user.id.as_str()).await {
         Ok(ws) => ws,
         Err(r) => return r,
     };

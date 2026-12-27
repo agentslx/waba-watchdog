@@ -153,8 +153,13 @@ impl Infra {
             .map_or(infra_http::DEFAULT_TIMEOUT, |c| {
                 c.timeout + Duration::from_secs(5)
             });
+        let db = config.db.connect().await?;
         let infra = Infra {
-            db: config.db.connect().await?,
+            flags: Arc::new(infra_flags::Flags::new(
+                db.clone(),
+                shared_entities::flag_catalog::CATALOG,
+            )),
+            db,
             verifier: infra_auth::from_env().await?,
             clock: Arc::new(infra_clock::SystemClock),
             bus,

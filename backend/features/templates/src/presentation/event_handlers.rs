@@ -3,11 +3,13 @@
 //! - `entitlements.changed` (from billing) -> local Entitlements copy (the
 //!   monthly Lint and AI Lint Entitlements).
 //! - `lint.review_requested` (from this Lambda) -> run the AI Lint review
-//!   job. Idempotent: only a `pending` review runs, once.
+//!   job. Idempotent: only a `pending` review runs, once. With the
+//!   `ai_lint` flag off it fails without calling the model.
 
 use async_trait::async_trait;
 use infra_event_bus::{Envelope, EventHandler, HandlerError};
 use shared_entities::entitlements::{self, EntitlementsChanged};
+use shared_entities::flag_catalog::AI_LINT;
 use shared_entities::lint::{self, LintReviewRequested};
 
 use crate::domain::usecases::ai_review::run_ai_review;
@@ -30,13 +32,13 @@ impl EventHandler for OnTemplatesEvent {
         {
             let job: LintReviewRequested = e.decode()?;
             let now = self.state.clock.now();
-            run_ai_review(
-                &self.state.ai_deps(),
-                &job.workspace_id,
-                &job.review_id,
-                now,
-            )
-            .await?;
+            let mut deps = self.state.ai_deps();
+            // Switched off since it was queued: fail it without calling the
+            // model (the AI Lint is given back).
+            if !self.state.flags.enabled(AI_LINT, &job.workspace_id).await {
+                deps.reviewer = None;
+            }
+            run_ai_review(&deps, &job.workspace_id, &job.review_id, now).await?;
         }
         Ok(())
     }

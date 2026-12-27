@@ -12,7 +12,38 @@ use infra_db::Db;
 use infra_event_bus::MemoryBus;
 use infra_runtime::testing::send;
 use serde_json::Value;
+use shared_entities::flags::{FlagDef, FlagScope};
 use workspace::Infra;
+
+const FLAG: FlagDef = FlagDef {
+    name: "basic_page",
+    default: true,
+    scope: FlagScope::Workspace,
+    client_visible: true,
+    costly: false,
+};
+
+/// The flag catalog of these tests (generic: not the product list).
+pub static FLAGS: &[FlagDef] = &[
+    FLAG,
+    FlagDef {
+        name: "ai_summary",
+        default: false,
+        costly: true,
+        ..FLAG
+    },
+    FlagDef {
+        name: "ops_only",
+        client_visible: false,
+        ..FLAG
+    },
+    FlagDef {
+        name: "banner",
+        default: false,
+        scope: FlagScope::Global,
+        ..FLAG
+    },
+];
 
 /// 2027-01-01T10:00:00Z: the fake clock's start.
 pub const T0: i64 = 1_798_797_600;
@@ -72,6 +103,9 @@ pub fn app() -> TestApp {
         verifier: Arc::new(verifier),
         bus: Arc::new(bus.clone()),
         clock,
+        flags: Arc::new(
+            infra_flags::Flags::new(db.clone(), FLAGS).with_ttl(std::time::Duration::ZERO),
+        ),
     });
     TestApp { db, bus, router }
 }

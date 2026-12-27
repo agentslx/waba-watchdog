@@ -214,7 +214,8 @@
     "lint_draft_invalid": "Revise o rascunho: o corpo é obrigatório e cada parte precisa respeitar os limites da Meta (cabeçalho e rodapé, 60 caracteres; corpo, 1.024; botões, 25).",
     "lint_not_in_plan": "Seu plano atual não inclui o Lint. Faça upgrade para revisar seus rascunhos de modelos.",
     "lint_limit_reached": "Você já usou todas as revisões Lint do seu plano neste mês. Faça upgrade para ter mais ou aguarde o próximo mês.",
-    "lint_review_not_found": "Não encontramos esta revisão por IA."
+    "lint_review_not_found": "Não encontramos esta revisão por IA.",
+    "feature_disabled": "Este recurso não está disponível para o seu espaço de trabalho no momento."
   },
   "onboarding": {
     "title": "Configure seu espaço de trabalho",
@@ -522,6 +523,10 @@
           "body": "Você já usou todas as revisões Lint com IA do seu plano neste mês. Os apontamentos das regras estão completos; faça upgrade para ter mais."
         }
       }
+    },
+    "disabled": {
+      "title": "O Lint não está disponível",
+      "body": "No momento, o Lint está desativado para o seu espaço de trabalho. Volte mais tarde."
     }
   }
 }

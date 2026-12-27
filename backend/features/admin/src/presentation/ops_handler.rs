@@ -3,12 +3,14 @@
 //!
 //! | route                     | does                                                   |
 //! |---------------------------|--------------------------------------------------------|
-//! | `GET /admin/flags`        | every feature flag with its global/per-Workspace values |
-//! | `PUT /admin/flags/{name}` | `{workspace_id?, enabled: bool\|null, reason?}`; audited |
+//! | `GET /admin/flags`        | every catalog flag: default, scope, effective value, global/per-Workspace overrides |
+//! | `PUT /admin/flags/{name}` | `{workspace_id?, enabled: bool\|null, reason}`; audited |
 //! | `GET /admin/audit`        | `?workspace_id=&limit=&cursor=`, newest first           |
 //! | `GET /admin/health`       | `?days=1..31` (default 7): counters per UTC day + AWS free tier placeholder |
 //!
-//! Errors: 400 `invalid_flag` (bad name/scope/body), 400 `invalid_query`.
+//! Errors: 400 `invalid_flag` (bad name/scope/body, Workspace value for a
+//! global-only flag), 400 `unknown_flag` (not in the catalog), 400
+//! `invalid_query`, 400 `reason_required` / `reason_too_long` (> 500 chars).
 //! Overrides of Plans/Entitlements are `billing` routes
 //! (`/billing/admin/...`): billing owns Entitlements.
 
@@ -22,6 +24,7 @@ use axum::routing::{get, put};
 use axum::{Json, Router};
 use infra_auth::{AdminUser, SharedVerifier};
 use infra_clock::SharedClock;
+use shared_entities::flags::FlagDef;
 
 use crate::domain::entities::directory::PageRequest;
 use crate::domain::entities::ops::{DEFAULT_HEALTH_DAYS, MAX_HEALTH_DAYS, Operator};
@@ -36,6 +39,8 @@ use crate::presentation::schemas::ListResponse;
 #[derive(Clone)]
 pub struct OpsState {
     pub flags: Arc<dyn FlagRepository>,
+    /// Known flags (`shared_entities::flag_catalog::CATALOG` in production).
+    pub catalog: &'static [FlagDef],
     pub audit: Arc<dyn AuditRepository>,
     pub health: Arc<dyn HealthRepository>,
     pub clock: SharedClock,
@@ -62,6 +67,9 @@ use infra_runtime::http::error_response as error;
 fn ops_error(e: OpsError) -> Response {
     match e {
         OpsError::InvalidFlag => error(StatusCode::BAD_REQUEST, "invalid_flag"),
+        OpsError::UnknownFlag => error(StatusCode::BAD_REQUEST, "unknown_flag"),
+        OpsError::ReasonRequired => error(StatusCode::BAD_REQUEST, "reason_required"),
+        OpsError::ReasonTooLong => error(StatusCode::BAD_REQUEST, "reason_too_long"),
         OpsError::InvalidCursor => error(StatusCode::BAD_REQUEST, "invalid_query"),
         OpsError::Storage(e) => {
             tracing::error!(error = %e, "admin ops storage failed");
@@ -71,7 +79,7 @@ fn ops_error(e: OpsError) -> Response {
 }
 
 async fn get_flags(AdminUser(_): AdminUser, State(state): State<OpsState>) -> Response {
-    match list_flags(state.flags.as_ref()).await {
+    match list_flags(state.flags.as_ref(), state.catalog).await {
         Ok(views) => Json(FlagsResponse {
             items: views.into_iter().map(FlagJson::from).collect(),
         })
@@ -95,6 +103,7 @@ async fn put_flag(
     };
     let result = set_flag(
         state.flags.as_ref(),
+        state.catalog,
         SetFlag {
             name: &name,
             workspace_id: input.workspace_id.as_deref(),

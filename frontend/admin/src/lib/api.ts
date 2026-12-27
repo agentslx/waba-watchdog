@@ -91,6 +91,7 @@ export const API_ERROR_CODES = [
   "mfa_not_enabled",
   "mfa_enrollment_expired",
   "invalid_flag",
+  "unknown_flag",
   "invalid_override",
   "reason_required",
   "reason_too_long",
@@ -178,8 +179,18 @@ export interface FlagValue {
   updated_by: string;
 }
 
+/** One catalog flag (`GET /admin/flags`). Description: `flags.catalog.<name>`. */
 export interface Flag {
   name: string;
+  /** Value when no override is set. */
+  default: boolean;
+  /** `global`: one value for everyone; `workspace`: also per-Workspace overrides. */
+  scope: "global" | "workspace";
+  client_visible: boolean;
+  /** Calls an LLM (off by default and on read errors). */
+  costly: boolean;
+  /** Value for a Workspace without its own override. */
+  effective: boolean;
   global: FlagValue | null;
   workspaces: Array<FlagValue & { workspace_id: string }>;
 }
@@ -189,11 +200,9 @@ export interface FlagChange {
   workspace_id?: string;
   /** `null` clears the value. */
   enabled: boolean | null;
-  reason?: string;
+  /** Required (audit log). */
+  reason: string;
 }
-
-/** `[a-z0-9_.-]`, starts with a letter, at most 64 chars (backend rule). */
-export const FLAG_NAME = /^[a-z][a-z0-9_.-]{0,63}$/;
 
 export const listFlags = (token: string | null) => get<{ items: Flag[] }>("/admin/flags", token);
 

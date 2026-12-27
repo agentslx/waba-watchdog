@@ -18,6 +18,7 @@ use infra_auth::SharedVerifier;
 use infra_clock::SharedClock;
 use infra_db::Db;
 use infra_event_bus::EventHandler;
+use shared_entities::flags::FlagDef;
 
 use crate::data::ops_impl::{SharedAudit, SharedFlags, SharedHealth};
 use crate::data::plan_copy::DbPlanCopies;
@@ -34,6 +35,8 @@ pub struct Infra {
     pub verifier: SharedVerifier,
     /// Flag/audit times and health days (tests: `FakeClock`).
     pub clock: SharedClock,
+    /// Known feature flags (`shared_entities::flag_catalog::CATALOG`).
+    pub flag_catalog: &'static [FlagDef],
 }
 
 /// Composition root: wires data impls into the use cases and returns the
@@ -41,6 +44,7 @@ pub struct Infra {
 pub fn app(infra: Infra) -> Router {
     let ops = OpsState {
         flags: Arc::new(SharedFlags::new(infra.db.clone())),
+        catalog: infra.flag_catalog,
         audit: Arc::new(SharedAudit::new(infra.db.clone())),
         health: Arc::new(SharedHealth::new(infra.db.clone(), infra.clock.clone())),
         clock: infra.clock,

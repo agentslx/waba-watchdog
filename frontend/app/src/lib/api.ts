@@ -138,6 +138,8 @@ export const API_ERROR_CODES = [
   "discount_code_expired",
   "discount_code_used_up",
   "discount_code_not_applicable",
+  // A feature flag is off for this Workspace (any API).
+  "feature_disabled",
   "network",
   "generic",
 ] as const;
@@ -189,6 +191,17 @@ const decodePortal = decoder<{ url: string }>("portal", check.shape({ url: check
 
 /** Provisions the Workspace on first call. */
 export const getProfile = (token: string) => request("GET", "/workspace", token, undefined, config.apiUrl, decodeProfile);
+
+/** Feature flag name -> on, for the caller's Workspace (only flags the app may read). */
+export type Features = Record<string, boolean>;
+
+const decodeFeatures = decoder<{ features: Features }>("Features", check.shape({ features: check.record }));
+
+/** Effective feature flags of the caller's Workspace (backend caches 30 s). */
+export const getFeatures = async (token: string): Promise<Features> => {
+  const { features } = await request("GET", "/workspace/features", token, undefined, config.apiUrl, decodeFeatures);
+  return Object.fromEntries(Object.entries(features).filter(([, v]) => typeof v === "boolean")) as Features;
+};
 
 export const updateWorkspace = (token: string, patch: WorkspacePatch) =>
   request("PATCH", "/workspace", token, patch, config.apiUrl, decodeProfile);

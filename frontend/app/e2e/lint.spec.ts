@@ -78,3 +78,27 @@ test("over the monthly Lint Entitlement the Lint is refused with an upgrade link
   await expect(alert.getByRole("link", { name: m.lint.refused.upgrade })).toHaveAttribute("href", /\/en\/plan\/pricing\/?$/);
   expect(api.lints).toHaveLength(0);
 });
+
+test("disabled features are hidden: no AI review toggle, then no Lint at all", async ({ page, signIn, api }) => {
+  const m = APP_MESSAGES.en;
+  api.setFeature("ai_lint", false);
+  await signIn(EMAIL);
+  await page.goto("/en/templates/lint/");
+  await expect(page.getByLabel(m.lint.bodyLabel, { exact: true })).toBeVisible();
+  await expect.poll(() => api.featureReads).toBeGreaterThan(0);
+  await expect(page.getByLabel(m.lint.ai.toggleLabel, { exact: true })).toHaveCount(0);
+  await page.getByLabel(m.lint.bodyLabel, { exact: true }).fill("Your order shipped.");
+  await page.getByRole("button", { name: m.lint.submit }).click();
+  await expect(page.getByText(m.lint.verdict.looks_utility.title)).toBeVisible();
+  expect(api.lints[0]?.ai).toBeUndefined();
+
+  api.setFeature("lint_rules", false);
+  const reads = api.featureReads;
+  await page.goto("/en/templates/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.templates.title);
+  await expect.poll(() => api.featureReads).toBeGreaterThan(reads);
+  await expect(page.getByRole("link", { name: m.templates.lintLink })).toHaveCount(0);
+  await page.goto("/en/templates/lint/");
+  await expect(page.getByText(m.lint.disabled.title)).toBeVisible();
+  await expect(page.getByRole("button", { name: m.lint.submit })).toHaveCount(0);
+});
