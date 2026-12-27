@@ -1,6 +1,6 @@
 // Email-code login of the admin portal (same login as the app) over the
 // MSW-mocked auth + admin API. The backend decides on the admin role.
-import { MOCK_CODE } from "@waba/auth/testing";
+import { MOCK_CODE, MOCK_TOTP_CODE } from "@waba/auth/testing";
 import { ADMIN_MESSAGES, type AdminLocale } from "@waba/i18n";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -36,11 +36,12 @@ describe.each(["en", "vi"] as const)("email code login (%s)", (locale) => {
     return user;
   }
 
-  it("lets an operator with the admin role in", async () => {
+  it("lets an operator with the admin role and two-step verification in", async () => {
     const api = start(locale);
     api.seed("ann@acme.example");
-    api.auth.seedUser(OP, ["admin"]);
-    await signInWithCode(OP);
+    api.auth.seedUser(OP, ["admin"], { totp: true });
+    const user = await signInWithCode(OP);
+    await user.type(await screen.findByLabelText(m.mfa.codeLabel), MOCK_TOTP_CODE);
     expect(await screen.findByRole("heading", { level: 1, name: m.workspaces.title })).toBeInTheDocument();
     expect(await screen.findByText("ann@acme.example")).toBeInTheDocument();
     expect(api.auth.sent).toEqual([{ email: OP, locale }]);

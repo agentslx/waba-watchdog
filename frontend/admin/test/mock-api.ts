@@ -299,6 +299,10 @@ export class MockApi {
     const claims = this.claims(request);
     if (!claims?.email) return error(401, "unauthorized");
     if (claims.role !== "admin") return error(403, "forbidden");
+    // Admin APIs need a second factor (dev tokens carry no `amr`: dev mode bypasses it).
+    if (claims.amr && !claims.amr.includes("otp")) {
+      return error(403, claims.mfa_enrolled ? "mfa_required" : "mfa_enrollment_required");
+    }
     return null;
   }
 

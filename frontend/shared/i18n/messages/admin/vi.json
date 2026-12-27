@@ -22,7 +22,8 @@
     "flags": "Cờ tính năng",
     "audit": "Nhật ký thay đổi",
     "health": "Tình trạng hệ thống",
-    "discounts": "Mã giảm giá"
+    "discounts": "Mã giảm giá",
+    "security": "Bảo mật"
   },
   "languageSwitcher": {
     "label": "Ngôn ngữ"
@@ -168,7 +169,13 @@
     "invalid_plans": "Hãy chọn gói và chu kỳ thanh toán trong danh sách.",
     "invalid_usage_limit": "Nhập giới hạn lượt dùng từ 1 trở lên, hoặc để trống.",
     "code_exists": "Đã có một mã giảm giá trùng mã này trên Paddle.",
-    "payments_unavailable": "Paddle đang không phản hồi. Hãy thử lại sau vài phút."
+    "payments_unavailable": "Paddle đang không phản hồi. Hãy thử lại sau vài phút.",
+    "mfa_enrollment_required": "Hãy thiết lập xác minh hai bước để sử dụng trang quản trị.",
+    "mfa_required": "Vui lòng đăng nhập lại với xác minh hai bước.",
+    "mfa_expired": "Bước đăng nhập này đã hết hạn. Vui lòng đăng nhập lại.",
+    "mfa_already_enabled": "Xác minh hai bước đã được bật.",
+    "mfa_not_enabled": "Xác minh hai bước chưa được bật.",
+    "mfa_enrollment_expired": "Phiên thiết lập đã hết hạn. Hãy bắt đầu lại để nhận mã QR mới."
   },
   "flags": {
     "title": "Cờ tính năng",
@@ -425,5 +432,61 @@
     "setUp": "Thiết lập trên Paddle",
     "setUpDone": "Đã tạo mã giảm giá thành viên sáng lập trên Paddle.",
     "discountId": "ID mã giảm giá trên Paddle"
+  },
+  "mfa": {
+    "challengeTitle": "Xác minh hai bước",
+    "challengeDescription": "Nhập mã 6 chữ số trong ứng dụng xác thực để hoàn tất đăng nhập.",
+    "codeLabel": "Mã xác thực",
+    "codeHint": "Mở ứng dụng xác thực và nhập mã 6 chữ số đang hiển thị.",
+    "verify": "Xác minh",
+    "verifying": "Đang xác minh…",
+    "useRecoveryCode": "Dùng mã khôi phục",
+    "useAuthenticator": "Dùng ứng dụng xác thực",
+    "recoveryLabel": "Mã khôi phục",
+    "recoveryHint": "Nhập một trong các mã khôi phục bạn đã lưu khi thiết lập xác minh hai bước. Mỗi mã chỉ dùng được một lần.",
+    "startOver": "Bắt đầu lại",
+    "invalidCode": "Mã không đúng. Vui lòng kiểm tra ứng dụng xác thực và thử lại.",
+    "enrollTitle": "Thiết lập xác minh hai bước",
+    "enrollDescription": "Trang quản trị yêu cầu thêm một bước xác minh mỗi lần đăng nhập. Hãy dùng một ứng dụng xác thực như Google Authenticator, Microsoft Authenticator, 1Password hoặc Authy.",
+    "enrollStart": "Thiết lập ứng dụng xác thực",
+    "starting": "Đang chuẩn bị…",
+    "scanStep": "Quét mã QR này bằng ứng dụng xác thực của bạn.",
+    "qrLabel": "Mã QR để thêm WABA Watchdog vào ứng dụng xác thực",
+    "manualKeyLabel": "Không quét được mã? Hãy nhập khóa này vào ứng dụng",
+    "copyKey": "Sao chép khóa",
+    "confirmStep": "Nhập mã 6 chữ số mà ứng dụng đang hiển thị.",
+    "confirm": "Bật xác minh hai bước",
+    "confirming": "Đang bật…",
+    "expiresNote": "Để bảo mật, phiên thiết lập này sẽ hết hạn sau {minutes, plural, other {# phút}}.",
+    "recoveryTitle": "Lưu mã khôi phục",
+    "recoveryDescription": "Nếu bạn mất quyền truy cập ứng dụng xác thực, mỗi mã dưới đây cho phép đăng nhập một lần. Các mã chỉ hiển thị lúc này, vì vậy hãy cất giữ ở nơi an toàn, chẳng hạn trình quản lý mật khẩu.",
+    "recoveryListLabel": "Mã khôi phục",
+    "copyCodes": "Sao chép mã",
+    "downloadCodes": "Tải xuống tệp văn bản",
+    "recoveryFileHeader": "Mã khôi phục WABA Watchdog của {email}. Mỗi mã chỉ dùng được một lần.",
+    "savedConfirm": "Tôi đã lưu mã khôi phục",
+    "continue": "Tiếp tục",
+    "requiredTitle": "Xác minh bằng ứng dụng xác thực",
+    "requiredBody": "Phiên này được bắt đầu mà chưa qua xác minh hai bước. Vui lòng đăng nhập lại và nhập mã từ ứng dụng xác thực.",
+    "signInAgain": "Đăng nhập lại"
+  },
+  "security": {
+    "title": "Bảo mật",
+    "description": "Xác minh hai bước cho tài khoản quản trị của bạn.",
+    "statusOn": "Xác minh hai bước đang bật",
+    "statusOff": "Xác minh hai bước đang tắt",
+    "recoveryLeft": "{count, plural, other {Còn # mã khôi phục}}",
+    "recoveryLow": "Bạn sắp hết mã khôi phục. Hãy tạo mã mới.",
+    "codeLabel": "Mã từ ứng dụng xác thực hoặc mã khôi phục",
+    "regenerateTitle": "Mã khôi phục mới",
+    "regenerateBody": "Tạo 10 mã khôi phục mới. Các mã hiện tại sẽ không còn dùng được.",
+    "regenerate": "Tạo mã mới",
+    "regenerating": "Đang tạo…",
+    "disableTitle": "Tắt xác minh hai bước",
+    "disableBody": "Trang quản trị bắt buộc xác minh hai bước, nên bạn sẽ được yêu cầu thiết lập lại ngay.",
+    "disable": "Tắt",
+    "disabling": "Đang tắt…",
+    "devMode": "Chế độ đăng nhập phát triển không dùng xác minh hai bước.",
+    "done": "Xong"
   }
 }

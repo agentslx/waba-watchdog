@@ -1,16 +1,24 @@
-// Signed out -> sign-in screen. Signed in -> asks the backend (`GET /admin/me`)
-// whether the account has the admin role; 403 -> refusal screen. The backend
-// is the authority: the UI never decides on the role from the token itself.
+// Signed out -> sign-in screen (or sign-in step 2 when a second factor is
+// pending). Signed in -> asks the backend (`GET /admin/me`) whether the account
+// has the admin role and a two-step verified session; 403 `forbidden` ->
+// refusal screen, `mfa_enrollment_required` -> TOTP enrollment first,
+// `mfa_required` -> sign in again. The backend is the authority: the UI never
+// decides on the role or the second factor from the token itself.
 import { Button, Callout, Spinner } from "@waba/ui";
-import { ShieldAlert, TriangleAlert } from "lucide-react";
+import { ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError, type ApiErrorCode, authorized, getMe, type Me } from "@/lib/api";
 import { useAuth } from "@/lib/auth/context";
 import { CenteredCard } from "./centered-card";
 import { SignInPanel } from "./sign-in-panel";
+import { MfaChallengePanel, TotpEnrollmentPanel } from "./two-factor";
 
 const MeContext = createContext<Me | null>(null);
+const RecheckContext = createContext<() => void>(() => {});
+
+/** Asks the backend again (e.g. after turning two-step verification off). */
+export const useRecheckAccess = () => useContext(RecheckContext);
 
 /** The signed-in admin (inside `AdminGate`). */
 export function useMe(): Me {
@@ -19,7 +27,19 @@ export function useMe(): Me {
   return me;
 }
 
-type State = { kind: "checking" } | { kind: "ok"; me: Me } | { kind: "forbidden" } | { kind: "failed"; code: ApiErrorCode };
+type State =
+  | { kind: "checking" }
+  | { kind: "ok"; me: Me }
+  | { kind: "forbidden" }
+  | { kind: "enroll" }
+  | { kind: "mfaRequired" }
+  | { kind: "failed"; code: ApiErrorCode };
+
+const STATE_OF_CODE: Partial<Record<ApiErrorCode, State>> = {
+  forbidden: { kind: "forbidden" },
+  mfa_enrollment_required: { kind: "enroll" },
+  mfa_required: { kind: "mfaRequired" },
+};
 
 export function AdminGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
@@ -33,7 +53,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
       setState({ kind: "ok", me });
     } catch (e) {
       const code = e instanceof ApiError ? e.code : "generic";
-      setState(code === "forbidden" ? { kind: "forbidden" } : { kind: "failed", code });
+      setState(STATE_OF_CODE[code] ?? { kind: "failed", code });
     }
   }, [auth]);
 
@@ -42,7 +62,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
   }, [auth.status, check]);
 
   if (auth.status === "loading") return <CenteredCard><Spinner label={t("common.loading")} /></CenteredCard>;
-  if (auth.status === "signedOut") return <SignInPanel />;
+  if (auth.status === "signedOut") return auth.mfaPending ? <MfaChallengePanel /> : <SignInPanel />;
 
   switch (state.kind) {
     case "checking":
@@ -69,6 +89,21 @@ export function AdminGate({ children }: { children: ReactNode }) {
           </div>
         </CenteredCard>
       );
+    case "enroll":
+      return <TotpEnrollmentPanel onEnabled={() => void check()} />;
+    case "mfaRequired":
+      return (
+        <CenteredCard>
+          <div className="space-y-4">
+            <div className="flex items-center gap-3">
+              <ShieldCheck aria-hidden="true" className="size-6 shrink-0 text-primary" />
+              <h1 className="text-lg font-semibold text-foreground">{t("mfa.requiredTitle")}</h1>
+            </div>
+            <p className="text-sm text-muted-foreground">{t("mfa.requiredBody")}</p>
+            <Button onClick={() => void auth.signOut()}>{t("mfa.signInAgain")}</Button>
+          </div>
+        </CenteredCard>
+      );
     case "failed":
       if (state.code === "unauthorized") {
         return <SignInPanel notice={t("errors.unauthorized")} />;
@@ -89,6 +124,10 @@ export function AdminGate({ children }: { children: ReactNode }) {
         </CenteredCard>
       );
     case "ok":
-      return <MeContext.Provider value={state.me}>{children}</MeContext.Provider>;
+      return (
+        <RecheckContext.Provider value={() => void check()}>
+          <MeContext.Provider value={state.me}>{children}</MeContext.Provider>
+        </RecheckContext.Provider>
+      );
   }
 }
