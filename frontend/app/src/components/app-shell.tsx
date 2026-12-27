@@ -5,7 +5,7 @@ import { Bell, CreditCard, FileText, LayoutDashboard, LogOut, Menu, Settings, Sh
 import { useTranslations } from "next-intl";
 import { type ReactNode, useState } from "react";
 import { Link, usePathname, useRouter } from "@/i18n/navigation";
-import { useOptionalAccount } from "@/lib/account";
+import { useOptionalProfile } from "@/lib/profile";
 import { useAuth } from "@/lib/auth/context";
 import { CookieSettingsButton } from "./consent";
 import { LanguageSwitcher } from "./language-switcher";
@@ -38,13 +38,13 @@ function UserMenu() {
   const t = useTranslations("auth");
   const auth = useAuth();
   const router = useRouter();
-  const account = useOptionalAccount();
+  const profile = useOptionalProfile();
   if (auth.status !== "signedIn") return null;
   return (
     <div className="flex min-w-0 items-center gap-2">
-      {account ? (
+      {profile ? (
         <span className="hidden max-w-48 truncate text-sm text-muted-foreground md:inline">
-          <bdi>{account.account.user.email}</bdi>
+          <bdi>{profile.profile.user.email}</bdi>
         </span>
       ) : null}
       <button

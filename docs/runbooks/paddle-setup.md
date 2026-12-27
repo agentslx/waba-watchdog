@@ -79,7 +79,6 @@ Backend (`billing` Lambda; Pulumi sets these from stack config `paddleEnvironmen
 | `PADDLE_PRICE_IDS` | env | section 2 |
 | `PADDLE_SIGNATURE_TOLERANCE_SECS` | env | optional, default 300 (allowed clock difference of the signature `ts`) |
 | `APP_URL` | env | app origin, for the checkout success URL `/<locale>/plan/?checkout=success` |
-| `CORS_ALLOWED_ORIGINS` | env | app origin (POST is allowed for the checkout routes) |
 | `paddle_api_key` | secret | SSM `<SSM_PREFIX>/paddle_api_key` (env `PADDLE_API_KEY` locally) |
 | `paddle_webhook_secret` | secret | SSM `<SSM_PREFIX>/paddle_webhook_secret` (env `PADDLE_WEBHOOK_SECRET` locally) |
 

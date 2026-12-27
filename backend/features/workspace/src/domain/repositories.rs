@@ -2,7 +2,7 @@ use async_trait::async_trait;
 use shared_entities::workspace::WorkspaceCreated;
 use shared_entities::{User, UserId};
 
-use crate::domain::entities::account::{Account, Language};
+use crate::domain::entities::profile::{Language, Profile};
 use crate::domain::entities::workspace::{WorkspaceId, WorkspaceSettings};
 
 #[derive(Debug, thiserror::Error)]
@@ -11,15 +11,15 @@ pub struct StorageError(pub String);
 
 #[derive(Debug)]
 pub enum CreateOutcome {
-    Created(Box<Account>),
-    /// Another request created this user's account first.
+    Created(Box<Profile>),
+    /// Another request created this user's profile first.
     AlreadyExists,
 }
 
 /// Users, their Workspace and Member records.
 #[async_trait]
-pub trait AccountRepository: Send + Sync {
-    async fn find(&self, user_id: &UserId) -> Result<Option<Account>, StorageError>;
+pub trait ProfileRepository: Send + Sync {
+    async fn find(&self, user_id: &UserId) -> Result<Option<Profile>, StorageError>;
 
     /// Creates profile + Workspace + owner Member all-or-nothing, only if the
     /// user has no profile yet.

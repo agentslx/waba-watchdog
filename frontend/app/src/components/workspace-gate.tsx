@@ -9,9 +9,9 @@ import { Button, Callout, Spinner } from "@waba/ui";
 import { CircleAlert } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
-import { AccountProvider } from "@/lib/account";
+import { ProfileProvider } from "@/lib/profile";
 import { analytics, trackSignUpCompleted } from "@/lib/analytics";
-import { type Account, ApiError, type ApiErrorCode, authorized, getAccount } from "@/lib/api";
+import { type Profile, ApiError, type ApiErrorCode, authorized, getProfile } from "@/lib/api";
 import { useAuth } from "@/lib/auth/context";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { CenteredLayout } from "./centered-layout";
@@ -33,7 +33,7 @@ export function WorkspaceGate({ mode, children }: { mode: "app" | "onboarding"; 
   const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
-  const [account, setAccount] = useState<Account | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState<ApiErrorCode | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -46,8 +46,8 @@ export function WorkspaceGate({ mode, children }: { mode: "app" | "onboarding"; 
     let cancelled = false;
     (async () => {
       try {
-        const next = await authorized(auth, getAccount);
-        if (!cancelled) setAccount(next);
+        const next = await authorized(auth, getProfile);
+        if (!cancelled) setProfile(next);
       } catch (e) {
         if (cancelled) return;
         const code = e instanceof ApiError ? e.code : "generic";
@@ -66,9 +66,9 @@ export function WorkspaceGate({ mode, children }: { mode: "app" | "onboarding"; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth.status, attempt]);
 
-  const language = account?.user.language;
-  const onboarded = account?.workspace.onboarding_completed;
-  const redirect: { path: string; locale?: AppLocale } | null = !account
+  const language = profile?.user.language;
+  const onboarded = profile?.workspace.onboarding_completed;
+  const redirect: { path: string; locale?: AppLocale } | null = !profile
     ? null
     : language && language !== locale
       ? { path: pathname, locale: language }
@@ -80,7 +80,7 @@ export function WorkspaceGate({ mode, children }: { mode: "app" | "onboarding"; 
 
   // Analytics: opaque user id only; a not-yet-onboarded Workspace on the onboarding
   // screen is a completed sign-up.
-  const userId = account?.user.id;
+  const userId = profile?.user.id;
   useEffect(() => {
     if (!userId) return;
     analytics().identify(userId);
@@ -122,6 +122,6 @@ export function WorkspaceGate({ mode, children }: { mode: "app" | "onboarding"; 
     );
   }
 
-  if (!account || redirect) return <FullPageSpinner />;
-  return <AccountProvider initial={account}>{children}</AccountProvider>;
+  if (!profile || redirect) return <FullPageSpinner />;
+  return <ProfileProvider initial={profile}>{children}</ProfileProvider>;
 }

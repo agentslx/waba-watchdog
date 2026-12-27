@@ -5,21 +5,21 @@ use shared_entities::{User, UserId};
 use crate::data::datasources::db_datasource::{
     MemberRow, UserProfileRow, WorkspaceRow, member_key, user_key, workspace_key,
 };
-use crate::domain::entities::account::{Account, Language, UserProfile};
 use crate::domain::entities::member::{Member, MemberRole};
+use crate::domain::entities::profile::{Language, Profile, UserProfile};
 use crate::domain::entities::workspace::{
     Currency, CurrencySource, Timezone, Workspace, WorkspaceId, WorkspaceSettings,
 };
-use crate::domain::repositories::{AccountRepository, CreateOutcome, StorageError};
+use crate::domain::repositories::{CreateOutcome, ProfileRepository, StorageError};
 
 /// Retries of a read-modify-write when another write won the race.
 const VERSION_RETRIES: usize = 3;
 
-pub struct DbAccountRepository {
+pub struct DbProfileRepository {
     db: Db,
 }
 
-impl DbAccountRepository {
+impl DbProfileRepository {
     pub fn new(db: Db) -> Self {
         Self { db }
     }
@@ -67,11 +67,11 @@ fn source_str(s: CurrencySource) -> &'static str {
     }
 }
 
-fn to_account(
+fn to_profile(
     profile: UserProfileRow,
     workspace: WorkspaceRow,
     member: MemberRow,
-) -> Result<Account, StorageError> {
+) -> Result<Profile, StorageError> {
     let workspace_id = WorkspaceId::new(workspace.workspace_id);
     let language = match profile.language.as_deref() {
         Some(tag) => Some(Language::from_tag(tag).ok_or_else(|| corrupt("language"))?),
@@ -87,8 +87,8 @@ fn to_account(
         },
         onboarding_completed: workspace.onboarding_completed,
     };
-    Ok(Account {
-        profile: UserProfile {
+    Ok(Profile {
+        user: UserProfile {
             user_id: UserId::new(profile.user_id.clone()),
             email: profile.email,
             language,
@@ -110,8 +110,8 @@ fn to_account(
 }
 
 #[async_trait]
-impl AccountRepository for DbAccountRepository {
-    async fn find(&self, user_id: &UserId) -> Result<Option<Account>, StorageError> {
+impl ProfileRepository for DbProfileRepository {
+    async fn find(&self, user_id: &UserId) -> Result<Option<Profile>, StorageError> {
         let Some(profile) = self
             .db
             .table::<UserProfileRow>()
@@ -135,7 +135,7 @@ impl AccountRepository for DbAccountRepository {
             .await
             .map_err(storage)?
             .ok_or_else(|| corrupt("member reference"))?;
-        to_account(profile, workspace, member).map(Some)
+        to_profile(profile, workspace, member).map(Some)
     }
 
     async fn create_with_owner_workspace(
@@ -175,7 +175,7 @@ impl AccountRepository for DbAccountRepository {
             .put_if_absent(&member);
         match self.db.transact(tx).await {
             Ok(()) => {
-                to_account(profile, workspace, member).map(|a| CreateOutcome::Created(Box::new(a)))
+                to_profile(profile, workspace, member).map(|a| CreateOutcome::Created(Box::new(a)))
             }
             Err(DbError::ConditionFailed) => Ok(CreateOutcome::AlreadyExists),
             Err(e) => Err(storage(e)),

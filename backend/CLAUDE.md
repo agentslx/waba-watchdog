@@ -9,15 +9,26 @@ shared/entities/          package `shared-entities`: entities used by several fe
 shared/modules/<name>/    package `infra-<name>`: trait + impls (impls behind cargo features)
 features/<domain>/        package `<domain>`: one crate, one binary = one Lambda
   src/main.rs             init observability, `Config::from_env`, `Infra::from_config`, `infra_runtime::App::new(..).run()`
-  src/lib.rs              `pub struct Infra` (db, cipher, ...) + `pub fn app(Infra) -> Router`: composition root
-  src/config.rs           env config (`Config::from_env`, no secrets); tests build `Infra` directly
+  src/lib.rs              `pub struct Infra` + `pub fn app(Infra) -> Router` (billing: `-> Billing`): composition root
+  src/config.rs           `Config::from_env` (plain env values) + `impl Infra { from_config }`
   src/presentation/       lambda_handler.rs (router + handlers), schemas.rs (request/response types)
   src/domain/             usecases/<usecase>.rs, entities/<entity>.rs, repositories.rs (traits)
   src/data/               repository_impl.rs, datasources/<x>_datasource.rs (db, cache, meta_api)
   tests/                  Seam-1 and Seam-2 tests
 ```
 
+Feature wiring (one style for every feature):
+
+- `Config` (`config.rs`): only parses env into plain values (`infra_db::DbConfig`, URLs, flags). No live handles, no secrets. Bad values fail here, at cold start.
+- `Infra` (`lib.rs`): every live handle `app` needs (db, clock, bus, verifier, cipher, `infra_http::Client`, payments, ...) plus resolved settings (origins, URLs). `Infra::from_config(&config)` (in `config.rs`) builds it: connects, reads secrets, builds clients. Always hold a `SharedClock` and the shared HTTP client here, never build them in `data/`.
+- `app(infra)` (`lib.rs`): wires `Infra` into repositories / state and returns the router. No env reads, no I/O.
+- Tests build `Infra { .. }` directly with in-memory impls (`Db::memory()`, `MemoryBus`, `FakeClock`, `FakeTokenVerifier`, wiremock URLs) and call `app(infra)`.
+
 Local ports (`PORT` overrides): ingest 8081, workspace 8082, billing 8083, admin 8084, auth 8085. Next features take 8086, 8087, ...
+
+CORS: only the edge Worker sets CORS headers (`edge/src/cors.ts`); Lambdas never add a CORS layer. Locally `infra_runtime::App::run` adds one dev-only layer when `DEV_CORS_ORIGINS` is set (comma separated exact origins; one invalid origin fails the start; refused with `APP_ENV=prod` and on Lambda). The `make dev*` targets set it to the app and admin dev origins, so the frontends can call the local servers directly (or go through `make edge-dev`).
+
+Outbound HTTP (`infra-http`): one client config for everything, `infra_http::client(DEFAULT_TIMEOUT)` (rustls, our user agent, redirects off against SSRF). Build it once in `Infra::from_config` and clone it into datasources and module impls (Paddle, OIDC, notifiers, workspace API). A shorter limit for one call: `RequestBuilder::timeout`.
 
 ## Observability (`infra-observability`)
 
@@ -25,7 +36,7 @@ Local ports (`PORT` overrides): ingest 8081, workspace 8082, billing 8083, admin
 
 ## Layer rule
 
-`domain` must not name `infra_*`, `axum`, `lambda_*`, `tokio`, `tower*`, `hyper`, `reqwest`, `aws_*`, `std::{env,fs,net}`, or `crate::{data,presentation,config}`. `tracing`, `serde`, `thiserror`, `async-trait` are fine. `scripts/check-layers.sh` greps for these (part of `make lint`); it works because every infra crate has the `infra-` prefix, so never name an infra crate otherwise. Keep tests out of `src/domain/` (put them in `tests/`), since test code would need tokio.
+`domain` must not name `infra_*`, `axum`, `lambda_*`, `tokio`, `tower*`, `hyper`, `reqwest`, `aws_*`, `std::{env,fs,net}`, or `crate::{Infra,app,data,presentation,config}` (also through `super::`). `tracing`, `serde`, `thiserror`, `async-trait` are fine. `shared/entities/Cargo.toml` must not list `infra-*`, web or AWS crates in any dependency table. `scripts/check-layers.sh` checks both (part of `make lint`; it reads each file whole, so multi-line `use` groups count, and `//` comments are ignored); it works because every infra crate has the `infra-` prefix, so never name an infra crate otherwise. `check-layers.sh --self-test` (also in `make lint`) runs it on `scripts/check-layers-fixtures/`: each `bad-*` fixture must be rejected, `good-*` must pass; add a fixture when you extend a rule. Keep tests out of `src/domain/` (put them in `tests/`), since test code would need tokio.
 
 Repository traits: `#[async_trait] pub trait XRepository: Send + Sync`, held in state as `Arc<dyn XRepository>`.
 
@@ -65,7 +76,7 @@ templates.delete(&key).await?;
 db.transact(Transaction::new().put_if_absent(&a).add(&seed, "micros", 5)).await?; // <=100, all-or-nothing
 ```
 
-- Composition root: `Db::memory()` (tests, local) or `infra_db::dynamodb::from_env(table_name).await` (feature `dynamodb`).
+- Composition root: `infra_db::DbConfig::from_env()?` in `Config`, `.connect().await?` in `Infra::from_config` (features `memory` + `dynamodb`): `DYNAMODB_ENDPOINT` = DynamoDB Local (table `DYNAMODB_TABLE`, default `waba-watchdog`), else `DYNAMODB_TABLE` = AWS, else in-memory (refused with `APP_ENV=prod`). Tests: `Db::memory()`. Never read these env vars in a feature.
 - Expired items (TTL) are gone for every read and condition, in both impls.
 - Contract suite: `shared/modules/db/tests/contract.rs`. Add a case there for any new behavior. DynamoDB run: `make db test-dynamodb` (skipped unless `DYNAMODB_ENDPOINT` is set; CI runs it).
 
@@ -89,7 +100,7 @@ let plain = cipher.open(&sealed, &aad)?;                      // fails on wrong 
 
 ## Add a feature
 
-1. Copy the `features/ingest` shape: package name = domain name = binary name (so `cargo lambda build --release --arm64 -p <domain>` makes its `bootstrap`).
+1. Copy the `features/ingest` shape (Feature wiring above): package name = domain name = binary name (so `cargo lambda build --release --arm64 -p <domain>` makes its `bootstrap`).
 2. Use only `[workspace.dependencies]` versions (`foo.workspace = true`). New external crates go there first.
 3. Pick the next local port, add a row above.
 4. Deploy: add one entry to `deployment/src/domains.ts` (env, secrets, publishes, subscribed event types, schedules, smoke request). See `deployment/README.md`.
@@ -110,8 +121,9 @@ async fn admin(AdminUser(user): AdminUser) -> Response { .. }                   
 ```
 
 - No/invalid `Authorization: Bearer` -> 401 `{"code":"unauthorized"}` (key store down -> 503 `auth_unavailable`); `AdminUser` without the role -> 403 `{"code":"forbidden"}`. Behind the edge Worker the token arrives in `X-Client-Authorization` (SigV4 takes `Authorization`); the extractor reads it first.
-- `User { id, email (lowercased), email_verified, roles }` is identity only. Workspace and Member come from the `workspace` feature (`GET /workspace` provisions them).
+- `User { id, email (lowercased), email_verified, roles }` is identity only. The Profile (user record, Member, Workspace) comes from the `workspace` feature (`GET /workspace` provisions it).
 - Reading another feature's tables: never redeclare its rows. The owner exposes a read model in its `data/` (e.g. `workspace::directory::Directory`: users by email prefix, Workspaces newest first, Members); the reader depends on the owner crate as a library and wraps it in its own repository impl (see `features/admin`).
+- Exception, on purpose: `billing` finds the caller's Workspace over HTTP (`GET /workspace` with the caller's token, `data/datasources/workspace_api_datasource.rs`), not through the read model. Reason: that call also provisions the Profile on first use, so `GET /billing` works in any call order; a read model never writes, so with it a not-yet-provisioned user would need a new error path in billing and the app. Admin only reads users that already exist, so the read model fits there. Revisit if `billing` must work while `workspace` is down.
 - Composition root: `infra_auth::from_env().await` (features `jwt`, `dev`): `AUTH_MODE=jwt` (default; `AUTH_ISSUER`, `AUTH_AUDIENCE`, secret `auth_verification_keys`; deployment: add `secrets: ["auth_verification_keys"]` and the two env vars) or `AUTH_MODE=dev` (local only, refused when `APP_ENV=prod` or on Lambda; `make dev-*` default, `DEV_AUTH_MODE=jwt` for real tokens). Runbook: `docs/runbooks/auth.md`.
 - Tokens come from our `auth` feature (ADR-0009): EdDSA JWT, 15 min, claims `sub` (internal user id, a UUID: opaque, never parse it), `email`, `email_verified`, `role` (array). `jwt::JwtVerifier` checks `alg`, `kid` (several keys during rotation), signature, `iss`, `aud`, `exp`/`iat` against the clock. Only `auth` holds the signing key.
 - `auth` routes (`/auth/request-code`, `verify-code`, `refresh`, `logout`, `logout-all`; Google: `GET /auth/oidc/{provider}/{start,callback}`, providers from `AUTH_OIDC_PROVIDERS`, linking rules in `domain/usecases/oidc_login.rs`): see `features/auth/src/presentation/lambda_handler.rs`. Seam-1 fake OIDC provider: `features/auth/tests/common/oidc.rs` (wiremock + RS256 test key). Refresh token = HttpOnly cookie `waba_refresh` (`Path=/auth`), rotated on every use; reuse revokes the session. Admin role: `make make-admin EMAIL=...` (stored on the `auth_user` record, in the token from the next refresh).
@@ -121,7 +133,7 @@ async fn admin(AdminUser(user): AdminUser) -> Response { .. }                   
 ## Notifier and i18n
 
 - `infra-i18n`: build `Catalog::embedded()` once at cold start; `catalog.render(Locale::from_tag(tag), "key", &Args::new().str("name", v))`. Keys live in `shared/modules/i18n/locales/<tag>.ftl`; `en.ftl` is the source. A new key goes into all 6 files in the same change, else `make test` fails (`tests/catalog_parity.rs`). Never-translated terms stay as is.
-- `infra-notifier`: render text first (i18n), then `notifier.send(&Destination, &Notification)`. Hold one `Arc<dyn Notifier>` (a `Dispatcher` with one route per `ChannelKind`) in state; share one `http_client(DEFAULT_TIMEOUT)`. Notification fields are plain text, never markup. Retry only `DeliveryError::Retryable` (respect `retry_after`); `Permanent` marks the delivery failed.
+- `infra-notifier`: render text first (i18n), then `notifier.send(&Destination, &Notification)`. Hold one `Arc<dyn Notifier>` (a `Dispatcher` with one route per `ChannelKind`) in state; give every impl the shared `Infra.http` client (`infra_notifier::http_client` is the same `infra_http::client`). Notification fields are plain text, never markup. Retry only `DeliveryError::Retryable` (respect `retry_after`); `Permanent` marks the delivery failed.
 - Seam-1 tests use `RecordingNotifier` (feature `memory`) and assert on `sent()`.
 - `tools/*`: dev-only binaries (not Lambdas), e.g. `make notify-test CHANNEL=telegram LOCALE=vi`.
 
@@ -160,7 +172,7 @@ infra_runtime::App::new("spend", app(infra)).on_events(Arc::new(OnObservation { 
 Never read `SystemTime` in handlers or use cases. Hold a `SharedClock` in state; domain use cases take `now: i64` (Unix seconds).
 
 ```rust
-// composition root / Config
+// Infra::from_config (every feature's Infra has `clock`)
 clock: Arc::new(infra_clock::SystemClock),            // tests: infra_clock::FakeClock::at(T0) (feature `fake`), keep a clone
 let now = state.clock.now();                           // in presentation, pass `now` into the use case
 fake.advance(14 * infra_clock::DAY); fake.set(t);      // Seam 1: move time, then fire the schedule
@@ -212,7 +224,7 @@ db.transact(audit.stage(Transaction::new().put_if_version(&row, &v), &entry)).aw
 
 ## Tests
 
-- Seam 1: `features/<domain>/tests/*.rs` build the router with `<domain>::app(..)` using in-memory infra (ingest takes `Infra { db: Db::memory(), .. }`, workspace takes `Config { .. }`) and call `infra_runtime::testing::{get, send}` (dev-dependency `infra-runtime` with `features = ["testing"]`). Assert on status and body, and on stored state read back through the tables API (the feature's `pub` row types), never on key layouts.
+- Seam 1: `features/<domain>/tests/*.rs` build the router with `<domain>::app(Infra { db: Db::memory(), .. })` (in-memory infra, see Feature wiring) and call `infra_runtime::testing::{get, send}` (dev-dependency `infra-runtime` with `features = ["testing"]`). Assert on status and body, and on stored state read back through the tables API (the feature's `pub` row types), never on key layouts.
 - Meta webhook fixtures: `features/ingest/tests/fixtures/meta_webhooks/*.json`. They are signed in tests with the fake App Secret. Replay them to a server with `backend/scripts/replay-webhooks.sh`.
 - Seam 2: dense domain logic, test-first, in `tests/`, calling `domain::usecases` directly.
 - Shared fakes (in-memory db, bus, fake clock) live in their module crate behind a feature, not in features.

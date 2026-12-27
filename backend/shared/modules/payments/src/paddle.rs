@@ -176,11 +176,8 @@ pub struct Paddle {
 }
 
 impl Paddle {
-    pub fn new(config: PaddleConfig) -> Self {
-        let http = reqwest::Client::builder()
-            .timeout(TIMEOUT)
-            .build()
-            .expect("reqwest client builds");
+    /// `http`: the Lambda's shared client (`infra_http::client`).
+    pub fn new(config: PaddleConfig, http: reqwest::Client) -> Self {
         Paddle {
             config: PaddleConfig {
                 api_base: config.api_base.trim_end_matches('/').to_owned(),
@@ -230,6 +227,7 @@ impl Paddle {
     fn request(&self, method: reqwest::Method, path: &str) -> reqwest::RequestBuilder {
         self.http
             .request(method, format!("{}{path}", self.config.api_base))
+            .timeout(TIMEOUT)
             .bearer_auth(&self.config.api_key)
             .header("Paddle-Version", "1")
     }

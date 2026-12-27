@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
-import { AccountProvider } from "@/lib/account";
+import { ProfileProvider } from "@/lib/profile";
 import { AuthContext } from "@/lib/auth/context";
 import { devIdentity, devToken } from "@/lib/auth/dev-token";
 import { MockApi } from "../../test/mock-api";
@@ -25,15 +25,15 @@ afterAll(() => server.close());
 const EMAIL = "owner@acme.example";
 
 function renderForm(locale: "en" | "vi") {
-  const account = api.seed(EMAIL, { onboarded: false });
+  const profile = api.seed(EMAIL, { onboarded: false });
   const token = devToken(devIdentity(EMAIL, false));
   const auth = { status: "signedIn" as const, email: EMAIL, getToken: async () => token, signOut: async () => {}, signOutEverywhere: async () => {} };
   renderIn(
     locale,
     <AuthContext.Provider value={auth}>
-      <AccountProvider initial={structuredClone(account)}>
+      <ProfileProvider initial={structuredClone(profile)}>
         <WorkspaceSettingsForm variant="onboarding" />
-      </AccountProvider>
+      </ProfileProvider>
     </AuthContext.Provider>,
   );
 }
@@ -48,12 +48,12 @@ it("saves time zone, currency and language, then opens the app in that language"
   await user.click(screen.getByRole("button", { name: m.workspaceSettings.submitOnboarding }));
 
   await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/", { locale: "pt-BR" }));
-  expect(api.account(EMAIL)!.workspace).toMatchObject({
+  expect(api.profile(EMAIL)!.workspace).toMatchObject({
     timezone: "Asia/Jakarta",
     currency: "VND",
     onboarding_completed: true,
   });
-  expect(api.account(EMAIL)!.user.language).toBe("pt-BR");
+  expect(api.profile(EMAIL)!.user.language).toBe("pt-BR");
 });
 
 it("keeps the default currency open when the user does not pick one", async () => {
@@ -63,7 +63,7 @@ it("keeps the default currency open when the user does not pick one", async () =
   server.use(
     http.patch("*/workspace", async ({ request }) => {
       sent = (await request.json()) as Record<string, unknown>;
-      return HttpResponse.json({ ...api.account(EMAIL)!, workspace: { ...api.account(EMAIL)!.workspace, ...sent } });
+      return HttpResponse.json({ ...api.profile(EMAIL)!, workspace: { ...api.profile(EMAIL)!.workspace, ...sent } });
     }),
   );
   await user.click(screen.getByRole("button", { name: APP_MESSAGES.en.workspaceSettings.submitOnboarding }));

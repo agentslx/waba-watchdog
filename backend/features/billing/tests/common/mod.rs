@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use axum::body::Body;
 use axum::http::Request;
-use billing::config::Config;
+use billing::Infra;
 use infra_auth::testing::FakeTokenVerifier;
 use infra_auth::{User, UserId};
 use infra_clock::{DAY, FakeClock};
@@ -53,15 +53,18 @@ pub struct TestApp {
 pub async fn app() -> TestApp {
     let clock = FakeClock::at(T0);
     let paddle_api = MockServer::start().await;
-    let paddle = Paddle::new(PaddleConfig {
-        api_base: paddle_api.uri(),
-        api_key: PADDLE_KEY.to_owned(),
-        webhook_secret: PADDLE_SECRET.to_owned(),
-        prices: PriceBook::parse(PADDLE_PRICES).unwrap(),
-        agency: billing::config::agency_tiers(),
-        tolerance_secs: 300,
-        clock: Arc::new(clock.clone()),
-    });
+    let paddle = Paddle::new(
+        PaddleConfig {
+            api_base: paddle_api.uri(),
+            api_key: PADDLE_KEY.to_owned(),
+            webhook_secret: PADDLE_SECRET.to_owned(),
+            prices: PriceBook::parse(PADDLE_PRICES).unwrap(),
+            agency: billing::config::agency_tiers(),
+            tolerance_secs: 300,
+            clock: Arc::new(clock.clone()),
+        },
+        infra_http::client(infra_http::DEFAULT_TIMEOUT),
+    );
     build(Arc::new(paddle), paddle_api, clock).await
 }
 
@@ -105,14 +108,14 @@ async fn build(
     let db = Db::memory();
     let bus = MemoryBus::new();
     let workspace_api = MockServer::start().await;
-    let billing = billing::app(Config {
+    let billing = billing::app(Infra {
         db: db.clone(),
         verifier: Arc::new(verifier),
         bus: Arc::new(bus.clone()),
         clock: Arc::new(clock.clone()),
         workspace_api_url: workspace_api.uri(),
         internal_token: Some(INTERNAL_TOKEN.to_owned()),
-        cors_origins: vec!["http://localhost:3000".to_owned()],
+        http: infra_http::client(infra_http::DEFAULT_TIMEOUT),
         payments,
         app_url: APP_URL.to_owned(),
     });

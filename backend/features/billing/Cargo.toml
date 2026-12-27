@@ -17,6 +17,7 @@ infra-clock.workspace = true
 infra-db = { workspace = true, features = ["dynamodb"] }
 infra-event-bus = { workspace = true, features = ["sns"] }
 infra-health.workspace = true
+infra-http.workspace = true
 infra-observability.workspace = true
 infra-payments = { workspace = true, features = ["memory", "paddle"] }
 infra-runtime.workspace = true
@@ -30,7 +31,6 @@ hex.workspace = true
 subtle.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
-tower-http = { workspace = true, features = ["cors"] }
 tracing.workspace = true
 
 [dev-dependencies]

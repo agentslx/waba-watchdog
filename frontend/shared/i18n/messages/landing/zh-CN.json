@@ -235,7 +235,7 @@
     },
     "cookieTable": {
       "caption": "WABA Watchdog 使用的 Cookie",
-      "name": "Cookie",
+      "name": "名称",
       "provider": "服务提供商",
       "purpose": "用途",
       "duration": "有效期",

@@ -6,7 +6,8 @@ pub mod oidc;
 
 use std::sync::Arc;
 
-use auth::config::{Config, OidcProviderConfig};
+use auth::Infra;
+use auth::config::OidcProviderConfig;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, header};
@@ -47,9 +48,10 @@ pub fn app_with(oidc_providers: Vec<OidcProviderConfig>) -> TestApp {
     let db = Db::memory();
     let clock = FakeClock::at(T0);
     let mail = Arc::new(RecordingNotifier::new());
-    let router = auth::app(Config {
+    let router = auth::app(Infra {
         db: db.clone(),
         clock: Arc::new(clock.clone()),
+        http: infra_http::client(infra_http::DEFAULT_TIMEOUT),
         notifier: mail.clone(),
         signer: AccessTokenSigner::new(
             SigningKey::parse(SIGNING_KEY).unwrap(),

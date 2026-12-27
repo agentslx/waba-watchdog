@@ -126,7 +126,7 @@ Config keys (see `Pulumi.dev.yaml` / `Pulumi.prod.yaml`):
 | `paddleEnvironment` | no | `sandbox` (default) or `production`: `billing` `PADDLE_ENV` and app build `NEXT_PUBLIC_PADDLE_ENV`. |
 | `paddleClientToken` | no | Paddle.js client-side token (public, `test_...` / `live_...`): app build `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN`. Unset = checkout unavailable. |
 | `appUrl` | no | `billing` `APP_URL` (checkout success URL); default the app Pages URL. |
-| `corsAllowedOrigins` | yes | Extra edge Worker CORS origins (e.g. `http://localhost:3000`); the app and admin Pages origins are added automatically. Also `auth` `AUTH_ALLOWED_ORIGINS` (CSRF origin check) and the Lambdas' `CORS_ALLOWED_ORIGINS` until their CorsLayer is removed. |
+| `corsAllowedOrigins` | yes | Extra edge Worker CORS origins (e.g. `http://localhost:3000`); the app and admin Pages origins are added automatically. Also `auth` `AUTH_ALLOWED_ORIGINS` (CSRF origin check). Lambdas set no CORS headers. |
 | `cipherMasterKeys` (secret) | yes | SSM `/waba-watchdog/<stack>/cipher_master_keys`, keyring `"<v>:<base64 32 B>"`. Rotation: prepend `2:<new>,` and `pulumi up`. Different per stack. |
 | `phoneHashKey` (secret) | yes | SSM `phone_hash_key` (`ingest` only): HMAC key of the Recipient Hash that replaces recipient phone numbers, `"<v>:<base64 32 B>"`. Different per stack. Rotation and loss: `docs/runbooks/phone-hash-key.md`. |
 | `budgetEnabled`, `budgetEmail`, `budgetLimitUsd` | email if enabled | Monthly cost budget (default $1), alerts on actual and forecast > 100%. Account-wide, so only `dev` creates it. AWS Budgets: first 2 budgets free. Confirm the subscription email. |

@@ -26,7 +26,10 @@ async fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
     let email = args.next().ok_or("usage: make-admin <email> [--remove]")?;
     let admin = args.next().as_deref() != Some("--remove");
-    let db = auth::config::db_from_env().await?;
+    let db = infra_db::DbConfig::from_env()?
+        .connect()
+        .await
+        .map_err(|e| e.to_string())?;
     // The signer and code key are not used by this tool; fixed throwaway values.
     let signer = infra_auth::jwt::AccessTokenSigner::new(
         infra_auth::jwt::SigningKey::parse(
@@ -43,10 +46,7 @@ async fn main() -> Result<(), String> {
         Arc::new(NoMail),
         Default::default(),
     );
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_err(|e| e.to_string())?
-        .as_secs() as i64;
+    let now = infra_clock::Clock::now(&infra_clock::SystemClock);
     let user = set_admin(&ports, &email, admin, now)
         .await
         .map_err(|e| e.to_string())?;

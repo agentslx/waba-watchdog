@@ -330,6 +330,8 @@ describe("domain list", () => {
     expect(admin.routes).toEqual([{ prefix: "/admin" }]);
     expect(admin.secrets).toEqual(["auth_verification_keys"]);
     expect(admin.env!(ctx)).toMatchObject({ AUTH_MODE: "jwt", AUTH_ISSUER: "https://i", AUTH_AUDIENCE: "waba-watchdog" });
+    // CORS lives only at the edge: no Lambda gets CORS env.
+    for (const d of domains) expect(d.env?.(ctx) ?? {}).not.toHaveProperty("CORS_ALLOWED_ORIGINS");
     // Every token verifier gets the public keys.
     for (const d of domains.filter((x) => x.env?.(ctx).AUTH_MODE === "jwt"))
       expect(d.secrets).toContain("auth_verification_keys");

@@ -12,6 +12,7 @@ path = "src/main.rs"
 [dependencies]
 shared-entities.workspace = true
 infra-auth = { workspace = true, features = ["jwt", "dev"] }
+infra-clock.workspace = true
 infra-db = { workspace = true, features = ["dynamodb"] }
 infra-event-bus = { workspace = true, features = ["sns"] }
 infra-observability.workspace = true
@@ -25,10 +26,10 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
-tower-http = { workspace = true, features = ["cors"] }
 tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
 infra-auth = { workspace = true, features = ["testing"] }
 infra-runtime = { workspace = true, features = ["testing"] }
+infra-clock = { workspace = true, features = ["fake"] }

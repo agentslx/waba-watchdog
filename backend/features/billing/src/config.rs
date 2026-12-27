@@ -1,12 +1,12 @@
-//! Runtime config, read from env in `main.rs`. Tests build it directly
-//! (`Db::memory()`, `MemoryBus`, `FakeClock`, `FakeTokenVerifier`, wiremock
-//! for the workspace API).
+//! Env config (`Config::from_env`, plain values, no secrets) and
+//! `Infra::from_config` (live handles; reads secrets). Tests build `Infra`
+//! directly (`Db::memory()`, `MemoryBus`, `FakeClock`, `FakeTokenVerifier`,
+//! wiremock for the workspace API and Paddle).
 //!
 //! Env:
 //! - `AUTH_MODE`, `AUTH_ISSUER`, `AUTH_AUDIENCE`, secret
 //!   `auth_verification_keys`, `APP_ENV`: see `infra_auth::from_env`.
-//! - `DYNAMODB_TABLE` / `DYNAMODB_ENDPOINT`: as in `workspace` (neither:
-//!   in-memory, refused when `APP_ENV=prod`).
+//! - `DYNAMODB_ENDPOINT` / `DYNAMODB_TABLE`: see `infra_db::DbConfig`.
 //! - `EVENT_BUS_TOPIC_ARN`: SNS topic for `entitlements.changed`; unset:
 //!   in-memory bus.
 //! - `WORKSPACE_API_URL`: base URL of the `workspace` API (default
@@ -14,8 +14,6 @@
 //! - Secret `internal_api_token` (env `INTERNAL_API_TOKEN`, or SSM
 //!   `<SSM_PREFIX>/internal_api_token`): enables the internal read; unset
 //!   disables it.
-//! - `CORS_ALLOWED_ORIGINS`: comma separated app origins
-//!   and admin portal origins (default `http://localhost:3000,http://localhost:5173`).
 //! - `APP_URL`: app origin for the checkout success URL (default
 //!   `http://localhost:3000`).
 //! - `PAYMENTS_PROVIDER`: `paddle`, or `memory` (default; in-memory fake,
@@ -30,28 +28,34 @@
 
 use std::sync::Arc;
 
-use infra_auth::SharedVerifier;
 use infra_clock::{SharedClock, SystemClock};
-use infra_db::Db;
+use infra_db::DbConfig;
 use infra_event_bus::{EventBus, MemoryBus};
 use infra_payments::paddle::{
     AgencyTiers, DEFAULT_TOLERANCE_SECS, LIVE_API, Paddle, PaddleConfig, PriceBook, SANDBOX_API,
 };
 use infra_payments::{MemoryPayments, PaymentProvider};
 
+use crate::Infra;
 use crate::domain::entities::plan::{AGENCY_BULK_FROM, AGENCY_INCLUDED_WABAS};
 
 pub struct Config {
-    pub db: Db,
-    pub verifier: SharedVerifier,
-    pub bus: Arc<dyn EventBus>,
-    pub clock: SharedClock,
+    pub db: DbConfig,
+    pub event_bus_topic_arn: Option<String>,
     pub workspace_api_url: String,
-    pub internal_token: Option<String>,
-    pub cors_origins: Vec<String>,
-    pub payments: Arc<dyn PaymentProvider>,
     /// App origin (no trailing slash).
     pub app_url: String,
+    pub payments: PaymentsConfig,
+}
+
+pub enum PaymentsConfig {
+    /// In-memory fake (local dev only).
+    Memory,
+    Paddle {
+        api_base: String,
+        prices: PriceBook,
+        tolerance_secs: i64,
+    },
 }
 
 /// Agency WABA tiers of the Plan catalog, for the Paddle quantities.
@@ -62,10 +66,14 @@ pub fn agency_tiers() -> AgencyTiers {
     }
 }
 
-async fn paddle(
-    secrets: &dyn infra_secrets::Secrets,
-    clock: SharedClock,
-) -> Result<Arc<dyn PaymentProvider>, String> {
+fn prod() -> bool {
+    matches!(
+        std::env::var("APP_ENV").as_deref(),
+        Ok("prod" | "production")
+    )
+}
+
+fn paddle_from_env() -> Result<PaymentsConfig, String> {
     let api_base = match std::env::var("PADDLE_ENV").as_deref() {
         Ok("production") => LIVE_API,
         Ok("sandbox") | Err(_) => SANDBOX_API,
@@ -75,12 +83,6 @@ async fn paddle(
             ));
         }
     };
-    let secret = |name: &'static str| async move {
-        secrets
-            .get(name)
-            .await
-            .map_err(|e| format!("Paddle secret {name}: {e}"))
-    };
     let prices = PriceBook::parse(&std::env::var("PADDLE_PRICE_IDS").unwrap_or_default())
         .map_err(|e| format!("PADDLE_PRICE_IDS: {e}"))?;
     let tolerance_secs = match std::env::var("PADDLE_SIGNATURE_TOLERANCE_SECS") {
@@ -89,44 +91,45 @@ async fn paddle(
             .map_err(|_| "PADDLE_SIGNATURE_TOLERANCE_SECS must be seconds".to_owned())?,
         Err(_) => DEFAULT_TOLERANCE_SECS,
     };
-    Ok(Arc::new(Paddle::new(PaddleConfig {
+    Ok(PaymentsConfig::Paddle {
         api_base: api_base.to_owned(),
-        api_key: secret(infra_secrets::names::PADDLE_API_KEY).await?,
-        webhook_secret: secret(infra_secrets::names::PADDLE_WEBHOOK_SECRET).await?,
         prices,
-        agency: agency_tiers(),
         tolerance_secs,
-        clock,
-    })))
-}
-
-fn prod() -> bool {
-    matches!(
-        std::env::var("APP_ENV").as_deref(),
-        Ok("prod" | "production")
-    )
+    })
 }
 
 impl Config {
-    pub async fn from_env() -> Result<Self, String> {
-        let verifier = infra_auth::from_env().await?;
-        let table = std::env::var("DYNAMODB_TABLE").unwrap_or_else(|_| "waba-watchdog".to_owned());
-        let db = if let Ok(endpoint) = std::env::var("DYNAMODB_ENDPOINT") {
-            infra_db::dynamodb::local(&endpoint, &table)
-                .await
-                .map_err(|e| format!("DynamoDB Local: {e}"))?
-        } else if std::env::var_os("DYNAMODB_TABLE").is_some() {
-            infra_db::dynamodb::from_env(table).await
-        } else {
-            if prod() {
-                return Err("DYNAMODB_TABLE is required when APP_ENV=prod".to_owned());
+    pub fn from_env() -> Result<Self, String> {
+        let payments = match std::env::var("PAYMENTS_PROVIDER").as_deref() {
+            Ok("paddle") => paddle_from_env()?,
+            Ok("memory") | Err(_) => {
+                if prod() {
+                    return Err("PAYMENTS_PROVIDER=paddle is required when APP_ENV=prod".to_owned());
+                }
+                PaymentsConfig::Memory
             }
-            tracing::warn!("no DYNAMODB_TABLE / DYNAMODB_ENDPOINT: using in-memory store");
-            Db::memory()
+            Ok(other) => return Err(format!("unknown PAYMENTS_PROVIDER {other}")),
         };
-        let bus: Arc<dyn EventBus> = match std::env::var("EVENT_BUS_TOPIC_ARN") {
-            Ok(topic_arn) => Arc::new(infra_event_bus::sns::SnsBus::from_env(topic_arn).await),
-            Err(_) => Arc::new(MemoryBus::new()),
+        Ok(Config {
+            db: DbConfig::from_env()?,
+            event_bus_topic_arn: std::env::var("EVENT_BUS_TOPIC_ARN").ok(),
+            workspace_api_url: std::env::var("WORKSPACE_API_URL")
+                .unwrap_or_else(|_| "http://localhost:8082".to_owned()),
+            app_url: std::env::var("APP_URL")
+                .unwrap_or_else(|_| "http://localhost:3000".to_owned())
+                .trim_end_matches('/')
+                .to_owned(),
+            payments,
+        })
+    }
+}
+
+impl Infra {
+    pub async fn from_config(config: &Config) -> Result<Self, infra_runtime::Error> {
+        let verifier = infra_auth::from_env().await?;
+        let bus: Arc<dyn EventBus> = match &config.event_bus_topic_arn {
+            Some(arn) => Arc::new(infra_event_bus::sns::SnsBus::from_env(arn).await),
+            None => Arc::new(MemoryBus::new()),
         };
         let secrets = infra_secrets::from_env().await;
         let internal_token = match secrets.get(infra_secrets::names::INTERNAL_API_TOKEN).await {
@@ -135,43 +138,53 @@ impl Config {
                 tracing::warn!("no internal_api_token: internal read disabled");
                 None
             }
-            Err(e) => return Err(e.to_string()),
+            Err(e) => return Err(e.into()),
         };
-        let workspace_api_url = std::env::var("WORKSPACE_API_URL")
-            .unwrap_or_else(|_| "http://localhost:8082".to_owned());
-        let cors_origins = std::env::var("CORS_ALLOWED_ORIGINS")
-            .unwrap_or_else(|_| "http://localhost:3000,http://localhost:5173".to_owned())
-            .split(',')
-            .map(|o| o.trim().trim_end_matches('/').to_owned())
-            .filter(|o| !o.is_empty())
-            .collect();
         let clock: SharedClock = Arc::new(SystemClock);
-        let payments: Arc<dyn PaymentProvider> = match std::env::var("PAYMENTS_PROVIDER").as_deref()
-        {
-            Ok("paddle") => paddle(secrets.as_ref(), clock.clone()).await?,
-            Ok("memory") | Err(_) => {
-                if prod() {
-                    return Err("PAYMENTS_PROVIDER=paddle is required when APP_ENV=prod".to_owned());
-                }
+        let http = infra_http::client(infra_http::DEFAULT_TIMEOUT);
+        let payments: Arc<dyn PaymentProvider> = match &config.payments {
+            PaymentsConfig::Memory => {
                 tracing::warn!("no PAYMENTS_PROVIDER=paddle: using the in-memory payments fake");
                 Arc::new(MemoryPayments::new())
             }
-            Ok(other) => return Err(format!("unknown PAYMENTS_PROVIDER {other}")),
+            PaymentsConfig::Paddle {
+                api_base,
+                prices,
+                tolerance_secs,
+            } => {
+                let secret = |name: &'static str| {
+                    let secrets = secrets.clone();
+                    async move {
+                        secrets
+                            .get(name)
+                            .await
+                            .map_err(|e| format!("Paddle secret {name}: {e}"))
+                    }
+                };
+                Arc::new(Paddle::new(
+                    PaddleConfig {
+                        api_base: api_base.clone(),
+                        api_key: secret(infra_secrets::names::PADDLE_API_KEY).await?,
+                        webhook_secret: secret(infra_secrets::names::PADDLE_WEBHOOK_SECRET).await?,
+                        prices: prices.clone(),
+                        agency: agency_tiers(),
+                        tolerance_secs: *tolerance_secs,
+                        clock: clock.clone(),
+                    },
+                    http.clone(),
+                ))
+            }
         };
-        let app_url = std::env::var("APP_URL")
-            .unwrap_or_else(|_| "http://localhost:3000".to_owned())
-            .trim_end_matches('/')
-            .to_owned();
-        Ok(Config {
-            db,
+        Ok(Infra {
+            db: config.db.connect().await?,
             verifier,
             bus,
             clock,
-            workspace_api_url,
+            http,
+            workspace_api_url: config.workspace_api_url.clone(),
             internal_token,
-            cors_origins,
             payments,
-            app_url,
+            app_url: config.app_url.clone(),
         })
     }
 }

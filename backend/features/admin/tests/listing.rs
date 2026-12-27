@@ -8,7 +8,7 @@ use infra_db::Db;
 use serde_json::Value;
 use workspace::data::datasources::db_datasource::{MemberRow, UserProfileRow, WorkspaceRow};
 
-/// Stores one signed-up account with a chosen `created_at`, the same rows
+/// Stores one signed-up user with a chosen `created_at`, the same rows
 /// `GET /workspace` writes (so ordering can be checked).
 async fn seed(db: &Db, n: i64, email: &str, onboarded: bool) -> (String, String) {
     let user_id = format!("00000000-0000-4000-8000-{n:012}");

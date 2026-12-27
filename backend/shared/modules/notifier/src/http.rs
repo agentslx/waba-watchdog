@@ -10,17 +10,13 @@ use serde_json::Value;
 use crate::DeliveryError;
 
 /// Per-request timeout used in production.
-pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
+pub use infra_http::DEFAULT_TIMEOUT;
 
-/// The HTTP client for all webhook/bot notifiers. Build once per Lambda and
-/// clone it into each impl (clones share the connection pool).
+/// The HTTP client for all webhook/bot notifiers: the shared
+/// [`infra_http::client`] (no redirects). Build once per Lambda and clone it
+/// into each impl (clones share the connection pool).
 pub fn http_client(timeout: Duration) -> Client {
-    Client::builder()
-        .timeout(timeout)
-        .connect_timeout(timeout.min(Duration::from_secs(5)))
-        .user_agent(concat!("waba-watchdog/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .expect("static reqwest config is valid")
+    infra_http::client(timeout)
 }
 
 /// A failed response: status, headers, body text (for the reason).

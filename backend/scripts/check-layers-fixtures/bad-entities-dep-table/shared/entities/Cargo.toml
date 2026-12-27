@@ -1,0 +1,8 @@
+[package]
+name = "shared-entities"
+
+[dependencies]
+serde.workspace = true
+
+[dependencies.tokio]
+workspace = true

@@ -1,0 +1,6 @@
+[package]
+name = "shared-entities"
+
+[dependencies]
+serde.workspace = true
+infra-db.workspace = true

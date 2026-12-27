@@ -14,6 +14,10 @@ _Avoid_: Account, tenant, organization, team
 A user who belongs to a Workspace with a role (owner first; more roles later).
 _Avoid_: Seat, teammate
 
+**Profile**:
+What a signed-in user sees of themselves: their user record (email, language), their Member record and the Workspace it belongs to (`GET /workspace`).
+_Avoid_: Account, me
+
 **Login Identity**:
 One way a user proves who they are (email code, Google, later others), linked to exactly one user; a user can have several.
 _Avoid_: Account, provider account, auth method

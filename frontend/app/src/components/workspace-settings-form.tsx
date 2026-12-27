@@ -6,7 +6,7 @@ import { CircleAlert, CircleCheck } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { type FormEvent, useMemo, useState } from "react";
 import { usePathname, useRouter } from "@/i18n/navigation";
-import { useAccount } from "@/lib/account";
+import { useProfile } from "@/lib/profile";
 import { track } from "@/lib/analytics";
 import { ApiError, type ApiErrorCode } from "@/lib/api";
 import { browserTimeZone, currencyOptions, timeZoneOptions } from "@/lib/settings-options";
@@ -25,14 +25,14 @@ export function WorkspaceSettingsForm({ variant }: { variant: "onboarding" | "se
   const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
-  const { account, saveWorkspace, saveLanguage } = useAccount();
-  const ws = account.workspace;
+  const { profile, saveWorkspace, saveLanguage } = useProfile();
+  const ws = profile.workspace;
 
   const [timezone, setTimezone] = useState(() =>
     variant === "onboarding" && !ws.onboarding_completed && ws.timezone === "UTC" ? browserTimeZone() : ws.timezone,
   );
   const [currency, setCurrency] = useState(ws.currency);
-  const [language, setLanguage] = useState<AppLocale>(account.user.language ?? locale);
+  const [language, setLanguage] = useState<AppLocale>(profile.user.language ?? locale);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<ApiErrorCode | null>(null);
@@ -54,7 +54,7 @@ export function WorkspaceSettingsForm({ variant }: { variant: "onboarding" | "se
         ...(currency !== ws.currency ? { currency } : {}),
         ...(variant === "onboarding" ? { onboarding_completed: true } : {}),
       });
-      if (language !== account.user.language) await saveLanguage(language);
+      if (language !== profile.user.language) await saveLanguage(language);
       if (variant === "onboarding") {
         track("onboarding_completed", { locale: language });
         router.replace("/", { locale: language });

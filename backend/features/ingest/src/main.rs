@@ -1,5 +1,5 @@
 use ingest::Infra;
-use ingest::config::{Config, DbConfig};
+use ingest::config::Config;
 use ingest::dev_seed::{SeedOptions, seed};
 
 #[tokio::main]
@@ -9,7 +9,7 @@ async fn main() -> Result<(), infra_runtime::Error> {
     let infra = Infra::from_config(&config).await?;
     // Local in-memory dev only: seed one connection so the server is usable.
     if !infra_runtime::on_lambda()
-        && matches!(config.db, DbConfig::Memory)
+        && config.db.is_memory()
         && let Some(options) = SeedOptions::from_env()
     {
         seed(&infra, options).await?;

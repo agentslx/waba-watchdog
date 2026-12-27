@@ -37,7 +37,6 @@ dependencies = [
  "shared-entities",
  "thiserror 2.0.24",
  "tokio",
- "tower-http",
  "tracing",
  "workspace",
 ]
@@ -167,6 +166,7 @@ dependencies = [
  "infra-auth",
  "infra-clock",
  "infra-db",
+ "infra-http",
  "infra-i18n",
  "infra-notifier",
  "infra-observability",
@@ -183,7 +183,6 @@ dependencies = [
  "thiserror 2.0.24",
  "tokio",
  "tower",
- "tower-http",
  "tracing",
  "uuid",
  "wiremock",
@@ -798,6 +797,7 @@ dependencies = [
  "infra-db",
  "infra-event-bus",
  "infra-health",
+ "infra-http",
  "infra-observability",
  "infra-payments",
  "infra-runtime",
@@ -809,7 +809,6 @@ dependencies = [
  "subtle",
  "thiserror 2.0.24",
  "tokio",
- "tower-http",
  "tracing",
  "wiremock",
 ]
@@ -2240,6 +2239,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.24",
  "tokio",
+ "tracing",
  "uuid",
 ]
 
@@ -2284,6 +2284,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "infra-http"
+version = "0.1.0"
+dependencies = [
+ "reqwest",
+ "tokio",
+ "wiremock",
+]
+
+[[package]]
 name = "infra-i18n"
 version = "0.1.0"
 dependencies = [
@@ -2301,6 +2310,7 @@ dependencies = [
  "async-trait",
  "aws-config",
  "aws-sdk-sesv2",
+ "infra-http",
  "reqwest",
  "serde_json",
  "thiserror 2.0.24",
@@ -2328,6 +2338,7 @@ dependencies = [
  "hex",
  "hmac 0.12.1",
  "infra-clock",
+ "infra-http",
  "reqwest",
  "serde",
  "serde_json",
@@ -2375,6 +2386,7 @@ dependencies = [
  "hex",
  "hmac 0.12.1",
  "infra-cipher",
+ "infra-clock",
  "infra-db",
  "infra-event-bus",
  "infra-observability",
@@ -5331,6 +5343,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono-tz",
  "infra-auth",
+ "infra-clock",
  "infra-db",
  "infra-event-bus",
  "infra-observability",
@@ -5341,7 +5354,6 @@ dependencies = [
  "shared-entities",
  "thiserror 2.0.24",
  "tokio",
- "tower-http",
  "tracing",
  "uuid",
 ]

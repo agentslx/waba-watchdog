@@ -17,7 +17,7 @@ lambda_http.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
-tower-http.workspace = true
+tower-http = { workspace = true, features = ["cors"] }
 tracing.workspace = true
 tower = { workspace = true, optional = true }
 http-body-util = { workspace = true, optional = true }
@@ -31,4 +31,8 @@ required-features = ["testing"]
 
 [[test]]
 name = "schedule_events"
+required-features = ["testing"]
+
+[[test]]
+name = "dev_cors"
 required-features = ["testing"]

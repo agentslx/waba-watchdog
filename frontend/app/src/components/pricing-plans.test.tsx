@@ -5,7 +5,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { AccountProvider } from "@/lib/account";
+import { ProfileProvider } from "@/lib/profile";
 import type { CheckoutSession } from "@/lib/api";
 import { AuthContext } from "@/lib/auth/context";
 import { devIdentity, devToken } from "@/lib/auth/dev-token";
@@ -56,15 +56,15 @@ afterAll(() => server.close());
 const EMAIL = "owner@acme.example";
 
 function renderSignedIn(locale: AppLocale, ui: React.ReactElement) {
-  const account = api.account(EMAIL) ?? api.seed(EMAIL);
+  const profile = api.profile(EMAIL) ?? api.seed(EMAIL);
   const token = devToken(devIdentity(EMAIL, false));
   const auth = { status: "signedIn" as const, email: EMAIL, getToken: async () => token, signOut: async () => {}, signOutEverywhere: async () => {} };
   renderIn(
     locale,
     <AuthContext.Provider value={auth}>
-      <AccountProvider initial={structuredClone(account)}>
+      <ProfileProvider initial={structuredClone(profile)}>
         <BillingProvider>{ui}</BillingProvider>
-      </AccountProvider>
+      </ProfileProvider>
     </AuthContext.Provider>,
   );
 }

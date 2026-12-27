@@ -1,5 +1,5 @@
-//! What a signed-in user sees of themselves: their profile, their Member
-//! record and the Workspace it belongs to.
+//! Profile: what a signed-in user sees of themselves (`GET /workspace`):
+//! their stored user record, their Member record and the Workspace it belongs to.
 
 use shared_entities::UserId;
 
@@ -59,8 +59,8 @@ pub struct UserProfile {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Account {
-    pub profile: UserProfile,
+pub struct Profile {
+    pub user: UserProfile,
     pub member: Member,
     pub workspace: Workspace,
 }

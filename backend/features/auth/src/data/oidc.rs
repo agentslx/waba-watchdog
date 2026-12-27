@@ -4,7 +4,7 @@
 //! - Discovery document + JWKS fetched once and cached for an hour
 //!   ([`METADATA_TTL_SECS`]); a signature failure drops the cache so a
 //!   rotated provider key is picked up on the next sign-in.
-//! - HTTP: our reqwest (rustls), redirects off (SSRF), 10 s timeout.
+//! - HTTP: the shared `infra_http` client (rustls, redirects off against SSRF, 10 s timeout).
 //! - ID token checks (by the crate): signature against the JWKS, `iss`,
 //!   `aud` (our client id, no untrusted extra audiences), `exp` and `iat`
 //!   against the injected clock, `nonce`; plus `at_hash` when present.
@@ -12,7 +12,6 @@
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, RwLock};
-use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -59,20 +58,10 @@ impl std::fmt::Debug for OidcProviderConfig {
 pub struct OidcHttp(reqwest::Client);
 
 impl OidcHttp {
-    pub fn new() -> Self {
-        OidcHttp(
-            reqwest::Client::builder()
-                .redirect(reqwest::redirect::Policy::none())
-                .timeout(Duration::from_secs(10))
-                .build()
-                .expect("reqwest client builds"),
-        )
-    }
-}
-
-impl Default for OidcHttp {
-    fn default() -> Self {
-        Self::new()
+    /// `client`: the Lambda's shared client (`infra_http::client`: redirects
+    /// off, which the OIDC flow needs against SSRF).
+    pub fn new(client: reqwest::Client) -> Self {
+        OidcHttp(client)
     }
 }
 

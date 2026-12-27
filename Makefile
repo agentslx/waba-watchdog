@@ -21,6 +21,13 @@ export AUTH_AUDIENCE ?= waba-watchdog
 # `DEV_AUTH_MODE=jwt` makes them verify real access tokens from `make dev-auth`.
 DEV_AUTH_MODE ?= dev
 
+# In AWS only the edge Worker sets CORS. Local servers add a dev-only CORS
+# layer for these origins (app :3000/:3001, admin :5173) so the frontends can
+# call them directly (`infra_runtime::dev_cors`; refused with APP_ENV=prod and
+# on Lambda). Behind `make edge-dev` it is not needed.
+DEV_CORS ?= http://localhost:3000,http://localhost:3001,http://localhost:5173
+dev dev-workspace dev-billing dev-admin dev-auth: export DEV_CORS_ORIGINS ?= $(DEV_CORS)
+
 # DynamoDB Local from compose.yaml. The DynamoDB contract suite runs only when
 # DYNAMODB_ENDPOINT is set (CI sets it; locally use `make test-dynamodb`).
 DYNAMODB_LOCAL := http://localhost:8000
@@ -52,10 +59,11 @@ test:
 test-dynamodb:
 	cd backend && DYNAMODB_ENDPOINT=$(DYNAMODB_LOCAL) cargo test -p infra-db --features dynamodb --test contract
 
-## fmt check + clippy (warnings are errors) + domain layer rule.
+## fmt check + clippy (warnings are errors) + domain layer rule (and its self-test).
 lint:
 	$(CARGO) fmt --all --check
 	$(CARGO) clippy --workspace --all-targets --all-features -- -D warnings
+	backend/scripts/check-layers.sh --self-test
 	backend/scripts/check-layers.sh
 
 fmt:

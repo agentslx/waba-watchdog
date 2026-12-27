@@ -29,6 +29,11 @@ async fn first_call_publishes_workspace_created_once() {
         payload.created_at,
         first.body["workspace"]["created_at"].as_i64().unwrap()
     );
+    assert_eq!(
+        payload.created_at,
+        common::T0,
+        "provisioning time comes from the clock"
+    );
     assert_eq!(e.occurred_at, payload.created_at);
 }
 

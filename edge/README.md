@@ -38,7 +38,7 @@ curl -i http://localhost:8787/workspace/email-check -H 'content-type: applicatio
 META_APP_SECRET=... make replay URL=http://localhost:8787/webhooks/meta/<connection_id>
 ```
 
-Local origins are not Function URLs, so nothing is signed and no AWS keys are needed. Point the app at the edge with `NEXT_PUBLIC_API_URL=http://localhost:8787`.
+Local origins are not Function URLs, so nothing is signed and no AWS keys are needed. Point the app at the edge with `NEXT_PUBLIC_API_URL=http://localhost:8787`. Without the edge, the frontends call the local servers directly; those add a dev-only CORS layer from `DEV_CORS_ORIGINS` (set by `make dev*`, refused on Lambda and with `APP_ENV=prod`). Deployed Lambdas never set CORS headers.
 
 ## Tests
 

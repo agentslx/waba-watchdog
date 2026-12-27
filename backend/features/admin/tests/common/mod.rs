@@ -49,10 +49,9 @@ pub fn app() -> TestApp {
         );
     let db = Db::memory();
     let clock = FakeClock::at(T0);
-    let admin = admin::app(admin::config::Config {
+    let admin = admin::app(admin::Infra {
         db: db.clone(),
         verifier: Arc::new(verifier),
-        cors_origins: vec!["http://localhost:5173".to_owned()],
         clock: Arc::new(clock.clone()),
     });
     TestApp { db, clock, admin }
@@ -105,11 +104,11 @@ impl TestApp {
         let token = format!("token-{user_id}");
         let verifier = FakeTokenVerifier::new()
             .with(&token, User::new(UserId::new(user_id), email, true, vec![]));
-        let router = workspace::app(workspace::config::Config {
+        let router = workspace::app(workspace::Infra {
             db: self.db.clone(),
             verifier: Arc::new(verifier),
             bus: Arc::new(infra_event_bus::MemoryBus::new()),
-            cors_origins: vec![],
+            clock: Arc::new(infra_clock::SystemClock),
         });
         (router, token)
     }

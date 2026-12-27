@@ -9,8 +9,8 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use infra_clock::SharedClock;
 
-use crate::data::repository_impl::now;
 use crate::domain::entities::raw_payload::StoreOutcome;
 use crate::domain::entities::recipient::PhoneHashKey;
 use crate::domain::repositories::{
@@ -31,6 +31,7 @@ pub struct AppState {
     pub observations: Arc<dyn ObservationRepository>,
     pub publisher: Arc<dyn ObservationPublisher>,
     pub phone_hash_key: Arc<PhoneHashKey>,
+    pub clock: SharedClock,
 }
 
 const SIGNATURE_HEADER: &str = "x-hub-signature-256";
@@ -83,7 +84,7 @@ async fn receive(
             .and_then(|v| v.to_str().ok())
             .map(str::to_owned),
         body: body.to_vec(),
-        received_at: now(),
+        received_at: state.clock.now(),
     };
     let ports = Ports {
         connections: state.connections.as_ref(),

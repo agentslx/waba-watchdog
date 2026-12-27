@@ -1,0 +1,8 @@
+[package]
+name = "shared-entities"
+
+[dependencies]
+serde.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+aws-config = "1"

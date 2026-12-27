@@ -35,6 +35,7 @@ infra-clock = { workspace = true, optional = true }
 tokio.workspace = true
 serde_json.workspace = true
 infra-clock = { workspace = true, features = ["fake"] }
+infra-http.workspace = true
 wiremock.workspace = true
 
 [[test]]

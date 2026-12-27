@@ -9,7 +9,7 @@ import { CircleAlert, Clock, TriangleAlert } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useId } from "react";
 import { Link } from "@/i18n/navigation";
-import { useOptionalAccount } from "@/lib/account";
+import { useOptionalProfile } from "@/lib/profile";
 import { useBilling } from "@/lib/billing";
 import { PRICING_PATH } from "@/lib/plan-links";
 import { ManageBillingButton } from "./manage-billing";
@@ -19,7 +19,7 @@ const WARN_DAYS = 3;
 
 /** Workspace time zone for dates (UTC outside the gate). */
 export function useWorkspaceTimeZone(): string {
-  return useOptionalAccount()?.account.workspace.timezone ?? "UTC";
+  return useOptionalProfile()?.profile.workspace.timezone ?? "UTC";
 }
 
 export function PlanBadge() {

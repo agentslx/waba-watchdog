@@ -19,6 +19,7 @@
 //! `Scheduled Event`, job = rule name) to it. Locally nothing fires on a
 //! schedule; tests use `testing::invoke_lambda(&app, schedule_event(..))`.
 
+pub mod dev_cors;
 mod lambda;
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -99,7 +100,11 @@ impl App {
         )
     }
 
+    /// Lambda or local server (see the module docs). Locally,
+    /// `DEV_CORS_ORIGINS` adds the dev-only CORS layer ([`dev_cors`]); it is
+    /// refused on Lambda and with `APP_ENV=prod` (the edge owns CORS).
     pub async fn run(self) -> Result<(), Error> {
+        let dev_cors = dev_cors::from_env()?;
         let router = self.traced_router();
         if on_lambda() {
             tracing::info!(
@@ -120,7 +125,16 @@ impl App {
                 Err(_) => self.local_port,
             };
             let listener = tokio::net::TcpListener::bind((host.as_str(), port)).await?;
-            tracing::info!(app = self.name, addr = %listener.local_addr()?, "starting local server");
+            tracing::info!(
+                app = self.name,
+                addr = %listener.local_addr()?,
+                dev_cors = dev_cors.is_some(),
+                "starting local server"
+            );
+            let router = match dev_cors {
+                Some(cors) => router.layer(cors),
+                None => router,
+            };
             axum::serve(listener, router).await?;
             Ok(())
         }

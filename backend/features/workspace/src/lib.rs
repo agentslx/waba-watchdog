@@ -12,34 +12,37 @@ pub mod presentation;
 pub use data::directory;
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use axum::Router;
-use axum::http::{HeaderValue, Method, header};
-use tower_http::cors::{AllowOrigin, CorsLayer};
+use infra_auth::SharedVerifier;
+use infra_clock::SharedClock;
+use infra_db::Db;
+use infra_event_bus::EventBus;
 
-use crate::config::Config;
 use crate::data::event_publisher::BusWorkspaceEvents;
-use crate::data::repository_impl::DbAccountRepository;
+use crate::data::repository_impl::DbProfileRepository;
 use crate::presentation::lambda_handler::{self, AppState};
+
+/// Live handles the feature runs on. `main.rs` builds it with
+/// [`Infra::from_config`]; tests build it directly with in-memory impls.
+#[derive(Clone)]
+pub struct Infra {
+    pub db: Db,
+    pub verifier: SharedVerifier,
+    /// Where `workspace.created` is published.
+    pub bus: Arc<dyn EventBus>,
+    /// Provisioning time (tests: `FakeClock`).
+    pub clock: SharedClock,
+}
 
 /// Composition root: wires data impls into the use cases and returns the
 /// router. Used by `main.rs` and by Seam-1 tests.
-pub fn app(config: Config) -> Router {
+pub fn app(infra: Infra) -> Router {
     let state = AppState {
-        accounts: Arc::new(DbAccountRepository::new(config.db)),
-        events: Arc::new(BusWorkspaceEvents::new(config.bus)),
-        verifier: config.verifier,
+        profiles: Arc::new(DbProfileRepository::new(infra.db)),
+        events: Arc::new(BusWorkspaceEvents::new(infra.bus)),
+        verifier: infra.verifier,
+        clock: infra.clock,
     };
-    let origins: Vec<HeaderValue> = config
-        .cors_origins
-        .iter()
-        .filter_map(|o| HeaderValue::from_str(o).ok())
-        .collect();
-    let cors = CorsLayer::new()
-        .allow_origin(AllowOrigin::list(origins))
-        .allow_methods([Method::GET, Method::PATCH, Method::POST])
-        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE])
-        .max_age(Duration::from_secs(600));
-    lambda_handler::router(state).layer(cors)
+    lambda_handler::router(state)
 }

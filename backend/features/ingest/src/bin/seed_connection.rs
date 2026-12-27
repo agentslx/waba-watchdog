@@ -6,13 +6,13 @@
 //! in-memory server seeds itself at startup.
 
 use ingest::Infra;
-use ingest::config::{Config, DbConfig};
+use ingest::config::Config;
 use ingest::dev_seed::{SeedOptions, seed};
 
 #[tokio::main]
 async fn main() -> Result<(), infra_runtime::Error> {
     let config = Config::from_env()?;
-    if matches!(config.db, DbConfig::Memory) {
+    if config.db.is_memory() {
         return Err(
             "set DYNAMODB_ENDPOINT (make db) or DYNAMODB_TABLE: an in-memory seed \
                     would be lost; or run `make dev` with META_APP_SECRET set"
