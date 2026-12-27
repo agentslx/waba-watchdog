@@ -1,7 +1,7 @@
 // Client for the `workspace` and `billing` APIs. Contract: backend/features/workspace (see
 // .scratch/waba-watchdog-mvp/issues/07-signup-workspace.md, Comments).
 // Errors carry a stable `code` that the UI translates under `errors.*`.
-import { AuthError, withToken } from "@waba/auth";
+import { check, createJsonApi, JsonApiError, type Decoder, decoder } from "@waba/auth";
 import type { AppLocale } from "@waba/i18n";
 import type { BillingCycle, PlanId } from "@waba/plans";
 import type { Auth } from "./auth/context";
@@ -143,86 +143,71 @@ export const API_ERROR_CODES = [
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
-export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: ApiErrorCode,
-  ) {
-    super(`API ${status}: ${code}`);
-  }
-}
+export class ApiError extends JsonApiError<ApiErrorCode> {}
 
-const isKnownCode = (code: unknown): code is ApiErrorCode =>
-  typeof code === "string" && (API_ERROR_CODES as readonly string[]).includes(code);
+const api = createJsonApi(API_ERROR_CODES, ApiError);
 
-async function request<T>(
-  method: string,
-  path: string,
-  token: string | null,
-  body?: unknown,
-  baseUrl: string = config.apiUrl,
-): Promise<T> {
-  const headers: Record<string, string> = {};
-  if (token) headers.authorization = `Bearer ${token}`;
-  if (body !== undefined) headers["content-type"] = "application/json";
-  let res: Response;
-  try {
-    res = await fetch(`${baseUrl}${path}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  } catch {
-    throw new ApiError(0, "network");
-  }
-  const data: unknown = await res.json().catch(() => null);
-  if (!res.ok) {
-    const code = (data as { code?: unknown } | null)?.code;
-    throw new ApiError(res.status, isKnownCode(code) ? code : "generic");
-  }
-  return data as T;
-}
 
-/**
- * Runs an API call with the session's access token. On a 401 it refreshes the
- * session once and retries once; a second 401 (or no session) throws
- * `unauthorized`. A failed refresh request throws `network`.
- */
-export async function authorized<T>(auth: Pick<Auth, "getToken">, call: (token: string) => Promise<T>): Promise<T> {
-  try {
-    return await withToken(
-      (options) => auth.getToken(options),
-      call,
-      (e) => e instanceof ApiError && e.status === 401,
-      () => new ApiError(401, "unauthorized"),
-    );
-  } catch (e) {
-    if (e instanceof AuthError) throw new ApiError(e.status, e.code === "network" ? "network" : "generic");
-    throw e;
-  }
-}
+/** Runs an API call with the session's access token (one refresh + retry on 401, then `unauthorized`). */
+export const authorized: <T>(auth: Pick<Auth, "getToken">, call: (token: string) => Promise<T>) => Promise<T> = api.authorized;
+
+const request = <T>(method: string, path: string, token: string | null, body?: unknown, baseUrl: string = config.apiUrl, decode?: Decoder<T>) =>
+  api.request<T>(`${baseUrl}${path}`, method, token, body, decode);
+
+// Response checks at the client edge: a changed or partial body fails as `generic` here.
+const decodeProfile = decoder<Profile>(
+  "Profile",
+  check.shape({
+    user: check.shape({ id: check.string, email: check.string, language: check.nullable(check.string) }),
+    member: check.record,
+    workspace: check.shape({ id: check.string, timezone: check.string, currency: check.string, onboarding_completed: check.boolean }),
+  }),
+);
+const billingShape = check.shape({
+  workspace_id: check.string,
+  plan: check.string,
+  base_plan: check.string,
+  trial: check.nullable(check.shape({ plan: check.string, ends_at: check.number, days_left: check.number })),
+  entitlements: check.shape({ limits: check.record, features: check.arrayOf(check.string) }),
+  usage: check.record,
+  over_limit: check.record,
+  any_over_limit: check.boolean,
+  subscription: check.nullable(check.shape({ plan: check.string, cycle: check.string, status: check.string })),
+  founding_offer: check.shape({ available: check.boolean, percent_off: check.number, member: check.boolean }),
+});
+const decodeBilling = decoder<Billing>("Billing", billingShape);
+const decodeCheckout = decoder<CheckoutSession>(
+  "CheckoutSession",
+  check.shape({
+    items: check.arrayOf(check.shape({ price_id: check.string, quantity: check.number })),
+    custom_data: check.shape({ workspace_id: check.string, workspace_token: check.string }),
+    customer: check.record,
+    success_url: check.string,
+  }),
+);
+const decodePortal = decoder<{ url: string }>("portal", check.shape({ url: check.string }));
 
 /** Provisions the Workspace on first call. */
-export const getProfile = (token: string) => request<Profile>("GET", "/workspace", token);
+export const getProfile = (token: string) => request("GET", "/workspace", token, undefined, config.apiUrl, decodeProfile);
 
 export const updateWorkspace = (token: string, patch: WorkspacePatch) =>
-  request<Profile>("PATCH", "/workspace", token, patch);
+  request("PATCH", "/workspace", token, patch, config.apiUrl, decodeProfile);
 
 export const updateLanguage = (token: string, language: AppLocale) =>
-  request<Profile>("PATCH", "/workspace/me", token, { language });
+  request("PATCH", "/workspace/me", token, { language }, config.apiUrl, decodeProfile);
 
 /** Plan, trial and Entitlement usage. Exceeding an Entitlement never blocks anything. */
 export const getBilling = (token: string) =>
-  request<Billing>("GET", "/billing", token, undefined, config.billingApiUrl);
+  request("GET", "/billing", token, undefined, config.billingApiUrl, decodeBilling);
 
 /** Prices a checkout for Paddle.js; the Plan changes when Paddle reports the payment. */
 export const createCheckout = (token: string, order: CheckoutOrder) =>
-  request<CheckoutSession>("POST", "/billing/checkout", token, order, config.billingApiUrl);
+  request("POST", "/billing/checkout", token, order, config.billingApiUrl, decodeCheckout);
 
 /** Switches the live Subscription (prorated now); returns the new billing state. */
 export const changePlan = (token: string, order: PlanOrder) =>
-  request<Billing>("POST", "/billing/subscription", token, order, config.billingApiUrl);
+  request("POST", "/billing/subscription", token, order, config.billingApiUrl, decodeBilling);
 
 /** A fresh Paddle customer portal URL (payment method, invoices, cancel). Never cache it. */
 export const openPortal = (token: string) =>
-  request<{ url: string }>("POST", "/billing/portal", token, {}, config.billingApiUrl);
+  request("POST", "/billing/portal", token, {}, config.billingApiUrl, decodePortal);

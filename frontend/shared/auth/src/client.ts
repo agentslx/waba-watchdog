@@ -4,6 +4,7 @@
 // header `X-Requested-With`. Two-factor settings calls also send the access
 // token (`Authorization: Bearer`). Errors carry the backend's stable `code`
 // (`{"code": ...}`), or `network`.
+import { check, type Decoder, decoder, errorCode, fetchJson, type JsonResponse } from "./http.ts";
 import { browserTabSync, type TabSync } from "./tabs.ts";
 
 /** Error codes of the auth API, plus `network` (unreachable) and `generic` (anything else). */
@@ -67,6 +68,23 @@ export type SignInResult = Session | MfaRequired;
 
 export const isMfaRequired = (r: SignInResult): r is MfaRequired => "mfa_required" in r && r.mfa_required === true;
 
+const sessionShape = check.shape({
+  access_token: check.string,
+  expires_in: check.number,
+  user: check.shape({ id: check.string, email: check.string, roles: check.arrayOf(check.string) }),
+});
+const decodeSession = decoder<Session>("session", sessionShape);
+const decodeSignIn = decoder<SignInResult>(
+  "sign-in result",
+  (v) => check.shape({ mfa_required: (x) => x === true, expires_in: check.number })(v) || sessionShape(v),
+);
+const decodeTotpStatus = decoder<TotpStatus>("TOTP status", check.shape({ enabled: check.boolean, recovery_codes_left: check.number }));
+const decodeEnrollment = decoder<TotpEnrollment>(
+  "TOTP enrollment",
+  check.shape({ otpauth_uri: check.string, manual_key: check.string, expires_in: check.number }),
+);
+const decodeCodes = decoder<{ recovery_codes: string[] }>("recovery codes", check.shape({ recovery_codes: check.arrayOf(check.string) }));
+
 export interface TotpStatus {
   enabled: boolean;
   recovery_codes_left: number;
@@ -103,9 +121,6 @@ export interface AuthClient {
 export const CSRF_HEADER = "X-Requested-With";
 export const CSRF_VALUE = "fetch";
 
-const isKnownCode = (code: unknown): code is AuthErrorCode =>
-  typeof code === "string" && (AUTH_ERROR_CODES as readonly string[]).includes(code);
-
 export interface AuthClientOptions {
   /** Cross-tab lock and session sharing (default {@link browserTabSync}). */
   tabs?: TabSync;
@@ -123,42 +138,38 @@ export function createAuthClient(baseUrl: string, options: AuthClientOptions = {
   const tabs = options.tabs ?? browserTabSync();
   const exclusive = <T>(fn: () => Promise<T>) => tabs.exclusive(fn);
 
-  async function call<T>(method: "GET" | "POST", path: string, body?: unknown, token?: string): Promise<T> {
+  async function call<T>(method: "GET" | "POST", path: string, body?: unknown, token?: string, decode?: Decoder<T>): Promise<T> {
     const headers: Record<string, string> = { [CSRF_HEADER]: CSRF_VALUE };
-    if (body !== undefined) headers["content-type"] = "application/json";
     if (token) headers.authorization = `Bearer ${token}`;
-    let res: Response;
+    let res: JsonResponse;
     try {
-      res = await fetch(`${root}/auth/${path}`, {
-        method,
-        credentials: "include",
-        headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
-      });
+      res = await fetchJson(`${root}/auth/${path}`, { method, headers, body, credentials: "include" });
     } catch {
       throw new AuthError(0, "network");
     }
-    if (res.status === 204) return undefined as T;
-    const data: unknown = await res.json().catch(() => null);
     if (!res.ok) {
-      const code = (data as { code?: unknown } | null)?.code;
       const retry = Number(res.headers.get("retry-after"));
-      throw new AuthError(res.status, isKnownCode(code) ? code : "generic", Number.isFinite(retry) && retry > 0 ? retry : undefined);
+      throw new AuthError(res.status, errorCode(res.data, AUTH_ERROR_CODES) ?? "generic", Number.isFinite(retry) && retry > 0 ? retry : undefined);
     }
-    return data as T;
+    if (!decode) return res.data as T;
+    try {
+      return decode(res.data);
+    } catch {
+      throw new AuthError(res.status, "generic");
+    }
   }
-  const post = <T>(path: string, body?: unknown) => call<T>("POST", path, body);
+  const post = <T>(path: string, body?: unknown, decode?: Decoder<T>) => call<T>("POST", path, body, undefined, decode);
   const codes = async (path: string, token: string, code: string) =>
-    (await call<{ recovery_codes: string[] }>("POST", path, { code: code.trim() }, token)).recovery_codes;
+    (await call("POST", path, { code: code.trim() }, token, decodeCodes)).recovery_codes;
 
   return {
     requestCode: async (email, locale) => {
       await post("request-code", { email: email.trim(), locale });
     },
-    verifyCode: (email, code) => post<SignInResult>("verify-code", { email: email.trim(), code }),
-    verifyMfa: (code) => exclusive(() => post<Session>("mfa/verify", { code: code.trim() })),
-    totpStatus: (token) => call<TotpStatus>("GET", "mfa/totp", undefined, token),
-    startTotpEnrollment: (token) => call<TotpEnrollment>("POST", "mfa/totp/enroll", undefined, token),
+    verifyCode: (email, code) => post("verify-code", { email: email.trim(), code }, decodeSignIn),
+    verifyMfa: (code) => exclusive(() => post("mfa/verify", { code: code.trim() }, decodeSession)),
+    totpStatus: (token) => call("GET", "mfa/totp", undefined, token, decodeTotpStatus),
+    startTotpEnrollment: (token) => call("POST", "mfa/totp/enroll", undefined, token, decodeEnrollment),
     confirmTotp: (token, code) => codes("mfa/totp/confirm", token, code),
     regenerateRecoveryCodes: (token, code) => codes("mfa/recovery-codes", token, code),
     disableTotp: async (token, code) => {
@@ -170,7 +181,7 @@ export function createAuthClient(baseUrl: string, options: AuthClientOptions = {
         // Another tab refreshed while this one waited: same cookie, use its session.
         const shared = await tabs.sharedSince(asked);
         if (shared) return shared;
-        const session = await post<Session>("refresh");
+        const session = await post("refresh", undefined, decodeSession);
         tabs.share(session);
         return session;
       });

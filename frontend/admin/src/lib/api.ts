@@ -3,7 +3,7 @@
 // the `billing` admin routes (Plan overrides; ticket 12, Discount Codes and the
 // founding-member offer; ticket 11, Comments).
 // Errors carry a stable `code` that the UI translates under `errors.*`.
-import { AuthError, withToken } from "@waba/auth";
+import { createJsonApi, type Decoder, JsonApiError } from "@waba/auth";
 import type { Auth } from "./auth/context";
 import { accessLoginNeeded } from "./access";
 import { config } from "./config";
@@ -103,70 +103,25 @@ export const API_ERROR_CODES = [
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 
-export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: ApiErrorCode,
-  ) {
-    super(`API ${status}: ${code}`);
-  }
-}
+export class ApiError extends JsonApiError<ApiErrorCode> {}
 
-const isKnownCode = (code: unknown): code is ApiErrorCode =>
-  typeof code === "string" && (API_ERROR_CODES as readonly string[]).includes(code);
-
-async function request<T>(
-  base: string,
-  method: "GET" | "PUT" | "POST",
-  path: string,
-  token: string | null,
-  body?: unknown,
-): Promise<T> {
-  const headers: Record<string, string> = {};
-  if (token) headers.authorization = `Bearer ${token}`;
-  if (body !== undefined) headers["content-type"] = "application/json";
-  let res: Response;
-  try {
-    res = await fetch(`${base}${path}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-      // The Cloudflare Access cookie of the API host (cross-origin).
-      ...(config.apiAccess ? { credentials: "include" as const } : {}),
-    });
-  } catch {
-    // Behind Access an expired cookie shows up as a failed (redirected,
-    // CORS-blocked) request: log in through Access once, else report it.
-    if (config.apiAccess && accessLoginNeeded(config.apiUrl)) throw new ApiError(401, "access_required");
-    throw new ApiError(0, "network");
-  }
-  const data: unknown = await res.json().catch(() => null);
-  if (!res.ok) {
-    const code = (data as { code?: unknown } | null)?.code;
+const api = createJsonApi(API_ERROR_CODES, ApiError, {
+  // The Cloudflare Access cookie of the API host (cross-origin).
+  credentials: config.apiAccess ? "include" : undefined,
+  // Behind Access an expired cookie shows up as a failed (redirected,
+  // CORS-blocked) request: log in through Access once, else report it.
+  onNetworkError: () => (config.apiAccess && accessLoginNeeded(config.apiUrl) ? "access_required" : undefined),
+  onErrorCode: (code) => {
     if (code === "access_required" && config.apiAccess) accessLoginNeeded(config.apiUrl);
-    throw new ApiError(res.status, isKnownCode(code) ? code : "generic");
-  }
-  return data as T;
-}
+  },
+});
 
-/**
- * Runs an API call with the session's access token. On a 401 it refreshes the
- * session once and retries once; a second 401 (or no session) throws
- * `unauthorized`. A failed refresh request throws `network`.
- */
-export async function authorized<T>(auth: Pick<Auth, "getToken">, call: (token: string) => Promise<T>): Promise<T> {
-  try {
-    return await withToken(
-      (options) => auth.getToken(options),
-      call,
-      (e) => e instanceof ApiError && e.status === 401,
-      () => new ApiError(401, "unauthorized"),
-    );
-  } catch (e) {
-    if (e instanceof AuthError) throw new ApiError(e.status, e.code === "network" ? "network" : "generic");
-    throw e;
-  }
-}
+
+/** Runs an API call with the session's access token (one refresh + retry on 401, then `unauthorized`). */
+export const authorized: <T>(auth: Pick<Auth, "getToken">, call: (token: string) => Promise<T>) => Promise<T> = api.authorized;
+
+const request = <T,>(base: string, method: "GET" | "PUT" | "POST", path: string, token: string | null, body?: unknown, decode?: Decoder<T>) =>
+  api.request<T>(`${base}${path}`, method, token, body, decode);
 
 const get = <T,>(path: string, token: string | null) => request<T>(config.apiUrl, "GET", path, token);
 
