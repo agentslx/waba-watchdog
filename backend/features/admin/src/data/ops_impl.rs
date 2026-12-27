@@ -202,6 +202,13 @@ impl HealthRepository for SharedHealth {
             .collect())
     }
 
+    /// `dead_letter`: the SQS dead-letter queues exist, but their depth is
+    /// not read yet (CloudWatch `ApproximateNumberOfMessagesVisible`).
+    /// Remove a counter here once something feeds it.
+    fn not_connected(&self) -> Vec<String> {
+        vec![infra_health::counters::DEAD_LETTER.to_owned()]
+    }
+
     fn known_counters(&self) -> Vec<String> {
         infra_health::counters::ALL
             .iter()

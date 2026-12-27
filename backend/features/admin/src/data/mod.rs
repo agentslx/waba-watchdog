@@ -3,4 +3,5 @@
 //! audit entries and health counters belong to their shared modules.
 
 pub mod ops_impl;
+pub mod plan_copy;
 pub mod repository_impl;

@@ -74,6 +74,7 @@
     "columns": {
       "workspace": "Workspace",
       "owner": "Owner",
+      "plan": "Plan",
       "onboarding": "Onboarding",
       "currency": "Currency",
       "timezone": "Time zone",
@@ -269,6 +270,7 @@
       "poll_error": "Polling errors",
       "event_error": "Event handler errors"
     },
+    "notMeasured": "Not measured yet",
     "allClear": "No errors reported in this period.",
     "issues": "{count, plural, one {# error reported in this period} other {# errors reported in this period}}",
     "freeTierTitle": "AWS free tier usage",

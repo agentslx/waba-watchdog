@@ -18,5 +18,9 @@ pub async fn system_health(
     others.sort();
     others.dedup();
     counters.extend(others);
-    Ok(HealthReport { days, counters })
+    Ok(HealthReport {
+        days,
+        counters,
+        not_connected: health.not_connected(),
+    })
 }

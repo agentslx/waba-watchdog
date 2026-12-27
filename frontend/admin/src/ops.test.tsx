@@ -163,12 +163,23 @@ describe("audit log", () => {
 describe("system health", () => {
   it("shows counters per day and the AWS free tier placeholder, in Vietnamese too", async () => {
     const api = start("/health", "vi");
-    api.health = [{ day: "2027-01-05", counters: { dead_letter: 2, "ingest.poll_error": 1 } }];
+    api.health = [{ day: "2027-01-05", counters: { job_error: 2, "ingest.poll_error": 1 } }];
     render(<App />);
     const table = await screen.findByRole("table", { name: vi.health.tableLabel });
-    const row = within(table).getByText(vi.health.counters.dead_letter).closest("tr")!;
+    const row = within(table).getByText(vi.health.counters.job_error).closest("tr")!;
     expect(within(row).getAllByText("2").length).toBeGreaterThan(0);
     expect(within(table).getByText("ingest.poll_error")).toBeInTheDocument();
     expect(screen.getByText(vi.health.freeTierNotConnected)).toBeInTheDocument();
+  });
+
+  it("marks counters nothing feeds yet as not measured instead of 0", async () => {
+    const api = start("/health");
+    api.health = [{ day: "2027-01-05", counters: {} }];
+    render(<App />);
+    const table = await screen.findByRole("table", { name: en.health.tableLabel });
+    const row = within(table).getByText(en.health.counters.dead_letter).closest("tr")!;
+    expect(within(row).getByText(en.health.notMeasured)).toBeInTheDocument();
+    expect(within(row).queryByText("0")).not.toBeInTheDocument();
+    expect(screen.getByText(en.health.allClear)).toBeInTheDocument();
   });
 });

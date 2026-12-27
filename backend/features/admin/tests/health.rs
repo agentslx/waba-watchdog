@@ -56,6 +56,9 @@ async fn health_view_lists_counters_per_day() {
         res.body["aws_free_tier"],
         json!({"status": "not_connected", "services": []})
     );
+    // Nothing feeds dead letters yet (SQS DLQ depth is not read): the view
+    // says so instead of showing a reassuring 0.
+    assert_eq!(res.body["not_connected"], json!(["dead_letter"]));
 }
 
 #[tokio::test]

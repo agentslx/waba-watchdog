@@ -25,7 +25,8 @@ function CountersTable({ health }: { health: Health }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
   const total = (c: string) => health.days.reduce((sum, d) => sum + (d.counters[c] ?? 0), 0);
-  const all = health.counters.reduce((sum, c) => sum + total(c), 0);
+  const unmeasured = (c: string) => health.not_connected.includes(c);
+  const all = health.counters.filter((c) => !unmeasured(c)).reduce((sum, c) => sum + total(c), 0);
   const day = (d: string) => formatDate(locale, new Date(`${d}T00:00:00Z`), ADMIN_TIME_ZONE);
   return (
     <div className="space-y-3">
@@ -57,14 +58,22 @@ function CountersTable({ health }: { health: Health }) {
                 <th scope="row" className="h-11 px-3 text-start font-medium whitespace-nowrap">
                   <CounterName name={c} />
                 </th>
-                <td className="h-11 px-3 text-end font-semibold tabular-nums">
-                  {total(c) > 0 ? <Badge tone="warning">{formatNumber(locale, total(c))}</Badge> : formatNumber(locale, 0)}
-                </td>
-                {health.days.map((d) => (
-                  <td key={d.day} className="h-11 px-3 text-end tabular-nums text-muted-foreground">
-                    {formatNumber(locale, d.counters[c] ?? 0)}
+                {unmeasured(c) ? (
+                  <td colSpan={health.days.length + 1} className="h-11 px-3 text-end">
+                    <Badge tone="neutral">{t("health.notMeasured")}</Badge>
                   </td>
-                ))}
+                ) : (
+                  <>
+                    <td className="h-11 px-3 text-end font-semibold tabular-nums">
+                      {total(c) > 0 ? <Badge tone="warning">{formatNumber(locale, total(c))}</Badge> : formatNumber(locale, 0)}
+                    </td>
+                    {health.days.map((d) => (
+                      <td key={d.day} className="h-11 px-3 text-end tabular-nums text-muted-foreground">
+                        {formatNumber(locale, d.counters[c] ?? 0)}
+                      </td>
+                    ))}
+                  </>
+                )}
               </tr>
             ))}
           </tbody>

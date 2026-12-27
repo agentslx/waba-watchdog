@@ -237,9 +237,11 @@ export const domains: DomainSpec[] = [
   },
   {
     // Operator portal API (ticket 08): reads `workspace` tables; writes
-    // feature flags and the audit log (ticket 12).
+    // feature flags and the audit log (ticket 12). Keeps a local Plan copy
+    // per Workspace from billing's `entitlements.changed` (Workspace list).
     name: "admin",
     secrets: ["auth_verification_keys"],
+    subscribes: ["entitlements.changed"],
     env: authEnv,
     routes: [{ prefix: "/admin", access: true }],
     smoke: { method: "GET", path: "/admin/me", expectStatus: 401 },

@@ -255,7 +255,10 @@ export class MockApi {
   }
 
   /** Adds one signed-up user with their Workspace (`n` orders `created_at`). */
-  seed(email: string, options: { onboarded?: boolean; language?: string | null } = {}): WorkspaceRow {
+  seed(
+    email: string,
+    options: { onboarded?: boolean; language?: string | null; plan?: PlanId; trialEndsAt?: number } = {},
+  ): WorkspaceRow {
     const n = this.users.length + 1;
     const created_at = 1798300000 + n * 3600;
     // Internal user ids are UUIDs.
@@ -267,6 +270,8 @@ export class MockApi {
       timezone: "Asia/Ho_Chi_Minh",
       currency: "USD",
       created_at,
+      plan: options.plan ?? "free",
+      trial_ends_at: options.trialEndsAt ?? null,
     };
     this.workspaces.push(ws);
     this.users.push({
@@ -549,6 +554,7 @@ export class MockApi {
         return HttpResponse.json({
           days: list,
           counters: [...known, ...[...new Set(seen)].sort()],
+          not_connected: ["dead_letter"],
           aws_free_tier: { status: "not_connected", services: [] },
         } satisfies Health);
       }),

@@ -297,6 +297,14 @@ async fn bus_failure_returns_500_and_meta_retry_publishes_the_rest_once() {
     let first = post(&h, &body).await;
     assert_eq!(first.status, 500);
 
+    // Counted on the admin system health view.
+    let health = infra_health::HealthCounters::new(h.db.clone(), h.infra.clock.clone());
+    let today = &health.days(1).await.unwrap()[0];
+    assert_eq!(
+        today.counts.get(infra_health::counters::EVENT_ERROR),
+        Some(&1)
+    );
+
     // Meta retries the same body: not swallowed by the payload dedupe.
     let retry = post(&h, &body).await;
     assert_eq!(retry.status, 200);

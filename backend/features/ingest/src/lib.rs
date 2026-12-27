@@ -17,6 +17,7 @@ use infra_cipher::Cipher;
 use infra_clock::SharedClock;
 use infra_db::Db;
 use infra_event_bus::EventBus;
+use infra_health::HealthCounters;
 
 use crate::data::repository_impl::{
     BusObservationPublisher, DbConnectionRepository, DbObservationRepository, DbPayloadRepository,
@@ -55,6 +56,7 @@ pub fn app(infra: Infra) -> Router {
         observations: Arc::new(DbObservationRepository::new(infra.db.clone())),
         publisher: Arc::new(BusObservationPublisher::new(infra.bus.clone())),
         phone_hash_key: infra.phone_hash_key.clone(),
+        health: HealthCounters::new(infra.db.clone(), infra.clock.clone()),
         clock: infra.clock.clone(),
     };
     lambda_handler::router(state)

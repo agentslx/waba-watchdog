@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 
 use crate::domain::entities::directory::{
-    Membership, Page, PageRequest, UserSummary, WorkspaceSummary,
+    Membership, Page, PageRequest, PlanCopy, UserSummary, WorkspaceSummary,
 };
 use crate::domain::entities::ops::{AuditItem, FlagSetting, HealthDay};
 
@@ -60,6 +60,8 @@ pub trait HealthRepository: Send + Sync {
     async fn days(&self, days: usize) -> Result<Vec<HealthDay>, OpsError>;
     /// Counters every domain knows (always shown).
     fn known_counters(&self) -> Vec<String>;
+    /// Known counters nothing feeds yet.
+    fn not_connected(&self) -> Vec<String>;
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -69,6 +71,13 @@ pub enum DirectoryError {
     InvalidCursor,
     #[error("storage error: {0}")]
     Storage(String),
+}
+
+/// Local copy of each Workspace's Plan, fed by `entitlements.changed`.
+#[async_trait]
+pub trait PlanCopyRepository: Send + Sync {
+    /// Stores `copy` unless a copy with a later `changed_at` is stored.
+    async fn record(&self, copy: &PlanCopy) -> Result<(), DirectoryError>;
 }
 
 /// Read access to users, Workspaces and Members (owned by `workspace`).

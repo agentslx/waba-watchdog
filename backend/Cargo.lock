@@ -2406,6 +2406,7 @@ dependencies = [
  "infra-clock",
  "infra-db",
  "infra-event-bus",
+ "infra-health",
  "infra-observability",
  "infra-runtime",
  "infra-secrets",

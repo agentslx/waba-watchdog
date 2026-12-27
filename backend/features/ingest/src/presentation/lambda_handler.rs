@@ -10,6 +10,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use infra_clock::SharedClock;
+use infra_health::{HealthCounters, counters};
 
 use crate::domain::entities::raw_payload::StoreOutcome;
 use crate::domain::entities::recipient::PhoneHashKey;
@@ -32,6 +33,8 @@ pub struct AppState {
     pub publisher: Arc<dyn ObservationPublisher>,
     pub phone_hash_key: Arc<PhoneHashKey>,
     pub clock: SharedClock,
+    /// `event_error` on the admin system health view.
+    pub health: HealthCounters,
 }
 
 const SIGNATURE_HEADER: &str = "x-hub-signature-256";
@@ -108,11 +111,13 @@ async fn receive(
         Err(ReceiveError::Repository(err)) => {
             // 5xx makes Meta retry later.
             tracing::error!(error = %err, "webhook not stored");
+            state.health.incr(counters::EVENT_ERROR, 1).await;
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
         }
         Err(ReceiveError::Processing(err)) => {
             // Not all Observations published, nothing marked: Meta retries.
             tracing::error!(error = %err, "webhook observations not published");
+            state.health.incr(counters::EVENT_ERROR, 1).await;
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
         }
     }

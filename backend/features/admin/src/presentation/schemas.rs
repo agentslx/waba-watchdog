@@ -57,6 +57,11 @@ pub struct WorkspaceJson {
     pub timezone: String,
     pub currency: String,
     pub created_at: i64,
+    /// Effective Plan id (`free`, `pro`, ...), from billing's
+    /// `entitlements.changed`; the detail drawer reads billing directly.
+    pub plan: &'static str,
+    /// Unix seconds; set while a trial runs.
+    pub trial_ends_at: Option<i64>,
 }
 
 impl From<WorkspaceSummary> for WorkspaceJson {
@@ -71,6 +76,8 @@ impl From<WorkspaceSummary> for WorkspaceJson {
             timezone: w.timezone,
             currency: w.currency,
             created_at: w.created_at,
+            plan: w.plan.as_str(),
+            trial_ends_at: w.trial_ends_at,
         }
     }
 }
