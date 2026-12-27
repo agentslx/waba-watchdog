@@ -10,7 +10,8 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use auth::domain::repositories::CodeMailer;
+use auth::data::crypto::RealCrypto;
+use auth::domain::repositories::{CodeMailer, MailError};
 use auth::domain::usecases::set_admin::{reset_mfa, set_admin};
 
 /// The tool never sends email.
@@ -18,8 +19,8 @@ struct NoMail;
 
 #[async_trait]
 impl CodeMailer for NoMail {
-    async fn send_code(&self, _: &str, _: &str, _: &str) -> Result<(), String> {
-        Err("make-admin sends no email".to_owned())
+    async fn send_code(&self, _: &str, _: &str, _: &str) -> Result<(), MailError> {
+        Err(MailError::Permanent("make-admin sends no email".to_owned()))
     }
 }
 
@@ -46,7 +47,7 @@ async fn main() -> Result<(), String> {
     let ports = auth::ports(
         db,
         signer,
-        vec![0; 32],
+        Arc::new(RealCrypto::new(vec![0; 32])?),
         cipher_from_env().await?,
         Arc::new(NoMail),
         Default::default(),

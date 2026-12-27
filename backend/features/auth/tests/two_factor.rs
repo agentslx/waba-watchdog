@@ -3,12 +3,11 @@
 
 mod common;
 
-use auth::data::datasources::db_datasource::TotpRow;
+use auth::data::datasources::db_datasource::{TotpRow, totp_key};
 use common::oidc::FakeOidc;
 use common::totp::code;
 use common::{TestApp, app, app_with};
 use infra_clock::Clock;
-use infra_db::Key;
 use serde_json::json;
 
 const ANN: &str = "ann@acme.example";
@@ -131,7 +130,7 @@ async fn secret_and_recovery_codes_are_not_stored_in_plain_text() {
     let row = app
         .db
         .table::<TotpRow>()
-        .get(&Key::single(user_id))
+        .get(&totp_key(user_id))
         .await
         .unwrap()
         .unwrap();

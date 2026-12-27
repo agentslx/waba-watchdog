@@ -1,10 +1,10 @@
 //! HTTP routes of the `auth` Lambda. Handlers only translate HTTP <-> use
-//! case input/output.
+//! case input/output. Cookies and the CSRF guard: `cookies.rs`.
 //!
 //! | route                    | body            | does                                           |
 //! |--------------------------|-----------------|------------------------------------------------|
-//! | `POST /auth/request-code`| `{email,locale}`| 202, emails a code (same answer for any email) |
-//! | `POST /auth/verify-code` | `{email,code}`  | 200 session + refresh cookie; user on first use|
+//! | `POST /auth/request-code`| `{email,locale}`| 202, emails a code (same answer for any email) + `waba_login` |
+//! | `POST /auth/verify-code` | `{email,code}`, `waba_login` | 200 session + refresh cookie + `waba_device`; user on first use |
 //! | `POST /auth/refresh`     | -, cookie       | 200 session, rotated cookie (none in grace)    |
 //! | `POST /auth/logout`      | -, cookie       | 204, ends this session, clears cookie          |
 //! | `POST /auth/logout-all`  | -, cookie       | 204, ends every session of the user            |
@@ -16,6 +16,11 @@
 //! | `POST /auth/mfa/totp/confirm`| `{code}`, bearer | `{recovery_codes}`; TOTP on            |
 //! | `POST /auth/mfa/recovery-codes` | `{code}`, bearer | new `{recovery_codes}`             |
 //! | `POST /auth/mfa/totp/disable`| `{code}`, bearer | 204, TOTP off                          |
+//!
+//! Email code: the code only works in the browser that asked for it (the
+//! `waba_login` cookie of `request-code`); without it `verify-code` answers
+//! 401 `code_expired` and counts nothing. A passed code sets `waba_device`
+//! (Known Device of that email: its own `request-code` budget).
 //!
 //! Two-factor: when the user has TOTP, `verify-code` answers `{mfa_required:
 //! true, expires_in}` and the OIDC callback redirects to `return_to` with
@@ -34,44 +39,39 @@
 //!
 //! CSRF: every POST route needs `X-Requested-With` (any value; forces a CORS
 //! preflight cross-origin) and an `Origin` from the allow-list, else 403
-//! `csrf_rejected`. The cookie is HttpOnly, Secure, SameSite (config),
-//! `Path=/auth`.
+//! `csrf_rejected`. Cookies are HttpOnly, Secure, SameSite (config; OIDC
+//! state always Lax).
 
 use std::sync::Arc;
 
 use axum::extract::FromRef;
 use axum::extract::rejection::JsonRejection;
-use axum::extract::{Path, Query, Request, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
-use axum::middleware::{self, Next};
+use axum::middleware;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use infra_auth::{AuthUser, SharedVerifier};
 use infra_clock::SharedClock;
+use infra_runtime::http::{error_response as error, json_body as body};
 
 use crate::domain::entities::oidc::{PENDING_LOGIN_TTL_SECS, with_error, with_param};
-use crate::domain::repositories::{Ports, ProviderError};
+use crate::domain::repositories::{MailError, Ports, ProviderError};
 use crate::domain::usecases::mfa::{self, MfaError, SignedIn};
 use crate::domain::usecases::oidc_login::{self, Callback, FailReason, StartError};
-use crate::domain::usecases::request_code::{RequestCodeError, request_code};
+use crate::domain::usecases::request_code::{CodeRequest, RequestCodeError, request_code};
 use crate::domain::usecases::sessions::{self, Session, SessionError};
-use crate::domain::usecases::verify_code::{VerifyError, verify_code};
+use crate::domain::usecases::verify_code::{CodeEntry, VerifyError, verify_code};
+use crate::presentation::cookies::{
+    self, CookieSpec, DEVICE, DEVICE_MAX_AGE, LOGIN, MFA, OIDC, REFRESH, client_ip, csrf_guard,
+    read_cookie,
+};
 use crate::presentation::schemas::{
-    CodeSent, EnrollmentBody, ErrorBody, MfaCode, MfaRequired, MfaStatusBody, OidcCallback,
-    OidcStart, RecoveryCodesBody, RequestCode, SessionResponse, VerifyCode,
+    CodeSent, EnrollmentBody, MfaCode, MfaRequired, MfaStatusBody, OidcCallback, OidcStart,
+    RecoveryCodesBody, RequestCode, SessionResponse, VerifyCode,
 };
 
-/// Header the app sends on every auth call (CSRF).
-pub const CSRF_HEADER: &str = "x-requested-with";
-pub const REFRESH_COOKIE: &str = "waba_refresh";
-const COOKIE_PATH: &str = "/auth";
-/// Binds a provider sign-in to the browser that started it.
-pub const OIDC_STATE_COOKIE: &str = "waba_oidc";
-const OIDC_COOKIE_PATH: &str = "/auth/oidc";
-/// Step-2 challenge of a sign-in with TOTP.
-pub const MFA_COOKIE: &str = "waba_mfa";
-const MFA_COOKIE_PATH: &str = "/auth/mfa";
 /// Query parameter on the OIDC return URL when step 2 is needed.
 pub const MFA_PARAM: &str = "auth_mfa";
 
@@ -88,6 +88,13 @@ pub struct AppState {
 impl FromRef<AppState> for SharedVerifier {
     fn from_ref(s: &AppState) -> Self {
         s.verifier.clone()
+    }
+}
+
+impl AppState {
+    /// A first-party cookie (SameSite from config).
+    fn cookie(&self, spec: CookieSpec, value: &str, max_age: i64) -> HeaderValue {
+        cookies::cookie(spec, value, max_age, &self.cookie_same_site)
     }
 }
 
@@ -111,10 +118,6 @@ pub fn router(state: AppState) -> Router {
         .with_state(state)
 }
 
-fn error(status: StatusCode, code: &'static str) -> Response {
-    (status, Json(ErrorBody { code })).into_response()
-}
-
 fn internal(e: impl std::fmt::Display) -> Response {
     tracing::error!(error = %e, "auth request failed");
     error(StatusCode::INTERNAL_SERVER_ERROR, "internal")
@@ -128,99 +131,36 @@ fn rate_limited(code: &'static str, retry_after: i64) -> Response {
     res
 }
 
-async fn csrf_guard(State(state): State<AppState>, req: Request, next: Next) -> Response {
-    let headers = req.headers();
-    let has_marker = headers
-        .get(CSRF_HEADER)
-        .and_then(|v| v.to_str().ok())
-        .is_some_and(|v| !v.trim().is_empty());
-    let origin_ok = headers
-        .get(header::ORIGIN)
-        .and_then(|v| v.to_str().ok())
-        .is_some_and(|o| state.allowed_origins.iter().any(|a| a == o));
-    if !(has_marker && origin_ok) {
-        return error(StatusCode::FORBIDDEN, "csrf_rejected");
-    }
-    next.run(req).await
-}
-
-/// First `X-Forwarded-For` entry (the edge sets it to the client IP;
-/// Function URLs only accept the edge's signed calls).
-fn client_ip(headers: &HeaderMap) -> String {
-    headers
-        .get("x-forwarded-for")
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.split(',').next())
-        .map(|ip| ip.trim().to_owned())
-        .filter(|ip| !ip.is_empty())
-        .unwrap_or_else(|| "unknown".to_owned())
-}
-
-fn refresh_cookie(headers: &HeaderMap) -> Option<String> {
-    read_cookie(headers, REFRESH_COOKIE)
-}
-
-fn read_cookie(headers: &HeaderMap, cookie: &str) -> Option<String> {
-    headers
-        .get_all(header::COOKIE)
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .flat_map(|v| v.split(';'))
-        .filter_map(|pair| pair.trim().split_once('='))
-        .find(|(name, _)| *name == cookie)
-        .map(|(_, value)| value.trim().to_owned())
-        .filter(|v| !v.is_empty())
-}
-
-fn cookie_header(state: &AppState, value: &str, max_age: i64) -> HeaderValue {
-    let cookie = format!(
-        "{REFRESH_COOKIE}={value}; Path={COOKIE_PATH}; Max-Age={max_age}; HttpOnly; Secure; SameSite={}",
-        state.cookie_same_site
-    );
-    HeaderValue::from_str(&cookie).expect("cookie is ASCII")
-}
-
-fn with_cookie(mut res: Response, cookie: HeaderValue) -> Response {
-    res.headers_mut().insert(header::SET_COOKIE, cookie);
-    res.headers_mut()
-        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
-    res
-}
-
-fn session_response(state: &AppState, session: &Session, new_user: bool) -> Response {
-    let mut res = Json(SessionResponse::new(session, new_user)).into_response();
-    match &session.refresh_token {
-        Some(token) => with_cookie(res, cookie_header(state, token, session.refresh_expires_in)),
-        // Grace refresh: the browser keeps the cookie another tab just got.
-        None => {
-            res.headers_mut()
-                .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
-            res
-        }
-    }
-}
-
-fn cleared(state: &AppState, res: Response) -> Response {
-    with_cookie(res, cookie_header(state, "", 0))
-}
-
-fn mfa_cookie(state: &AppState, value: &str, max_age: i64) -> HeaderValue {
-    let cookie = format!(
-        "{MFA_COOKIE}={value}; Path={MFA_COOKIE_PATH}; Max-Age={max_age}; HttpOnly; Secure; SameSite={}",
-        state.cookie_same_site
-    );
-    HeaderValue::from_str(&cookie).expect("cookie is ASCII")
-}
-
 fn no_store(mut res: Response) -> Response {
     res.headers_mut()
         .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     res
 }
 
-fn append_cookie(mut res: Response, cookie: HeaderValue) -> Response {
-    res.headers_mut().append(header::SET_COOKIE, cookie);
+/// Adds `Set-Cookie` headers; answers that set cookies are never cached.
+fn with_cookies(res: Response, cookies: impl IntoIterator<Item = HeaderValue>) -> Response {
+    let mut res = no_store(res);
+    for c in cookies {
+        res.headers_mut().append(header::SET_COOKIE, c);
+    }
     res
+}
+
+fn refresh_cookie(state: &AppState, session: &Session) -> Option<HeaderValue> {
+    // `None`: grace refresh; the browser keeps the cookie another tab just got.
+    session
+        .refresh_token
+        .as_deref()
+        .map(|t| state.cookie(REFRESH, t, session.refresh_expires_in))
+}
+
+fn session_response(state: &AppState, session: &Session, new_user: bool) -> Response {
+    let res = Json(SessionResponse::new(session, new_user)).into_response();
+    with_cookies(res, refresh_cookie(state, session))
+}
+
+fn cleared(state: &AppState, res: Response) -> Response {
+    with_cookies(res, [state.cookie(REFRESH, "", 0)])
 }
 
 /// Session or step-2 answer of a passed first factor (`verify-code`).
@@ -233,15 +173,9 @@ fn signed_in_response(state: &AppState, outcome: &SignedIn, new_user: bool) -> R
                 expires_in: *expires_in,
             })
             .into_response();
-            with_cookie(res, mfa_cookie(state, token, *expires_in))
+            with_cookies(res, [state.cookie(MFA, token, *expires_in)])
         }
     }
-}
-
-fn body<T>(payload: Result<Json<T>, JsonRejection>) -> Result<T, Response> {
-    payload
-        .map(|Json(t)| t)
-        .map_err(|_| error(StatusCode::BAD_REQUEST, "invalid_body"))
 }
 
 async fn post_request_code(
@@ -253,16 +187,25 @@ async fn post_request_code(
         Ok(r) => r,
         Err(res) => return res,
     };
-    let locale = req.locale.as_deref().unwrap_or("en");
-    let now = state.clock.now();
-    match request_code(&state.ports, &req.email, locale, &client_ip(&headers), now).await {
-        Ok(()) => (
-            StatusCode::ACCEPTED,
-            Json(CodeSent {
-                status: "code_sent",
-            }),
-        )
-            .into_response(),
+    let device = read_cookie(&headers, DEVICE);
+    let ip = client_ip(&headers);
+    let request = CodeRequest {
+        email: &req.email,
+        locale: req.locale.as_deref().unwrap_or("en"),
+        ip: &ip,
+        device: device.as_deref(),
+    };
+    match request_code(&state.ports, request, state.clock.now()).await {
+        Ok(sent) => {
+            let res = (
+                StatusCode::ACCEPTED,
+                Json(CodeSent {
+                    status: "code_sent",
+                }),
+            )
+                .into_response();
+            with_cookies(res, [state.cookie(LOGIN, &sent.attempt, sent.expires_in)])
+        }
         Err(RequestCodeError::InvalidEmail) => {
             error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_email")
         }
@@ -271,7 +214,10 @@ async fn post_request_code(
             rate_limited("rate_limited", retry_after)
         }
         Err(RequestCodeError::Delivery(e)) => {
-            tracing::error!(error = %e, "login code email not sent");
+            match &e {
+                MailError::Retryable(_) => tracing::warn!(error = %e, "login code email not sent"),
+                MailError::Permanent(_) => tracing::error!(error = %e, "login code email refused"),
+            }
             error(StatusCode::SERVICE_UNAVAILABLE, "email_unavailable")
         }
         Err(RequestCodeError::Storage(e)) => internal(e),
@@ -287,17 +233,25 @@ async fn post_verify_code(
         Ok(r) => r,
         Err(res) => return res,
     };
-    let now = state.clock.now();
-    match verify_code(
-        &state.ports,
-        &req.email,
-        &req.code,
-        &client_ip(&headers),
-        now,
-    )
-    .await
-    {
-        Ok(v) => signed_in_response(&state, &v.outcome, v.new_user),
+    let attempt = read_cookie(&headers, LOGIN);
+    let ip = client_ip(&headers);
+    let entry = CodeEntry {
+        email: &req.email,
+        code: &req.code,
+        attempt: attempt.as_deref(),
+        ip: &ip,
+    };
+    match verify_code(&state.ports, entry, state.clock.now()).await {
+        Ok(v) => {
+            let res = signed_in_response(&state, &v.outcome, v.new_user);
+            with_cookies(
+                res,
+                [
+                    state.cookie(LOGIN, "", 0),
+                    state.cookie(DEVICE, &v.device, DEVICE_MAX_AGE),
+                ],
+            )
+        }
         Err(VerifyError::InvalidEmail) => error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_email"),
         Err(VerifyError::InvalidCode) => error(StatusCode::UNAUTHORIZED, "invalid_code"),
         Err(VerifyError::CodeExpired) => error(StatusCode::UNAUTHORIZED, "code_expired"),
@@ -319,7 +273,7 @@ fn session_error(state: &AppState, e: SessionError) -> Response {
 }
 
 async fn post_refresh(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    let Some(token) = refresh_cookie(&headers) else {
+    let Some(token) = read_cookie(&headers, REFRESH) else {
         return session_error(&state, SessionError::Expired);
     };
     match sessions::refresh(&state.ports, &token, state.clock.now()).await {
@@ -329,7 +283,7 @@ async fn post_refresh(State(state): State<AppState>, headers: HeaderMap) -> Resp
 }
 
 async fn post_logout(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    if let Some(token) = refresh_cookie(&headers)
+    if let Some(token) = read_cookie(&headers, REFRESH)
         && let Err(e) = sessions::logout(&state.ports, &token, state.clock.now()).await
     {
         return session_error(&state, e);
@@ -338,7 +292,7 @@ async fn post_logout(State(state): State<AppState>, headers: HeaderMap) -> Respo
 }
 
 async fn post_logout_all(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    let Some(token) = refresh_cookie(&headers) else {
+    let Some(token) = read_cookie(&headers, REFRESH) else {
         return session_error(&state, SessionError::Expired);
     };
     match sessions::logout_all(&state.ports, &token, state.clock.now()).await {
@@ -347,12 +301,9 @@ async fn post_logout_all(State(state): State<AppState>, headers: HeaderMap) -> R
     }
 }
 
+/// Lax: the callback is a cross-site top-level GET from the provider.
 fn oidc_cookie(value: &str, max_age: i64) -> HeaderValue {
-    // Lax: the callback is a cross-site top-level GET from the provider.
-    let cookie = format!(
-        "{OIDC_STATE_COOKIE}={value}; Path={OIDC_COOKIE_PATH}; Max-Age={max_age}; HttpOnly; Secure; SameSite=Lax"
-    );
-    HeaderValue::from_str(&cookie).expect("cookie is ASCII")
+    cookies::cookie(OIDC, value, max_age, "Lax")
 }
 
 /// 302 to `location` with these cookies; never cached, no referrer leak.
@@ -363,15 +314,11 @@ fn redirect(location: &str, cookies: Vec<HeaderValue>) -> Response {
     let mut res = StatusCode::FOUND.into_response();
     let h = res.headers_mut();
     h.insert(header::LOCATION, location);
-    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     h.insert(
         header::REFERRER_POLICY,
         HeaderValue::from_static("no-referrer"),
     );
-    for c in cookies {
-        h.append(header::SET_COOKIE, c);
-    }
-    res
+    with_cookies(res, cookies)
 }
 
 async fn get_oidc_start(
@@ -429,7 +376,7 @@ async fn get_oidc_callback(
     headers: HeaderMap,
     Query(q): Query<OidcCallback>,
 ) -> Response {
-    let cookie_state = read_cookie(&headers, OIDC_STATE_COOKIE);
+    let cookie_state = read_cookie(&headers, OIDC);
     let callback = Callback {
         state: q.state.as_deref(),
         code: q.code.as_deref(),
@@ -441,8 +388,8 @@ async fn get_oidc_callback(
         Ok(f) => match &f.outcome {
             SignedIn::Session(session) => {
                 // A sign-in always issues a refresh token.
-                let session = cookie_header(
-                    &state,
+                let session = state.cookie(
+                    REFRESH,
                     session.refresh_token.as_deref().unwrap_or_default(),
                     session.refresh_expires_in,
                 );
@@ -450,7 +397,7 @@ async fn get_oidc_callback(
             }
             SignedIn::MfaRequired { token, expires_in } => redirect(
                 &with_param(&f.return_to, MFA_PARAM, "required"),
-                vec![mfa_cookie(&state, token, *expires_in), clear],
+                vec![state.cookie(MFA, token, *expires_in), clear],
             ),
         },
         Err(failed) => {
@@ -474,6 +421,7 @@ fn mfa_error(e: MfaError) -> Response {
         MfaError::NotEnabled => error(StatusCode::CONFLICT, "mfa_not_enabled"),
         MfaError::EnrollmentExpired => error(StatusCode::CONFLICT, "mfa_enrollment_expired"),
         MfaError::Signing(e) => internal(e),
+        MfaError::Otp(e) => internal(e),
         MfaError::Storage(e) => internal(e),
     }
 }
@@ -488,17 +436,17 @@ async fn post_mfa_verify(
         Ok(r) => r,
         Err(res) => return res,
     };
-    let clear = mfa_cookie(&state, "", 0);
-    let Some(token) = read_cookie(&headers, MFA_COOKIE) else {
-        return append_cookie(mfa_error(MfaError::ChallengeExpired), clear);
+    let clear = state.cookie(MFA, "", 0);
+    let Some(token) = read_cookie(&headers, MFA) else {
+        return with_cookies(mfa_error(MfaError::ChallengeExpired), [clear]);
     };
     let now = state.clock.now();
     match mfa::verify_challenge(&state.ports, &token, &req.code, &client_ip(&headers), now).await {
-        Ok(session) => append_cookie(session_response(&state, &session, false), clear),
+        Ok(session) => with_cookies(session_response(&state, &session, false), [clear]),
         // Same answer as verify-code for a wrong code.
         Err(MfaError::InvalidCode) => error(StatusCode::UNAUTHORIZED, "invalid_code"),
         Err(e @ (MfaError::ChallengeExpired | MfaError::TooManyAttempts)) => {
-            append_cookie(mfa_error(e), clear)
+            with_cookies(mfa_error(e), [clear])
         }
         Err(e) => mfa_error(e),
     }

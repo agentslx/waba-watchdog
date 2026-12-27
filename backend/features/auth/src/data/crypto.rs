@@ -9,6 +9,10 @@
 //! - Recovery codes (second factor): 10 chars from a 31-letter alphabet
 //!   without look-alikes (~49 bits); stored as HMAC-SHA-256 over
 //!   `"recovery" \0 user_id \0 code`, compared in constant time.
+//! - Known Device tokens: `<128-bit random id>.<HMAC-SHA-256 over "device"
+//!   \0 email \0 id>` (base64url). Stateless: the MAC binds the id to the
+//!   email, so a token cannot be made for another email without the key.
+//!   It only grants a separate `request-code` budget, never a session.
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -46,6 +50,16 @@ impl RealCrypto {
         mac.update(user_id.as_bytes());
         mac.update(&[0]);
         mac.update(code.as_bytes());
+        mac
+    }
+
+    fn device_mac(&self, email: &str, id: &str) -> HmacSha256 {
+        let mut mac =
+            HmacSha256::new_from_slice(&self.code_key).expect("HMAC takes keys of any length");
+        mac.update(b"device\0");
+        mac.update(email.as_bytes());
+        mac.update(&[0]);
+        mac.update(id.as_bytes());
         mac
     }
 
@@ -108,4 +122,28 @@ impl Crypto for RealCrypto {
             Err(_) => false,
         }
     }
+
+    fn new_device_token(&self, email: &str) -> String {
+        let mut bytes = [0u8; 16];
+        rand::fill(&mut bytes);
+        let id = URL_SAFE_NO_PAD.encode(bytes);
+        let mac = URL_SAFE_NO_PAD.encode(self.device_mac(email, &id).finalize().into_bytes());
+        format!("{id}.{mac}")
+    }
+
+    fn device_id(&self, email: &str, token: &str) -> Option<String> {
+        if token.len() > MAX_DEVICE_TOKEN_LEN {
+            return None;
+        }
+        let (id, mac) = token.split_once('.')?;
+        let expected = URL_SAFE_NO_PAD.decode(mac).ok()?;
+        self.device_mac(email, id)
+            .verify_slice(&expected)
+            .is_ok()
+            .then(|| id.to_owned())
+    }
 }
+
+/// Known Device tokens are `<22 chars>.<43 chars>`; anything much longer
+/// is not looked at.
+const MAX_DEVICE_TOKEN_LEN: usize = 128;

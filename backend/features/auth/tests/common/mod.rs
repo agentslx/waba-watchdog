@@ -5,7 +5,8 @@
 pub mod oidc;
 pub mod totp;
 
-use std::sync::Arc;
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
 
 use auth::Infra;
 use auth::config::OidcProviderConfig;
@@ -49,6 +50,8 @@ pub struct TestApp {
     pub db: Db,
     pub clock: FakeClock,
     pub mail: Arc<RecordingNotifier>,
+    /// The user's browser (code-flow cookies), used by `post`, `request_code`, `verify`.
+    pub browser: Arc<Browser>,
     router: Router,
 }
 
@@ -64,7 +67,6 @@ pub fn app_with(oidc_providers: Vec<OidcProviderConfig>) -> TestApp {
     let router = auth::app(Infra {
         db: db.clone(),
         clock: Arc::new(clock.clone()),
-        http: infra_http::client(infra_http::DEFAULT_TIMEOUT),
         notifier: mail.clone(),
         signer: AccessTokenSigner::new(
             SigningKey::parse(SIGNING_KEY).unwrap(),
@@ -74,16 +76,21 @@ pub fn app_with(oidc_providers: Vec<OidcProviderConfig>) -> TestApp {
         ),
         verifier: Arc::new(jwt_verifier(&clock)),
         cipher: Arc::new(infra_cipher::Keyring::parse(CIPHER_KEYS).unwrap()),
-        code_key: CODE_KEY.to_vec(),
+        crypto: Arc::new(auth::data::crypto::RealCrypto::new(CODE_KEY.to_vec()).unwrap()),
         allowed_origins: vec![ORIGIN.to_owned(), "http://localhost:5173".to_owned()],
         cookie_same_site: "Strict".to_owned(),
-        oidc_providers,
-        public_url: PUBLIC_URL.to_owned(),
+        oidc_providers: auth::data::oidc::providers(
+            oidc_providers,
+            PUBLIC_URL,
+            infra_http::client(infra_http::DEFAULT_TIMEOUT),
+        )
+        .unwrap(),
     });
     TestApp {
         db,
         clock,
         mail,
+        browser: Arc::default(),
         router,
     }
 }
@@ -124,6 +131,70 @@ impl Res {
     }
 }
 
+/// A browser's cookie jar for the email-code cookies (`waba_login`,
+/// `waba_device`): sent like a browser does (by path), replaced or removed
+/// (`Max-Age=0`) by `Set-Cookie`. Other cookies are passed by hand in tests.
+#[derive(Default)]
+pub struct Browser {
+    /// name -> (value, path)
+    jar: Mutex<BTreeMap<String, (String, String)>>,
+}
+
+impl Browser {
+    const KEPT: [&str; 2] = ["waba_login", "waba_device"];
+
+    pub fn new() -> Arc<Self> {
+        Arc::default()
+    }
+
+    /// `Cookie` header for a request to `path`, if any cookie applies.
+    pub fn cookie_header(&self, path: &str) -> Option<String> {
+        let jar = self.jar.lock().unwrap();
+        let pairs: Vec<String> = jar
+            .iter()
+            .filter(|(_, (_, p))| path.starts_with(p.as_str()))
+            .map(|(n, (v, _))| format!("{n}={v}"))
+            .collect();
+        (!pairs.is_empty()).then(|| pairs.join("; "))
+    }
+
+    /// Value of a kept cookie.
+    pub fn get(&self, name: &str) -> Option<String> {
+        self.jar.lock().unwrap().get(name).map(|(v, _)| v.clone())
+    }
+
+    /// Sets a kept cookie by hand (e.g. a copied or forged value).
+    pub fn set(&self, name: &str, value: &str, path: &str) {
+        self.jar
+            .lock()
+            .unwrap()
+            .insert(name.to_owned(), (value.to_owned(), path.to_owned()));
+    }
+
+    fn keep(&self, res: &Res) {
+        let mut jar = self.jar.lock().unwrap();
+        for c in &res.set_cookies {
+            let mut parts = c.split(';').map(str::trim);
+            let Some((name, value)) = parts.next().and_then(|p| p.split_once('=')) else {
+                continue;
+            };
+            if !Self::KEPT.contains(&name) {
+                continue;
+            }
+            let attrs: Vec<&str> = parts.collect();
+            let path = attrs
+                .iter()
+                .find_map(|a| a.strip_prefix("Path="))
+                .unwrap_or("/");
+            if attrs.contains(&"Max-Age=0") || value.is_empty() {
+                jar.remove(name);
+            } else {
+                jar.insert(name.to_owned(), (value.to_owned(), path.to_owned()));
+            }
+        }
+    }
+}
+
 /// Request options; defaults = what the app sends.
 #[derive(Clone)]
 pub struct Opts {
@@ -135,6 +206,8 @@ pub struct Opts {
     pub bearer: Option<String>,
     /// Extra raw `Cookie` pairs (e.g. `waba_mfa=...`).
     pub raw_cookie: Option<String>,
+    /// Sends this browser's code-flow cookies and keeps the ones set.
+    pub browser: Option<Arc<Browser>>,
 }
 
 impl Default for Opts {
@@ -146,6 +219,7 @@ impl Default for Opts {
             cookie: None,
             bearer: None,
             raw_cookie: None,
+            browser: None,
         }
     }
 }
@@ -171,6 +245,9 @@ impl TestApp {
         if let Some(t) = &opts.bearer {
             req = req.header(header::AUTHORIZATION, format!("Bearer {t}"));
         }
+        if let Some(c) = opts.browser.as_ref().and_then(|b| b.cookie_header(path)) {
+            req = req.header(header::COOKIE, c);
+        }
         let req = match body {
             Some(b) => req
                 .header(header::CONTENT_TYPE, "application/json")
@@ -178,7 +255,11 @@ impl TestApp {
             None => req.body(Body::empty()),
         }
         .unwrap();
-        self.send(req).await
+        let res = self.send(req).await;
+        if let Some(b) = &opts.browser {
+            b.keep(&res);
+        }
+        res
     }
 
     /// GET (top-level browser navigation: no Origin, no CSRF header).
@@ -222,21 +303,36 @@ impl TestApp {
         }
     }
 
+    /// POST from the user's browser (`self.browser`).
     pub async fn post(&self, path: &str, body: Value) -> Res {
-        self.post_with(path, Some(body), Opts::default()).await
+        self.post_in(&self.browser, path, body).await
+    }
+
+    /// POST from `browser` (another tab jar, a stranger, ...).
+    pub async fn post_in(&self, browser: &Arc<Browser>, path: &str, body: Value) -> Res {
+        let opts = Opts {
+            browser: Some(browser.clone()),
+            ..Opts::default()
+        };
+        self.post_with(path, Some(body), opts).await
     }
 
     pub async fn request_code(&self, email: &str) -> Res {
-        self.post(
-            "/auth/request-code",
-            json!({"email": email, "locale": "en"}),
-        )
-        .await
+        self.request_code_in(&self.browser, email).await
+    }
+
+    pub async fn request_code_in(&self, browser: &Arc<Browser>, email: &str) -> Res {
+        let body = json!({"email": email, "locale": "en"});
+        self.post_in(browser, "/auth/request-code", body).await
     }
 
     pub async fn verify(&self, email: &str, code: &str) -> Res {
-        self.post("/auth/verify-code", json!({"email": email, "code": code}))
-            .await
+        self.verify_in(&self.browser, email, code).await
+    }
+
+    pub async fn verify_in(&self, browser: &Arc<Browser>, email: &str, code: &str) -> Res {
+        let body = json!({"email": email, "code": code});
+        self.post_in(browser, "/auth/verify-code", body).await
     }
 
     /// Session call with the refresh cookie (refresh, logout, logout-all).

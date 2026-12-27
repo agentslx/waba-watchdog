@@ -46,7 +46,7 @@ use crate::domain::usecases::discounts::{
 };
 use crate::domain::usecases::founding::set_up_founding;
 use crate::presentation::lambda_handler::{AppState, payment_error};
-use crate::presentation::schemas::{AdminRef, ErrorBody};
+use crate::presentation::schemas::AdminRef;
 
 const DEFAULT_LIMIT: usize = 25;
 const MAX_LIMIT: usize = 100;
@@ -63,9 +63,7 @@ pub fn router(state: AppState) -> Router {
         .with_state(state)
 }
 
-fn error(status: StatusCode, code: &str) -> Response {
-    (status, Json(ErrorBody { code })).into_response()
-}
+use infra_runtime::http::error_response as error;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -31,7 +31,7 @@ use crate::domain::usecases::health::system_health;
 use crate::presentation::ops_schemas::{
     AuditJson, AuditQueryParams, FlagInput, FlagJson, FlagsResponse, HealthQuery, HealthResponse,
 };
-use crate::presentation::schemas::{ErrorBody, ListResponse};
+use crate::presentation::schemas::ListResponse;
 
 #[derive(Clone)]
 pub struct OpsState {
@@ -57,9 +57,7 @@ pub fn router(state: OpsState) -> Router {
         .with_state(state)
 }
 
-fn error(status: StatusCode, code: &'static str) -> Response {
-    (status, Json(ErrorBody { code })).into_response()
-}
+use infra_runtime::http::error_response as error;
 
 fn ops_error(e: OpsError) -> Response {
     match e {

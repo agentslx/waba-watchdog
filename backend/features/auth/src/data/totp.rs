@@ -5,7 +5,7 @@
 
 use totp_rs::{Algorithm, Builder, Secret, Totp};
 
-use crate::domain::repositories::Otp;
+use crate::domain::repositories::{Otp, OtpError};
 
 /// Random secret length (RFC 4226 recommends 160 bits).
 const SECRET_LEN: usize = 20;
@@ -43,10 +43,11 @@ impl Otp for RealOtp {
         bytes.to_vec()
     }
 
-    fn uri(&self, secret: &[u8], account: &str) -> Result<String, String> {
-        self.totp(secret, account)?
+    fn uri(&self, secret: &[u8], account: &str) -> Result<String, OtpError> {
+        self.totp(secret, account)
+            .map_err(OtpError)?
             .to_url()
-            .map_err(|e| format!("otpauth URI: {e:?}"))
+            .map_err(|e| OtpError(format!("otpauth URI: {e:?}")))
     }
 
     fn manual_key(&self, secret: &[u8]) -> String {

@@ -22,7 +22,9 @@ use crate::domain::entities::oidc::{
     PENDING_LOGIN_TTL_SECS, PendingLogin, ProviderIdentity, is_allowed_return_url,
 };
 use crate::domain::entities::user::{LoginIdentity, METHOD_EMAIL, UserRecord};
-use crate::domain::repositories::{CreateOutcome, Ports, ProviderError, RateLimit, StorageError};
+use crate::domain::repositories::{
+    CreateOutcome, Ports, ProviderError, RateLimit, SigningError, StorageError,
+};
 use crate::domain::usecases::mfa::{SignedIn, sign_in};
 use crate::domain::usecases::sessions::SessionError;
 
@@ -113,8 +115,8 @@ pub enum FailReason {
     InvalidState,
     #[error(transparent)]
     Provider(#[from] ProviderError),
-    #[error("token signing failed: {0}")]
-    Signing(String),
+    #[error(transparent)]
+    Signing(#[from] SigningError),
     #[error(transparent)]
     Storage(#[from] StorageError),
 }

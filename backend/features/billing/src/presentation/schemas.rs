@@ -9,11 +9,6 @@ use crate::domain::repositories::{CheckoutSession, Payer};
 use crate::domain::usecases::current_plan::PlanSummary;
 
 #[derive(Serialize)]
-pub struct ErrorBody<'a> {
-    pub code: &'a str,
-}
-
-#[derive(Serialize)]
 pub struct TrialBody {
     pub plan: PlanId,
     pub started_at: i64,

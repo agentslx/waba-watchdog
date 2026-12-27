@@ -30,11 +30,6 @@ pub struct EmailAllowed {
     pub allowed: bool,
 }
 
-#[derive(Debug, Serialize)]
-pub struct ErrorBody {
-    pub code: &'static str,
-}
-
 /// `GET /workspace` and every successful PATCH.
 #[derive(Debug, Serialize)]
 pub struct ProfileResponse {

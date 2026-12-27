@@ -17,6 +17,27 @@ use crate::domain::entities::user::{LoginIdentity, UserRecord};
 #[error("storage error: {0}")]
 pub struct StorageError(pub String);
 
+/// An access token could not be signed (bad key; never retried).
+#[derive(Debug, thiserror::Error)]
+#[error("token signing failed: {0}")]
+pub struct SigningError(pub String);
+
+/// The TOTP library refused the secret or account (enrollment).
+#[derive(Debug, thiserror::Error)]
+#[error("TOTP setup failed: {0}")]
+pub struct OtpError(pub String);
+
+/// The login code email was not sent.
+#[derive(Debug, thiserror::Error)]
+pub enum MailError {
+    /// Throttling, timeout, provider down: a later request may work.
+    #[error("email delivery failed (retryable): {0}")]
+    Retryable(String),
+    /// Address or sender refused: retrying will not help.
+    #[error("email delivery failed (permanent): {0}")]
+    Permanent(String),
+}
+
 /// Opaque optimistic-concurrency token of a stored item (the data layer
 /// puts its own version in here).
 #[derive(Clone)]
@@ -55,11 +76,17 @@ pub trait UserRepository: Send + Sync {
     async fn save(&self, user: &UserRecord) -> Result<(), StorageError>;
 }
 
+/// Pending login codes, one per (email, Login Attempt): a code is only
+/// found with the attempt (browser) that asked for it.
 #[async_trait]
 pub trait CodeRepository: Send + Sync {
-    /// Stores the pending code for its email, replacing an older one.
+    /// Stores the code of its (email, attempt), replacing an older one.
     async fn put(&self, code: &LoginCode) -> Result<(), StorageError>;
-    async fn get(&self, email: &str) -> Result<Option<Stored<LoginCode>>, StorageError>;
+    async fn get(
+        &self,
+        email: &str,
+        attempt_hash: &str,
+    ) -> Result<Option<Stored<LoginCode>>, StorageError>;
     /// Writes `code` if nothing changed since `revision`; `false` = lost a race.
     async fn update(&self, code: &LoginCode, revision: &Revision) -> Result<bool, StorageError>;
 }
@@ -123,6 +150,11 @@ pub trait Crypto: Send + Sync {
     fn hash_recovery_code(&self, user_id: &str, code: &str) -> String;
     /// Constant-time check of `code` against [`Crypto::hash_recovery_code`] output.
     fn recovery_code_matches(&self, user_id: &str, code: &str, hash: &str) -> bool;
+    /// New Known Device token for `email`: `<random id>.<keyed MAC>`.
+    fn new_device_token(&self, email: &str) -> String;
+    /// The device id when `token` came from [`Crypto::new_device_token`]
+    /// for this `email` (constant-time check), else `None`.
+    fn device_id(&self, email: &str, token: &str) -> Option<String>;
 }
 
 /// RFC 6238 TOTP (SHA-1, 6 digits, 30 s steps) over a raw secret.
@@ -130,7 +162,7 @@ pub trait Otp: Send + Sync {
     /// New random shared secret (160 bits).
     fn new_secret(&self) -> Vec<u8>;
     /// `otpauth://totp/...` URI for authenticator apps (QR content).
-    fn uri(&self, secret: &[u8], account: &str) -> Result<String, String>;
+    fn uri(&self, secret: &[u8], account: &str) -> Result<String, OtpError>;
     /// Base32 secret for manual entry.
     fn manual_key(&self, secret: &[u8]) -> String;
     /// Time step (`unix time / 30`) at which `code` is valid around `now`
@@ -144,8 +176,14 @@ pub trait TotpRepository: Send + Sync {
     async fn get(&self, user_id: &str) -> Result<Option<Stored<TotpFactor>>, StorageError>;
     /// The user has an enabled factor (no secret is opened).
     async fn is_enabled(&self, user_id: &str) -> Result<bool, StorageError>;
-    /// Writes the factor, replacing any (a new enrollment).
-    async fn put(&self, factor: &TotpFactor) -> Result<(), StorageError>;
+    /// Writes a new pending enrollment: only if no factor exists
+    /// (`replacing` = `None`) or the factor is still at `replacing`.
+    /// `false` = lost a race (e.g. a parallel confirm enabled it).
+    async fn put_pending(
+        &self,
+        factor: &TotpFactor,
+        replacing: Option<&Revision>,
+    ) -> Result<bool, StorageError>;
     /// Writes `factor` if nothing changed since `revision`; `false` = lost a race.
     async fn update(&self, factor: &TotpFactor, revision: &Revision) -> Result<bool, StorageError>;
     async fn delete(&self, user_id: &str) -> Result<(), StorageError>;
@@ -167,21 +205,22 @@ pub trait ChallengeRepository: Send + Sync {
 
 /// Signs access tokens.
 pub trait AccessTokens: Send + Sync {
-    fn issue(&self, user: &User, now: i64) -> Result<String, String>;
+    fn issue(&self, user: &User, now: i64) -> Result<String, SigningError>;
     fn ttl_secs(&self) -> i64;
 }
 
 /// Sends the login code email, localized.
 #[async_trait]
 pub trait CodeMailer: Send + Sync {
-    async fn send_code(&self, email: &str, locale: &str, code: &str) -> Result<(), String>;
+    async fn send_code(&self, email: &str, locale: &str, code: &str) -> Result<(), MailError>;
 }
 
 /// Provider sign-ins between start and callback.
 #[async_trait]
 pub trait PendingLoginRepository: Send + Sync {
     async fn put(&self, login: &PendingLogin) -> Result<(), StorageError>;
-    /// Reads and deletes (single use). Expired = `None`.
+    /// Takes the pending login (single use, atomic: of two parallel calls
+    /// only one gets it). Expired or already taken = `None`.
     async fn take(&self, state_hash: &str, now: i64) -> Result<Option<PendingLogin>, StorageError>;
 }
 

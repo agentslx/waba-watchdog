@@ -30,6 +30,14 @@ _Avoid_: 2FA, two-factor, MFA (in UI text; `mfa` is fine in code and API error c
 One of ten one-time codes shown once when Two-Step Verification is turned on; each replaces the authenticator app for one sign-in.
 _Avoid_: Backup code
 
+**Login Attempt**:
+One request for an email code, bound to the browser that made it (HttpOnly cookie); the code works only in that browser, so nobody else can use it or lock it.
+_Avoid_: Login session, code session
+
+**Known Device**:
+A browser that signed in with an email code for this email before (signed cookie). It has its own budget for new codes, so strangers who flood that email cannot lock the user out there. It grants no access by itself.
+_Avoid_: Trusted device, remembered device
+
 **Meta App Connection**:
 The credentials a Workspace gives us to read one Meta App's data: app id, app secret, system user token, and the webhook verify token.
 _Avoid_: Integration, credential, link

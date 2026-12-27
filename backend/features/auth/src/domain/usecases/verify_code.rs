@@ -1,12 +1,14 @@
-//! Step 2: check the code. On the first success for an email, create the
-//! user and its email Login Identity; then start a session (or, with TOTP
-//! enabled, the step-2 challenge of `mfa.rs`).
+//! Step 2: check the code of this browser's Login Attempt. On the first
+//! success for an email, create the user and its email Login Identity; then
+//! start a session (or, with TOTP enabled, the step-2 challenge of
+//! `mfa.rs`). A passed code also makes the browser a Known Device of the
+//! email (own `request-code` budget, see `request_code.rs`).
 
 use shared_entities::email_policy::{EmailVerdict, check_email, normalize_email};
 
 use crate::domain::entities::login_code::MAX_ATTEMPTS;
 use crate::domain::entities::user::{LoginIdentity, METHOD_EMAIL, UserRecord};
-use crate::domain::repositories::{CreateOutcome, Ports, RateLimit, StorageError};
+use crate::domain::repositories::{CreateOutcome, Ports, RateLimit, SigningError, StorageError};
 use crate::domain::usecases::mfa::{SignedIn, sign_in};
 use crate::domain::usecases::sessions::SessionError;
 
@@ -26,15 +28,16 @@ pub enum VerifyError {
     InvalidEmail,
     #[error("wrong code")]
     InvalidCode,
-    /// Expired, used, replaced or never requested.
+    /// Expired, used, replaced, never requested, or asked for by another
+    /// browser (no or other Login Attempt).
     #[error("no valid code")]
     CodeExpired,
     #[error("too many wrong entries")]
     TooManyAttempts,
     #[error("rate limited")]
     RateLimited { retry_after: i64 },
-    #[error("token signing failed: {0}")]
-    Signing(String),
+    #[error(transparent)]
+    Signing(#[from] SigningError),
     #[error(transparent)]
     Storage(#[from] StorageError),
 }
@@ -53,25 +56,39 @@ pub struct Verified {
     /// A session, or the step-2 challenge when the user has TOTP.
     pub outcome: SignedIn,
     pub new_user: bool,
+    /// Known Device token of this email for the browser (cookie).
+    pub device: String,
+}
+
+/// One `verify-code` call.
+pub struct CodeEntry<'a> {
+    pub email: &'a str,
+    pub code: &'a str,
+    /// Login Attempt token from the browser's cookie.
+    pub attempt: Option<&'a str>,
+    pub ip: &'a str,
 }
 
 pub async fn verify_code(
     ports: &Ports,
-    email: &str,
-    code: &str,
-    ip: &str,
+    entry: CodeEntry<'_>,
     now: i64,
 ) -> Result<Verified, VerifyError> {
-    let email = normalize_email(email);
+    let email = normalize_email(entry.email);
     if check_email(&email) == EmailVerdict::Malformed {
         return Err(VerifyError::InvalidEmail);
     }
-    if let Some(retry_after) = ports.limiter.hit(&PER_IP, ip, now).await? {
+    if let Some(retry_after) = ports.limiter.hit(&PER_IP, entry.ip, now).await? {
         return Err(VerifyError::RateLimited { retry_after });
     }
-    let code = code.trim();
+    // No attempt = this browser asked for no code: nothing to check or count.
+    let Some(attempt) = entry.attempt else {
+        return Err(VerifyError::CodeExpired);
+    };
+    let attempt_hash = ports.crypto.hash_token(attempt);
+    let code = entry.code.trim();
     for _ in 0..MAX_RACES {
-        let Some(stored) = ports.codes.get(&email).await? else {
+        let Some(stored) = ports.codes.get(&email, &attempt_hash).await? else {
             return Err(VerifyError::CodeExpired);
         };
         let pending = &stored.value;
@@ -100,7 +117,11 @@ pub async fn verify_code(
         }
         let (user, new_user) = find_or_create_user(ports, &email, now).await?;
         let outcome = sign_in(ports, &user, METHOD_EMAIL, now).await?;
-        return Ok(Verified { outcome, new_user });
+        return Ok(Verified {
+            outcome,
+            new_user,
+            device: ports.crypto.new_device_token(&email),
+        });
     }
     Err(VerifyError::CodeExpired)
 }

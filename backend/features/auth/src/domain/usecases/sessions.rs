@@ -12,7 +12,7 @@ use crate::domain::entities::session::{
     REFRESH_TTL_SECS, RefreshToken, SESSION_MAX_SECS, SessionFamily,
 };
 use crate::domain::entities::user::UserRecord;
-use crate::domain::repositories::{Ports, StorageError, Stored};
+use crate::domain::repositories::{Ports, SigningError, StorageError, Stored};
 
 /// What the client gets: an access token for `Authorization: Bearer` and a
 /// refresh token for the HttpOnly cookie.
@@ -33,8 +33,8 @@ pub enum SessionError {
     /// No, unknown, expired, revoked or reused refresh token.
     #[error("session expired")]
     Expired,
-    #[error("token signing failed: {0}")]
-    Signing(String),
+    #[error(transparent)]
+    Signing(#[from] SigningError),
     #[error(transparent)]
     Storage(#[from] StorageError),
 }
@@ -88,10 +88,7 @@ async fn session(
     now: i64,
 ) -> Result<Session, SessionError> {
     let claims = access_user(ports, family, user).await?;
-    let access_token = ports
-        .tokens
-        .issue(&claims, now)
-        .map_err(SessionError::Signing)?;
+    let access_token = ports.tokens.issue(&claims, now)?;
     let (refresh_token, refresh_expires_in) = match refresh {
         Some((plain, token)) => (Some(plain), token.expires_at - now),
         None => (None, 0),
