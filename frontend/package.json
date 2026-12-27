@@ -1,0 +1,20 @@
+{
+  "name": "saas-template-frontend",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=22.23"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @saas-template/app dev",
+    "dev:landing": "pnpm --filter @saas-template/landing dev",
+    "dev:admin": "pnpm --filter @saas-template/admin dev",
+    "build": "pnpm --filter @saas-template/app --filter @saas-template/landing --filter @saas-template/admin build",
+    "i18n:check": "pnpm --filter @saas-template/i18n check",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "e2e": "pnpm --filter @saas-template/app --filter @saas-template/landing --filter @saas-template/admin e2e"
+  }
+}

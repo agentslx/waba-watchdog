@@ -1,0 +1,231 @@
+# Backend conventions
+
+Rust Cargo workspace. Rules in root `CLAUDE.md` apply. Run everything from the repo root with `make`.
+
+## Layout
+
+```
+shared/entities/          package `shared-entities`: entities used by several features (domain code)
+shared/modules/<name>/    package `infra-<name>`: trait + impls (impls behind cargo features)
+features/<domain>/        package `<domain>`: one crate, one binary = one Lambda
+  src/main.rs             init observability, `Config::from_env`, `Infra::from_config`, `infra_runtime::App::new(..).run()`
+  src/lib.rs              `pub struct Infra` + `pub fn app(Infra) -> Router` (billing: `-> Billing`): composition root
+  src/config.rs           `Config::from_env` (plain env values) + `impl Infra { from_config }`
+  src/presentation/       lambda_handler.rs (router + handlers), schemas.rs (request/response types)
+  src/domain/             usecases/<usecase>.rs, entities/<entity>.rs, repositories.rs (traits)
+  src/data/               repository_impl.rs, datasources/<x>_datasource.rs (db, cache, <service>_api)
+  tests/                  Seam-1 and Seam-2 tests
+```
+
+Feature wiring (one style for every feature):
+
+- `Config` (`config.rs`): only parses env into plain values (`infra_db::DbConfig`, URLs, flags). No live handles, no secrets. Bad values fail here, at cold start.
+- `Infra` (`lib.rs`): every live handle `app` needs (db, clock, bus, verifier, cipher, `infra_http::Client`, payments, ...) plus resolved settings (origins, URLs). `Infra::from_config(&config)` (in `config.rs`) builds it: connects, reads secrets, builds clients. Always hold a `SharedClock` and the shared HTTP client here, never build them in `data/`.
+- `app(infra)` (`lib.rs`): wires `Infra` into repositories / state and returns the router. No env reads, no I/O.
+- Tests build `Infra { .. }` directly with in-memory impls (`Db::memory()`, `MemoryBus`, `FakeClock`, `FakeTokenVerifier`, wiremock URLs) and call `app(infra)`.
+
+Local ports (`PORT` overrides): workspace 8082, billing 8083, admin 8084, auth 8085. Next features take 8081, 8086, 8087, ...
+
+CORS: only the edge Worker sets CORS headers (`edge/src/cors.ts`); Lambdas never add a CORS layer. Locally `infra_runtime::App::run` adds one dev-only layer when `DEV_CORS_ORIGINS` is set (comma separated exact origins; one invalid origin fails the start; refused with `APP_ENV=prod` and on Lambda). The `make dev*` targets set it to the app and admin dev origins, so the frontends can call the local servers directly (or go through `make edge-dev`).
+
+Outbound HTTP (`infra-http`): one client config for everything, `infra_http::client(DEFAULT_TIMEOUT)` (rustls, our user agent, redirects off against SSRF). Build it once in `Infra::from_config` and clone it into datasources and module impls (Paddle, OIDC, notifiers, workspace API). A shorter limit for one call: `RequestBuilder::timeout`.
+
+## Observability (`infra-observability`)
+
+`let _observability = infra_observability::init();` first in `main` (keep the guard). JSON logs to stdout; with `SENTRY_DSN` set (Pulumi), `tracing::error!` and panics go to Sentry, `warn!`/`info!` become breadcrumbs. Errors only (no tracing, sessions, logs). Every event passes `scrub` (emails, tokens, phone numbers, query strings, cookies, bodies removed; user = id only), but still never log PII on purpose. Tags: `SENTRY_ENVIRONMENT` (default `APP_ENV`), `SENTRY_RELEASE`.
+
+## Layer rule
+
+`domain` (`src/domain/**` or `src/domain.rs`) must not name `infra_*`, `axum`, `lambda_*`, `tokio`, `tower*`, `hyper`, `reqwest`, `aws_*`, `std::{env,fs,net,io,process,thread}`, `SystemTime`/`Instant`/`UNIX_EPOCH`, another feature crate (any layer), or any `crate::` path other than `crate::domain` (allow-list; also through `super::`). `tracing`, `serde`, `thiserror`, `async-trait`, `shared_entities` are fine. `shared/entities/Cargo.toml` must not list `infra-*`, web or AWS crates in any dependency table (also not renamed with `package = "..."`). `scripts/check-layers.sh` checks both (part of `make lint`; it reads each file whole, so multi-line `use` groups count, and `//` comments are ignored); it works because every infra crate has the `infra-` prefix, so never name an infra crate otherwise. `check-layers.sh --self-test` (also in `make lint`) runs it on `scripts/check-layers-fixtures/`: each `bad-*` fixture must be rejected, `good-*` must pass; add a fixture when you extend a rule. Keep tests out of `src/domain/` (put them in `tests/`), since test code would need tokio.
+
+Repository traits: `#[async_trait] pub trait XRepository: Send + Sync`, held in state as `Arc<dyn XRepository>`.
+
+## Add a module
+
+1. `shared/modules/<name>/` with package `infra-<name>`, `edition.workspace = true` etc.
+2. Trait in `src/lib.rs`; each impl in its own file behind a cargo feature (e.g. `memory`, `dynamodb`).
+3. Add it to `[workspace.dependencies]` in `backend/Cargo.toml`.
+4. Contract suite (Seam 3) run against every impl.
+
+## Declare and use a table (`infra-db`)
+
+Only in `data/` (datasources). Domain code never sees `infra_db`.
+
+```rust
+use infra_db::{Db, Entity, Index, Key, Query, Transaction};
+
+pub const BY_NAME: Index = Index::new("by_name");      // declared index (max 2, append-only)
+
+impl Entity for ItemRow {                               // a serde struct in data/
+    const TABLE: &'static str = "item";                 // [a-z0-9_], unique
+    const INDEXES: &'static [Index] = &[BY_NAME];
+    fn key(&self) -> Key { Key::new(&self.parent_id, &self.item_id) } // child under parent
+    fn index_key(&self, i: &Index) -> Option<Key> {     // None = not in index (sparse)
+        (*i == BY_NAME).then(|| Key::new(&self.name, &self.parent_id))
+    }
+    fn expires_at(&self) -> Option<i64> { None }        // Unix secs for TTL retention
+}
+
+let items = db.table::<ItemRow>();                     // Table<T>, cheap to clone
+items.get(&key).await?;                                // Option<T>; get_versioned -> Versioned<T>
+items.query(Query::partition(parent).prefix("2026-").limit(50).after(cursor)).await?; // Page<T>
+items.query(Query::index(BY_NAME, name)).await?;
+items.put(&t).await?;                              // put_if_absent / put_if_version -> Error::ConditionFailed
+items.add(&seed, "micros", 1500).await?;           // atomic integer add, creates from seed
+items.delete(&key).await?;
+db.transact(Transaction::new().put_if_absent(&a).add(&seed, "micros", 5)).await?; // <=100, all-or-nothing
+```
+
+- Composition root: `infra_db::DbConfig::from_env()?` in `Config`, `.connect().await?` in `Infra::from_config` (features `memory` + `dynamodb`): `DYNAMODB_ENDPOINT` = DynamoDB Local (table `DYNAMODB_TABLE`, default `saas-template`), else `DYNAMODB_TABLE` = AWS, else in-memory (refused with `APP_ENV=prod` and on Lambda: `infra_env::deployed`, the one guard for every local shortcut). Tests: `Db::memory()`. Never read these env vars in a feature.
+- Expired items (TTL) are gone for every read and condition, in both impls. "Now" comes from the `Db`'s clock (wall clock by default); a test with a `FakeClock` passes the same clock: `Db::memory().with_clock(clock.clone())`, so TTL follows the test's time.
+- Contract suite: `shared/modules/db/tests/contract.rs`. Add a case there for any new behavior. DynamoDB run: `make db test-dynamodb` (skipped unless `DYNAMODB_ENDPOINT` is set; CI runs it).
+
+## Secrets and credential encryption (`infra-secrets`, `infra-cipher`)
+
+Only in the composition root and `data/`. Domain code sees plain values.
+
+```rust
+let secrets = infra_secrets::from_env().await;        // SSM if SSM_PREFIX is set (feature `ssm`), else env (refused when deployed)
+let keys = secrets.get(infra_secrets::names::CIPHER_MASTER_KEYS).await?; // env CIPHER_MASTER_KEYS / SSM <prefix>/cipher_master_keys
+let cipher: Arc<dyn Cipher> = Arc::new(Keyring::parse(&keys)?); // "2:<b64 32B>,1:<b64 32B>"; seals with highest version
+
+let aad = Aad::new(&[workspace_id, connection_id, "app_secret"]); // bind to row + field
+let sealed: Sealed = cipher.seal(secret.as_bytes(), &aad)?;  // store `Sealed` (key_version + base64) in the row
+let plain = cipher.open(&sealed, &aad)?;                      // fails on wrong AAD/key/tampering
+```
+
+- Scheme: AES-256-GCM envelope (random data key per value, wrapped by the master key; details in `shared/modules/cipher/src/lib.rs`). Rotation: prepend a new version to the keyring; old values still open. Re-seal to retire a key.
+- Tests: `Keyring::parse` with a fake key, `infra_secrets::MemorySecrets`. Local dev: `make` exports a fake `CIPHER_MASTER_KEYS`.
+- Never log secrets, tokens, or `Sealed` values. Tokens are never returned to clients (last 4 chars only).
+
+## Add a feature
+
+1. Copy the `features/workspace` shape (Feature wiring above): package name = domain name = binary name (so `cargo lambda build --release --arm64 -p <domain>` makes its `bootstrap`).
+2. Use only `[workspace.dependencies]` versions (`foo.workspace = true`). New external crates go there first.
+3. Pick the next local port, add a row above.
+4. Deploy: add one entry to `deployment/src/domains.ts` (env, secrets, publishes, subscribed event types, schedules, smoke request). See `deployment/README.md`.
+
+## Auth (`infra-auth`)
+
+User-facing routes take the extractor; the handler never parses tokens.
+
+```rust
+use infra_auth::{AdminUser, AuthUser, SharedVerifier};
+
+#[derive(Clone)]
+pub struct AppState { pub verifier: SharedVerifier, /* repos */ }
+impl FromRef<AppState> for SharedVerifier { fn from_ref(s: &AppState) -> Self { s.verifier.clone() } }
+
+async fn handler(State(s): State<AppState>, AuthUser(user): AuthUser) -> Response { .. } // user: shared_entities::User
+async fn admin(AdminUser(user): AdminUser) -> Response { .. }                            // + 403 unless role admin + two-step verified
+```
+
+- No/invalid `Authorization: Bearer` -> 401 `{"code":"unauthorized"}` (key store down -> 503 `auth_unavailable`); `AdminUser` without the role -> 403 `{"code":"forbidden"}`; an admin whose token `amr` lacks `otp` -> 403 `mfa_enrollment_required` (no TOTP yet) / `mfa_required` (dev tokens bypass it). Seam-1 admin users: `User::new(..).with_amr(&["email", "otp"]).with_mfa_enrolled(true)`. Behind the edge Worker the token arrives in `X-Client-Authorization` (SigV4 takes `Authorization`); the extractor reads it first.
+- `User { id, email (lowercased), email_verified, roles }` is identity only. The Profile (user record, Member, Workspace) comes from the `workspace` feature (`GET /workspace` provisions it).
+- Reading another feature's tables: never redeclare its rows. The owner exposes a read model in its `data/` (e.g. `workspace::directory::Directory`: users by email prefix, Workspaces newest first, Members); the reader depends on the owner crate as a library and wraps it in its own repository impl (see `features/admin`).
+- Exception, on purpose: `billing` finds the caller's Workspace over HTTP (`GET /workspace` with the caller's token, `data/datasources/workspace_api_datasource.rs`), not through the read model. Reason: that call also provisions the Profile on first use, so `GET /billing` works in any call order; a read model never writes, so with it a not-yet-provisioned user would need a new error path in billing and the app. Admin only reads users that already exist, so the read model fits there. Revisit if `billing` must work while `workspace` is down.
+- Composition root: `infra_auth::from_env().await` (features `jwt`, `dev`): `AUTH_MODE=jwt` (default; `AUTH_ISSUER`, `AUTH_AUDIENCE`, secret `auth_verification_keys`; deployment: add `secrets: ["auth_verification_keys"]` and the two env vars) or `AUTH_MODE=dev` (local only, refused when `APP_ENV=prod` or on Lambda; `make dev-*` default, `DEV_AUTH_MODE=jwt` for real tokens). Runbook: `docs/runbooks/auth.md`.
+- Tokens come from our `auth` feature (ADR-0009): EdDSA JWT, 15 min, claims `sub` (internal user id, a UUID: opaque, never parse it), `email`, `email_verified`, `role` (array), `amr` (`["email","otp"]`), `mfa_enrolled`, `sid`. `jwt::JwtVerifier` checks `alg`, `kid` (several keys during rotation), signature, `iss`, `aud`, `exp`/`iat` against the clock. Only `auth` holds the signing key.
+- `auth` routes (`/auth/request-code`, `verify-code`, `refresh`, `logout`, `logout-all`; Google: `GET /auth/oidc/{provider}/{start,callback}`, providers from `AUTH_OIDC_PROVIDERS`, linking rules in `domain/usecases/oidc_login.rs`): see `features/auth/src/presentation/lambda_handler.rs`. Seam-1 fake OIDC provider: `features/auth/tests/common/oidc.rs` (wiremock + RS256 test key). Refresh token = HttpOnly cookie `saas_template_refresh` (`Path=/auth`), rotated on every use; reuse revokes the session, except a 30 s grace (access token only, max 3, only while the new token is unused; `docs/runbooks/auth.md`). Admin role: `make make-admin EMAIL=...` (stored on the `auth_user` record, in the token from the next refresh; a grace refresh keeps the session's `amr`). Two-Step Verification (TOTP, ticket 46): `domain/usecases/mfa.rs`, routes `/auth/mfa/*`, runbook section "Two-Step Verification (TOTP)".
+- Seam-1 tests: `infra_auth::testing::FakeTokenVerifier::new().with("token", user)` (feature `testing`), send `Authorization: Bearer token`.
+- Error bodies of user-facing APIs are `{"code": "<snake_case>"}`; the app translates the code (`errors.<code>`). Build them with `infra_runtime::http::error_response(status, code)` (and `json_body` for 400 `invalid_body`), never a local copy.
+- Email codes are bound to the requesting browser (Login Attempt cookie `saas_template_login`) and a passed code sets the Known Device cookie `saas_template_device` (own request budget). All auth cookies come from one builder: `features/auth/src/presentation/cookies.rs`. Limits and trade-offs: runbook "Email code limits".
+
+## Notifier and i18n
+
+- `infra-i18n`: build `Catalog::embedded()` once at cold start; `catalog.render(Locale::from_tag(tag), "key", &Args::new().str("name", v))`. Keys live in `shared/modules/i18n/locales/<tag>.ftl`; `en.ftl` is the source. A new key goes into all 6 files in the same change, else `make test` fails (`tests/catalog_parity.rs`). Never-translated terms stay as is.
+- `infra-notifier`: render text first (i18n), then `notifier.send(&Destination, &Notification)`. Hold one `Arc<dyn Notifier>` (a `Dispatcher` with one route per `ChannelKind`) in state; give every impl the shared `Infra.http` client (`infra_http::client`). Slack and Discord post only to their own webhook addresses (`infra_notifier::check_webhook_url`: https, `hooks.slack.com/services/`, `discord.com/api/webhooks/`; SSRF guard): call it before saving a Channel too; tests against wiremock use `.with_unchecked_urls()` (ignored when deployed). Notification fields are plain text, never markup. Retry only `DeliveryError::Retryable` (respect `retry_after`); `Permanent` marks the delivery failed.
+- Seam-1 tests use `RecordingNotifier` (feature `memory`) and assert on `sent()`.
+- `tools/*`: dev-only binaries (not Lambdas), e.g. `make notify-test CHANNEL=telegram LOCALE=vi`.
+
+## Event bus (`infra-event-bus`, ADR-0003)
+
+Only in the composition root and `data/`. Domain code publishes through its own port trait (e.g. `WorkspaceEventPublisher`) and sees shared schema types, never `Envelope`.
+
+```rust
+// publish (data/): one Envelope per event; body = JSON, filter attributes = event_type, event_version, workspace_id, connection_id
+let e = Envelope::new(event_types::WORKSPACE_CREATED, workspace::VERSION, occurred_at, &created)?
+    .with_id(stable_id).workspace(ws);  // stable id lets consumers drop redeliveries
+bus.publish(&e).await?;                                  // Error::{TooLarge (>256 KiB), Backend, Serde}
+
+// subscribe (another feature's main.rs): SNS -> Lambda; HTTP keeps working on the same Lambda
+struct OnWorkspaceEvent { .. }
+#[async_trait] impl EventHandler for OnWorkspaceEvent {
+    async fn handle(&self, e: Envelope) -> Result<(), HandlerError> {   // idempotent; Err = SNS retry, then DLQ
+        match e.event_type.as_str() {
+            event_types::WORKSPACE_CREATED if e.version == workspace::VERSION => { let c: WorkspaceCreated = e.decode()?; .. }
+            _ => {}                                                      // ignore unknown types/versions
+        }
+        Ok(())
+    }
+}
+infra_runtime::App::new("billing", app(infra)).on_events(Arc::new(OnWorkspaceEvent { .. })).run().await
+```
+
+- Delivery is at-least-once: publish first, write your dedupe marker only after the publish succeeded (never mark-then-publish: a crash in between loses the event). Always set a stable `with_id`; consumers dedupe by event id. Tests: `MemoryBus::fail_next(n)` (outage) and `stall_next(n)` (publish never returns; drop the request future with a timeout to simulate a crash).
+- Composition root: `MemoryBus::new()` (tests, local) or `infra_event_bus::sns::SnsBus::from_env(topic_arn).await` (feature `sns`, env `EVENT_BUS_TOPIC_ARN`). In-process wiring: `memory_bus.subscribe(Filter::event_types([..]), handler)`.
+- SNS subscription filter policy (Pulumi): `{"event_type": ["workspace.created", ...]}` on message attributes.
+- Event schemas live in `shared-entities` (e.g. `shared_entities::workspace` for `workspace.created`, `shared_entities::entitlements` for `entitlements.changed`: payload types, `event_types::*`, `VERSION`). Never depend on another feature crate for its events. A breaking payload change bumps the version for that type.
+- Tests: Seam 1 asserts on `MemoryBus::published()` / `published_of(type)` and `envelope.decode::<T>()`. Lambda dispatch: `infra_runtime::testing::{invoke_lambda, sns_event}`. Contract suite: `shared/modules/event-bus/tests/contract.rs` (memory + SNS against a wiremock endpoint).
+
+## Clock and schedules (`infra-clock`, `infra_runtime::on_schedule`)
+
+Never read `SystemTime` in handlers or use cases. Hold a `SharedClock` in state; domain use cases take `now: i64` (Unix seconds).
+
+```rust
+// Infra::from_config (every feature's Infra has `clock`)
+clock: Arc::new(infra_clock::SystemClock),            // tests: infra_clock::FakeClock::at(T0) (feature `fake`), keep a clone
+let now = state.clock.now();                           // in presentation, pass `now` into the use case
+fake.advance(14 * infra_clock::DAY); fake.set(t);      // Seam 1: move time, then fire the schedule
+
+// scheduled jobs: one Lambda, any number of named jobs
+struct Jobs { .. }
+#[async_trait] impl ScheduleHandler for Jobs {
+    async fn handle(&self, e: ScheduleEvent) -> Result<(), HandlerError> {  // idempotent; Err = retry
+        match e.name.as_str() { "end-expired-trials" => { .. } _ => {} }
+        Ok(())
+    }
+}
+infra_runtime::App::new("billing", router).on_events(..).on_schedule(Arc::new(Jobs { .. })).run().await
+```
+
+- Lambda payloads: EventBridge Scheduler with target input `{"schedule": "<job>"}` (preferred, Pulumi), or an EventBridge rule `Scheduled Event` (job = rule name). HTTP and SNS keep working on the same Lambda.
+- Locally nothing fires on a schedule; write jobs so reads stay correct without them (e.g. trial expiry is computed from the clock on read; the job only records and announces it).
+- Tests: `infra_runtime::testing::{invoke_lambda, schedule_event}`; contract: `shared/modules/runtime/tests/schedule_events.rs`.
+
+## Plans and Entitlements (`billing`)
+
+- Other domains never depend on the `billing` crate. Schemas: `shared_entities::entitlements` (`PlanId`, `Limit`, `Limits`, `Feature`, `Entitlements`, `EntitlementsChanged`, `event_types::ENTITLEMENTS_CHANGED`).
+- Keep a local copy from `entitlements.changed` (full snapshot, already includes admin overrides; keep the latest `changed_at`, which only moves forward). No copy yet: treat as Free. There is no internal read API.
+- Exceeding an Entitlement never blocks the product: expose "over limit" only.
+- Usage counts live in `billing` tables (`UsageGaugesRow`, `MonthlyUsageRow`); the domain owning a fact reports it (by event, added with that ticket).
+- The Plan catalog in `billing::domain::entities::plan` must equal `frontend/shared/plans` (`tests/catalog.rs` reads `frontend/shared/plans/catalog.json`, Agency project tiers included).
+- Payments (`infra-payments`, features `memory`, `paddle`): only `billing` uses it, through its `PaymentGateway` port. Paddle is the source of truth for Subscriptions; `billing` keeps the newest snapshot by provider event time (out-of-order safe) and dedupes webhooks by event id (marked after the event was applied and published). A Subscription binds to a Workspace only with the HMAC `workspace_token` from checkout `custom_data` (`data/checkout_binding.rs`, secret `checkout_binding_key`) or when that Workspace already holds it. Setup, env and secrets: `docs/runbooks/paddle-setup.md`. Seam 1 replays `features/billing/tests/fixtures/paddle_webhooks/*.json` signed with the fake secret (`signature_header`).
+- Discount Codes (ticket 11): admin routes in `billing` (`presentation/discount_admin_handler.rs`, `AdminUser`) write to Paddle first, then a local copy (`billing_discount`, display only) with the audit entry in one transaction. Checkout asks Paddle for a typed code (`find_discount`) and refuses it with 422 `discount_code_invalid|expired|used_up|not_applicable`. Founding-member offer: one Paddle discount (set up from the admin portal), applied by id to annual checkouts while `claimed < 100` (or the Workspace already holds a seat); a webhook Subscription carrying it claims a seat with one conditional transaction (`put_if_absent` member row + `put_if_version` counter, only while `claimed < 100`), so retries never count twice and the counter never passes 100 (Paddle's `usage_limit` is not a hard cap: runbook). Seam 1 with the fake: `common::app_with_fake_payments()` (`MemoryPayments`: `discounts`, `redeem_discount`, `signed_webhook`).
+
+## Feature flags, health counters, audit log (`infra-flags`, `infra-health`, `infra-audit`)
+
+Each module owns its table (tables API); nobody else declares it. Hold them in the composition root / `data/` / `presentation/`; domain code reads through its own port.
+
+```rust
+let flags = infra_flags::Flags::new(db.clone());                  // once per Lambda; cached 30 s (`with_ttl`)
+if flags.enabled("new_dashboard", Some(workspace_id)).await { .. } // Workspace value wins over global; unset = off; read error = off
+
+let health = infra_health::HealthCounters::new(db.clone(), clock.clone());
+health.incr(infra_health::counters::DEAD_LETTER, 1).await;        // best effort, never fails the caller
+health.incr("billing.poll_error", 1).await;                        // or `<domain>.<what>`, [a-z0-9_.]
+
+let audit = infra_audit::AuditLog::new(db.clone());                // operator changes: who, when, before/after, reason
+db.transact(audit.stage(Transaction::new().put_if_version(&row, &v), &entry)).await?; // atomic with the change
+```
+
+- Well-known counters: `delivery_failed`, `dead_letter`, `job_error`, `poll_error`, `event_error` (`counters::ALL`). Count per UTC day; rows expire after 90 days. Shown on admin `/health`.
+- Flags are toggled in the admin portal (`PUT /admin/flags/{name}`); names `[a-z][a-z0-9_.-]{0,63}`.
+- Plan/Entitlement overrides belong to `billing` (it owns Entitlements): `GET /billing/admin/workspaces/{id}`, `POST .../overrides` (`AdminUser`). Billing applies them on top of the Plan, publishes `entitlements.changed` (reason `override_changed` / `override_expired`) and audits in the same transaction. Schedule `end-expired-overrides` (hourly) removes expired ones; reads already ignore them.
+
+## Tests
+
+- Seam 1: `features/<domain>/tests/*.rs` build the router with `<domain>::app(Infra { db: Db::memory(), .. })` (in-memory infra, see Feature wiring) and call `infra_runtime::testing::{get, send}` (dev-dependency `infra-runtime` with `features = ["testing"]`). Assert on status and body, and on stored state read back through the tables API (the feature's `pub` row types), never on key layouts.
+- Webhook fixtures: `features/billing/tests/fixtures/paddle_webhooks/*.json`, signed in tests with the fake Paddle secret (`signature_header`).
+- Seam 2: dense domain logic, test-first, in `tests/`, calling `domain::usecases` directly.
+- Shared fakes (in-memory db, bus, fake clock) live in their module crate behind a feature, not in features.

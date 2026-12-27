@@ -1,0 +1,52 @@
+{
+  "event_id": "evt_01jfake0000000txnpaymentfail",
+  "event_type": "transaction.payment_failed",
+  "occurred_at": "2027-02-02T09:00:04.000000Z",
+  "notification_id": "ntf_01jfake0000000txnpaymentfail",
+  "data": {
+    "id": "txn_01jfaketransactionann00000",
+    "status": "past_due",
+    "customer_id": "ctm_01jfakecustomerann00000000",
+    "address_id": "add_01jfakeaddressann000000000",
+    "business_id": null,
+    "custom_data": {
+      "workspace_id": "ws_ann",
+      "workspace_token": "<signed>"
+    },
+    "origin": "web",
+    "collection_mode": "automatic",
+    "subscription_id": "sub_01jfakesubscriptionann0000",
+    "invoice_id": null,
+    "invoice_number": null,
+    "billing_details": null,
+    "billing_period": {
+      "starts_at": "2027-02-02T09:00:00.120000Z",
+      "ends_at": "2027-03-02T09:00:00.120000Z"
+    },
+    "currency_code": "USD",
+    "discount_id": null,
+    "created_at": "2027-02-02T09:00:00.120000Z",
+    "updated_at": "2027-02-02T09:00:04.000000Z",
+    "billed_at": "2027-02-02T09:00:00.120000Z",
+    "items": [
+      {
+        "price": {
+          "id": "pri_pro_m"
+        },
+        "quantity": 1
+      }
+    ],
+    "details": {
+      "totals": {
+        "subtotal": "4900",
+        "tax": "0",
+        "total": "4900",
+        "currency_code": "USD"
+      }
+    },
+    "payments": [],
+    "checkout": {
+      "url": null
+    }
+  }
+}

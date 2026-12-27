@@ -1,0 +1,56 @@
+[package]
+name = "auth"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "auth"
+path = "src/main.rs"
+
+# Dev/ops tool, not a Lambda: `make make-admin EMAIL=...`.
+[[bin]]
+name = "make-admin"
+path = "src/bin/make-admin.rs"
+
+[dependencies]
+shared-entities.workspace = true
+infra-auth = { workspace = true, features = ["jwt"] }
+infra-cipher.workspace = true
+infra-clock.workspace = true
+infra-http.workspace = true
+infra-db = { workspace = true, features = ["dynamodb"] }
+infra-env.workspace = true
+infra-i18n.workspace = true
+infra-notifier = { workspace = true, features = ["ses"] }
+infra-observability.workspace = true
+infra-runtime.workspace = true
+infra-secrets = { workspace = true, features = ["ssm"] }
+async-trait.workspace = true
+axum.workspace = true
+base64.workspace = true
+hex.workspace = true
+hmac.workspace = true
+chrono.workspace = true
+openidconnect.workspace = true
+reqwest.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+totp-rs.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+infra-auth = { workspace = true, features = ["jwt"] }
+infra-clock = { workspace = true, features = ["fake"] }
+infra-notifier = { workspace = true, features = ["memory"] }
+infra-runtime = { workspace = true, features = ["testing"] }
+http-body-util.workspace = true
+tower.workspace = true
+jsonwebtoken.workspace = true
+wiremock.workspace = true

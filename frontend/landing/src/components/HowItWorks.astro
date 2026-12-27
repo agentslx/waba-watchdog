@@ -1,0 +1,47 @@
+---
+import { formatNumber } from "@saas-template/i18n";
+import { getTranslator, type LandingLocale } from "../lib/i18n.ts";
+import type { IconName } from "../lib/icons.ts";
+import Icon from "./Icon.astro";
+import Section from "./Section.astro";
+
+interface Props {
+  locale: LandingLocale;
+}
+const { locale } = Astro.props;
+const t = getTranslator(locale);
+const steps: { icon: IconName; title: string; body: string }[] = [
+  { icon: "userPlus", title: t("how.signUpTitle"), body: t("how.signUpBody") },
+  { icon: "usersThree", title: t("how.setupTitle"), body: t("how.setupBody") },
+  { icon: "rocketLaunch", title: t("how.launchTitle"), body: t("how.launchBody") },
+];
+---
+
+<Section id="how-it-works" title={t("how.title")} intro={t("how.intro")}>
+  <ol class="grid gap-4 lg:grid-cols-3">
+    {
+      steps.map((step, i) => (
+        <li class="rounded-lg border border-border bg-surface p-6 shadow-card">
+          <div class="flex items-center gap-3">
+            <span class="flex size-10 items-center justify-center rounded-md bg-info-subtle text-info">
+              <Icon name={step.icon} class="size-5" />
+            </span>
+            <span class="caption-3 uppercase tracking-wide text-muted-foreground">
+              {t("how.step", { number: formatNumber(locale, i + 1) })}
+            </span>
+          </div>
+          <h3 class="mt-4 title-2 text-foreground">{step.title}</h3>
+          <p class="mt-2 body-6 text-muted-foreground">{step.body}</p>
+        </li>
+      ))
+    }
+  </ol>
+  <div class="mt-6 flex items-start gap-3 rounded-lg border border-success bg-success-subtle p-4">
+    <Icon name="shieldCheck" class="size-6 text-success" />
+    <div>
+      <p class="title-4 text-foreground">{t("how.trustTitle")}</p>
+      <p class="mt-1 body-6 text-foreground">{t("how.trustBody")}</p>
+    </div>
+  </div>
+</Section>
+

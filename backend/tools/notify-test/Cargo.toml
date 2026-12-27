@@ -1,0 +1,13 @@
+[package]
+name = "notify-test"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# Dev command: sends a localized test notification to one Channel. See `make notify-test`.
+[dependencies]
+infra-http.workspace = true
+infra-i18n.workspace = true
+infra-notifier = { workspace = true, features = ["slack", "discord", "telegram", "ses"] }
+tokio.workspace = true

@@ -1,0 +1,12 @@
+---
+// en info and legal pages at /<page>/ (en has no locale prefix).
+import type { GetStaticPaths } from "astro";
+import InfoPage from "../components/InfoPage.astro";
+import { ALL_PAGES, type InfoPage as Slug } from "../lib/links.ts";
+
+export const getStaticPaths = (() => ALL_PAGES.map((page) => ({ params: { page } }))) satisfies GetStaticPaths;
+
+const page = Astro.params.page as Slug;
+---
+
+<InfoPage locale="en" page={page} />

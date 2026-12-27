@@ -1,0 +1,36 @@
+---
+import { formatPercent } from "@saas-template/i18n";
+import { MAX_REGIONAL_DISCOUNT, TRIAL_DAYS } from "@saas-template/plans";
+import { getTranslator, LANDING_MESSAGES, type LandingLocale } from "../lib/i18n.ts";
+import { pageUrl, signUpUrl } from "../lib/links.ts";
+import Icon from "./Icon.astro";
+import PricingTable from "./PricingTable.tsx";
+import Section from "./Section.astro";
+
+interface Props {
+  locale: LandingLocale;
+}
+const { locale } = Astro.props;
+const t = getTranslator(locale);
+const messages = LANDING_MESSAGES[locale];
+---
+
+<Section id="pricing" title={t("pricing.title")} intro={t("pricing.intro", { days: TRIAL_DAYS })}>
+  <PricingTable
+    client:visible
+    locale={locale}
+    messages={{ pricing: messages.pricing }}
+    signUpUrl={signUpUrl(locale)}
+    contactUrl={pageUrl(locale, "contact")}
+  />
+  <div class="mt-6 flex items-start gap-3 rounded-lg border border-info bg-info-subtle p-4">
+    <Icon name="globeSimple" class="size-6 text-info" />
+    <div>
+      <h3 class="title-4 text-foreground">{t("pricing.regionalTitle")}</h3>
+      <p class="mt-1 body-6 text-foreground" data-testid="regional-note">
+        {t("pricing.regionalBody", { discount: formatPercent(locale, MAX_REGIONAL_DISCOUNT) })}
+      </p>
+      <p class="mt-2 caption-5 text-muted-foreground">{t("pricing.taxNote")}</p>
+    </div>
+  </div>
+</Section>

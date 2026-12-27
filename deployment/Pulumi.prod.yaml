@@ -1,0 +1,68 @@
+# prod stack. `pulumi stack init prod --secrets-provider passphrase` adds
+# `encryptionsalt` here on first use. Use a different passphrase and a
+# different cipher keyring than dev.
+config:
+  aws:region: us-east-1
+  # Own auth (docs/runbooks/auth.md); needs a real domain (SES production access).
+  # saas-template:authIssuer: https://api.<domain>
+  # saas-template:sesFromAddress: SaaS Template <login@<domain>>
+  # The dev stack owns the SES domain identity (one per account and region).
+  saas-template:sesCreateIdentity: false
+  # Continue with Google (docs/runbooks/auth.md "Google sign-in"); unset = email code only:
+  # saas-template:googleClientId: <id>.apps.googleusercontent.com
+  # saas-template:oidcGoogleClientSecret: <--secret>
+  # saas-template:authSigningKey / authVerificationKeys / authCodeKey: <--secret, not the dev keys>
+  # Extra CORS / auth CSRF origins besides the Pages app and admin (added automatically):
+  # saas-template:corsAllowedOrigins: https://app.<domain>,https://admin.<domain>
+  # The dev stack owns the account-wide $1 budget.
+  saas-template:budgetEnabled: false
+  # saas-template:cipherMasterKeys: <set with `pulumi config set --secret cipherMasterKeys ...`>
+  saas-template:tableDeletionProtection: true
+  # PITR is billed per GB-month (usage-based, no fixed fee).
+  saas-template:tablePointInTimeRecovery: true
+  # DLQ alarms (CloudWatch, 10 free per account) by email; default budgetEmail.
+  # Confirm the SNS subscription email once. Runbook: docs/runbooks/dlq.md.
+  # saas-template:alarmEmail: ops@<domain>
+  # Reserved concurrency per domain ("*" = default). Only if the account limit
+  # is >= 100 + the sum (`aws lambda get-account-settings`); deployment/README.md.
+  # saas-template:lambdaReservedConcurrency: {"*": 10, "auth": 20}
+  # Edge Worker (edge/, ADR-0004); see Pulumi.dev.yaml.
+  # saas-template:cloudflareAccountId: <Cloudflare account id>
+  saas-template:edgeRateLimitNamespaceId: "1002"
+  # saas-template:edgeHostname: api.<domain>
+  # saas-template:cloudflareZoneId: <zone id>
+  # The dev stack creates the account's one-time PIN login; prod reuses it.
+  saas-template:accessCreateOtpLogin: false
+  # Public API URL = the edge Worker. workers.dev needs the account's
+  # workers.dev subdomain (dashboard: Workers & Pages > Overview, "<name>.workers.dev"):
+  # saas-template:cloudflareWorkersSubdomain: <name>
+  # (or saas-template:apiUrl: https://... to override)
+  # ---- Pages (app, admin, landing) + Cloudflare Access on admin (ticket 18).
+  # Created with the edge once cloudflareAccountId is set. Comma separated:
+  # saas-template:adminEmails: you@example.com
+  # Project names (= <name>.pages.dev) default to saas-template-app, saas-template-admin, saas-template;
+  # override if taken:
+  # saas-template:pagesProjectNames: {app: ..., admin: ..., landing: ...}
+  # ---- Sentry (errors only). DSNs are public (not secrets); unset = off.
+  # saas-template:sentryDsnBackend: https://<key>@o<org>.ingest.<region>.sentry.io/<project>
+  # saas-template:sentryDsnApp: ...
+  # saas-template:sentryDsnAdmin: ...
+  # saas-template:sentryDsnLanding: ...
+  # ---- Analytics (public build env of app + landing; unset = off).
+  # saas-template:ga4MeasurementId: G-XXXXXXX
+  # saas-template:posthogKey: phc_...
+  # saas-template:posthogHost: https://eu.i.posthog.com
+  # saas-template:clarityProjectId: ...
+  # saas-template:googleSiteVerification: ...
+  # Extra public build env per site (e.g. NEXT_PUBLIC_AUTH_API_URL). Never secrets:
+  # these are inlined into the JS bundles.
+  # saas-template:appBuildEnv: {NEXT_PUBLIC_AUTH_API_URL: https://api.<domain>}
+  # saas-template:adminBuildEnv: {VITE_AUTH_API_URL: https://api.<domain>}
+  # saas-template:landingBuildEnv: {}
+  # billing checkout binding key (secret, required; HMAC of the Workspace id in checkout custom_data):
+  # saas-template:checkoutBindingKey: <pulumi config set --secret checkoutBindingKey "$(openssl rand -hex 32)">
+  # ---- Paddle (docs/runbooks/paddle-setup.md; live account).
+  saas-template:paddleEnvironment: production
+  # saas-template:paddlePriceIds: starter_monthly=pri_...,starter_annual=pri_...,... (all ten)
+  # saas-template:paddleApiKey / paddleWebhookSecret: <--secret>
+  # saas-template:paddleClientToken: live_... (public, app build)

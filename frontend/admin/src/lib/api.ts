@@ -1,0 +1,392 @@
+// Client for the `admin` API (backend/features/admin; contract in
+// .scratch/saas-template-mvp/issues/08-admin-portal-shell.md, Comments) and
+// the `billing` admin routes (Plan overrides; ticket 12, Discount Codes and the
+// founding-member offer; ticket 11, Comments).
+// Errors carry a stable `code` that the UI translates under `errors.*`.
+import { createJsonApi, type Decoder, JsonApiError } from "@saas-template/auth";
+import type { Auth } from "./auth/context";
+import { accessLoginNeeded } from "./access";
+import { config } from "./config";
+
+export type Onboarding = "pending" | "completed";
+
+export interface WorkspaceRow {
+  id: string;
+  owner: { id: string; email: string | null };
+  onboarding: Onboarding;
+  timezone: string;
+  currency: string;
+  created_at: number;
+  /** Effective Plan (admin's copy of billing's `entitlements.changed`; `free` until the first). */
+  plan: PlanId;
+  /** Unix seconds; set while a trial runs. */
+  trial_ends_at: number | null;
+}
+
+export interface UserRow {
+  id: string;
+  email: string;
+  language: string | null;
+  workspace_id: string;
+  created_at: number;
+}
+
+export interface Membership {
+  workspace_id: string;
+  user_id: string;
+  email: string | null;
+  role: string;
+  joined_at: number;
+}
+
+export interface WorkspaceDetail {
+  workspace: WorkspaceRow;
+  members: Membership[];
+}
+
+export interface UserDetail {
+  user: UserRow;
+  memberships: Membership[];
+}
+
+export interface List<T> {
+  items: T[];
+  next_cursor: string | null;
+}
+
+export interface ListParams {
+  q?: string;
+  cursor?: string | null;
+  limit?: number;
+}
+
+export interface Me {
+  id: string;
+  email: string;
+}
+
+export const API_ERROR_CODES = [
+  "unauthorized",
+  "forbidden",
+  "not_found",
+  "invalid_query",
+  "auth_unavailable",
+  // Login (`auth` Lambda, @saas-template/auth).
+  "invalid_body",
+  "invalid_email",
+  "disposable_email",
+  "invalid_code",
+  "code_expired",
+  "too_many_attempts",
+  "rate_limited",
+  "session_expired",
+  "csrf_rejected",
+  // Two-factor authentication (admin guard + `auth` TOTP routes).
+  "mfa_enrollment_required",
+  "mfa_required",
+  "mfa_expired",
+  "mfa_already_enabled",
+  "mfa_not_enabled",
+  "mfa_enrollment_expired",
+  "invalid_flag",
+  "invalid_override",
+  "reason_required",
+  "reason_too_long",
+  "invalid_expiry",
+  // Discount Codes (`billing`). `invalid_code` (above) is also the Discount Code format error there.
+  "invalid_discount",
+  "invalid_amount",
+  "invalid_plans",
+  "invalid_usage_limit",
+  "code_exists",
+  "payments_unavailable",
+  // Cloudflare Access in front of the admin API (edge Worker).
+  "access_required",
+  "network",
+  "generic",
+] as const;
+export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
+
+export class ApiError extends JsonApiError<ApiErrorCode> {}
+
+const api = createJsonApi(API_ERROR_CODES, ApiError, {
+  // The Cloudflare Access cookie of the API host (cross-origin).
+  credentials: config.apiAccess ? "include" : undefined,
+  // Behind Access an expired cookie shows up as a failed (redirected,
+  // CORS-blocked) request: log in through Access once, else report it.
+  onNetworkError: () => (config.apiAccess && accessLoginNeeded(config.apiUrl) ? "access_required" : undefined),
+  onErrorCode: (code) => {
+    if (code === "access_required" && config.apiAccess) accessLoginNeeded(config.apiUrl);
+  },
+});
+
+
+/** Runs an API call with the session's access token (one refresh + retry on 401, then `unauthorized`). */
+export const authorized: <T>(auth: Pick<Auth, "getToken">, call: (token: string) => Promise<T>) => Promise<T> = api.authorized;
+
+const request = <T,>(base: string, method: "GET" | "PUT" | "POST", path: string, token: string | null, body?: unknown, decode?: Decoder<T>) =>
+  api.request<T>(`${base}${path}`, method, token, body, decode);
+
+const get = <T,>(path: string, token: string | null) => request<T>(config.apiUrl, "GET", path, token);
+
+function query({ q, cursor, limit }: ListParams): string {
+  const params = new URLSearchParams();
+  if (q?.trim()) params.set("q", q.trim());
+  if (cursor) params.set("cursor", cursor);
+  if (limit) params.set("limit", String(limit));
+  const s = params.toString();
+  return s ? `?${s}` : "";
+}
+
+export const PAGE_SIZE = 25;
+
+export const getMe = (token: string | null) => get<Me>("/admin/me", token);
+
+export const listWorkspaces = (token: string | null, params: ListParams) =>
+  get<List<WorkspaceRow>>(`/admin/workspaces${query({ limit: PAGE_SIZE, ...params })}`, token);
+
+export const getWorkspace = (token: string | null, id: string) =>
+  get<WorkspaceDetail>(`/admin/workspaces/${encodeURIComponent(id)}`, token);
+
+export const listUsers = (token: string | null, params: ListParams) =>
+  get<List<UserRow>>(`/admin/users${query({ limit: PAGE_SIZE, ...params })}`, token);
+
+export const getUser = (token: string | null, id: string) =>
+  get<UserDetail>(`/admin/users/${encodeURIComponent(id)}`, token);
+
+// ---- Feature flags, audit log, system health (`admin` Lambda) ----
+
+export interface FlagValue {
+  enabled: boolean;
+  updated_at: number;
+  updated_by: string;
+}
+
+export interface Flag {
+  name: string;
+  global: FlagValue | null;
+  workspaces: Array<FlagValue & { workspace_id: string }>;
+}
+
+export interface FlagChange {
+  /** Omit for the global value. */
+  workspace_id?: string;
+  /** `null` clears the value. */
+  enabled: boolean | null;
+  reason?: string;
+}
+
+/** `[a-z0-9_.-]`, starts with a letter, at most 64 chars (backend rule). */
+export const FLAG_NAME = /^[a-z][a-z0-9_.-]{0,63}$/;
+
+export const listFlags = (token: string | null) => get<{ items: Flag[] }>("/admin/flags", token);
+
+export const setFlag = (token: string | null, name: string, change: FlagChange) =>
+  request<Flag>(config.apiUrl, "PUT", `/admin/flags/${encodeURIComponent(name)}`, token, change);
+
+export interface AuditEntry {
+  id: string;
+  at: number;
+  /** `id: "system"` for automatic changes (an override expiring). */
+  actor: { id: string; email: string };
+  /** `flag.set`, `flag.cleared`, `billing.override.set|cleared|expired`, ... */
+  action: string;
+  target: string;
+  workspace_id: string | null;
+  before: unknown;
+  after: unknown;
+  reason: string | null;
+}
+
+export const listAudit = (token: string | null, params: { workspace_id?: string; cursor?: string | null; limit?: number }) => {
+  const search = new URLSearchParams();
+  if (params.workspace_id) search.set("workspace_id", params.workspace_id);
+  if (params.cursor) search.set("cursor", params.cursor);
+  search.set("limit", String(params.limit ?? PAGE_SIZE));
+  return get<List<AuditEntry>>(`/admin/audit?${search.toString()}`, token);
+};
+
+export interface Health {
+  days: Array<{ day: string; counters: Record<string, number> }>;
+  counters: string[];
+  /** Known counters nothing feeds yet: shown as "not measured", not 0. */
+  not_connected: string[];
+  aws_free_tier: { status: "not_connected" | "connected"; services: unknown[] };
+}
+
+export const getHealth = (token: string | null, days = 7) => get<Health>(`/admin/health?days=${days}`, token);
+
+// ---- Plan and Entitlement overrides (`billing` Lambda, billing owns Entitlements) ----
+
+export const PLAN_IDS = ["free", "starter", "pro", "agency", "scale", "enterprise"] as const;
+export type PlanId = (typeof PLAN_IDS)[number];
+
+export const LIMIT_NAMES = [
+  "projects",
+  "integrations",
+  "metered_usage_usd",
+  "history_days",
+  "ai_credits_per_month",
+  "members",
+] as const;
+export type LimitName = (typeof LIMIT_NAMES)[number];
+export type LimitValue = number | "unlimited" | "custom";
+
+/** Feature ids of the Plan catalog (`@saas-template/plans` FeatureId, snake_cased). */
+export const FEATURE_IDS = [
+  "dashboards",
+  "email_alerts",
+  "usage_reports",
+  "usage_alerts",
+  "scheduled_reports",
+  "data_export",
+  "ai_assistant",
+  "all_channels",
+  "outgoing_webhooks",
+  "api_access",
+  "advanced_analytics",
+  "client_workspaces",
+  "white_label_reports",
+  "custom_rules",
+  "sso",
+  "sla",
+] as const;
+
+export interface Entitlements {
+  limits: Record<LimitName, LimitValue>;
+  features: string[];
+}
+
+export interface Override {
+  /** `plan`, `limit.<name>`, `feature.<id>`. */
+  target: string;
+  value: PlanId | LimitValue | boolean;
+  reason: string;
+  set_by: { id: string; email: string };
+  set_at: number;
+  expires_at: number | null;
+}
+
+export interface PlanView {
+  workspace_id: string;
+  plan: PlanId;
+  base_plan: PlanId;
+  trial: { plan: PlanId; started_at: number; ends_at: number; days_left: number } | null;
+  trial_ended_at: number | null;
+  entitlements: Entitlements;
+  plan_entitlements: Entitlements;
+  overrides: Override[];
+}
+
+export interface OverrideChange {
+  target: string;
+  /** `null` clears the override. */
+  value: PlanId | LimitValue | boolean | null;
+  reason: string;
+  expires_at?: number | null;
+}
+
+export const getPlan = (token: string | null, workspaceId: string) =>
+  request<PlanView>(config.billingApiUrl, "GET", `/billing/admin/workspaces/${encodeURIComponent(workspaceId)}`, token);
+
+export const setOverride = (token: string | null, workspaceId: string, change: OverrideChange) =>
+  request<PlanView>(
+    config.billingApiUrl,
+    "POST",
+    `/billing/admin/workspaces/${encodeURIComponent(workspaceId)}/overrides`,
+    token,
+    change,
+  );
+
+// ---- Discount Codes and the founding-member offer (`billing` Lambda, saved in Paddle) ----
+
+export const DISCOUNT_PLANS = ["starter", "pro", "agency"] as const;
+export type DiscountPlan = (typeof DISCOUNT_PLANS)[number];
+export const BILLING_CYCLES = ["monthly", "annual"] as const;
+export type BillingCycle = (typeof BILLING_CYCLES)[number];
+
+/** Paddle code rule: letters and digits, at most 32 (not case-sensitive). */
+export const DISCOUNT_CODE = /^[A-Za-z0-9]{1,32}$/;
+
+export interface PlanCycle {
+  plan: DiscountPlan;
+  cycle: BillingCycle;
+}
+
+export type DiscountKind = "percentage" | "flat";
+export type DiscountStatus = "active" | "expired" | "used_up";
+
+export interface Discount {
+  id: string;
+  code: string;
+  description: string | null;
+  kind: DiscountKind;
+  /** Whole percent (percentage codes). */
+  percent: number | null;
+  /** USD cents (flat codes). */
+  amount_cents: number | null;
+  currency: "USD" | null;
+  /** Empty = every Plan and billing period. */
+  plans: PlanCycle[];
+  expires_at: number | null;
+  usage_limit: number | null;
+  times_used: number;
+  /** false = first payment only. */
+  recur: boolean;
+  /** With `recur`: number of billing periods; null = every renewal. */
+  recurring_intervals: number | null;
+  /** Internal note: Paddle cannot restrict a code by region. */
+  regions_note: string | null;
+  status: DiscountStatus;
+  created_at: number;
+  updated_at: number;
+  created_by: { id: string; email: string } | null;
+}
+
+export interface DiscountInput {
+  code: string;
+  description?: string | null;
+  kind: DiscountKind;
+  percent?: number;
+  amount_cents?: number;
+  plans: PlanCycle[];
+  expires_at?: number | null;
+  usage_limit?: number | null;
+  recur: boolean;
+  recurring_intervals?: number | null;
+  regions_note?: string | null;
+  reason?: string | null;
+}
+
+export interface FoundingOffer {
+  set_up: boolean;
+  discount_id: string | null;
+  percent_off: number;
+  limit: number;
+  /** Paid Workspaces holding a seat; may pass `limit` when checkouts were opened concurrently. */
+  claimed: number;
+  remaining: number;
+}
+
+const billing = <T,>(method: "GET" | "PUT" | "POST", path: string, token: string | null, body?: unknown) =>
+  request<T>(config.billingApiUrl, method, path, token, body);
+
+export const listDiscounts = (token: string | null, cursor: string | null) =>
+  billing<List<Discount>>("GET", `/billing/admin/discounts${query({ limit: PAGE_SIZE, cursor })}`, token);
+
+export const getDiscount = (token: string | null, id: string) =>
+  billing<Discount>("GET", `/billing/admin/discounts/${encodeURIComponent(id)}`, token);
+
+export const createDiscount = (token: string | null, input: DiscountInput) =>
+  billing<Discount>("POST", "/billing/admin/discounts", token, input);
+
+export const updateDiscount = (token: string | null, id: string, input: DiscountInput) =>
+  billing<Discount>("PUT", `/billing/admin/discounts/${encodeURIComponent(id)}`, token, input);
+
+export const expireDiscount = (token: string | null, id: string, reason: string | null) =>
+  billing<Discount>("POST", `/billing/admin/discounts/${encodeURIComponent(id)}/expire`, token, reason ? { reason } : {});
+
+export const getFounding = (token: string | null) => billing<FoundingOffer>("GET", "/billing/admin/founding", token);
+
+export const setUpFounding = (token: string | null, reason: string | null) =>
+  billing<FoundingOffer>("POST", "/billing/admin/founding", token, reason ? { reason } : {});

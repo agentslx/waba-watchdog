@@ -1,0 +1,75 @@
+//! Wire types of the `workspace` API. Error bodies are `{"code": "<stable>"}`;
+//! the app translates the code.
+
+use serde::{Deserialize, Serialize};
+
+use crate::domain::entities::profile::Profile;
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkspacePatch {
+    pub timezone: Option<String>,
+    pub currency: Option<String>,
+    pub onboarding_completed: Option<bool>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MePatch {
+    pub language: String,
+}
+
+/// `GET /workspace` and every successful PATCH.
+#[derive(Debug, Serialize)]
+pub struct ProfileResponse {
+    pub user: UserOut,
+    pub member: MemberOut,
+    pub workspace: WorkspaceOut,
+}
+
+#[derive(Debug, Serialize)]
+pub struct UserOut {
+    pub id: String,
+    pub email: String,
+    /// One of the 6 app locales, or null until chosen.
+    pub language: Option<&'static str>,
+    pub is_admin: bool,
+}
+
+#[derive(Debug, Serialize)]
+pub struct MemberOut {
+    pub role: &'static str,
+}
+
+#[derive(Debug, Serialize)]
+pub struct WorkspaceOut {
+    pub id: String,
+    pub timezone: String,
+    pub currency: String,
+    pub onboarding_completed: bool,
+    pub created_at: i64,
+}
+
+impl ProfileResponse {
+    pub fn new(profile: &Profile, is_admin: bool) -> Self {
+        let settings = &profile.workspace.settings;
+        ProfileResponse {
+            user: UserOut {
+                id: profile.user.user_id.as_str().to_owned(),
+                email: profile.user.email.clone(),
+                language: profile.user.language.map(|l| l.tag()),
+                is_admin,
+            },
+            member: MemberOut {
+                role: profile.member.role.as_str(),
+            },
+            workspace: WorkspaceOut {
+                id: profile.workspace.id.as_str().to_owned(),
+                timezone: settings.timezone.as_str().to_owned(),
+                currency: settings.currency.as_str().to_owned(),
+                onboarding_completed: settings.onboarding_completed,
+                created_at: profile.workspace.created_at,
+            },
+        }
+    }
+}

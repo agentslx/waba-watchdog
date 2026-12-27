@@ -1,0 +1,30 @@
+import { Card, EmptyState, PageHeader } from "@saas-template/ui";
+import { Settings } from "lucide-react";
+import type { Metadata } from "next";
+import { getTranslations, setRequestLocale } from "next-intl/server";
+import { WorkspaceSettingsForm } from "@/components/workspace-settings-form";
+import type { LocalePageProps } from "@/lib/page-props";
+
+export async function generateMetadata({ params }: LocalePageProps): Promise<Metadata> {
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "settings" });
+  return { title: t("title") };
+}
+
+export default async function SettingsPage({ params }: LocalePageProps) {
+  const { locale } = await params;
+  setRequestLocale(locale);
+  const t = await getTranslations("settings");
+
+  return (
+    <>
+      <PageHeader title={t("title")} description={t("description")} />
+      <Card className="mb-6 max-w-2xl p-6">
+        <h2 className="text-base font-semibold text-foreground">{t("workspaceTitle")}</h2>
+        <p className="mt-1 mb-5 text-sm text-muted-foreground">{t("workspaceDescription")}</p>
+        <WorkspaceSettingsForm variant="settings" />
+      </Card>
+      <EmptyState title={t("emptyTitle")} body={t("emptyBody")} icon={<Settings className="size-6" />} />
+    </>
+  );
+}

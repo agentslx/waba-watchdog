@@ -1,0 +1,455 @@
+{
+  "terms": {
+    "title": "Términos y condiciones",
+    "description": "Los términos que se aplican cuando usa SaaS Template, incluidos su cuenta, los pagos a través de Paddle y los límites de responsabilidad.",
+    "intro": "Estos Términos y Condiciones (los \"Términos\") rigen su acceso a SaaS Template y su uso, incluidos el sitio web, la aplicación web, las notificaciones y cualquier función relacionada (en conjunto, el \"producto\"). El producto lo ofrece {COMPANY_NAME} (\"nosotros\"). Al crear una cuenta o usar el producto, usted acepta estos Términos.",
+    "sections": {
+      "acceptance": {
+        "heading": "1. Quién puede usar el producto",
+        "p1": "El producto está destinado a empresas. Solo puede usarlo con fines relacionados con su actividad comercial, empresarial o profesional. Si acepta estos Términos en nombre de una empresa u otra organización, usted declara que tiene facultades para obligarla, y \"usted\" se refiere a esa organización.",
+        "p2": "Debe tener al menos 18 años y capacidad para celebrar un contrato vinculante conforme a las leyes que le resulten aplicables."
+      },
+      "accounts": {
+        "heading": "2. Cuentas y espacios de trabajo",
+        "p1": "Necesita una cuenta para usar la aplicación. Usted se compromete a proporcionar información exacta, mantener seguros sus datos de inicio de sesión y avisarnos de inmediato a {CONTACT_EMAIL} si sospecha de un acceso no autorizado. Usted es responsable de la actividad que se realice en su espacio de trabajo.",
+        "p2": "Solo puede conectar cuentas, fuentes de datos e integraciones que le pertenezcan o que esté autorizado a gestionar. Usted es responsable de obtener los permisos necesarios para que podamos acceder a ellas."
+      },
+      "output": {
+        "heading": "3. Resultados del producto",
+        "p1": "Los informes, estimaciones, notificaciones, sugerencias y otros resultados del producto se basan en los datos de que disponemos. Pueden ser incompletos o inexactos y no constituyen asesoramiento legal, financiero ni fiscal.",
+        "p2": "Cualquier acción que realice a partir de esos resultados, incluidas las acciones que activen sus propios sistemas, es su decisión y su responsabilidad."
+      },
+      "thirdParties": {
+        "heading": "4. Servicios de terceros",
+        "p1": "El producto depende de servicios de alojamiento, pago, correo electrónico y otros prestados por terceros, que pueden cambiar, limitarse o dejar de funcionar sin previo aviso.",
+        "p2": "No somos responsables de la disponibilidad, la exactitud ni las decisiones de terceros. El uso de cualquier servicio de terceros que conecte sigue sujeto a los términos y políticas de ese proveedor."
+      },
+      "payments": {
+        "heading": "5. Planes, pruebas y pagos",
+        "p1": "Algunas funciones requieren un plan de pago. El contenido de cada plan, sus límites y sus precios se muestran en nuestra página de precios y en la aplicación al momento de la compra. Las pruebas gratuitas duran el periodo indicado al registrarse y no requieren un medio de pago.",
+        "p2": "Nuestro proceso de pedidos lo realiza nuestro revendedor en línea Paddle.com. Paddle.com es el comerciante registrado (Merchant of Record) de todos nuestros pedidos. Paddle atiende todas las consultas de servicio al cliente relacionadas con pagos y gestiona las devoluciones. Cuando usted compra un plan de pago, se lo compra a Paddle, y los Términos para compradores de Paddle se aplican a la compra además de estos Términos.",
+        "p3": "Los planes de pago se renuevan automáticamente al final de cada periodo de facturación (mensual o anual) hasta que se cancelen. Los precios pueden incluir o excluir impuestos, según se indique al pagar; Paddle calcula y cobra el impuesto sobre las ventas y el IVA que correspondan. Podemos modificar los precios de periodos de facturación futuros con un aviso de al menos 30 días; el cambio se aplica a partir de su siguiente renovación.",
+        "p4": "Superar un límite del plan nunca detiene el monitoreo. Podemos pedirle que cambie a un plan adecuado si su uso supera de forma constante el de su plan actual."
+      },
+      "cancellation": {
+        "heading": "6. Cancelación y reembolsos",
+        "p1": "Puede cancelar un plan de pago en cualquier momento desde la aplicación o a través de Paddle. La cancelación surte efecto al final del periodo de facturación en curso y usted conserva el acceso a las funciones de pago hasta entonces. Los reembolsos se describen en nuestra Política de reembolsos, que forma parte de estos Términos."
+      },
+      "acceptableUse": {
+        "heading": "7. Uso aceptable",
+        "p1": "Debe usar el producto conforme a nuestra Política de uso aceptable, que forma parte de estos Términos, y a todas las leyes que le sean aplicables. Podemos suspender el acceso que la incumpla, como se describe en la sección 13."
+      },
+      "data": {
+        "heading": "8. Sus datos y su privacidad",
+        "p1": "Usted conserva todos los derechos sobre los datos que proporciona al producto (\"Datos del cliente\"). Nos concede un derecho limitado a alojar, procesar y mostrar los Datos del cliente únicamente para prestar, proteger y dar soporte al producto.",
+        "p2": "Nuestra Política de privacidad explica cómo tratamos los datos personales. Cuando tratamos datos personales en su nombre, se aplica nuestro Acuerdo de tratamiento de datos, que forma parte de estos Términos. Las credenciales que nos entrega para servicios conectados se cifran y no se vuelven a mostrar después de guardarlas."
+      },
+      "ip": {
+        "heading": "9. Propiedad intelectual",
+        "p1": "Nosotros y nuestros licenciantes somos titulares del producto, incluidos su software, su diseño y su documentación. Sujeto a estos Términos, le otorgamos un derecho no exclusivo e intransferible a usar el producto para sus fines comerciales internos durante su suscripción.",
+        "p2": "Si nos envía comentarios o sugerencias, podemos usarlos sin ninguna obligación hacia usted."
+      },
+      "availability": {
+        "heading": "10. Disponibilidad y cambios",
+        "p1": "Trabajamos para que el producto esté disponible y sea preciso, pero no garantizamos que funcione sin interrupciones ni errores, ni que detecte todos los eventos. Podemos mejorar, modificar o retirar funciones. Si retiramos una función de pago relevante, se lo informaremos con anticipación y usted podrá cancelar y recibir un reembolso proporcional de las tarifas pagadas por adelantado correspondientes al periodo no utilizado."
+      },
+      "disclaimer": {
+        "heading": "11. Exención de garantías",
+        "p1": "En la medida en que lo permita la ley, el producto se proporciona \"tal cual\" y \"según disponibilidad\", sin garantías de ningún tipo, expresas o implícitas, incluidas las garantías de comerciabilidad, idoneidad para un fin determinado, exactitud y no infracción. Nada de lo dispuesto en estos Términos excluye derechos que no puedan excluirse por ley."
+      },
+      "liability": {
+        "heading": "12. Limitación de responsabilidad",
+        "p1": "En la medida en que lo permita la ley, ninguna de las partes será responsable por daños indirectos, incidentales, especiales, consecuentes o punitivos, ni por la pérdida de ganancias, ingresos, negocios, prestigio comercial o datos, aunque se le haya advertido de su posibilidad.",
+        "p2": "No somos responsables de cargos, comisiones o sanciones de servicios de terceros que usted utilice, de las restricciones de cuenta que estos impongan ni de las decisiones que tome a partir de informes, estimaciones, notificaciones o sugerencias del producto.",
+        "p3": "En la medida en que lo permita la ley, nuestra responsabilidad total derivada de estos Términos o del producto, o relacionada con ellos, se limita al monto que usted haya pagado por el producto en los 12 meses anteriores al hecho que dio origen al reclamo, o a USD 100 si no ha pagado nada.",
+        "p4": "Estos límites no se aplican a la responsabilidad que no pueda limitarse por ley, como la responsabilidad por fraude, negligencia grave o dolo."
+      },
+      "termination": {
+        "heading": "13. Suspensión y terminación",
+        "p1": "Puede dejar de usar el producto y cerrar su cuenta en cualquier momento. Podemos suspender o terminar su acceso si usted incumple de manera grave estos Términos o la Política de uso aceptable, si la ley lo exige o si su uso genera un riesgo de seguridad. Cuando sea razonable, le avisaremos primero y le daremos la oportunidad de solucionar el problema.",
+        "p2": "Tras la terminación, eliminamos los Datos del cliente según se describe en nuestra Política de privacidad y en nuestro Acuerdo de tratamiento de datos. Las secciones que por su naturaleza deban subsistir a la terminación, incluidas las secciones 3, 9, 11, 12 y 15, seguirán vigentes."
+      },
+      "indemnity": {
+        "heading": "14. Indemnización",
+        "p1": "Usted acepta defendernos e indemnizarnos frente a reclamaciones de terceros derivadas de sus Datos del cliente, del incumplimiento de estos Términos o de la Política de uso aceptable, o de su uso del producto."
+      },
+      "law": {
+        "heading": "15. Ley aplicable y controversias",
+        "p1": "Estos Términos se rigen por las leyes de {GOVERNING_LAW}, sin consideración de sus normas sobre conflicto de leyes. Los tribunales de {VENUE} tienen jurisdicción exclusiva sobre cualquier controversia derivada de estos Términos o del producto, o relacionada con ellos, salvo que una norma imperativa le otorgue el derecho de presentar un reclamo en otro lugar.",
+        "p2": "Antes de iniciar un procedimiento formal, le pedimos que se comunique con nosotros a {CONTACT_EMAIL} para que podamos intentar resolver el asunto de manera informal en un plazo de 30 días."
+      },
+      "changes": {
+        "heading": "16. Cambios a estos Términos",
+        "p1": "Podemos actualizar estos Términos periódicamente. Indicaremos la fecha de la versión más reciente al inicio de esta página y, en el caso de cambios relevantes, se lo notificaremos por correo electrónico o en la aplicación al menos 30 días antes de que entren en vigor. Si continúa usando el producto después de esa fecha, se aplicarán los Términos actualizados."
+      },
+      "general": {
+        "heading": "17. Disposiciones generales",
+        "p1": "Estos Términos, junto con los documentos a los que hacen referencia, constituyen el acuerdo completo entre usted y nosotros respecto del producto. Si alguna disposición se considera inaplicable, el resto seguirá vigente. No ejercer un derecho no implica renunciar a él. Usted no puede ceder estos Términos sin nuestro consentimiento; nosotros podemos cederlos en el marco de una fusión, adquisición o venta de activos.",
+        "p2": "Estos Términos pueden traducirse a otros idiomas. La versión en inglés es la versión jurídicamente vinculante y prevalece sobre cualquier traducción."
+      },
+      "contact": {
+        "heading": "18. Contacto",
+        "p1": "{COMPANY_NAME}, {COMPANY_ADDRESS}. Correo electrónico: {CONTACT_EMAIL}."
+      }
+    }
+  },
+  "privacy": {
+    "title": "Política de privacidad",
+    "description": "Qué datos personales recopila SaaS Template, con qué fin, cuánto tiempo los conservamos, quién los trata por nosotros y qué derechos tiene usted.",
+    "intro": "Esta Política de privacidad explica cómo {COMPANY_NAME} (\"nosotros\") recopila y usa datos personales cuando visita nuestro sitio web o usa SaaS Template. Solo recopilamos lo necesario para operar el producto.",
+    "sections": {
+      "roles": {
+        "heading": "1. Quién es el responsable",
+        "p1": "{COMPANY_NAME}, {COMPANY_ADDRESS}, es el responsable de los datos personales de los visitantes del sitio web y de los usuarios de cuentas. Para los datos personales que usted agrega a su espacio de trabajo, actuamos como encargado del tratamiento en su nombre, según nuestro Acuerdo de tratamiento de datos.",
+        "p2": "Para consultas o solicitudes sobre privacidad, escríbanos a {PRIVACY_EMAIL}. Nuestro representante en la Unión Europea es: {EU_REPRESENTATIVE}."
+      },
+      "collect": {
+        "heading": "2. Datos que recopilamos",
+        "p1": "Datos de la cuenta: su nombre, dirección de correo electrónico, método de inicio de sesión, nombre del espacio de trabajo, idioma, zona horaria y moneda del espacio de trabajo, y la configuración que elija.",
+        "pGoogle": "Inicio de sesión con Google (opcional): si elige \"Continuar con Google\", Google LLC confirma su identidad y nos envía su dirección de correo electrónico, la indicación de si Google ha verificado esa dirección y el ID de su cuenta de Google. Usamos estos datos únicamente para iniciar su sesión y vincular ese inicio de sesión con su cuenta. No recibimos su contraseña de Google ni ningún otro dato de su cuenta de Google. Google trata su inicio de sesión conforme a su propia política de privacidad.",
+        "p2": "Contenido del espacio de trabajo: los datos que usted o su equipo ingresan, cargan o conectan a su espacio de trabajo. Las credenciales de servicios conectados se cifran con AES-256-GCM antes de almacenarse, nunca se envían de vuelta a su navegador y solo se muestran sus últimos cuatro caracteres.",
+        "p6": "Datos de facturación: Paddle, nuestro comerciante registrado (Merchant of Record), gestiona los datos de pago. Recibimos su plan, el estado de su suscripción, su país y las referencias de las facturas, nunca el número completo de su tarjeta.",
+        "p7": "Datos de uso y del dispositivo: páginas visitadas, funciones utilizadas, ubicación aproximada según la dirección IP, tipo de navegador y de dispositivo, e informes de errores. Las herramientas de analítica solo se activan después de que usted da su consentimiento, como se explica en nuestra Política de cookies."
+      },
+      "use": {
+        "heading": "3. Cómo usamos los datos y bases legales",
+        "ul": {
+          "contract": "Para prestar el producto y el soporte (ejecución de un contrato).",
+          "billing": "Para gestionar planes, pruebas y pagos con Paddle (ejecución de un contrato y obligaciones legales, como los registros fiscales).",
+          "security": "Para mantener la seguridad del producto, prevenir abusos y corregir errores (nuestro interés legítimo).",
+          "email": "Para enviar correos del servicio, como códigos de inicio de sesión, notificaciones, avisos de seguridad y cambios en estas políticas (ejecución de un contrato).",
+          "analytics": "Para entender cómo se usan el sitio web y la aplicación, y mejorarlos (su consentimiento, que puede retirar en cualquier momento).",
+          "law": "Para cumplir obligaciones legales y responder a requerimientos legítimos."
+        },
+        "p1": "No vendemos datos personales ni usamos sus Datos del cliente para entrenar modelos de IA."
+      },
+      "retention": {
+        "heading": "4. Cuánto tiempo conservamos los datos",
+        "ul": {
+          "history": "Contenido del espacio de trabajo: mientras exista su espacio de trabajo.",
+          "logs": "Registros de la aplicación: 14 días. Informes de errores: según el periodo de conservación de Sentry, hasta 90 días.",
+          "account": "Datos de la cuenta y del espacio de trabajo: mientras su cuenta esté activa. Cuando usted elimina su espacio de trabajo, eliminamos sus datos en un plazo de 30 días, salvo los registros que la ley nos obligue a conservar (por ejemplo, las facturas)."
+        }
+      },
+      "sharing": {
+        "heading": "5. Con quién compartimos los datos",
+        "p1": "Recurrimos a proveedores de servicios de confianza (subencargados del tratamiento) para alojar y operar el producto, por ejemplo para alojamiento en la nube, inicio de sesión, pagos, envío de correos electrónicos, seguimiento de errores y analítica. Solo tratan los datos siguiendo nuestras instrucciones y en virtud de contratos que los protegen. La lista vigente, con la finalidad y la ubicación de cada uno, está en nuestra página de subencargados.",
+        "p2": "También podemos divulgar datos si la ley lo exige, para proteger nuestros derechos o los de los usuarios, o en el marco de una fusión o adquisición, en cuyo caso esta política seguirá aplicándose."
+      },
+      "transfers": {
+        "heading": "6. Transferencias internacionales",
+        "p1": "Nuestros proveedores pueden tratar datos fuera de su país, incluso en los Estados Unidos. Cuando se transfieren datos del Espacio Económico Europeo, el Reino Unido o Suiza a un país sin decisión de adecuación, nos basamos en las Cláusulas contractuales tipo de la Comisión Europea u otro mecanismo de transferencia legítimo."
+      },
+      "security": {
+        "heading": "7. Seguridad",
+        "p1": "Protegemos los datos con cifrado en tránsito y en reposo, cifrado a nivel de aplicación de las credenciales almacenadas, separación estricta entre espacios de trabajo, acceso con privilegios mínimos y monitoreo. Ningún sistema es perfectamente seguro; si una brecha afecta sus datos personales, se lo informaremos a usted y a las autoridades según lo exija la ley."
+      },
+      "rights": {
+        "heading": "8. Sus derechos",
+        "p1": "Según el lugar donde resida, incluso en virtud del GDPR de la UE y del Reino Unido, de la LGPD de Brasil y de leyes similares, usted puede tener derecho a:",
+        "ul": {
+          "access": "acceder a los datos personales que tenemos sobre usted y recibir una copia;",
+          "rectify": "corregir datos inexactos;",
+          "erase": "solicitarnos que eliminemos sus datos;",
+          "restrict": "limitar u oponerse a determinados tratamientos, incluidos los basados en intereses legítimos;",
+          "port": "recibir sus datos en un formato portable;",
+          "withdraw": "retirar su consentimiento en cualquier momento, sin que ello afecte el tratamiento realizado previamente;",
+          "complain": "presentar una reclamación ante su autoridad de protección de datos."
+        },
+        "p2": "Para ejercer estos derechos, escriba a {PRIVACY_EMAIL}. Le responderemos en un plazo de un mes. Si su solicitud se refiere a datos cuyo responsable es uno de nuestros clientes, se la remitiremos a ese cliente."
+      },
+      "children": {
+        "heading": "9. Menores de edad",
+        "p1": "El producto está destinado a empresas y no está dirigido a menores. No recopilamos a sabiendas datos de personas menores de 16 años."
+      },
+      "changes": {
+        "heading": "10. Cambios",
+        "p1": "Publicaremos cualquier actualización en esta página con una nueva fecha de \"Última actualización\" y notificaremos los cambios relevantes a los usuarios de las cuentas por correo electrónico o en la aplicación."
+      }
+    }
+  },
+  "refund": {
+    "title": "Política de reembolsos",
+    "description": "Cuándo puede obtener un reembolso de una suscripción a SaaS Template y cómo solicitarlo a través de Paddle.",
+    "intro": "Queremos que usted tenga plena confianza antes de pagar. Todas las cuentas pueden probar las funciones de pago con una prueba gratuita, sin medio de pago. Si aun así un plan de pago no es adecuado para usted, esta política explica cuándo puede recuperar su dinero.",
+    "sections": {
+      "window": {
+        "heading": "1. Garantía de devolución de {REFUND_DAYS} días",
+        "p1": "Puede solicitar un reembolso total dentro de los {REFUND_DAYS} días posteriores a la fecha en que se le cobró una nueva suscripción o una renovación anual. Sin preguntas y sin necesidad de indicar un motivo.",
+        "p2": "Esto se aplica a los planes mensuales y anuales, a los cambios a un plan superior y a cualquier proyecto adicional del plan Agency."
+      },
+      "renewals": {
+        "heading": "2. Renovaciones mensuales y periodos parciales",
+        "p1": "Las renovaciones mensuales posteriores al primer pago no se reembolsan por el periodo ya iniciado, pero puede cancelar en cualquier momento para evitar el siguiente cargo. Al cancelar, su plan sigue activo hasta el final del periodo pagado.",
+        "p2": "Cuando cambia a un plan superior, la diferencia de precio se cobra de forma proporcional. Cuando cambia a un plan inferior, el nuevo precio se aplica a partir de la siguiente renovación y no se emite ningún reembolso parcial, salvo dentro del plazo de {REFUND_DAYS} días indicado arriba."
+      },
+      "exceptions": {
+        "heading": "3. Otros reembolsos",
+        "p1": "También reembolsamos la parte no utilizada de un periodo pagado por adelantado si retiramos una función de pago relevante, si el producto no está disponible durante un periodo prolongado por causas atribuibles a nosotros o cuando la ley lo exija. Sus derechos legales como consumidor, si los tuviera, no se ven afectados."
+      },
+      "abuse": {
+        "heading": "4. Cuándo podemos rechazar un reembolso",
+        "p1": "Podemos rechazar un reembolso en casos de fraude, de abuso de reembolsos (por ejemplo, comprar y solicitar el reembolso de forma reiterada) o si su cuenta se cerró por un incumplimiento de nuestros Términos o de la Política de uso aceptable."
+      },
+      "how": {
+        "heading": "5. Cómo solicitar un reembolso",
+        "p1": "Paddle es nuestro comerciante registrado (Merchant of Record) y procesa todos los reembolsos. Para solicitar uno, responda al correo electrónico con el recibo de Paddle, visite paddle.net para encontrar su pedido o escríbanos a {CONTACT_EMAIL} desde la dirección de correo electrónico que usó para la compra. Le confirmaremos la recepción en un plazo de 2 días hábiles.",
+        "p2": "Paddle devuelve los reembolsos aprobados al medio de pago original, normalmente en un plazo de 5 a 10 días hábiles según su banco. Los impuestos cobrados se reembolsan junto con el precio. Cuando se emite un reembolso, el plan de pago correspondiente finaliza y el espacio de trabajo pasa al plan Gratis; sus datos se conservan."
+      },
+      "chargebacks": {
+        "heading": "6. Contracargos",
+        "p1": "Le pedimos que se comunique con nosotros antes de iniciar una disputa con su banco. Por lo general resolveremos el problema más rápido, y un contracargo puede suspender la cuenta mientras se revisa la disputa."
+      }
+    }
+  },
+  "cookies": {
+    "title": "Política de cookies",
+    "description": "Qué cookies y tecnologías similares usa SaaS Template, con qué fin y cómo controlarlas.",
+    "intro": "Esta Política de cookies explica cómo {COMPANY_NAME} usa cookies y tecnologías similares, como el almacenamiento local, en nuestro sitio web y en la aplicación. Debe leerse junto con nuestra Política de privacidad.",
+    "sections": {
+      "what": {
+        "heading": "1. Qué son las cookies",
+        "p1": "Las cookies son pequeños archivos de texto que un sitio web guarda en su navegador. Las tecnologías similares, como el almacenamiento local y los píxeles, funcionan de manera parecida. Algunas las instalamos nosotros (propias) y otras, los proveedores que utilizamos (de terceros)."
+      },
+      "consent": {
+        "heading": "2. Su consentimiento",
+        "p1": "Las cookies y el almacenamiento estrictamente necesarios están siempre activos porque el sitio web y la aplicación no pueden funcionar sin ellos. Las cookies de analítica y las tecnologías similares (Google Analytics, Microsoft Clarity y PostHog) solo se usan después de que usted las autoriza, ya sea con \"Aceptar todas\" en nuestro banner de consentimiento o activando Análisis en las preferencias de cookies. Hasta entonces, no se carga ninguno de estos scripts, y no se guarda nada en su navegador ni se envía nada a estos proveedores. Una vez que usted da su consentimiento, Google Analytics y Microsoft Clarity reciben una señal de consentimiento que solo permite el almacenamiento de analítica; el almacenamiento con fines publicitarios permanece siempre denegado.",
+        "p2": "Registramos su elección, incluido un rechazo, en el almacenamiento local de su navegador con la clave saas_template_consent. No es una cookie y no se envía a nuestros servidores con sus solicitudes. Solo contiene sus elecciones y la fecha en que las hizo. La conservamos durante 12 meses; después de ese plazo, o si modificamos esta política de una forma que requiera un nuevo consentimiento, se lo volveremos a solicitar.",
+        "p3": "Nuestro sitio web y nuestra aplicación funcionan en subdominios distintos, y los navegadores mantienen un almacenamiento separado para cada uno. Por eso, le pedimos su consentimiento por separado en el sitio web y en la aplicación, y la elección que haga en uno no se aplica al otro.",
+        "p4": "Puede cambiar o retirar su elección en cualquier momento con el enlace \"Configuración de cookies\" del pie de cada página del sitio web y de la aplicación, que vuelve a abrir las preferencias de cookies. Cuando retira su consentimiento, detenemos las herramientas de analítica y eliminamos las cookies y las entradas de almacenamiento local que estas crearon en nuestro dominio. No podemos eliminar las cookies que Microsoft establece en sus propios dominios (vea la tabla); usted puede borrarlas desde la configuración de su navegador. Retirar el consentimiento no afecta el tratamiento realizado anteriormente."
+      },
+      "cookieTable": {
+        "heading": "3. Cookies que usamos",
+        "p1": "La tabla enumera, por proveedor, las cookies y las entradas de almacenamiento local que usamos. Un nombre que termina en * representa un grupo de nombres con un sufijo propio del proveedor, como un ID de propiedad o de proyecto. Las duraciones son las predeterminadas que los proveedores publican en su documentación; los navegadores pueden acortarlas, y los proveedores pueden cambiar los nombres o las duraciones. Sus propias políticas, enlazadas desde nuestra página de subencargados, contienen la información más actualizada."
+      },
+      "control": {
+        "heading": "4. Cómo controlar las cookies en su navegador",
+        "p1": "La mayoría de los navegadores le permiten bloquear o eliminar cookies desde su configuración. Si bloquea las cookies estrictamente necesarias, no podrá iniciar sesión en la aplicación ni completar el pago. Google también ofrece un complemento para el navegador que permite desactivar Google Analytics."
+      },
+      "changes": {
+        "heading": "5. Cambios y contacto",
+        "p1": "Actualizamos esta política cuando agregamos o retiramos un proveedor. Consultas: {PRIVACY_EMAIL}."
+      }
+    }
+  },
+  "dpa": {
+    "title": "Acuerdo de tratamiento de datos",
+    "description": "Las condiciones con las que SaaS Template trata datos personales en nombre de sus clientes empresariales, conforme al artículo 28 del GDPR.",
+    "intro": "Este Acuerdo de tratamiento de datos (\"DPA\") forma parte de los Términos y condiciones entre {COMPANY_NAME} (\"Encargado\", \"nosotros\") y el cliente que usa SaaS Template (\"Responsable\", \"usted\"). Se aplica cuando tratamos en su nombre datos personales sujetos al Reglamento General de Protección de Datos de la UE o del Reino Unido (\"GDPR\") o a leyes de protección de datos similares. Se aplica automáticamente cuando usted acepta los Términos; no se requiere una firma por separado. Si necesita una copia firmada por ambas partes, escriba a {PRIVACY_EMAIL}.",
+    "sections": {
+      "scope": {
+        "heading": "1. Objeto y duración",
+        "p1": "Tratamos datos personales únicamente para prestar el producto según se describe en los Términos y en la documentación, mientras usted use el producto y hasta que los datos se eliminen conforme a la sección 10. El Anexo 1 describe el tratamiento; el Anexo 2 describe nuestras medidas de seguridad."
+      },
+      "instructions": {
+        "heading": "2. Instrucciones",
+        "p1": "Tratamos datos personales únicamente siguiendo sus instrucciones documentadas, que son los Términos, este DPA y la configuración que usted haga del producto, salvo que la ley exija otra cosa. En ese caso se lo informaremos antes del tratamiento, salvo que la ley lo prohíba. Le avisaremos si consideramos que una instrucción infringe la normativa de protección de datos.",
+        "p2": "Usted es responsable de contar con una base legal para el tratamiento, incluidos los datos personales que agrega al producto, y de proporcionar los avisos que requieran los titulares de los datos."
+      },
+      "confidentiality": {
+        "heading": "3. Confidencialidad",
+        "p1": "Todas las personas a las que autorizamos a tratar datos personales están sujetas a obligaciones de confidencialidad y solo tienen el acceso necesario para su función."
+      },
+      "security": {
+        "heading": "4. Seguridad",
+        "p1": "Aplicamos medidas técnicas y organizativas adecuadas para proteger los datos personales, teniendo en cuenta el estado de la técnica, el costo de implementación y los riesgos involucrados. Las medidas del Anexo 2 son un mínimo; podemos actualizarlas siempre que el nivel general de protección no disminuya."
+      },
+      "subprocessors": {
+        "heading": "5. Subencargados",
+        "p1": "Usted nos otorga una autorización general para contratar a los subencargados indicados en nuestra página de subencargados. Imponemos a cada subencargado obligaciones de protección de datos no menos protectoras que las de este DPA y seguimos siendo responsables de su desempeño.",
+        "p2": "Le notificaremos cualquier subencargado nuevo o sustituto con al menos 30 días de anticipación, por correo electrónico o en la aplicación. Dentro de ese plazo, usted puede oponerse por motivos razonables de protección de datos. Si no logramos resolver la objeción, usted puede dar por terminada la parte afectada del producto y recibir un reembolso proporcional de las tarifas pagadas por adelantado."
+      },
+      "rights": {
+        "heading": "6. Solicitudes de los titulares de los datos",
+        "p1": "Teniendo en cuenta la naturaleza del tratamiento, le ayudaremos, mediante las funciones del producto o de otro modo, a responder las solicitudes de las personas que ejerzan sus derechos. Si recibimos una solicitud de ese tipo directamente, se la remitiremos sin demora injustificada y no la responderemos nosotros salvo que usted nos autorice."
+      },
+      "breach": {
+        "heading": "7. Violaciones de seguridad de los datos personales",
+        "p1": "Le notificaremos sin demora injustificada y, en cualquier caso, dentro de las 48 horas siguientes a tomar conocimiento de una violación de seguridad de los datos personales que afecte sus datos. La notificación incluirá la información que usted necesite razonablemente para cumplir sus propias obligaciones, y tomaremos medidas razonables para contener y remediar la violación."
+      },
+      "assistance": {
+        "heading": "8. Asistencia y registros",
+        "p1": "Le brindaremos asistencia razonable en las evaluaciones de impacto relativas a la protección de datos y en las consultas previas a las autoridades de control relacionadas con el producto, y llevaremos los registros de las actividades de tratamiento que exija la ley."
+      },
+      "audits": {
+        "heading": "9. Auditorías",
+        "p1": "Pondremos a su disposición la información necesaria para demostrar el cumplimiento de este DPA. Usted puede auditar nuestro cumplimiento una vez al año, con un aviso por escrito de al menos 30 días, revisando en primer lugar nuestra documentación y nuestras respuestas a un cuestionario de seguridad razonable. Si eso no es suficiente, o si lo exige una autoridad de control, podrá realizarse una auditoría presencial en horario laboral, a su cargo y con sujeción a obligaciones de confidencialidad."
+      },
+      "deletion": {
+        "heading": "10. Eliminación y devolución",
+        "p1": "Cuando usted elimina un espacio de trabajo o finaliza su suscripción, puede exportar sus datos desde el producto. Luego eliminamos los datos personales en un plazo de 30 días, salvo que la ley nos obligue a conservarlos. Los datos almacenados con vencimiento automático se eliminan antes, según se establece en el Anexo 1."
+      },
+      "transfers": {
+        "heading": "11. Transferencias internacionales",
+        "p1": "Cuando se transfieren datos personales sujetos al GDPR a un país sin decisión de adecuación, las Cláusulas contractuales tipo adoptadas por la Comisión Europea (Módulo 2, de responsable a encargado, y Módulo 3, de encargado a encargado, cuando corresponda) se incorporan por referencia a este DPA, junto con el Anexo de Transferencia Internacional de Datos del Reino Unido cuando se trate de datos del Reino Unido. A efectos de las cláusulas, la ley aplicable y los tribunales competentes son los de un Estado miembro de la UE elegido en los Términos o, si no se eligió ninguno, los de Irlanda."
+      },
+      "liability": {
+        "heading": "12. Responsabilidad y prelación",
+        "p1": "La responsabilidad de cada parte en virtud de este DPA está sujeta a las limitaciones de los Términos, en la medida en que lo permita la ley. Si este DPA contradice los Términos, este DPA prevalece en lo relativo al tratamiento de datos personales. Si contradice las Cláusulas contractuales tipo, prevalecen las cláusulas."
+      },
+      "annex1": {
+        "heading": "Anexo 1: Descripción del tratamiento",
+        "ul": {
+          "subjects": "Titulares de los datos: los usuarios del producto de su organización y cualquier persona cuyos datos personales agregue a su espacio de trabajo.",
+          "categories": "Categorías de datos: nombres y direcciones de correo electrónico de los usuarios; el contenido que agrega a su espacio de trabajo; datos de uso y técnicos. No se prevé tratar categorías especiales de datos.",
+          "nature": "Naturaleza y finalidad: alojar, almacenar y tratar los datos del espacio de trabajo para prestar las funciones, las notificaciones y el soporte del producto.",
+          "retention": "Conservación: los datos del espacio de trabajo durante la vigencia del espacio de trabajo; eliminación dentro de los 30 días posteriores a la eliminación del espacio de trabajo."
+        }
+      },
+      "annex2": {
+        "heading": "Anexo 2: Medidas técnicas y organizativas",
+        "ul": {
+          "encryption": "Cifrado de datos en tránsito (TLS) y en reposo; las credenciales almacenadas de servicios conectados se cifran además con AES-256-GCM, vinculadas al espacio de trabajo y con rotación de claves.",
+          "isolation": "Separación lógica de los datos de cada espacio de trabajo, aplicada en la capa de acceso a datos.",
+          "access": "Acceso con privilegios mínimos para el personal y los sistemas, autenticación multifactor para el acceso administrativo y herramientas de administración protegidas.",
+          "secrets": "Secretos guardados en un almacén de parámetros administrado, nunca en el código fuente ni en los registros.",
+          "minimization": "Minimización de datos: solo se recopilan los datos necesarios para el producto, y los datos técnicos se conservan por periodos breves con eliminación automática.",
+          "monitoring": "Registro y monitoreo de errores y eventos de seguridad, actualización periódica de dependencias y copias de seguridad de los datos críticos.",
+          "vendors": "Evaluación previa de los subencargados y condiciones escritas de protección de datos con cada uno de ellos."
+        }
+      }
+    }
+  },
+  "acceptableUse": {
+    "title": "Política de uso aceptable",
+    "description": "Lo que puede y no puede hacer con SaaS Template.",
+    "intro": "Esta Política de uso aceptable forma parte de nuestros Términos y condiciones. Su objetivo es que el producto sea seguro y confiable para todos los clientes. Si no está seguro de si algo está permitido, consúltenos a {CONTACT_EMAIL}.",
+    "sections": {
+      "lawful": {
+        "heading": "1. Use el producto de forma lícita",
+        "p1": "Debe usar el producto cumpliendo todas las leyes aplicables, incluidas las de protección de datos, protección del consumidor y contra el spam, así como los términos de cualquier servicio de terceros que conecte."
+      },
+      "prohibited": {
+        "heading": "2. Usos prohibidos",
+        "p1": "Usted no debe:",
+        "ul": {
+          "unauthorized": "conectar cuentas, fuentes de datos o integraciones que no esté autorizado a gestionar;",
+          "spam": "usar el producto para enviar o respaldar spam o mensajes no solicitados;",
+          "illegal": "tratar datos ilícitos o usar el producto en relación con bienes, servicios o contenidos ilegales;",
+          "security": "sondear, escanear o probar la vulnerabilidad del producto, ni vulnerar o eludir su seguridad o autenticación, salvo mediante una divulgación coordinada acordada con nosotros;",
+          "load": "sobrecargar o interrumpir el producto, o acceder a él por medios automatizados distintos de las interfaces que proporcionamos;",
+          "reverse": "copiar, revender, sublicenciar o aplicar ingeniería inversa al producto, ni usarlo para crear un producto de la competencia;",
+          "entitlements": "eludir los límites del plan, por ejemplo creando varios espacios de trabajo o cuentas para extender una prueba gratuita;",
+          "share": "compartir sus credenciales de cuenta o tokens de acceso con personas no autorizadas;",
+          "sensitive": "cargar categorías especiales de datos personales, como datos de salud, en campos de texto libre."
+        }
+      },
+      "reporting": {
+        "heading": "3. Cómo informar un uso indebido",
+        "p1": "Si detecta un uso indebido del producto o una vulnerabilidad de seguridad, infórmelo a {CONTACT_EMAIL}. Agradecemos la divulgación responsable."
+      },
+      "enforcement": {
+        "heading": "4. Medidas de cumplimiento",
+        "p1": "Si usted infringe esta política, podemos advertirle, restringir funciones, o suspender o cerrar su cuenta, según se describe en los Términos. Cuando sea razonable, nos comunicaremos con usted primero para que pueda solucionar el problema. Podemos denunciar actividades ilegales ante las autoridades competentes."
+      }
+    }
+  },
+  "subprocessors": {
+    "title": "Subencargados",
+    "description": "Los proveedores de servicios externos que tratan datos personales para SaaS Template, con su finalidad y ubicación.",
+    "intro": "Para operar SaaS Template, {COMPANY_NAME} utiliza los proveedores de servicios que se indican a continuación. Cada uno trata datos personales únicamente para prestarnos su servicio y en virtud de un acuerdo escrito de tratamiento de datos.",
+    "sections": {
+      "subprocessorTable": {
+        "heading": "Subencargados actuales",
+        "p1": "Los proveedores de analítica solo reciben datos de los visitantes que dieron su consentimiento."
+      },
+      "changes": {
+        "heading": "Cambios en esta lista",
+        "p1": "Actualizaremos esta página y lo notificaremos a los clientes por correo electrónico o en la aplicación al menos 30 días antes de que un nuevo subencargado comience a tratar datos personales, según se describe en nuestro Acuerdo de tratamiento de datos. Consultas u objeciones: {PRIVACY_EMAIL}."
+      }
+    },
+    "items": {
+      "aws": {
+        "purpose": "Alojamiento en la nube, base de datos y procesamiento del backend",
+        "data": "Todos los datos del producto",
+        "location": "{AWS_REGION}"
+      },
+      "ses": {
+        "purpose": "Envío de correos del producto, incluidos los códigos de inicio de sesión y las notificaciones",
+        "data": "Direcciones de correo electrónico, contenido de los correos",
+        "location": "{AWS_REGION}"
+      },
+      "google": {
+        "purpose": "Inicio de sesión opcional con una cuenta de Google (\"Continuar con Google\")",
+        "data": "Dirección de correo electrónico, estado de verificación del correo, ID de la cuenta de Google",
+        "location": "Estados Unidos"
+      },
+      "cloudflare": {
+        "purpose": "Alojamiento del sitio web y de la aplicación, seguridad de red, proxy de la API",
+        "data": "Direcciones IP, metadatos de las solicitudes",
+        "location": "Red perimetral global"
+      },
+      "paddle": {
+        "purpose": "Comerciante registrado (Merchant of Record): proceso de pago, cobros, facturas e impuestos",
+        "data": "Datos de facturación, datos de pago, país",
+        "location": "Reino Unido, Estados Unidos"
+      },
+      "sentry": {
+        "purpose": "Monitoreo de errores del sitio web, la aplicación y el backend",
+        "data": "Informes de errores, metadatos técnicos, ID de usuario",
+        "location": "Estados Unidos"
+      },
+      "ga": {
+        "purpose": "Analítica del sitio web y de la aplicación (con consentimiento)",
+        "data": "Datos de uso, datos del dispositivo, ID seudónimos",
+        "location": "Estados Unidos"
+      },
+      "posthog": {
+        "purpose": "Analítica del producto (con consentimiento)",
+        "data": "Datos de uso, datos del dispositivo, ID seudónimos",
+        "location": "{POSTHOG_REGION}"
+      },
+      "clarity": {
+        "purpose": "Analítica de sesiones y mapas de calor (con consentimiento)",
+        "data": "Datos de uso, datos del dispositivo, interacciones con la página enmascaradas",
+        "location": "Estados Unidos"
+      }
+    }
+  },
+  "cookieItems": {
+    "consent": {
+      "purpose": "Recuerda su elección de consentimiento (almacenamiento local, no es una cookie)",
+      "duration": "12 meses"
+    },
+    "session": {
+      "purpose": "Mantiene su sesión iniciada en la aplicación (HttpOnly, se envía solo a nuestros servicios de inicio de sesión)",
+      "duration": "Hasta 30 días"
+    },
+    "oidc": {
+      "purpose": "Conserva el estado de un inicio de sesión con Google y lo protege contra solicitudes falsificadas (HttpOnly, se envía solo a nuestros servicios de inicio de sesión)",
+      "duration": "10 minutos"
+    },
+    "paddle": {
+      "purpose": "Hace funcionar el proceso de pago seguro y previene el fraude",
+      "duration": "Definida por Paddle"
+    },
+    "ga": {
+      "purpose": "Distingue a los visitantes para medir el uso",
+      "duration": "2 años"
+    },
+    "gaSession": {
+      "purpose": "Conserva el estado de una visita",
+      "duration": "2 años"
+    },
+    "posthog": {
+      "purpose": "ID seudónimo y estado de la sesión usados para medir el uso del producto (cookie y almacenamiento local)",
+      "duration": "Cookie: 1 año; almacenamiento local: hasta que usted retire el consentimiento o lo borre"
+    },
+    "clck": {
+      "purpose": "Guarda el ID de usuario y las preferencias de Clarity",
+      "duration": "1 año"
+    },
+    "clsk": {
+      "purpose": "Agrupa las páginas vistas en una sola grabación de sesión",
+      "duration": "1 día"
+    },
+    "muid": {
+      "purpose": "Identifica el navegador en los servicios de Microsoft (de terceros, en dominios de Microsoft)",
+      "duration": "1 año"
+    },
+    "clarityOther": {
+      "purpose": "Permiten que Clarity reconozca navegadores recurrentes y mantenga sincronizado el ID de Microsoft (de terceros, en dominios de Microsoft)",
+      "duration": "Hasta 1 año (definida por Microsoft)"
+    }
+  }
+}

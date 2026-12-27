@@ -1,0 +1,69 @@
+/*
+ * SaaS Template design tokens (Tailwind v4 @theme).
+ * Source: ui-ux-pro-max design system for "B2B monitoring / finance alerts":
+ *   style   Data-Dense Dashboard (flat, no glass, maximum data visibility)
+ *   palette Trust blue primary + navy navigation, slate neutrals, semantic status colors
+ *   type    IBM Plex Sans ("Financial Trust" pairing), system CJK fallback
+ * Every foreground/background pair below meets WCAG AA (4.5:1) for normal text.
+ * Components use the semantic names only, never raw hex.
+ */
+@theme {
+  /* Neutrals */
+  --color-background: #f8fafc; /* slate-50  page */
+  --color-surface: #ffffff; /* cards, header */
+  --color-surface-muted: #f1f5f9; /* slate-100 subtle fills, hover */
+  --color-foreground: #0f172a; /* slate-900 body text, 17.8:1 on surface */
+  --color-muted-foreground: #475569; /* slate-600 secondary text, 7.6:1 */
+  --color-border: #e2e8f0; /* slate-200 */
+  --color-border-strong: #cbd5e1; /* slate-300 inputs */
+
+  /* Brand / interactive */
+  --color-primary: #2563eb; /* blue-600, white text 5.2:1 */
+  --color-primary-hover: #1d4ed8; /* blue-700 */
+  --color-on-primary: #ffffff;
+  --color-ring: #2563eb;
+
+  /* Navigation rail (navy) */
+  --color-nav: #0f172a;
+  --color-nav-foreground: #cbd5e1; /* 12:1 on nav */
+  --color-nav-hover: #1e293b;
+  --color-nav-active: #1e3a8a; /* blue-900 */
+  --color-nav-active-foreground: #ffffff;
+
+  /* Status (always paired with an icon or text, never color alone) */
+  --color-success: #15803d;
+  --color-success-subtle: #f0fdf4;
+  --color-warning: #b45309;
+  --color-warning-subtle: #fffbeb;
+  --color-danger: #b91c1c;
+  --color-danger-subtle: #fef2f2;
+  --color-info: #0369a1;
+  --color-info-subtle: #f0f9ff;
+
+  /* Typography */
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  /* Type scale 12 / 14 / 16 / 18 / 20 / 24 / 30 (Tailwind defaults text-xs..text-3xl). */
+
+  /* Spacing: Tailwind's 4px base (--spacing: 0.25rem) is the 4pt grid. Layout sizes: */
+  --spacing-sidebar: 15rem; /* 240px navigation rail */
+  --spacing-header: 3.5rem; /* 56px top bar */
+  --container-content: 80rem; /* max content width (1280px) */
+
+  /* Shape and depth */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.05), 0 1px 3px 0 rgb(15 23 42 / 0.08);
+
+  /* Motion: 150-200ms for state changes; reduced-motion is honored in the preset. */
+  --default-transition-duration: 150ms;
+  /* Page-level waits: stay blank when the wait is short (no spinner flash). */
+  --animate-reveal-late: reveal-late 200ms ease-out 500ms both;
+  @keyframes reveal-late {
+    from {
+      opacity: 0;
+    }
+  }
+}

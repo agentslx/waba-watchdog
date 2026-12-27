@@ -1,0 +1,75 @@
+"use client";
+
+// Plan, trial and Entitlement usage of the Workspace (GET /billing), loaded once
+// inside the signed-in area. Never blocking: while loading or after an error the
+// app renders as usual; only the Plan page shows the error with a retry.
+import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
+import { ApiError, type ApiErrorCode, authorized, type Billing, getBilling } from "./api";
+import { useAuth } from "./auth/context";
+
+interface BillingActions {
+  /** Reloads with a spinner (after an error). */
+  retry(): void;
+  /** Reloads quietly, keeping the current data on screen (after a payment). */
+  refresh(): Promise<Billing | null>;
+  /** Takes a state the API already returned (after a Plan change). */
+  replace(billing: Billing): void;
+}
+
+export type BillingState =
+  | ({ status: "loading" } & BillingActions)
+  | ({ status: "ready"; billing: Billing } & BillingActions)
+  | ({ status: "error"; code: ApiErrorCode } & BillingActions);
+
+const BillingContext = createContext<BillingState | null>(null);
+
+/** Billing state, or null outside <BillingProvider>. */
+export const useBilling = () => useContext(BillingContext);
+
+type Loaded = { status: "loading" } | { status: "ready"; billing: Billing } | { status: "error"; code: ApiErrorCode };
+
+export function BillingProvider({ children }: { children: ReactNode }) {
+  const auth = useAuth();
+  const [loaded, setLoaded] = useState<Loaded>({ status: "loading" });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (auth.status !== "signedIn") return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const billing = await authorized(auth, getBilling);
+        if (!cancelled) setLoaded({ status: "ready", billing });
+      } catch (e) {
+        if (!cancelled) setLoaded({ status: "error", code: e instanceof ApiError ? e.code : "generic" });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // `auth` is stable across token refreshes (it changes with the signed-in user only).
+  }, [auth, attempt]);
+
+  const state = useMemo<BillingState>(
+    () => ({
+      ...loaded,
+      retry: () => {
+        setLoaded({ status: "loading" });
+        setAttempt((n) => n + 1);
+      },
+      refresh: async () => {
+        try {
+          const billing = await authorized(auth, getBilling);
+          setLoaded({ status: "ready", billing });
+          return billing;
+        } catch {
+          return null;
+        }
+      },
+      replace: (billing: Billing) => setLoaded({ status: "ready", billing }),
+    }),
+    [loaded, auth],
+  );
+
+  return <BillingContext.Provider value={state}>{children}</BillingContext.Provider>;
+}

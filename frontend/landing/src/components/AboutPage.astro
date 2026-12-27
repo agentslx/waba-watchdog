@@ -1,0 +1,89 @@
+---
+import { TRIAL_DAYS } from "@saas-template/plans";
+import { getTranslator, type LandingLocale } from "../lib/i18n.ts";
+import type { IconName } from "../lib/icons.ts";
+import { LEGAL_VALUES } from "../lib/legal-config.ts";
+import { pageUrl, signUpUrl } from "../lib/links.ts";
+import Layout from "../layouts/Layout.astro";
+import Footer from "./Footer.astro";
+import Header from "./Header.astro";
+import Icon from "./Icon.astro";
+
+interface Props {
+  locale: LandingLocale;
+}
+const { locale } = Astro.props;
+const t = getTranslator(locale);
+const principles: { icon: IconName; title: string; body: string }[] = [
+  { icon: "rocketLaunch", title: t("about.focusTitle"), body: t("about.focusBody") },
+  { icon: "lockKey", title: t("about.privacyTitle"), body: t("about.privacyBody") },
+  { icon: "shieldCheck", title: t("about.securityTitle"), body: t("about.securityBody") },
+  { icon: "chartLineUp", title: t("about.clearTitle"), body: t("about.clearBody") },
+];
+const path = "about/";
+---
+
+<Layout locale={locale} title={t("meta.pageTitle", { page: t("about.title") })} description={t("about.description")} path={path}>
+  <Header locale={locale} path={path} />
+  <main id="main" tabindex="-1">
+    <section class="mx-auto max-w-content px-4 pt-16 pb-12 sm:px-6 lg:pt-24">
+      <h1 class="max-w-[680px] heading-2 text-foreground">{t("about.title")}</h1>
+      <p class="mt-6 max-w-[680px] body-lg text-muted-foreground">{t("about.lead")}</p>
+    </section>
+
+    <section aria-labelledby="story-title" class="mx-auto max-w-content px-4 pb-16 sm:px-6">
+      <div class="max-w-prose">
+        <h2 id="story-title" class="heading-5 text-foreground">{t("about.storyTitle")}</h2>
+        <p class="mt-4 body-2 text-foreground">{t("about.storyBody1")}</p>
+        <p class="mt-4 body-2 text-foreground">{t("about.storyBody2")}</p>
+      </div>
+    </section>
+
+    <section aria-labelledby="principles-title" class="bg-surface-muted py-16 lg:py-24">
+      <div class="mx-auto max-w-content px-4 sm:px-6">
+        <h2 id="principles-title" class="heading-3 text-foreground">{t("about.principlesTitle")}</h2>
+        <ul class="mt-10 grid gap-6 sm:grid-cols-2">
+          {
+            principles.map((p) => (
+              <li class="rounded-lg border border-border bg-surface p-6 shadow-card">
+                <Icon name={p.icon} class="size-6 text-primary" />
+                <h3 class="mt-4 title-2 text-foreground">{p.title}</h3>
+                <p class="mt-2 body-6 text-muted-foreground">{p.body}</p>
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+    </section>
+
+    <section aria-labelledby="company-title" class="mx-auto max-w-content px-4 py-16 sm:px-6">
+      <div class="max-w-prose">
+        <h2 id="company-title" class="heading-5 text-foreground">{t("about.companyTitle")}</h2>
+        <p class="mt-4 body-2 text-foreground">{t("about.companyBody", LEGAL_VALUES)}</p>
+      </div>
+    </section>
+
+    <section aria-labelledby="about-cta-title" class="bg-nav py-16 lg:py-20">
+      <div class="mx-auto max-w-content px-4 text-center sm:px-6">
+        <h2 id="about-cta-title" class="mx-auto max-w-[680px] heading-3 text-on-primary">{t("about.ctaTitle")}</h2>
+        <p class="mx-auto mt-4 max-w-[680px] body-lg text-nav-foreground">{t("about.ctaBody", { days: TRIAL_DAYS })}</p>
+        <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <a
+            href={signUpUrl(locale)}
+            class="inline-flex min-h-12 items-center gap-2 rounded-md bg-primary px-5 button-md text-on-primary transition-colors duration-300 hover:bg-primary-hover active:scale-[0.98]"
+          >
+            {t("about.cta")}
+            <Icon name="arrowRight" class="size-5" mirror />
+          </a>
+          <a
+            href={pageUrl(locale, "contact")}
+            class="inline-flex min-h-12 items-center rounded-md px-5 button-md text-on-primary underline-offset-4 hover:underline"
+          >
+            {t("about.contactCta")}
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+  <Footer locale={locale} />
+</Layout>

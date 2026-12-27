@@ -1,0 +1,19 @@
+[package]
+name = "infra-clock"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+default = ["system"]
+# Wall clock (`SystemTime`).
+system = []
+# Settable clock for tests (Seam 1: trial expiry, schedules).
+fake = []
+
+[dependencies]
+
+[[test]]
+name = "contract"
+required-features = ["system", "fake"]

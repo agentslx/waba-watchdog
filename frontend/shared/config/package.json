@@ -1,0 +1,33 @@
+{
+  "name": "@saas-template/config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./eslint": "./eslint.js",
+    "./tsconfig.base.json": "./tsconfig.base.json",
+    "./tsconfig.nextjs.json": "./tsconfig.nextjs.json",
+    "./tailwind.css": "./tailwind.css",
+    "./security-headers": "./scripts/security-headers.mjs",
+    "./e2e-csp": "./e2e/csp.ts"
+  },
+  "bin": {
+    "check-logical-css": "./scripts/check-logical-css.mjs",
+    "write-security-headers": "./scripts/security-headers.mjs"
+  },
+  "dependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint-plugin-i18next": "^6.1.5",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "typescript-eslint": "^8.77.0"
+  },
+  "peerDependencies": {
+    "eslint": "^9.39.0",
+    "tailwindcss": "^4.3.0"
+  },
+  "scripts": {
+    "test": "node --test scripts/*.test.mjs"
+  }
+}

@@ -1,0 +1,10 @@
+# Standalone pnpm project (not part of frontend/). Kept separate so the Pulumi
+# program and its lockfile change independently of the frontend.
+packages:
+  - .
+
+# esbuild ships its platform binary as an optional dependency; protobufjs'
+# script only prints a notice. Neither install script is needed.
+allowBuilds:
+  esbuild: false
+  protobufjs: false

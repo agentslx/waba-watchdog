@@ -1,0 +1,89 @@
+---
+import { LOCALE_INFO } from "@saas-template/i18n";
+import { getTranslator, homePath, LANDING_LOCALES, type LandingLocale } from "../lib/i18n.ts";
+import { signInUrl, signUpUrl } from "../lib/links.ts";
+import Icon from "./Icon.astro";
+import Logo from "./Logo.astro";
+
+interface Props {
+  locale: LandingLocale;
+  /** Current page path without locale prefix ("" for home), kept by the language switcher. */
+  path?: string;
+}
+const { locale, path = "" } = Astro.props;
+const t = getTranslator(locale);
+const home = homePath(locale);
+const sections = [
+  { id: "problem", label: t("nav.problem") },
+  { id: "features", label: t("nav.features") },
+  { id: "pricing", label: t("nav.pricing") },
+  { id: "faq", label: t("nav.faq") },
+];
+---
+
+<header class="sticky top-0 z-40 px-3 pt-3">
+  <div
+    class="mx-auto flex h-header max-w-content items-center gap-3 rounded-lg border border-border bg-surface/85 px-3 shadow-card backdrop-blur-md sm:px-4"
+  >
+    <a href={home} aria-label={t("nav.home")} class="me-auto rounded-md text-foreground">
+      <Logo />
+    </a>
+    <nav aria-label={t("nav.primary")} class="hidden lg:block">
+      <ul class="flex items-center gap-1">
+        {
+          sections.map((s) => (
+            <li>
+              <a
+                href={path ? `${home}#${s.id}` : `#${s.id}`}
+                class="rounded-md px-3 py-2 title-4 text-muted-foreground transition-colors duration-300 hover:bg-surface-muted hover:text-foreground"
+              >
+                {s.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </nav>
+    <details class="group relative" data-language-switcher>
+      <summary
+        class="flex min-h-10 cursor-pointer list-none items-center gap-1 rounded-md px-2 title-4 text-muted-foreground transition-colors duration-300 hover:bg-surface-muted hover:text-foreground [&::-webkit-details-marker]:hidden"
+      >
+        <Icon name="globeSimple" class="size-5" />
+        <span class="sr-only">{t("nav.language")}</span>
+        <span class="hidden sm:inline" lang={locale}>{LOCALE_INFO[locale].autonym}</span>
+        <Icon name="caretDown" class="size-4 transition-transform duration-300 group-open:rotate-180" />
+      </summary>
+      <ul
+        class="absolute end-0 top-full mt-2 w-60 rounded-lg border border-border bg-surface p-1 shadow-card"
+      >
+        {
+          LANDING_LOCALES.map((l) => (
+            <li>
+              <a
+                href={`${homePath(l)}${path}`}
+                lang={l}
+                hreflang={l}
+                aria-current={l === locale ? "true" : undefined}
+                class="block rounded-md px-3 py-2 body-6 text-foreground hover:bg-surface-muted aria-[current]:font-semibold aria-[current]:text-primary"
+              >
+                {LOCALE_INFO[l].autonym}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </details>
+    <a
+      href={signInUrl(locale)}
+      class="hidden min-h-10 items-center rounded-md px-3 button-sm text-foreground transition-colors duration-300 hover:bg-surface-muted sm:inline-flex"
+    >
+      {t("nav.signIn")}
+    </a>
+    <a
+      href={signUpUrl(locale)}
+      class="inline-flex min-h-10 items-center rounded-md bg-primary px-3 button-sm text-on-primary transition-colors duration-300 hover:bg-primary-hover active:scale-[0.98]"
+    >
+      {t("nav.cta")}
+    </a>
+  </div>
+</header>

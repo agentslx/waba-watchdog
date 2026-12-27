@@ -1,0 +1,78 @@
+---
+import { formatNumber, formatPercent } from "@saas-template/i18n";
+import { TRIAL_DAYS } from "@saas-template/plans";
+import { getTranslator, type LandingLocale } from "../lib/i18n.ts";
+import { signUpUrl } from "../lib/links.ts";
+import Icon from "./Icon.astro";
+
+interface Props {
+  locale: LandingLocale;
+}
+const { locale } = Astro.props;
+const t = getTranslator(locale);
+// Placeholder numbers for the example dashboard card.
+const EXAMPLE_MEMBERS = 12;
+const EXAMPLE_SETUP = 0.8;
+---
+
+<section class="mx-auto grid max-w-content items-center gap-12 px-4 pb-16 pt-12 sm:px-6 lg:grid-cols-[1.1fr_1fr] lg:pb-24 lg:pt-20">
+  <div>
+    <p class="caption-3 text-primary">{t("hero.eyebrow")}</p>
+    <h1
+      class="mt-4 max-w-[680px] heading-1 bg-linear-to-r from-foreground to-muted-foreground bg-clip-text text-transparent rtl:bg-linear-to-l"
+    >
+      {t("hero.title")}
+    </h1>
+    <p class="mt-6 max-w-[680px] body-lg text-muted-foreground">{t("hero.subtitle")}</p>
+    <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
+      <a
+        href={signUpUrl(locale)}
+        class="inline-flex min-h-12 items-center gap-2 rounded-md bg-primary px-5 button-md text-on-primary transition-colors duration-300 hover:bg-primary-hover active:scale-[0.98]"
+      >
+        {t("hero.cta")}
+        <Icon name="arrowRight" class="size-5" mirror />
+      </a>
+      <a href="#pricing" class="button-md text-primary underline-offset-4 hover:underline">{t("hero.secondaryCta")}</a>
+    </div>
+    <p class="mt-3 body-6 text-muted-foreground">{t("hero.note", { days: TRIAL_DAYS })}</p>
+  </div>
+
+  <figure class="rounded-lg border border-border bg-surface p-2 shadow-card">
+    <figcaption class="sr-only">{t("hero.mockLabel")}</figcaption>
+    <div class="rounded-md border border-border bg-background p-5">
+      <div class="flex items-center gap-2 caption-5 text-muted-foreground">
+        <Icon name="squaresFour" class="size-4" />
+        <span>{t("hero.mockChannel")}</span>
+      </div>
+      <div class="mt-4 flex items-start gap-3">
+        <span class="flex size-10 shrink-0 items-center justify-center rounded-md bg-success-subtle text-success">
+          <Icon name="checkCircle" class="size-5" />
+        </span>
+        <div class="min-w-0">
+          <p class="title-3 text-foreground">{t("hero.mockTitle")}</p>
+          <p class="mt-1 body-6 text-muted-foreground">
+            {t("hero.mockBody")}
+          </p>
+        </div>
+      </div>
+      <dl class="mt-5 grid grid-cols-2 gap-3">
+        <div class="rounded-md bg-info-subtle p-3">
+          <dt class="caption-5 text-info">{t("hero.mockMetricA")}</dt>
+          <dd class="mt-1 title-3 font-semibold tabular-nums text-foreground">
+            {t("hero.mockMetricAValue", { count: formatNumber(locale, EXAMPLE_MEMBERS) })}
+          </dd>
+        </div>
+        <div class="rounded-md bg-surface-muted p-3">
+          <dt class="caption-5 text-muted-foreground">{t("hero.mockMetricB")}</dt>
+          <dd class="mt-1 title-3 tabular-nums text-foreground">
+            {t("hero.mockMetricBValue", { percent: formatPercent(locale, EXAMPLE_SETUP) })}
+          </dd>
+        </div>
+      </dl>
+      <div class="mt-4 rounded-md border border-border bg-surface p-3">
+        <p class="caption-3 text-foreground">{t("hero.mockNext")}</p>
+        <p class="mt-1 body-6 text-muted-foreground">{t("hero.mockNextBody")}</p>
+      </div>
+    </div>
+  </figure>
+</section>

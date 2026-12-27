@@ -1,0 +1,33 @@
+[package]
+name = "infra-db"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+default = ["memory"]
+# In-process store for Seam-1 tests and local dev.
+memory = []
+# Single-table DynamoDB (ADR-0002). With `memory` also `DbConfig` (env selection).
+dynamodb = ["dep:infra-aws", "dep:aws-sdk-dynamodb", "dep:tracing", "dep:infra-env"]
+
+[dependencies]
+infra-clock.workspace = true
+infra-env = { workspace = true, optional = true }
+async-trait.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+infra-aws = { workspace = true, optional = true }
+aws-sdk-dynamodb = { workspace = true, optional = true }
+tracing = { workspace = true, optional = true }
+
+[dev-dependencies]
+infra-clock = { workspace = true, features = ["fake"] }
+tokio.workspace = true
+
+[[test]]
+name = "db_config"
+required-features = ["memory", "dynamodb"]

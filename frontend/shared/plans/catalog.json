@@ -1,0 +1,163 @@
+{
+  "trial_days": 14,
+  "trial_plan": "pro",
+  "plans": [
+    {
+      "id": "free",
+      "contact_only": false,
+      "limits": {
+        "projects": 1,
+        "integrations": 1,
+        "metered_usage_usd": 300,
+        "history_days": 7,
+        "ai_credits_per_month": 0,
+        "members": 1
+      },
+      "features": [
+        "dashboards",
+        "email_alerts",
+        "data_export"
+      ]
+    },
+    {
+      "id": "starter",
+      "contact_only": false,
+      "limits": {
+        "projects": 1,
+        "integrations": 2,
+        "metered_usage_usd": 2000,
+        "history_days": 90,
+        "ai_credits_per_month": 20,
+        "members": 1
+      },
+      "features": [
+        "dashboards",
+        "email_alerts",
+        "data_export",
+        "usage_reports",
+        "usage_alerts",
+        "scheduled_reports",
+        "ai_assistant",
+        "all_channels"
+      ]
+    },
+    {
+      "id": "pro",
+      "contact_only": false,
+      "limits": {
+        "projects": 3,
+        "integrations": 10,
+        "metered_usage_usd": 10000,
+        "history_days": 365,
+        "ai_credits_per_month": 150,
+        "members": 3
+      },
+      "features": [
+        "dashboards",
+        "email_alerts",
+        "data_export",
+        "usage_reports",
+        "usage_alerts",
+        "scheduled_reports",
+        "ai_assistant",
+        "all_channels",
+        "outgoing_webhooks",
+        "api_access",
+        "advanced_analytics"
+      ]
+    },
+    {
+      "id": "agency",
+      "contact_only": false,
+      "limits": {
+        "projects": 10,
+        "integrations": "unlimited",
+        "metered_usage_usd": 75000,
+        "history_days": 365,
+        "ai_credits_per_month": 600,
+        "members": 10
+      },
+      "features": [
+        "dashboards",
+        "email_alerts",
+        "data_export",
+        "usage_reports",
+        "usage_alerts",
+        "scheduled_reports",
+        "ai_assistant",
+        "all_channels",
+        "outgoing_webhooks",
+        "api_access",
+        "advanced_analytics",
+        "client_workspaces",
+        "white_label_reports"
+      ],
+      "extra_project": {
+        "included": 10,
+        "monthly_usd": 9,
+        "bulk_from": 51,
+        "bulk_monthly_usd": 6,
+        "max": 1000
+      }
+    },
+    {
+      "id": "scale",
+      "contact_only": true,
+      "limits": {
+        "projects": 10,
+        "integrations": "unlimited",
+        "metered_usage_usd": 250000,
+        "history_days": 730,
+        "ai_credits_per_month": 2000,
+        "members": 25
+      },
+      "features": [
+        "dashboards",
+        "email_alerts",
+        "data_export",
+        "usage_reports",
+        "usage_alerts",
+        "scheduled_reports",
+        "ai_assistant",
+        "all_channels",
+        "outgoing_webhooks",
+        "api_access",
+        "advanced_analytics",
+        "client_workspaces",
+        "white_label_reports",
+        "custom_rules",
+        "sso"
+      ]
+    },
+    {
+      "id": "enterprise",
+      "contact_only": true,
+      "limits": {
+        "projects": "custom",
+        "integrations": "custom",
+        "metered_usage_usd": "custom",
+        "history_days": "custom",
+        "ai_credits_per_month": "custom",
+        "members": "custom"
+      },
+      "features": [
+        "dashboards",
+        "email_alerts",
+        "data_export",
+        "usage_reports",
+        "usage_alerts",
+        "scheduled_reports",
+        "ai_assistant",
+        "all_channels",
+        "outgoing_webhooks",
+        "api_access",
+        "advanced_analytics",
+        "client_workspaces",
+        "white_label_reports",
+        "custom_rules",
+        "sso",
+        "sla"
+      ]
+    }
+  ]
+}

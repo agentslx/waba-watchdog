@@ -1,0 +1,17 @@
+[package]
+name = "infra-flags"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+infra-db.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+serde.workspace = true
+infra-db = { workspace = true, features = ["dynamodb"] }
+tokio.workspace = true

@@ -1,0 +1,5 @@
+[package]
+name = "shared-entities"
+
+[dependencies]
+db = { package = "infra-db", path = "../modules/db" }

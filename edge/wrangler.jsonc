@@ -1,0 +1,33 @@
+// Local dev (`wrangler dev`) and tests. Deployed Workers are created by
+// Pulumi (deployment/src/edge.ts) with the same bindings; this file is not
+// used by `pulumi up` except for the bundle (`pnpm build`).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "saas-template-edge",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "vars": {
+    // Local backends (`make dev`, `make dev-workspace`). Not Function URLs,
+    // so requests go unsigned. Keep the prefixes in sync with `routes` in
+    // deployment/src/domains.ts (a deployment test checks it).
+    "ROUTES": [
+      { "prefix": "/workspace", "domain": "workspace", "origin": "http://localhost:8082" },
+      { "prefix": "/billing", "domain": "billing", "origin": "http://localhost:8083" },
+      { "prefix": "/billing/checkout", "domain": "billing", "origin": "http://localhost:8083", "rateLimit": true },
+      { "prefix": "/billing/admin/", "domain": "billing", "origin": "http://localhost:8083", "access": true },
+      { "prefix": "/billing/webhooks/paddle", "domain": "billing", "origin": "http://localhost:8083" },
+      { "prefix": "/admin", "domain": "admin", "origin": "http://localhost:8084", "access": true },
+      { "prefix": "/auth/", "domain": "auth", "origin": "http://localhost:8085", "rateLimit": true }
+    ],
+    "CORS_ALLOWED_ORIGINS": "http://localhost:3000,http://localhost:3001,http://localhost:5173",
+    // No Cloudflare Access locally (`access` routes skip the JWT check).
+    // Deployed Workers get ACCESS_TEAM_DOMAIN + ACCESS_AUD instead.
+    "ACCESS_DISABLED": "true"
+  },
+  // Workers Rate Limiting binding (all plans). Counted per Cloudflare
+  // location, so it is a cheap abuse brake, not an exact quota.
+  "ratelimits": [
+    { "name": "AUTH_RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }
+  ]
+}

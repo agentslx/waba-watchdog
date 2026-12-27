@@ -1,0 +1,30 @@
+{
+  "name": "@saas-template/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens.css": "./src/tokens.css",
+    "./fonts.css": "./src/fonts.css"
+  },
+  "scripts": {
+    "lint": "eslint . --max-warnings 0 && check-logical-css src",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-sans": "^6.0.0"
+  },
+  "peerDependencies": {
+    "lucide-react": "^1.0.0",
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@saas-template/config": "workspace:*",
+    "eslint": "^9.39.5",
+    "lucide-react": "^1.0.0",
+    "react": "^19.3.1",
+    "typescript": "~6.0.3"
+  }
+}

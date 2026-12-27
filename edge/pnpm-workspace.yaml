@@ -1,0 +1,10 @@
+# Standalone pnpm project (like deployment/): the Worker and its lockfile
+# change independently of the frontend and the Pulumi program.
+packages:
+  - .
+
+# Platform binaries come as optional dependencies; the install scripts only
+# verify or fetch them. Not needed.
+allowBuilds:
+  esbuild: false
+  workerd: false

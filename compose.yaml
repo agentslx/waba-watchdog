@@ -1,0 +1,8 @@
+# Local infra: DynamoDB Local only (design.md section 7). Start with `make db`.
+# Pinned (tag + digest); bump together with `.github/workflows/ci.yml`.
+services:
+  dynamodb:
+    image: amazon/dynamodb-local:3.3.2@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86
+    command: -jar DynamoDBLocal.jar -inMemory -sharedDb
+    ports:
+      - "8000:8000"

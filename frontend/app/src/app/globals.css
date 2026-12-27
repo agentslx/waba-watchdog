@@ -1,0 +1,7 @@
+@import "@saas-template/ui/fonts.css";
+@import "@saas-template/config/tailwind.css";
+@import "@saas-template/ui/tokens.css";
+
+/* Workspace packages are symlinked under node_modules, which Tailwind skips. */
+@source "../../../shared/ui/src";
+@source "../../../shared/analytics/src";

@@ -1,0 +1,9 @@
+{
+  "extends": "@saas-template/config/tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node", "vite/client"],
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["src", "e2e", "test", "*.ts"],
+  "exclude": ["node_modules", "dist"]
+}

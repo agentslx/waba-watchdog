@@ -1,0 +1,28 @@
+{
+  "name": "@saas-template/i18n",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./format": "./src/format.ts",
+    "./locales": "./src/locales.ts",
+    "./messages/app/*.json": "./messages/app/*.json",
+    "./messages/landing/*.json": "./messages/landing/*.json",
+    "./messages/legal/*.json": "./messages/legal/*.json",
+    "./messages/admin/*.json": "./messages/admin/*.json"
+  },
+  "scripts": {
+    "check": "node scripts/check-catalogs.ts",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@saas-template/config": "workspace:*",
+    "eslint": "^9.39.5",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

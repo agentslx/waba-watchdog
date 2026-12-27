@@ -1,0 +1,81 @@
+{
+  "event_id": "evt_01jfake000000000downgraded",
+  "event_type": "subscription.updated",
+  "occurred_at": "2027-01-08T11:00:00.000000Z",
+  "notification_id": "ntf_01jfake000000000downgraded",
+  "data": {
+    "id": "sub_01jfakesubscriptionann0000",
+    "status": "active",
+    "customer_id": "ctm_01jfakecustomerann00000000",
+    "address_id": "add_01jfakeaddressann000000000",
+    "business_id": null,
+    "currency_code": "USD",
+    "created_at": "2027-01-02T09:00:00.120000Z",
+    "updated_at": "2027-01-08T11:00:00.000000Z",
+    "started_at": "2027-01-02T09:00:00.120000Z",
+    "first_billed_at": "2027-01-02T09:00:00.120000Z",
+    "next_billed_at": "2027-02-08T11:00:00.000000Z",
+    "paused_at": null,
+    "canceled_at": null,
+    "discount": null,
+    "collection_mode": "automatic",
+    "billing_details": null,
+    "current_billing_period": {
+      "starts_at": "2027-01-08T11:00:00.000000Z",
+      "ends_at": "2027-02-08T11:00:00.000000Z"
+    },
+    "billing_cycle": {
+      "interval": "month",
+      "frequency": 1
+    },
+    "scheduled_change": null,
+    "items": [
+      {
+        "status": "active",
+        "quantity": 1,
+        "recurring": true,
+        "created_at": "2027-01-08T11:00:00.000000Z",
+        "updated_at": "2027-01-08T11:00:00.000000Z",
+        "previously_billed_at": "2027-01-08T11:00:00.000000Z",
+        "next_billed_at": null,
+        "trial_dates": null,
+        "price": {
+          "id": "pri_starter_m",
+          "product_id": "pro_01jfakesaastemplate0000000",
+          "type": "standard",
+          "description": "Starter monthly",
+          "name": "Starter monthly",
+          "tax_mode": "account_setting",
+          "billing_cycle": {
+            "interval": "month",
+            "frequency": 1
+          },
+          "trial_period": null,
+          "unit_price": {
+            "amount": "1900",
+            "currency_code": "USD"
+          },
+          "unit_price_overrides": [],
+          "quantity": {
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "status": "active",
+          "custom_data": null,
+          "import_meta": null,
+          "created_at": "2026-12-20T08:00:00.000000Z",
+          "updated_at": "2026-12-20T08:00:00.000000Z"
+        }
+      }
+    ],
+    "custom_data": {
+      "workspace_id": "ws_ann",
+      "workspace_token": "<signed>"
+    },
+    "management_urls": {
+      "update_payment_method": "https://sandbox-buyer-portal.paddle.com/subscriptions/sub_01jfakesubscriptionann0000/update-payment-method",
+      "cancel": "https://sandbox-buyer-portal.paddle.com/subscriptions/sub_01jfakesubscriptionann0000/cancel"
+    },
+    "import_meta": null
+  }
+}

@@ -1,0 +1,213 @@
+// Client for the `workspace` and `billing` APIs. Contract: backend/features/workspace (see
+// .scratch/saas-template-mvp/issues/07-signup-workspace.md, Comments).
+// Errors carry a stable `code` that the UI translates under `errors.*`.
+import { check, createJsonApi, JsonApiError, type Decoder, decoder } from "@saas-template/auth";
+import type { AppLocale } from "@saas-template/i18n";
+import type { BillingCycle, PlanId } from "@saas-template/plans";
+import type { Auth } from "./auth/context";
+import { config } from "./config";
+
+export interface Profile {
+  user: { id: string; email: string; language: AppLocale | null; is_admin: boolean };
+  member: { role: "owner" };
+  workspace: {
+    id: string;
+    timezone: string;
+    currency: string;
+    onboarding_completed: boolean;
+    created_at: number;
+  };
+}
+
+/** A number, or "unlimited" / "custom" where the Plan has no fixed cap. */
+export type LimitValue = number | "unlimited" | "custom";
+
+/** Entitlement limits that have a usage counter. `history_days` has none. */
+export type MeteredEntitlement = "projects" | "integrations" | "metered_usage_usd" | "ai_credits_per_month" | "members";
+
+/** `GET /billing` (`billing` Lambda): Plan, trial, Entitlements and usage of the Workspace. */
+export interface Billing {
+  workspace_id: string;
+  /** Effective Plan (the trial Plan while a trial runs). */
+  plan: PlanId;
+  /** Plan without the trial. */
+  base_plan: PlanId;
+  trial: { plan: PlanId; started_at: number; ends_at: number; days_left: number } | null;
+  /** Unix seconds; set once the trial has ended. */
+  trial_ended_at: number | null;
+  entitlements: {
+    limits: Record<MeteredEntitlement | "history_days", LimitValue>;
+    /** snake_case feature ids (`dashboards`, ...). */
+    features: string[];
+  };
+  /** Current calendar month (UTC, "YYYY-MM"); metered usage in USD. */
+  usage: {
+    period: string;
+    projects: number;
+    integrations: number;
+    metered_usage_usd: number;
+    ai_credits: number;
+    members: number;
+  };
+  over_limit: Record<MeteredEntitlement, boolean>;
+  any_over_limit: boolean;
+  /** Last paid Subscription from Paddle (kept once canceled), or null. */
+  subscription: Subscription | null;
+  /** Founding-member offer: a lifetime discount on annual Plans for the first paying Workspaces. */
+  founding_offer: FoundingOffer;
+}
+
+export interface FoundingOffer {
+  /** The founding-member price applies to an annual checkout now. */
+  available: boolean;
+  /** Whole percent, e.g. 40. */
+  percent_off: number;
+  /** This Workspace already holds a founding-member seat. */
+  member: boolean;
+}
+
+export type SubscriptionStatus = "trialing" | "active" | "past_due" | "paused" | "canceled";
+
+export interface Subscription {
+  plan: PlanId;
+  cycle: BillingCycle;
+  status: SubscriptionStatus;
+  /** 1, or on Agency the projects bought. */
+  projects: number;
+  /** Unix seconds. */
+  current_period_ends_at: number | null;
+  cancel_at_period_end: boolean;
+}
+
+/** A Plan purchase or change: Agency takes the total number of projects. */
+export interface PlanOrder {
+  plan: PlanId;
+  cycle: BillingCycle;
+  projects?: number;
+}
+
+/** A checkout: the order plus the app locale and an optional Discount Code. */
+export type CheckoutOrder = PlanOrder & { locale: AppLocale; discount_code?: string };
+
+/** `POST /billing/checkout`: Paddle.js checkout arguments priced by the backend. */
+export interface CheckoutSession {
+  items: { price_id: string; quantity: number }[];
+  /** Passed to Paddle unchanged; `workspace_token` is signed by the backend. */
+  custom_data: { workspace_id: string; workspace_token: string };
+  customer: { email: string } | { id: string };
+  discount_code: string | null;
+  /** Paddle discount applied automatically (founding-member offer); excludes `discount_code`. */
+  discount_id: string | null;
+  /** Paddle checkout language; null = browser default. */
+  locale: string | null;
+  success_url: string;
+}
+
+export interface WorkspacePatch {
+  timezone?: string;
+  currency?: string;
+  onboarding_completed?: boolean;
+}
+
+/** Codes the backend returns, plus `network` when the API is unreachable. */
+export const API_ERROR_CODES = [
+  "unauthorized",
+  "forbidden",
+  "disposable_email",
+  "email_not_verified",
+  "invalid_email",
+  "invalid_code",
+  "code_expired",
+  "too_many_attempts",
+  "rate_limited",
+  "session_expired",
+  "csrf_rejected",
+  "invalid_timezone",
+  "invalid_currency",
+  "invalid_language",
+  "invalid_body",
+  "invalid_plan",
+  "invalid_quantity",
+  "subscription_exists",
+  "no_subscription",
+  "already_on_plan",
+  "payments_unavailable",
+  "billing_unavailable",
+  "checkout_unavailable",
+  "discount_code_invalid",
+  "discount_code_expired",
+  "discount_code_used_up",
+  "discount_code_not_applicable",
+  "network",
+  "generic",
+] as const;
+export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
+
+export class ApiError extends JsonApiError<ApiErrorCode> {}
+
+const api = createJsonApi(API_ERROR_CODES, ApiError);
+
+
+/** Runs an API call with the session's access token (one refresh + retry on 401, then `unauthorized`). */
+export const authorized: <T>(auth: Pick<Auth, "getToken">, call: (token: string) => Promise<T>) => Promise<T> = api.authorized;
+
+const request = <T>(method: string, path: string, token: string | null, body?: unknown, baseUrl: string = config.apiUrl, decode?: Decoder<T>) =>
+  api.request<T>(`${baseUrl}${path}`, method, token, body, decode);
+
+// Response checks at the client edge: a changed or partial body fails as `generic` here.
+const decodeProfile = decoder<Profile>(
+  "Profile",
+  check.shape({
+    user: check.shape({ id: check.string, email: check.string, language: check.nullable(check.string) }),
+    member: check.record,
+    workspace: check.shape({ id: check.string, timezone: check.string, currency: check.string, onboarding_completed: check.boolean }),
+  }),
+);
+const billingShape = check.shape({
+  workspace_id: check.string,
+  plan: check.string,
+  base_plan: check.string,
+  trial: check.nullable(check.shape({ plan: check.string, ends_at: check.number, days_left: check.number })),
+  entitlements: check.shape({ limits: check.record, features: check.arrayOf(check.string) }),
+  usage: check.record,
+  over_limit: check.record,
+  any_over_limit: check.boolean,
+  subscription: check.nullable(check.shape({ plan: check.string, cycle: check.string, status: check.string })),
+  founding_offer: check.shape({ available: check.boolean, percent_off: check.number, member: check.boolean }),
+});
+const decodeBilling = decoder<Billing>("Billing", billingShape);
+const decodeCheckout = decoder<CheckoutSession>(
+  "CheckoutSession",
+  check.shape({
+    items: check.arrayOf(check.shape({ price_id: check.string, quantity: check.number })),
+    custom_data: check.shape({ workspace_id: check.string, workspace_token: check.string }),
+    customer: check.record,
+    success_url: check.string,
+  }),
+);
+const decodePortal = decoder<{ url: string }>("portal", check.shape({ url: check.string }));
+
+/** Provisions the Workspace on first call. */
+export const getProfile = (token: string) => request("GET", "/workspace", token, undefined, config.apiUrl, decodeProfile);
+
+export const updateWorkspace = (token: string, patch: WorkspacePatch) =>
+  request("PATCH", "/workspace", token, patch, config.apiUrl, decodeProfile);
+
+export const updateLanguage = (token: string, language: AppLocale) =>
+  request("PATCH", "/workspace/me", token, { language }, config.apiUrl, decodeProfile);
+
+/** Plan, trial and Entitlement usage. Exceeding an Entitlement never blocks anything. */
+export const getBilling = (token: string) =>
+  request("GET", "/billing", token, undefined, config.billingApiUrl, decodeBilling);
+
+/** Prices a checkout for Paddle.js; the Plan changes when Paddle reports the payment. */
+export const createCheckout = (token: string, order: CheckoutOrder) =>
+  request("POST", "/billing/checkout", token, order, config.billingApiUrl, decodeCheckout);
+
+/** Switches the live Subscription (prorated now); returns the new billing state. */
+export const changePlan = (token: string, order: PlanOrder) =>
+  request("POST", "/billing/subscription", token, order, config.billingApiUrl, decodeBilling);
+
+/** A fresh Paddle customer portal URL (payment method, invoices, cancel). Never cache it. */
+export const openPortal = (token: string) =>
+  request("POST", "/billing/portal", token, {}, config.billingApiUrl, decodePortal);

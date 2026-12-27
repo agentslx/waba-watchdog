@@ -1,0 +1,14 @@
+packages:
+  - shared/*
+  - app
+  # admin = Vite + React admin portal. landing = Astro marketing site.
+  - admin
+  - landing
+
+# Native deps ship prebuilt binaries; their install scripts are not needed.
+allowBuilds:
+  "@parcel/watcher": false
+  "@swc/core": false
+  core-js: false
+  sharp: false
+  unrs-resolver: false

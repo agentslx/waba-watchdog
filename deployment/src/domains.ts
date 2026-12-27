@@ -1,0 +1,314 @@
+// The domain list: one entry = one Lambda (a crate in backend/features/<name>).
+// Add a domain by adding one entry here; build, IAM, Function URL, log group,
+// SNS subscription, schedules and the smoke test follow from it.
+
+import type * as pulumi from "@pulumi/pulumi";
+
+/** Stack-level values a domain's env can use (from Pulumi config). */
+export interface DomainContext {
+  stack: string;
+  /** `APP_ENV` of the Lambdas: `dev` or `prod`. */
+  appEnv: string;
+  /** `iss` of our access tokens (e.g. the public API origin). */
+  authIssuer: string;
+  /** `aud` of our access tokens. */
+  authAudience: string;
+  /** Refresh cookie SameSite: `Strict` (app and API on one site), `Lax`, `None`. */
+  authCookieSameSite: string;
+  /** Verified SES identity for login code emails. */
+  sesFromAddress: string;
+  /**
+   * Google OAuth client id ("Continue with Google", ticket 44). Unset = email
+   * code only. Needs secret `oidc_google_client_secret` and `apiUrl` (the
+   * redirect URI is `<apiUrl>/auth/oidc/google/callback`).
+   */
+  googleClientId?: string;
+  /** Comma separated app + admin origins (edge CORS, auth CSRF origin check). */
+  corsAllowedOrigins: pulumi.Input<string>;
+  /**
+   * Public API base URL (the edge Worker: `https://api.<domain>` or
+   * `https://<script>.<account>.workers.dev`), for Lambdas that call another
+   * domain's public route. Unset until the edge exists.
+   */
+  apiUrl?: string;
+  /** App origin (Pages URL or custom domain): Paddle checkout success URL. */
+  appUrl?: pulumi.Input<string>;
+  /**
+   * Paddle (ticket 10, docs/runbooks/paddle-setup.md). `priceIds` =
+   * `PADDLE_PRICE_IDS` (all ten `<plan>_<cycle>=pri_...`). API key and
+   * webhook secret are SSM secrets.
+   */
+  paddle: { environment: PaddleEnvironment; priceIds: string };
+}
+
+export type PaddleEnvironment = "sandbox" | "production";
+
+export const PADDLE_ENVIRONMENTS: readonly PaddleEnvironment[] = ["sandbox", "production"];
+
+/** An EventBridge Scheduler schedule that invokes the domain's Lambda. */
+export interface ScheduleSpec {
+  /** Unique within the domain, `[a-z0-9-]`. */
+  name: string;
+  /** `rate(1 day)`, `cron(0 3 * * ? *)`, ... */
+  expression: string;
+  /** IANA zone for cron expressions (default UTC). */
+  timezone?: string;
+  /** JSON payload the Lambda receives. */
+  input?: Record<string, unknown>;
+}
+
+/** One request the smoke test sends to the Function URL (signed SigV4). */
+export interface SmokeCheck {
+  method: "GET" | "POST";
+  path: string;
+  body?: unknown;
+  /** Status the Lambda itself returns (proves cold start + routing work). */
+  expectStatus: number;
+}
+
+/**
+ * A path prefix the edge Worker (edge/) sends to this domain's Function URL,
+ * path unchanged. Longest prefix wins; `/workspace` matches `/workspace` and
+ * `/workspace/...`, a prefix ending in `/` matches everything below it.
+ */
+export interface EdgeRoute {
+  prefix: string;
+  /** Per-IP rate limit at the edge (auth-like public routes). */
+  rateLimit?: boolean;
+  /**
+   * Operator-only path: behind a Cloudflare Access application (Pulumi,
+   * src/pages.ts) and the edge verifies the Access JWT. The Lambda role
+   * check (`AdminUser`) stays.
+   */
+  access?: boolean;
+}
+
+export type TableAccess = "read" | "readwrite";
+
+/** Rows of the shared infra modules (`infra-flags`, `infra-health`, `infra-audit`). */
+const FEATURE_FLAG = "feature_flag";
+const HEALTH_COUNTER = "health_counter";
+const AUDIT_ENTRY = "audit_entry";
+
+/** Secret names known to `infra-secrets` (SSM `<SSM_PREFIX>/<name>`). */
+export type SecretName = keyof typeof secrets;
+
+export interface DomainSpec {
+  /** Crate = binary = domain name. */
+  name: string;
+  memoryMb?: number;
+  timeoutSeconds?: number;
+  /**
+   * DynamoDB entity tables (infra-db `Entity::TABLE` names) this Lambda
+   * reaches, with the access it needs. Grants only items of these entities
+   * (`dynamodb:LeadingKeys`, see `backend.ts`). None = no DynamoDB access.
+   * Sets `DYNAMODB_TABLE`. `deploy-test` checks the list against the crate
+   * and the infra modules it depends on.
+   */
+  tables?: Record<string, TableAccess>;
+  /** Publishes to the event bus: sets `EVENT_BUS_TOPIC_ARN`, grants `sns:Publish`. */
+  publishes?: boolean;
+  /** Sends email via SES: grants `ses:SendEmail`, sets `SES_FROM_ADDRESS`. */
+  sendsEmail?: boolean;
+  /** Secrets read at cold start: sets `SSM_PREFIX`, grants `ssm:GetParameter` on these only. */
+  secrets?: SecretName[];
+  /** Event types (`event_type` attribute) delivered to this Lambda via SNS. */
+  subscribes?: string[];
+  schedules?: ScheduleSpec[];
+  /** Extra env vars (besides the ones derived above). */
+  env?: (ctx: DomainContext) => Record<string, pulumi.Input<string>>;
+  /** Public paths behind the edge Worker. None = not reachable from the internet. */
+  routes?: EdgeRoute[];
+  smoke: SmokeCheck;
+}
+
+/**
+ * SSM SecureString parameters (standard tier, AWS-managed key). The value
+ * comes from the Pulumi config secret `config`; optional ones get a
+ * placeholder until set.
+ */
+export const secrets = {
+  cipher_master_keys: {
+    config: "cipherMasterKeys",
+    required: true,
+    description: "infra-cipher keyring, \"<version>:<base64 32 bytes>,...\"",
+  },
+  // Required: a placeholder value would be a known signing key.
+  checkout_binding_key: {
+    config: "checkoutBindingKey",
+    required: true,
+    description: "HMAC key(s) binding a Paddle checkout to its Workspace, \"<key>[,<older>]\" (billing only)",
+  },
+  auth_signing_key: {
+    config: "authSigningKey",
+    required: true,
+    description: "access token signing key, \"<kid>:<base64 PKCS#8 Ed25519>\" (auth only)",
+  },
+  auth_verification_keys: {
+    config: "authVerificationKeys",
+    required: true,
+    description: "access token public keys, \"<kid>:<base64 32 bytes>,...\"",
+  },
+  auth_code_key: {
+    config: "authCodeKey",
+    required: true,
+    description: "HMAC key for login codes, base64 of 32 random bytes (auth only)",
+  },
+  paddle_api_key: {
+    config: "paddleApiKey",
+    required: true,
+    description: "Paddle API key, pdl_sdbx_apikey_... / pdl_live_apikey_... (billing only)",
+  },
+  // Required: a placeholder would let anyone sign a webhook.
+  paddle_webhook_secret: {
+    config: "paddleWebhookSecret",
+    required: true,
+    description: "Paddle notification destination secret, pdl_ntfset_... (billing only)",
+  },
+  // Optional: only read when `googleClientId` is set (index.ts checks both).
+  oidc_google_client_secret: {
+    config: "oidcGoogleClientSecret",
+    required: false,
+    description: "Google OAuth client secret (auth only, Continue with Google)",
+  },
+} as const satisfies Record<string, { config: string; required: boolean; description: string }>;
+
+/**
+ * Auth env of user-facing domains (`infra_auth::from_env`). Each such domain
+ * also needs the `auth_verification_keys` secret.
+ */
+const authEnv = (ctx: DomainContext) => ({
+  AUTH_MODE: "jwt",
+  AUTH_ISSUER: ctx.authIssuer,
+  AUTH_AUDIENCE: ctx.authAudience,
+  // No CORS env: only the edge Worker sets CORS headers.
+});
+
+export const domains: DomainSpec[] = [
+  {
+    name: "workspace",
+    // `workspace.created` (billing starts the trial).
+    publishes: true,
+    secrets: ["auth_verification_keys"],
+    tables: { user_profile: "readwrite", workspace: "readwrite", member: "readwrite" },
+    env: authEnv,
+    routes: [{ prefix: "/workspace" }],
+    // No token: 401 from the Lambda (cold start read the verification keys).
+    smoke: { method: "GET", path: "/workspace", expectStatus: 401 },
+  },
+  {
+    // Plans, trial, Entitlements (ticket 09), Paddle payments (ticket 10),
+    // admin Plan/Entitlement overrides (ticket 12).
+    name: "billing",
+    // `entitlements.changed`.
+    publishes: true,
+    secrets: ["checkout_binding_key", "auth_verification_keys", "paddle_api_key", "paddle_webhook_secret"],
+    subscribes: ["workspace.created"],
+    tables: {
+      billing_webhook_event: "readwrite",
+      billing_plan: "readwrite",
+      billing_usage_gauges: "readwrite",
+      billing_usage_month: "readwrite",
+      billing_discount: "readwrite",
+      billing_founding_offer: "readwrite",
+      billing_founding_member: "readwrite",
+      [AUDIT_ENTRY]: "readwrite",
+      [HEALTH_COUNTER]: "readwrite",
+    },
+    schedules: [
+      { name: "end-expired-trials", expression: "rate(1 hour)" },
+      { name: "end-expired-overrides", expression: "rate(1 hour)" },
+    ],
+    env: (ctx) => ({
+      ...authEnv(ctx),
+      // `GET /billing` resolves the caller's Workspace via the public
+      // `GET /workspace` (through the edge, so it is signed for the URL).
+      ...(ctx.apiUrl ? { WORKSPACE_API_URL: ctx.apiUrl } : {}),
+      ...(ctx.appUrl ? { APP_URL: ctx.appUrl } : {}),
+      // The in-memory fake is refused with APP_ENV=prod; deployed stacks use Paddle.
+      PAYMENTS_PROVIDER: "paddle",
+      PADDLE_ENV: ctx.paddle.environment,
+      PADDLE_PRICE_IDS: ctx.paddle.priceIds,
+    }),
+    routes: [
+      { prefix: "/billing" },
+      // Checkout checks typed Discount Codes with Paddle: rate limited per IP
+      // so codes cannot be guessed (ticket 11).
+      { prefix: "/billing/checkout", rateLimit: true },
+      // Admin overrides, Discount Codes, founding-member offer (`AdminUser`, our access token with role admin).
+      { prefix: "/billing/admin/", access: true },
+      // Paddle notifications: no token, the `Paddle-Signature` HMAC over the
+      // raw body is the auth (the edge forwards body and headers unchanged).
+      { prefix: "/billing/webhooks/paddle" },
+    ],
+    // No token: 401 from the Lambda (cold start read the Paddle secrets).
+    smoke: { method: "GET", path: "/billing", expectStatus: 401 },
+  },
+  {
+    // Operator portal API (ticket 08): reads `workspace` tables; writes
+    // feature flags and the audit log (ticket 12). Keeps a local Plan copy
+    // per Workspace from billing's `entitlements.changed` (Workspace list).
+    name: "admin",
+    secrets: ["auth_verification_keys"],
+    subscribes: ["entitlements.changed"],
+    // Workspace read model (`workspace::directory`), flags, audit log, health,
+    // own Plan copy.
+    tables: {
+      user_profile: "read",
+      workspace: "read",
+      member: "read",
+      [FEATURE_FLAG]: "readwrite",
+      [AUDIT_ENTRY]: "readwrite",
+      [HEALTH_COUNTER]: "read",
+      admin_workspace_plan: "readwrite",
+    },
+    env: authEnv,
+    routes: [{ prefix: "/admin", access: true }],
+    smoke: { method: "GET", path: "/admin/me", expectStatus: 401 },
+  },
+  {
+    // Own auth (ADR-0009): email code login, Google (OIDC), TOTP two-step
+    // verification (ticket 46), access tokens, refresh cookies. Verification
+    // keys check our own tokens on the TOTP settings routes; the cipher keys
+    // seal TOTP secrets.
+    name: "auth",
+    secrets: [
+      "auth_signing_key",
+      "auth_code_key",
+      "auth_verification_keys",
+      "cipher_master_keys",
+      "oidc_google_client_secret",
+    ],
+    sendsEmail: true,
+    tables: {
+      auth_user: "readwrite",
+      login_identity: "readwrite",
+      login_code: "readwrite",
+      session_family: "readwrite",
+      refresh_token: "readwrite",
+      oidc_pending_login: "readwrite",
+      auth_rate_counter: "readwrite",
+      auth_totp: "readwrite",
+      mfa_challenge: "readwrite",
+    },
+    env: (ctx) => ({
+      AUTH_ISSUER: ctx.authIssuer,
+      AUTH_AUDIENCE: ctx.authAudience,
+      AUTH_ALLOWED_ORIGINS: ctx.corsAllowedOrigins,
+      AUTH_COOKIE_SAME_SITE: ctx.authCookieSameSite,
+      ...(ctx.apiUrl ? { AUTH_PUBLIC_URL: ctx.apiUrl } : {}),
+      ...(ctx.googleClientId
+        ? { AUTH_OIDC_PROVIDERS: "google", AUTH_OIDC_GOOGLE_CLIENT_ID: ctx.googleClientId }
+        : {}),
+    }),
+    // Also the browser navigations GET /auth/oidc/{provider}/{start,callback} (302 + cookies).
+    routes: [{ prefix: "/auth/", rateLimit: true }],
+    // No CSRF header: the Lambda answers 403 csrf_rejected (cold start read SSM keys).
+    smoke: { method: "POST", path: "/auth/refresh", expectStatus: 403 },
+  },
+];
+
+/** Path prefixes of the routes behind Cloudflare Access (admin API). */
+export function accessPrefixes(list: DomainSpec[]): string[] {
+  return list.flatMap((d) => (d.routes ?? []).filter((r) => r.access).map((r) => r.prefix));
+}

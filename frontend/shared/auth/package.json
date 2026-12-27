@@ -1,0 +1,43 @@
+{
+  "name": "@saas-template/auth",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/react.tsx",
+    "./testing": "./src/testing.ts",
+    "./two-step": "./src/two-step.tsx"
+  },
+  "scripts": {
+    "lint": "eslint . --max-warnings 0 && check-logical-css src",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@saas-template/ui": "workspace:*",
+    "lucide-react": "^1.0.0",
+    "msw": "^3.0.13",
+    "react": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "msw": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@saas-template/config": "workspace:*",
+    "@saas-template/ui": "workspace:*",
+    "eslint": "^9.39.5",
+    "jsdom": "^31.3.0",
+    "lucide-react": "^1.0.0",
+    "msw": "^3.0.13",
+    "react": "^19.3.1",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "uqr": "^0.1.3"
+  }
+}
