@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "WABA Watchdog",
-    "description": "Giám sát độc lập các tài khoản WhatsApp Business của bạn: phân loại lại mẫu tin nhắn, chi phí và chất lượng gửi tin."
+    "description": "Giám sát độc lập các tài khoản WhatsApp Business của bạn: phân loại lại mẫu tin nhắn, chi tiêu và chất lượng gửi tin."
   },
   "common": {
     "appName": "WABA Watchdog",
@@ -27,15 +27,15 @@
   },
   "dashboard": {
     "title": "Tổng quan",
-    "description": "Tổng quan về các WABA đang được giám sát, chi phí ước tính và các cảnh báo đang mở.",
+    "description": "Tổng quan về các WABA đang được giám sát, chi tiêu ước tính và các cảnh báo đang mở.",
     "kpi": {
       "monitoredWabas": "WABA đang giám sát",
       "openAlerts": "Cảnh báo đang mở",
-      "estimatedSpendToday": "Chi phí ước tính hôm nay",
+      "estimatedSpendToday": "Chi tiêu ước tính hôm nay",
       "templatesAtRisk": "Mẫu tin nhắn có rủi ro"
     },
     "emptyTitle": "Chưa kết nối WABA nào",
-    "emptyBody": "Kết nối một ứng dụng Meta để bắt đầu giám sát mẫu tin nhắn, chi phí và chất lượng gửi tin."
+    "emptyBody": "Kết nối một ứng dụng Meta để bắt đầu giám sát mẫu tin nhắn, chi tiêu và chất lượng gửi tin."
   },
   "alerts": {
     "title": "Cảnh báo",
@@ -70,15 +70,15 @@
   },
   "auth": {
     "signInTitle": "Đăng nhập WABA Watchdog",
-    "signInDescription": "Giám sát việc phân loại lại mẫu tin nhắn, chi phí và chất lượng gửi tin của các WABA.",
-    "signUpTitle": "Tạo tài khoản",
-    "signUpDescription": "Hãy dùng email công việc. Chúng tôi sẽ gửi mã xác minh để xác nhận email trước khi tạo tài khoản.",
+    "signInDescription": "Giám sát việc phân loại lại mẫu tin nhắn, chi tiêu và chất lượng gửi tin của các WABA.",
+    "signUpTitle": "Bắt đầu với WABA Watchdog",
+    "signUpDescription": "Hãy dùng email công việc. Chúng tôi sẽ gửi mã xác minh để xác nhận email trước khi tạo không gian làm việc của bạn.",
     "emailLabel": "Email công việc",
     "emailPlaceholder": "ten@congty.com",
     "continue": "Tiếp tục",
     "noAccount": "Bạn mới dùng WABA Watchdog?",
-    "createAccount": "Tạo tài khoản",
-    "haveAccount": "Đã có tài khoản?",
+    "createAccount": "Bắt đầu ngay",
+    "haveAccount": "Đã đăng ký?",
     "signInLink": "Đăng nhập",
     "changeEmail": "Dùng email khác",
     "signOut": "Đăng xuất",
@@ -161,7 +161,7 @@
     "dialogTitle": "Tùy chọn cookie",
     "dialogBody": "Chọn những cookie không bắt buộc mà chúng tôi được phép sử dụng. Cookie thiết yếu luôn bật vì trang web không thể hoạt động nếu thiếu chúng.",
     "necessaryTitle": "Thiết yếu",
-    "necessaryBody": "Giúp bạn duy trì đăng nhập, bảo vệ tài khoản và ghi nhớ lựa chọn cookie của bạn.",
+    "necessaryBody": "Giúp bạn duy trì đăng nhập an toàn và ghi nhớ lựa chọn cookie của bạn.",
     "alwaysOn": "Luôn bật",
     "functionalTitle": "Chức năng",
     "functionalBody": "Ghi nhớ các tùy chọn như ngôn ngữ để bạn sử dụng trang web thuận tiện hơn.",
@@ -201,7 +201,7 @@
       "period": "Tính cho {month}. Lịch sử được lưu theo thời hạn mà gói của bạn bao gồm.",
       "wabas": "WABA",
       "phoneNumbers": "Số điện thoại",
-      "monitoredSpend": "Chi phí ước tính được giám sát",
+      "monitoredSpend": "Chi tiêu ước tính được giám sát",
       "llmLints": "Lượt Lint bằng AI",
       "members": "Thành viên",
       "history": "Lịch sử",
@@ -222,7 +222,7 @@
     "features": {
       "reclassificationAlerts": "Cảnh báo phân loại lại",
       "qualityAlerts": "Cảnh báo xếp hạng chất lượng",
-      "spendTracking": "Chi phí ước tính theo thời gian thực",
+      "spendTracking": "Chi tiêu ước tính theo thời gian thực",
       "budgetAlerts": "Cảnh báo ngân sách theo ngày",
       "frequencyCapAlerts": "Cảnh báo giới hạn tần suất",
       "lint": "Lint mẫu tin nhắn theo bộ quy tắc chuẩn",
@@ -275,7 +275,7 @@
     "limitWabas": "{count, plural, other {# WABA}}",
     "limitPhoneNumbers": "{count, plural, other {# số điện thoại}}",
     "limitUnlimitedNumbers": "Không giới hạn số điện thoại",
-    "limitSpend": "Giám sát tới {amount} chi phí mỗi tháng",
+    "limitSpend": "Giám sát tới {amount} chi tiêu mỗi tháng",
     "limitHistoryDays": "{count, plural, other {Lưu lịch sử # ngày}}",
     "limitLlmLints": "{count} lượt Lint bằng AI mỗi tháng",
     "limitMembers": "{count, plural, other {# thành viên}}",
@@ -297,7 +297,7 @@
     "completedBody": "Cảm ơn bạn. Gói mới sẽ có hiệu lực trong vài giây.",
     "closed": "Bạn đã đóng trang thanh toán. Bạn chưa bị trừ tiền.",
     "contactTitle": "Scale và Enterprise",
-    "contactBody": "Hạn mức chi phí cao hơn, quy tắc tùy chỉnh, SSO, SLA và DPA. Hãy cho chúng tôi biết nhu cầu của bạn để nhận báo giá.",
+    "contactBody": "Hạn mức chi tiêu cao hơn, quy tắc tùy chỉnh, SSO, SLA và DPA. Hãy cho chúng tôi biết nhu cầu của bạn để nhận báo giá.",
     "contactCta": "Liên hệ kinh doanh",
     "taxNote": "Giá tính bằng USD. Paddle là đơn vị bán lại và Merchant of Record của chúng tôi: Paddle xử lý thanh toán, xuất hóa đơn và cộng thuế (nếu có) khi thanh toán.",
     "discountToggle": "Bạn có mã giảm giá?",
