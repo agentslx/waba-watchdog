@@ -213,7 +213,8 @@
     "lint_language_unsupported": "Lint doesn't support this language yet.",
     "lint_draft_invalid": "Check the draft: the body is required, and each part must stay within Meta's limits (header and footer 60 characters, body 1,024, buttons 25).",
     "lint_not_in_plan": "Your current Plan doesn't include Lint. Upgrade to check your Template drafts.",
-    "lint_limit_reached": "You've used all Lints included in your Plan this month. Upgrade for more, or wait until next month."
+    "lint_limit_reached": "You've used all Lints included in your Plan this month. Upgrade for more, or wait until next month.",
+    "lint_review_not_found": "This AI review was not found."
   },
   "onboarding": {
     "title": "Set up your Workspace",
@@ -489,6 +490,38 @@
         "title": "Monthly Lints used up"
       },
       "upgrade": "Compare Plans"
+    },
+    "ai": {
+      "toggleLabel": "Add AI review",
+      "toggleHint": "An AI model reviews the wording on top of the rules. Uses one AI Lint.",
+      "usage": {
+        "remaining": "{remaining} of {limit} AI Lints left this month",
+        "unlimited": "AI Lints this month: {used}.",
+        "notIncluded": "AI review is not included in your Plan."
+      },
+      "unavailable": "AI review is not available right now. The rules still run as usual.",
+      "running": "AI review in progress…",
+      "runningBody": "The rule findings are shown below. AI findings are added when the review is finished, usually within a minute.",
+      "doneTitle": "AI review finished",
+      "doneBody": "{count, plural, =0 {The AI review found nothing beyond the rule findings.} one {The AI review added # finding.} other {The AI review added # findings.}}",
+      "badge": "AI",
+      "failed": {
+        "title": "AI review could not be finished",
+        "timed_out": "The AI review took too long.",
+        "provider_error": "The AI service did not respond.",
+        "invalid_output": "The AI review returned a result we could not use.",
+        "notCounted": "It was not counted against your AI Lints. The rule findings below are complete; please try again later."
+      },
+      "refused": {
+        "not_in_plan": {
+          "title": "AI review is not in your Plan",
+          "body": "Upgrade to get an AI review on top of the rules. The rule findings below are complete."
+        },
+        "limit_reached": {
+          "title": "Monthly AI Lints used up",
+          "body": "You have used all AI Lints of your Plan this month. The rule findings below are complete; upgrade for more AI Lints."
+        }
+      }
     }
   }
 }

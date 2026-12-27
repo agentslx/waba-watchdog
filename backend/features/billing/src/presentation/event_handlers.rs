@@ -2,6 +2,8 @@
 //!
 //! - SNS `workspace.created` -> start the Pro trial (re-announced on
 //!   redelivery with the same event id).
+//! - SNS `lint.ai_usage` (from `templates`) -> AI Lints of the month in the
+//!   usage view (`GET /billing` `usage.llm_lints`), once per event id.
 //! - Schedule `end-expired-trials` -> close ended trials (back to Free).
 //! - Schedule `end-expired-overrides` -> remove expired admin overrides.
 
@@ -9,6 +11,7 @@ use async_trait::async_trait;
 use infra_event_bus::{Envelope, EventHandler, HandlerError};
 use infra_health::{HealthCounters, counters};
 use infra_runtime::{ScheduleEvent, ScheduleHandler};
+use shared_entities::lint::{self, AiLintUsage};
 use shared_entities::workspace::{self, WorkspaceCreated};
 
 use crate::domain::usecases::end_expired_overrides::end_expired_overrides;
@@ -42,6 +45,18 @@ impl EventHandler for OnWorkspaceEvent {
                 Announce::Always,
             )
             .await?;
+        } else if e.event_type == lint::event_types::AI_LINT_USAGE && e.version == lint::VERSION {
+            let u: AiLintUsage = e.decode()?;
+            self.state
+                .usage
+                .add_llm_lints(
+                    &u.workspace_id,
+                    &u.period,
+                    u.delta,
+                    &u.event_id,
+                    self.state.clock.now(),
+                )
+                .await?;
         }
         Ok(())
     }

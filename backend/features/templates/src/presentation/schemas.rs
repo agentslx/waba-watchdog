@@ -10,6 +10,7 @@ use crate::domain::entities::lint::{
     TemplateDraft, Verdict,
 };
 use crate::domain::entities::quota::LintUsage;
+use crate::domain::entities::review::{LintReview, ReviewFailure, ReviewStatus};
 use crate::domain::usecases::manage_rules::RuleInput;
 
 // ---- user routes --------------------------------------------------------------
@@ -35,6 +36,10 @@ pub struct LintRequest {
     /// Variable name (`"1"`, `"order_id"`) -> sample value.
     #[serde(default)]
     pub samples: BTreeMap<String, String>,
+    /// Also start an AI Lint review (async; counted against the monthly AI
+    /// Lint Entitlement).
+    #[serde(default)]
+    pub ai: bool,
 }
 
 impl LintRequest {
@@ -82,6 +87,64 @@ pub struct LintInfoResponse {
     /// Languages Lint has rules for (app tags).
     pub languages: Vec<&'static str>,
     pub usage: UsageJson,
+    pub ai: AiInfoJson,
+}
+
+#[derive(Debug, Serialize)]
+pub struct AiInfoJson {
+    /// A model is configured (else only the rules run).
+    pub available: bool,
+    /// AI Lints this month; `limit: null` = not in the Plan.
+    pub usage: UsageJson,
+}
+
+/// The AI Lint part of a Lint response.
+#[derive(Debug, Serialize)]
+pub struct AiJson {
+    /// `off` (not asked), `unavailable` (no model), `not_in_plan`,
+    /// `limit_reached`, `pending` (poll `GET /templates/lint/reviews/{id}`)
+    /// or `failed` (could not be queued; not counted).
+    pub state: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub review_id: Option<String>,
+    pub usage: UsageJson,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ReportJson {
+    pub language: LintLanguage,
+    pub verdict: Verdict,
+    pub findings: Vec<FindingJson>,
+}
+
+/// `GET /templates/lint/reviews/{id}`.
+#[derive(Debug, Serialize)]
+pub struct ReviewResponse {
+    pub id: String,
+    /// `pending`, `running`, `done`, `failed`.
+    pub state: ReviewStatus,
+    /// `failed`: `timed_out`, `provider_error`, `invalid_output`.
+    pub failure: Option<ReviewFailure>,
+    /// `done`: rule and AI findings merged, verdict over both.
+    pub report: Option<ReportJson>,
+    /// AI Lints this month (a failed review is not counted).
+    pub usage: UsageJson,
+}
+
+impl ReviewResponse {
+    pub fn new(review: LintReview, usage: &LintUsage) -> Self {
+        ReviewResponse {
+            id: review.id,
+            state: review.status,
+            failure: review.failure,
+            report: review.report.map(|r| ReportJson {
+                language: r.language,
+                verdict: r.verdict,
+                findings: r.findings.into_iter().map(FindingJson::from).collect(),
+            }),
+            usage: UsageJson::from(usage),
+        }
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -134,15 +197,17 @@ pub struct LintResponse {
     pub verdict: Verdict,
     pub findings: Vec<FindingJson>,
     pub usage: UsageJson,
+    pub ai: AiJson,
 }
 
 impl LintResponse {
-    pub fn new(report: LintReport, usage: &LintUsage) -> Self {
+    pub fn new(report: LintReport, usage: &LintUsage, ai: AiJson) -> Self {
         LintResponse {
             language: report.language,
             verdict: report.verdict,
             findings: report.findings.into_iter().map(FindingJson::from).collect(),
             usage: UsageJson::from(usage),
+            ai,
         }
     }
 }

@@ -4,8 +4,9 @@
 //! The limit comes from the local copy of billing's Entitlements
 //! (`entitlements.changed`; no copy yet = Free). Billing's Plan catalog
 //! has the feature `lint` (rule-based Lint, every Plan) and the monthly
-//! `llm_lints_per_month` (AI Lints, ticket 36). [`lint_limit`] is the one
-//! place that maps Entitlements to the rule-based Lint limit.
+//! `llm_lints_per_month` (AI Lints: the LLM review on top of the rules).
+//! [`lint_limit`] and [`ai_lint_limit`] are the only places that map
+//! Entitlements to these limits.
 
 use shared_entities::entitlements::{Entitlements, Feature, Limit};
 
@@ -16,6 +17,15 @@ pub fn lint_limit(entitlements: Option<&Entitlements>) -> Option<Limit> {
         None => Some(Limit::Unlimited),
         Some(e) if e.has(Feature::Lint) => Some(Limit::Unlimited),
         Some(_) => None,
+    }
+}
+
+/// Monthly limit of AI Lints (`llm_lints_per_month`); `None` = not in the
+/// Plan (a limit of 0). No Entitlements copy yet = Free, which has none.
+pub fn ai_lint_limit(entitlements: Option<&Entitlements>) -> Option<Limit> {
+    match entitlements.map(|e| e.limits.llm_lints_per_month) {
+        None | Some(Limit::Count(0)) => None,
+        Some(limit) => Some(limit),
     }
 }
 

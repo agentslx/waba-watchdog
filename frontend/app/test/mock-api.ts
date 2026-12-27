@@ -1,5 +1,8 @@
 // Lint (`templates` API): GET/POST /templates/lint over `MOCK_LINT_PHRASES`, usage per
 // Workspace, `setLintLimit` for the refused cases (403 lint_not_in_plan, 429 lint_limit_reached).
+// AI Lint: `ai: true` starts a review (GET /templates/lint/reviews/{id}: `running` on the
+// first poll, then `done` with `MOCK_AI_PHRASES` findings merged, or the failure set with
+// `setAiOutcome`); `setAiAvailable`, `setAiLimit` (default 20; null = not in the Plan).
 //
 // In-memory fake of the `auth`, `workspace` and `billing` APIs as MSW handlers,
 // shared by Vitest (msw/node) and Playwright (@msw/playwright). Mirrors the
@@ -35,7 +38,7 @@ function knownZone(zone: string): boolean {
 import { type BillingCycle, getPlan, type PlanId, TRIAL_DAYS, TRIAL_PLAN } from "@waba/plans";
 import { http, HttpResponse } from "msw";
 import type { Profile, Billing, CheckoutOrder, CheckoutSession, FoundingOffer, PlanOrder, Subscription } from "../src/lib/api";
-import type { Finding, LintRequest, LintResult, LintUsage } from "../src/lib/lint-api";
+import type { Finding, LintRequest, LintResult, LintReview, LintUsage, ReviewFailure } from "../src/lib/lint-api";
 
 /**
  * Lint fake (`templates` API): a few phrases per language instead of the backend rule set.
@@ -55,21 +58,38 @@ export const MOCK_LINT_PHRASES: Record<string, { phrase: string; rule: string; s
   vi: [{ phrase: "khuyến mãi", rule: "promotion", signal: "promotion", severity: "high" }],
 };
 
-function mockFindings(language: string, part: Finding["location"]["part"], text: string, extra: Partial<Finding["location"]> = {}): Finding[] {
+/** Phrases the fake AI review flags (body only), one per language. */
+export const MOCK_AI_PHRASES: Record<string, string> = {
+  en: "new collection",
+  "es-419": "nueva colección",
+  "pt-BR": "nova coleção",
+  id: "koleksi baru",
+  "zh-CN": "新品",
+  vi: "bộ sưu tập mới",
+};
+
+function mockFindings(
+  language: string,
+  part: Finding["location"]["part"],
+  text: string,
+  extra: Partial<Finding["location"]> = {},
+  phrases = MOCK_LINT_PHRASES[language] ?? [],
+  source: Finding["source"] = "rules",
+): Finding[] {
   const chars = Array.from(text.toLowerCase());
   const out: Finding[] = [];
-  for (const p of MOCK_LINT_PHRASES[language] ?? []) {
+  for (const p of phrases) {
     const needle = Array.from(p.phrase);
     for (let i = 0; i + needle.length <= chars.length; i++) {
       if (needle.every((c, j) => chars[i + j] === c)) {
         out.push({
-          source: "rules",
-          rule_id: p.rule,
+          source,
+          rule_id: source === "rules" ? p.rule : null,
           signal: p.signal,
           severity: p.severity,
           location: { part, ...extra, start: i, end: i + needle.length },
           text: Array.from(text).slice(i, i + needle.length).join(""),
-          rewrite: `Rewrite for ${p.rule}`,
+          rewrite: source === "rules" ? `Rewrite for ${p.rule}` : `AI rewrite for ${p.rule}`,
           note: null,
         });
       }
@@ -94,6 +114,10 @@ const NO_FOUNDING: FoundingOffer = { available: false, percent_off: 40, member: 
 /** Fake Paddle customer portal session URL. */
 /** `/templates/lint` at an origin root only: `*\/templates/lint` would also catch the page `/<locale>/templates/lint/`. */
 const LINT_API = /^https?:\/\/[^/]+\/templates\/lint$/;
+const REVIEW_API = /^https?:\/\/[^/]+\/templates\/lint\/reviews\/[^/]+$/;
+
+const verdictOf = (findings: Finding[]): LintResult["verdict"] =>
+  findings.some((f) => f.severity === "high") ? "likely_marketing" : findings.length ? "needs_review" : "looks_utility";
 
 export const PORTAL_URL ="https://sandbox-customer-portal.paddle.com/cpl_fake?token=pga_fake";
 
@@ -226,6 +250,35 @@ export class MockApi {
   readonly lints: LintRequest[] = [];
   private readonly lintUsed = new Map<string, number>();
   private readonly lintLimits = new Map<string, LintUsage["limit"]>();
+  private aiAvailable = true;
+  private aiOutcome: "done" | ReviewFailure = "done";
+  private readonly aiUsed = new Map<string, number>();
+  private readonly aiLimits = new Map<string, LintUsage["limit"]>();
+  private readonly reviews = new Map<string, { workspaceId: string; polls: number; result: LintResult }>();
+
+  /** A model is configured (default true). */
+  setAiAvailable(available: boolean): void {
+    this.aiAvailable = available;
+  }
+
+  /** How the next AI reviews end (default `done`). */
+  setAiOutcome(outcome: "done" | ReviewFailure): void {
+    this.aiOutcome = outcome;
+  }
+
+  /** Monthly AI Lint limit of `email`'s Workspace (default 20; null = not in the Plan). */
+  setAiLimit(email: string, limit: LintUsage["limit"]): void {
+    const profile = this.profile(email);
+    if (!profile) throw new Error(`seed ${email} first`);
+    this.aiLimits.set(profile.workspace.id, limit);
+  }
+
+  private aiUsage(workspaceId: string): LintUsage {
+    const used = this.aiUsed.get(workspaceId) ?? 0;
+    const limit = this.aiLimits.has(workspaceId) ? this.aiLimits.get(workspaceId)! : 20;
+    const remaining = limit === null ? 0 : typeof limit === "number" ? Math.max(0, limit - used) : null;
+    return { period: "2026-12", used, limit, remaining };
+  }
 
   /** Monthly Lint limit of `email`'s Workspace (default "unlimited"; null = not in the Plan). */
   setLintLimit(email: string, limit: LintUsage["limit"]): void {
@@ -383,7 +436,12 @@ export class MockApi {
       http.get(LINT_API, ({ request }) => {
         const profile = this.authed(request);
         if (profile instanceof Response) return profile;
-        return HttpResponse.json({ languages: Object.keys(MOCK_LINT_PHRASES), usage: this.lintUsage(profile.workspace.id) });
+        const id = profile.workspace.id;
+        return HttpResponse.json({
+          languages: Object.keys(MOCK_LINT_PHRASES),
+          usage: this.lintUsage(id),
+          ai: { available: this.aiAvailable, usage: this.aiUsage(id) },
+        });
       }),
       http.post(LINT_API, async ({ request }) => {
         const profile = this.authed(request);
@@ -405,13 +463,51 @@ export class MockApi {
           ...buttons.flatMap((b, index) => mockFindings(body.language, "button", b, { index })),
           ...Object.entries(body.samples ?? {}).flatMap(([variable, v]) => mockFindings(body.language, "sample", v, { variable })),
         ];
-        const verdict = findings.some((f) => f.severity === "high")
-          ? "likely_marketing"
-          : findings.length
-            ? "needs_review"
-            : "looks_utility";
-        const result: LintResult = { language: body.language, verdict, findings, usage: this.lintUsage(id) };
+        let ai: LintResult["ai"] = { state: "off", usage: this.aiUsage(id) };
+        if (body.ai) {
+          const aiUsage = this.aiUsage(id);
+          if (!this.aiAvailable) ai = { state: "unavailable", usage: aiUsage };
+          else if (aiUsage.limit === null) ai = { state: "not_in_plan", usage: aiUsage };
+          else if (aiUsage.remaining === 0) ai = { state: "limit_reached", usage: aiUsage };
+          else {
+            this.aiUsed.set(id, aiUsage.used + 1);
+            const reviewId = `review-${this.reviews.size + 1}`;
+            const phrase = MOCK_AI_PHRASES[body.language];
+            const extra = phrase
+              ? mockFindings(body.language, "body", body.draft.body, {}, [
+                  { phrase, rule: "ai", signal: "promotion", severity: "medium" },
+                ], "llm")
+              : [];
+            const merged = [...findings, ...extra];
+            this.reviews.set(reviewId, {
+              workspaceId: id,
+              polls: 0,
+              result: { language: body.language, verdict: verdictOf(merged), findings: merged, usage: aiUsage, ai: { state: "off", usage: aiUsage } },
+            });
+            ai = { state: "pending", review_id: reviewId, usage: this.aiUsage(id) };
+          }
+        }
+        const result: LintResult = { language: body.language, verdict: verdictOf(findings), findings, usage: this.lintUsage(id), ai };
         return HttpResponse.json(result);
+      }),
+      http.get(REVIEW_API, ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        const reviewId = decodeURIComponent(new URL(request.url).pathname.split("/").pop() ?? "");
+        const review = this.reviews.get(reviewId);
+        if (!review || review.workspaceId !== profile.workspace.id) return error(404, "lint_review_not_found");
+        review.polls += 1;
+        const base = { id: reviewId, failure: null, report: null };
+        let body: LintReview;
+        if (review.polls < 2) body = { ...base, state: "running", usage: this.aiUsage(review.workspaceId) };
+        else if (this.aiOutcome === "done") {
+          const { language, verdict, findings } = review.result;
+          body = { ...base, state: "done", report: { language, verdict, findings }, usage: this.aiUsage(review.workspaceId) };
+        } else {
+          if (review.polls === 2) this.aiUsed.set(review.workspaceId, Math.max(0, (this.aiUsed.get(review.workspaceId) ?? 1) - 1));
+          body = { ...base, state: "failed", failure: this.aiOutcome, usage: this.aiUsage(review.workspaceId) };
+        }
+        return HttpResponse.json(body);
       }),
       http.post("*/billing/portal", ({ request }) => {
         const profile = this.authed(request);

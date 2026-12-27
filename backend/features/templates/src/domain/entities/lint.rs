@@ -1,8 +1,8 @@
 //! Lint: a review of a Template draft that flags wording likely to be
 //! classified Marketing and suggests Utility-safe rewrites (CONTEXT.md).
 //!
-//! Shape, kept open for the LLM review (ticket 36): a [`LintReport`] is a
-//! list of [`Finding`]s, each with a [`Source`] (`rules` now), a [`Signal`]
+//! Shape: a [`LintReport`] is a list of [`Finding`]s, each with a
+//! [`Source`] (`rules` or `llm`, the AI Lint review), a [`Signal`]
 //! (why it sounds like Marketing; the app translates it), the exact phrase
 //! ([`Location`] offsets) and a rewrite in the Template's language. The
 //! [`Verdict`] is computed from all findings, whatever their source.
@@ -178,7 +178,7 @@ pub struct LintRule {
 
 /// A Template draft as the user pasted it. `samples` maps a variable name
 /// (`"1"`, `"order_id"`) to its sample value.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TemplateDraft {
     pub header: Option<String>,
     pub body: String,
@@ -242,7 +242,7 @@ pub enum Part {
     Sample,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Location {
     pub part: Part,
     /// `button`: index in `buttons`.
@@ -254,14 +254,17 @@ pub struct Location {
     pub end: usize,
 }
 
-/// Who produced a finding. Ticket 36 adds the LLM review.
+/// Who produced a finding.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Source {
+    /// The rule engine (`run_lint`).
     Rules,
+    /// The AI Lint review (`llm_review`), checked against the draft.
+    Llm,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Finding {
     pub source: Source,
     /// The rule that matched (`rules` findings).
@@ -296,7 +299,7 @@ impl Verdict {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LintReport {
     pub language: LintLanguage,
     pub verdict: Verdict,

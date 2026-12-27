@@ -91,6 +91,17 @@ pub struct AuditRecord {
 pub trait UsageRepository: Send + Sync {
     /// Usage of `workspace_id`; monthly counters of `period` (`YYYY-MM`).
     async fn usage(&self, workspace_id: &str, period: &str) -> Result<Usage, StorageError>;
+
+    /// Adds `delta` AI Lints to the month of `period`, once per `event_id`
+    /// (atomic with its dedupe marker). `false`: already applied.
+    async fn add_llm_lints(
+        &self,
+        workspace_id: &str,
+        period: &str,
+        delta: i64,
+        event_id: &str,
+        now: i64,
+    ) -> Result<bool, StorageError>;
 }
 
 /// Announces Entitlement changes (`entitlements.changed`).

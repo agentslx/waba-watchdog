@@ -8,14 +8,16 @@ use shared_entities::entitlements::{Entitlements, EntitlementsChanged};
 use workspace::directory::Directory;
 
 use crate::data::datasources::db_datasource::{
-    EntitlementsCopyRow, LintRuleRow, LintRuleSeedRow, LintUsageRow,
+    AiLintUsageRow, EntitlementsCopyRow, LintReviewRow, LintRuleRow, LintRuleSeedRow, LintUsageRow,
 };
 use crate::domain::entities::default_rules::default_rules;
 use crate::domain::entities::lint::{LintLanguage, LintRule};
+use crate::domain::entities::review::{LintReview, ReviewStatus};
 use crate::domain::repositories::{
-    EntitlementsRepository, LintRuleRepository, LintUsageRepository, RuleChange, StoreError,
-    WorkspaceLookup,
+    EntitlementsRepository, LintReviewRepository, LintRuleRepository, LintUsageRepository,
+    RuleChange, StoreError, WorkspaceLookup,
 };
+use crate::domain::usecases::ai_review::review_expires_at;
 
 /// Most rules one language holds (one partition query).
 const MAX_RULES: usize = 500;
@@ -205,6 +207,112 @@ impl LintUsageRepository for DbLintUsage {
             .await
             .map_err(storage)?;
         Ok(row.lints.max(0) as u64)
+    }
+}
+
+/// AI Lints per Workspace and month (`ai_lint_usage`).
+#[derive(Clone)]
+pub struct DbAiLintUsage {
+    db: Db,
+}
+
+impl DbAiLintUsage {
+    pub fn new(db: Db) -> Self {
+        Self { db }
+    }
+}
+
+#[async_trait]
+impl LintUsageRepository for DbAiLintUsage {
+    async fn used(&self, workspace_id: &str, period: &str) -> Result<u64, StoreError> {
+        let row = self
+            .db
+            .table::<AiLintUsageRow>()
+            .get(&Key::new(workspace_id, period))
+            .await
+            .map_err(storage)?;
+        Ok(row.map_or(0, |r| r.lints.max(0) as u64))
+    }
+
+    async fn add(
+        &self,
+        workspace_id: &str,
+        period: &str,
+        delta: i64,
+        expires_at: i64,
+    ) -> Result<u64, StoreError> {
+        let seed = AiLintUsageRow {
+            workspace_id: workspace_id.to_owned(),
+            period: period.to_owned(),
+            lints: 0,
+            expires_at,
+        };
+        let row = self
+            .db
+            .table::<AiLintUsageRow>()
+            .add(&seed, "lints", delta)
+            .await
+            .map_err(storage)?;
+        Ok(row.lints.max(0) as u64)
+    }
+}
+
+/// AI Lint review jobs (`lint_review`).
+#[derive(Clone)]
+pub struct DbLintReviews {
+    db: Db,
+}
+
+impl DbLintReviews {
+    pub fn new(db: Db) -> Self {
+        Self { db }
+    }
+}
+
+fn review_row(review: &LintReview) -> LintReviewRow {
+    LintReviewRow {
+        workspace_id: review.workspace_id.clone(),
+        id: review.id.clone(),
+        review: review.clone(),
+        expires_at: review_expires_at(review),
+    }
+}
+
+#[async_trait]
+impl LintReviewRepository for DbLintReviews {
+    async fn create(&self, review: &LintReview) -> Result<(), StoreError> {
+        self.db
+            .table::<LintReviewRow>()
+            .put_if_absent(&review_row(review))
+            .await
+            .map(|_| ())
+            .map_err(written)
+    }
+
+    async fn get(&self, workspace_id: &str, id: &str) -> Result<Option<LintReview>, StoreError> {
+        Ok(self
+            .db
+            .table::<LintReviewRow>()
+            .get(&Key::new(workspace_id, id))
+            .await
+            .map_err(storage)?
+            .map(|r| r.review))
+    }
+
+    async fn replace(&self, review: &LintReview, from: ReviewStatus) -> Result<(), StoreError> {
+        let table = self.db.table::<LintReviewRow>();
+        let row = review_row(review);
+        let Some(current) = table.get_versioned(&row.key()).await.map_err(storage)? else {
+            return Err(StoreError::Conflict);
+        };
+        if current.item.review.status != from {
+            return Err(StoreError::Conflict);
+        }
+        table
+            .put_if_version(&row, &current.version)
+            .await
+            .map(|_| ())
+            .map_err(written)
     }
 }
 

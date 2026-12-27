@@ -23,7 +23,7 @@ afterAll(() => server.close());
 const EMAIL = "owner@acme.example";
 
 function renderLint(locale: AppLocale = "en") {
-  api.seed(EMAIL);
+  if (!api.profile(EMAIL)) api.seed(EMAIL);
   const token = devToken(devIdentity(EMAIL, false));
   const auth = {
     status: "signedIn" as const,
@@ -43,6 +43,9 @@ function renderLint(locale: AppLocale = "en") {
 }
 
 // `{{` is a key descriptor in user-event: `{{` types one `{`.
+const aiLeft = (n: number) =>
+  APP_MESSAGES.en.lint.ai.usage.remaining.replace("{remaining}", String(n)).replace("{limit}", "20");
+
 const typed = (s: string) => s.replace(/[{[]/g, (c) => c + c);
 
 describe("LintWorkbench", () => {
@@ -106,6 +109,63 @@ describe("LintWorkbench", () => {
     expect(within(alert).getByText(m.errors.lint_limit_reached)).toBeInTheDocument();
     expect(within(alert).getByRole("link", { name: m.lint.refused.upgrade })).toHaveAttribute("href", "/plan/pricing");
     expect(await screen.findByText(m.lint.usage.remaining.replace("{remaining}", "0").replace("{limit}", "0"))).toBeInTheDocument();
+  });
+
+  it("adds an AI review: rule findings first, then the polled AI findings marked AI", async () => {
+    const m = APP_MESSAGES.en.lint;
+    renderLint();
+    const user = userEvent.setup();
+    expect(await screen.findByText(aiLeft(20))).toBeInTheDocument();
+    expect(screen.getByLabelText(m.ai.toggleLabel)).toBeChecked();
+    await user.type(screen.getByLabelText(m.bodyLabel), "Your order shipped. See our new collection, special offer inside.");
+    await user.click(screen.getByRole("button", { name: m.submit }));
+
+    expect((await screen.findAllByText(m.ai.running)).length).toBeGreaterThan(0);
+    expect(api.lints[0]).toMatchObject({ ai: true });
+    expect(await screen.findByText(m.ai.doneTitle, {}, { timeout: 8000 })).toBeInTheDocument();
+    expect(screen.getByText("The AI review added 1 finding.")).toBeInTheDocument();
+    expect(screen.getByTestId("finding-ai")).toHaveTextContent(m.ai.badge);
+    expect(screen.getByText("AI rewrite for ai")).toBeInTheDocument();
+    expect(screen.getAllByText("new collection", { selector: "mark" }).length).toBeGreaterThan(0);
+    expect(screen.getByText(aiLeft(19))).toBeInTheDocument();
+  });
+
+  it("a failed AI review says so and keeps the rule findings", async () => {
+    const m = APP_MESSAGES.en.lint;
+    renderLint();
+    api.setAiOutcome("timed_out");
+    const user = userEvent.setup();
+    await screen.findByText(aiLeft(20));
+    await user.type(screen.getByLabelText(m.bodyLabel), "Hurry, your order shipped.");
+    await user.click(screen.getByRole("button", { name: m.submit }));
+    expect(await screen.findByText(m.ai.failed.title, {}, { timeout: 8000 })).toBeInTheDocument();
+    expect(screen.getByText(`${m.ai.failed.timed_out} ${m.ai.failed.notCounted}`)).toBeInTheDocument();
+    expect(screen.getByText(m.verdict.likely_marketing.title)).toBeInTheDocument();
+    expect(screen.getByText(aiLeft(20))).toBeInTheDocument();
+  });
+
+  it("without a model or AI Lints in the Plan only the rules run, with the reason shown", async () => {
+    const m = APP_MESSAGES.en.lint;
+    api.seed(EMAIL);
+    api.setAiAvailable(false);
+    renderLint();
+    expect(await screen.findByText(m.ai.unavailable)).toBeInTheDocument();
+    expect(screen.getByLabelText(m.ai.toggleLabel)).toBeDisabled();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(m.bodyLabel), "Your order shipped.");
+    await user.click(screen.getByRole("button", { name: m.submit }));
+    expect(await screen.findByText(m.verdict.looks_utility.title)).toBeInTheDocument();
+    expect(api.lints[0]?.ai).toBeUndefined();
+  });
+
+  it("shows when AI review is not in the Plan, with an upgrade link", async () => {
+    const m = APP_MESSAGES.en.lint;
+    api.seed(EMAIL);
+    api.setAiLimit(EMAIL, null);
+    renderLint();
+    expect(await screen.findByText(m.ai.usage.notIncluded)).toBeInTheDocument();
+    expect(screen.getByLabelText(m.ai.toggleLabel)).toBeDisabled();
+    expect(screen.getByRole("link", { name: m.refused.upgrade })).toHaveAttribute("href", "/plan/pricing");
   });
 
   it("refuses when the Plan has no Lint", async () => {

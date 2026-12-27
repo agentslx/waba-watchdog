@@ -2,7 +2,7 @@
 // open it from the Templates page, paste a draft with a sample, see the highlighted
 // finding with its explanation and rewrite, and the refused case over the limit.
 import { APP_LOCALES, APP_MESSAGES } from "@waba/i18n";
-import { MOCK_LINT_PHRASES } from "../test/mock-api";
+import { MOCK_AI_PHRASES, MOCK_LINT_PHRASES } from "../test/mock-api";
 import { expect, test } from "./fixtures";
 
 const EMAIL = "owner@acme.example";
@@ -29,6 +29,41 @@ for (const locale of APP_LOCALES) {
     await expect(page.getByText(m.lint.advisory)).toBeVisible();
   });
 }
+
+for (const locale of APP_LOCALES) {
+  test(`AI review adds its findings after the rules (${locale})`, async ({ page, signIn, api }) => {
+    const m = APP_MESSAGES[locale];
+    const phrase = MOCK_LINT_PHRASES[locale]![0]!;
+    await signIn(EMAIL);
+    await page.goto(`/${locale}/templates/lint/`);
+    const toggle = page.getByLabel(m.lint.ai.toggleLabel, { exact: true });
+    await expect(toggle).toBeChecked();
+    await page.getByLabel(m.lint.bodyLabel, { exact: true }).fill(`${phrase.phrase} ${MOCK_AI_PHRASES[locale]}`);
+    await page.getByRole("button", { name: m.lint.submit }).click();
+
+    await expect(page.locator("mark", { hasText: phrase.phrase }).first()).toBeVisible();
+    await expect(page.getByText(m.lint.ai.doneTitle)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("finding-ai")).toHaveText(m.lint.ai.badge);
+    await expect(page.locator("mark", { hasText: MOCK_AI_PHRASES[locale]! }).first()).toBeVisible();
+    expect(api.lints[0]?.ai).toBe(true);
+  });
+}
+
+test("AI review failure and missing AI Lints keep the rule Lint working", async ({ page, signIn, api }) => {
+  const m = APP_MESSAGES.en;
+  await signIn(EMAIL);
+  api.setAiOutcome("provider_error");
+  await page.goto("/en/templates/lint/");
+  await page.getByLabel(m.lint.bodyLabel, { exact: true }).fill("hurry, your order shipped");
+  await page.getByRole("button", { name: m.lint.submit }).click();
+  await expect(page.getByText(m.lint.ai.failed.title)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(m.lint.verdict.likely_marketing.title)).toBeVisible();
+
+  api.setAiLimit(EMAIL, null);
+  await page.reload();
+  await expect(page.getByText(m.lint.ai.usage.notIncluded)).toBeVisible();
+  await expect(page.getByLabel(m.lint.ai.toggleLabel, { exact: true })).toBeDisabled();
+});
 
 test("over the monthly Lint Entitlement the Lint is refused with an upgrade link", async ({ page, signIn, api }) => {
   const m = APP_MESSAGES.en;

@@ -2,6 +2,8 @@ use async_trait::async_trait;
 use shared_entities::entitlements::{Entitlements, EntitlementsChanged};
 
 use crate::domain::entities::lint::{LintLanguage, LintRule};
+use crate::domain::entities::review::{LintReview, ReviewStatus};
+use crate::domain::usecases::llm_review::ReviewPrompt;
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -64,4 +66,50 @@ pub trait EntitlementsRepository: Send + Sync {
 #[async_trait]
 pub trait WorkspaceLookup: Send + Sync {
     async fn workspace_of(&self, user_id: &str) -> Result<Option<String>, StoreError>;
+}
+
+/// AI Lint review jobs per Workspace.
+#[async_trait]
+pub trait LintReviewRepository: Send + Sync {
+    /// `Conflict` when the id exists.
+    async fn create(&self, review: &LintReview) -> Result<(), StoreError>;
+    async fn get(&self, workspace_id: &str, id: &str) -> Result<Option<LintReview>, StoreError>;
+    /// Replaces the stored review only while its status is still `from`
+    /// (else `Conflict`), so one transition wins.
+    async fn replace(&self, review: &LintReview, from: ReviewStatus) -> Result<(), StoreError>;
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ReviewerError {
+    #[error("the model call timed out")]
+    Timeout,
+    /// Provider down, refused the request, bad key, ... (never customer content).
+    #[error("the model provider failed: {0}")]
+    Provider(String),
+}
+
+/// The LLM that reviews a draft (an OpenAI-compatible provider via Rig, `data`).
+#[async_trait]
+pub trait LlmReviewer: Send + Sync {
+    /// The model's raw answer (expected: the JSON of `output_schema`).
+    async fn review(&self, prompt: &ReviewPrompt) -> Result<String, ReviewerError>;
+}
+
+/// Runs a started review later, outside the request (async job).
+#[async_trait]
+pub trait ReviewQueue: Send + Sync {
+    async fn enqueue(&self, workspace_id: &str, review_id: &str) -> Result<(), StoreError>;
+}
+
+/// Tells billing about AI Lints counted (+1) and given back (-1), so its
+/// usage view (`GET /billing`) shows them. `event_id` is stable per change.
+#[async_trait]
+pub trait AiLintUsageReporter: Send + Sync {
+    async fn report(
+        &self,
+        workspace_id: &str,
+        period: &str,
+        delta: i64,
+        event_id: &str,
+    ) -> Result<(), StoreError>;
 }

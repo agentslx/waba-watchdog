@@ -1,6 +1,8 @@
-//! `templates` Lambda. Lint for now (ticket 35): rule-based review of
-//! Template drafts, rules per language edited by the operator, monthly
-//! Lint Entitlement. Template state, Reclassification and Appeal Pack come
+//! `templates` Lambda. Lint for now: rule-based review of Template drafts
+//! (ticket 35, rules per language edited by the operator, monthly Lint
+//! Entitlement) plus the AI Lint review on top (ticket 36: an LLM through
+//! any OpenAI-compatible provider, run as an async job, monthly AI Lint
+//! Entitlement). Template state, Reclassification and Appeal Pack come
 //! with later tickets.
 //!
 //! Layers: `presentation` (HTTP, SNS) -> `domain` (use cases, repository
@@ -17,11 +19,16 @@ use axum::Router;
 use infra_auth::SharedVerifier;
 use infra_clock::SharedClock;
 use infra_db::Db;
-use infra_event_bus::EventHandler;
+use infra_event_bus::{EventBus, EventHandler};
 
-use crate::data::repository_impl::{DbEntitlements, DbLintRules, DbLintUsage, DirectoryLookup};
+use crate::data::datasources::llm_datasource::{LlmSettings, RigReviewer};
+use crate::data::repository_impl::{
+    DbAiLintUsage, DbEntitlements, DbLintReviews, DbLintRules, DbLintUsage, DirectoryLookup,
+};
+use crate::data::review_events::{BusAiLintUsageReporter, BusReviewQueue};
+use crate::domain::repositories::LlmReviewer;
 use crate::presentation::admin_handler;
-use crate::presentation::event_handlers::OnEntitlementsChanged;
+use crate::presentation::event_handlers::OnTemplatesEvent;
 use crate::presentation::lambda_handler::{self, AppState};
 
 /// Live handles the feature runs on. `main.rs` builds it with
@@ -30,28 +37,58 @@ use crate::presentation::lambda_handler::{self, AppState};
 pub struct Infra {
     pub db: Db,
     pub verifier: SharedVerifier,
-    /// Lint month and rule edit times (tests: `FakeClock`).
+    /// Lint month, rule edit times, review deadlines (tests: `FakeClock`).
     pub clock: SharedClock,
+    /// AI Lint review jobs (`lint.review_requested`, consumed by this
+    /// Lambda) and AI Lint usage reports to billing (`lint.ai_usage`).
+    pub bus: Arc<dyn EventBus>,
+    /// The AI Lint model; `None` = AI Lint unavailable (rules still work).
+    pub llm: Option<LlmSettings>,
+    /// Outbound HTTP for the model calls (`infra_http::client`, timeout
+    /// above `LlmSettings::timeout`).
+    pub http: infra_http::Client,
+}
+
+fn state(infra: &Infra) -> AppState {
+    let reviewer: Option<Arc<dyn LlmReviewer>> = infra.llm.as_ref().and_then(|settings| {
+        match RigReviewer::new(settings, infra.http.clone()) {
+            Ok(r) => Some(Arc::new(r) as Arc<dyn LlmReviewer>),
+            Err(e) => {
+                tracing::error!(error = %e, "AI Lint model unavailable");
+                None
+            }
+        }
+    });
+    AppState {
+        rules: Arc::new(DbLintRules::new(infra.db.clone())),
+        usage: Arc::new(DbLintUsage::new(infra.db.clone())),
+        ai_usage: Arc::new(DbAiLintUsage::new(infra.db.clone())),
+        reviews: Arc::new(DbLintReviews::new(infra.db.clone())),
+        reviewer,
+        queue: Arc::new(BusReviewQueue::new(infra.bus.clone(), infra.clock.clone())),
+        reporter: Arc::new(BusAiLintUsageReporter::new(
+            infra.bus.clone(),
+            infra.clock.clone(),
+        )),
+        entitlements: Arc::new(DbEntitlements::new(infra.db.clone())),
+        workspaces: Arc::new(DirectoryLookup::new(infra.db.clone())),
+        verifier: infra.verifier.clone(),
+        clock: infra.clock.clone(),
+    }
 }
 
 /// Composition root: wires data impls into the use cases and returns the
 /// router. Used by `main.rs` and by Seam-1 tests.
 pub fn app(infra: Infra) -> Router {
-    let state = AppState {
-        rules: Arc::new(DbLintRules::new(infra.db.clone())),
-        usage: Arc::new(DbLintUsage::new(infra.db.clone())),
-        entitlements: Arc::new(DbEntitlements::new(infra.db.clone())),
-        workspaces: Arc::new(DirectoryLookup::new(infra.db)),
-        verifier: infra.verifier,
-        clock: infra.clock,
-    };
+    let state = state(&infra);
     lambda_handler::router(state.clone()).merge(admin_handler::router(state))
 }
 
 /// SNS handler: billing's `entitlements.changed` -> the local Entitlements
-/// copy (monthly Lint Entitlement). Used by `main.rs` and by Seam-1 tests.
+/// copy; `lint.review_requested` -> the AI Lint review job. Used by
+/// `main.rs` and by Seam-1 tests.
 pub fn events(infra: &Infra) -> Arc<dyn EventHandler> {
-    Arc::new(OnEntitlementsChanged {
-        entitlements: Arc::new(DbEntitlements::new(infra.db.clone())),
+    Arc::new(OnTemplatesEvent {
+        state: state(infra),
     })
 }

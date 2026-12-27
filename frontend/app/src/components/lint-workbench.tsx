@@ -4,11 +4,15 @@
 // for each variable, run a Lint, see every finding highlighted in place with why it
 // sounds like Marketing and a Utility-safe rewrite. Shows this month's Lint usage; a
 // Plan without Lint or a used-up monthly Lint Entitlement is refused with an upgrade
-// link. Advisory only: nothing is sent to Meta. Picking an existing Template comes
-// once Templates are synced (ticket 22).
+// link. AI review (ticket 36): optional, on top of the rules; the rule findings show at
+// once, the AI review runs as a job that this page polls until it is done (findings
+// merged, marked "AI") or failed (not counted). Without a configured model, without AI
+// Lints in the Plan or with the month's AI Lints used up, only the rules run and the
+// page says why. Advisory only: nothing is sent to Meta. Picking an existing Template
+// comes once Templates are synced (ticket 22).
 import { LOCALE_INFO, formatNumber } from "@waba/i18n";
 import { Badge, Button, Callout, Card, cn, Field, Input, Select, Spinner, type Tone } from "@waba/ui";
-import { CircleAlert, CircleCheck, Lightbulb, TriangleAlert } from "lucide-react";
+import { CircleAlert, CircleCheck, Lightbulb, Sparkles, TriangleAlert } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { type FormEvent, type TextareaHTMLAttributes, useEffect, useId, useMemo, useState } from "react";
 import { Link } from "@/i18n/navigation";
@@ -17,6 +21,9 @@ import {
   authorizedLint,
   type Finding,
   getLintInfo,
+  getReview,
+  type LintInfo,
+  type ReviewFailure,
   LINT_LANGUAGES,
   LintApiError,
   type LintErrorCode,
@@ -54,6 +61,72 @@ function Textarea({ className, "aria-invalid": invalid, ...props }: TextareaHTML
 
 const linkClass =
   "inline-flex min-h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-on-primary hover:bg-primary-hover";
+
+/** First poll of a pending AI review, then every `POLL_MS`; give up after `POLL_GIVE_UP_MS`. */
+export const FIRST_POLL_MS = 400;
+export const POLL_MS = 1500;
+const POLL_GIVE_UP_MS = 150_000;
+
+function AiUsageText({ usage }: { usage: LintUsage }) {
+  const t = useTranslations("lint.ai.usage");
+  const locale = useLocale();
+  if (usage.limit === null) return <>{t("notIncluded")}</>;
+  if (typeof usage.limit === "number")
+    return <>{t("remaining", { remaining: formatNumber(locale, usage.remaining ?? 0), limit: formatNumber(locale, usage.limit) })}</>;
+  return <>{t("unlimited", { used: formatNumber(locale, usage.used) })}</>;
+}
+
+/** Whether an AI review can be asked for now. */
+const aiAllowed = (ai: LintInfo["ai"] | null) => !!ai && ai.available && ai.usage.limit !== null && ai.usage.remaining !== 0;
+
+/** The AI part of a Lint, as the page shows it. */
+type AiView =
+  | { kind: "unavailable" | "not_in_plan" | "limit_reached" | "pending" }
+  | { kind: "failed"; failure: ReviewFailure }
+  | { kind: "done"; added: number };
+
+function AiPanel({ view }: { view: AiView }) {
+  const t = useTranslations("lint");
+  switch (view.kind) {
+    case "pending":
+      return (
+        <Callout tone="info" icon={<Sparkles className="size-5" />} title={t("ai.running")} role="status">
+          <div className="flex items-center gap-2">
+            <Spinner label={t("ai.running")} />
+            <span>{t("ai.runningBody")}</span>
+          </div>
+        </Callout>
+      );
+    case "done":
+      return (
+        <Callout tone="success" icon={<Sparkles className="size-5" />} title={t("ai.doneTitle")} role="status">
+          {t("ai.doneBody", { count: view.added })}
+        </Callout>
+      );
+    case "failed":
+      return (
+        <Callout tone="warning" icon={<TriangleAlert className="size-5" />} title={t("ai.failed.title")} role="status">
+          {t(`ai.failed.${view.failure}`)} {t("ai.failed.notCounted")}
+        </Callout>
+      );
+    case "unavailable":
+      return (
+        <Callout tone="info" icon={<Sparkles className="size-5" />} role="status">
+          {t("ai.unavailable")}
+        </Callout>
+      );
+    case "not_in_plan":
+    case "limit_reached":
+      return (
+        <Callout tone="warning" icon={<TriangleAlert className="size-5" />} title={t(`ai.refused.${view.kind}.title`)} role="status">
+          <p className="mb-2">{t(`ai.refused.${view.kind}.body`)}</p>
+          <Link href={PRICING_PATH} className={linkClass}>
+            {t("refused.upgrade")}
+          </Link>
+        </Callout>
+      );
+  }
+}
 
 function UsageLine({ usage }: { usage: LintUsage }) {
   const t = useTranslations("lint.usage");
@@ -145,6 +218,11 @@ function FindingItem({ finding }: { finding: Finding }) {
     <li className="space-y-2 py-4">
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={SEVERITY_TONE[finding.severity]}>{t(`severity.${finding.severity}`)}</Badge>
+        {finding.source === "llm" ? (
+          <Badge tone="info" data-testid="finding-ai">
+            {t("ai.badge")}
+          </Badge>
+        ) : null}
         <span className="font-medium text-foreground">{t(`signals.${finding.signal}.label`)}</span>
         <span className="text-xs text-muted-foreground">{where}</span>
       </div>
@@ -234,6 +312,10 @@ export function LintWorkbench() {
   );
   const [draft, setDraft] = useState<DraftState>(EMPTY);
   const [usage, setUsage] = useState<LintUsage | null>(null);
+  const [ai, setAi] = useState<LintInfo["ai"] | null>(null);
+  const [aiWanted, setAiWanted] = useState(true);
+  const [aiView, setAiView] = useState<AiView | null>(null);
+  const [reviewId, setReviewId] = useState<string | null>(null);
   const [result, setResult] = useState<{ draft: DraftState; result: LintResult } | null>(null);
   const [error, setError] = useState<LintErrorCode | null>(null);
   const [busy, setBusy] = useState(false);
@@ -243,7 +325,11 @@ export function LintWorkbench() {
     if (auth.status !== "signedIn") return;
     let cancelled = false;
     authorizedLint(auth, getLintInfo)
-      .then((info) => !cancelled && setUsage(info.usage))
+      .then((info) => {
+        if (cancelled) return;
+        setUsage(info.usage);
+        setAi(info.ai);
+      })
       .catch(() => {
         // Usage is a hint only; the Lint itself reports errors.
       });
@@ -251,6 +337,47 @@ export function LintWorkbench() {
       cancelled = true;
     };
   }, [auth]);
+
+  // Polls the pending AI review until it is done or failed.
+  useEffect(() => {
+    if (!reviewId) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const started = Date.now();
+    const poll = async () => {
+      try {
+        const review = await authorizedLint(auth, (token) => getReview(token, reviewId));
+        if (cancelled) return;
+        setAi((a) => (a ? { ...a, usage: review.usage } : a));
+        if (review.state === "done" && review.report) {
+          const report = review.report;
+          setResult((r) => (r ? { ...r, result: { ...r.result, ...report } } : r));
+          setAiView({ kind: "done", added: report.findings.filter((f) => f.source === "llm").length });
+          setReviewId(null);
+          return;
+        }
+        if (review.state === "failed") {
+          setAiView({ kind: "failed", failure: review.failure ?? "provider_error" });
+          setReviewId(null);
+          return;
+        }
+      } catch {
+        // A failed poll is retried until the give-up time.
+        if (cancelled) return;
+      }
+      if (Date.now() - started > POLL_GIVE_UP_MS) {
+        setAiView({ kind: "failed", failure: "timed_out" });
+        setReviewId(null);
+        return;
+      }
+      timer = setTimeout(poll, POLL_MS);
+    };
+    timer = setTimeout(poll, FIRST_POLL_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [reviewId, auth]);
 
   const variables = useMemo(() => variablesOf(draft.header, draft.body, draft.buttons), [draft.header, draft.body, draft.buttons]);
   const set = (key: keyof Omit<DraftState, "samples">) => (value: string) => setDraft((d) => ({ ...d, [key]: value }));
@@ -264,6 +391,9 @@ export function LintWorkbench() {
     setBodyMissing(false);
     setBusy(true);
     setError(null);
+    setReviewId(null);
+    setAiView(null);
+    const withAi = aiWanted && aiAllowed(ai);
     const snapshot = { ...draft, samples: { ...draft.samples } };
     const samples = Object.fromEntries(variables.map((v) => [v, snapshot.samples[v] ?? ""]));
     try {
@@ -277,10 +407,17 @@ export function LintWorkbench() {
             buttons: buttonsOf(snapshot.buttons),
           },
           samples,
+          ...(withAi ? { ai: true } : {}),
         }),
       );
       setResult({ draft: snapshot, result: res });
       setUsage(res.usage);
+      setAi((a) => (a ? { ...a, usage: res.ai.usage } : a));
+      if (res.ai.state === "pending" && res.ai.review_id) {
+        setAiView({ kind: "pending" });
+        setReviewId(res.ai.review_id);
+      } else if (res.ai.state === "failed") setAiView({ kind: "failed", failure: "provider_error" });
+      else if (res.ai.state !== "off") setAiView({ kind: res.ai.state });
     } catch (err) {
       const code = err instanceof LintApiError ? err.code : "generic";
       setError(code);
@@ -359,6 +496,7 @@ export function LintWorkbench() {
             ))
           )}
         </Card>
+        {ai ? <AiOption ai={ai} wanted={aiWanted} onChange={setAiWanted} /> : null}
         <div className="flex items-center gap-3">
           <Button type="submit" disabled={busy}>
             {t("submit")}
@@ -373,6 +511,7 @@ export function LintWorkbench() {
             {tErrors(error)}
           </Callout>
         ) : null}
+        {result && aiView ? <AiPanel view={aiView} /> : null}
         {result ? <Results result={result.result} draft={result.draft} /> : null}
         {!result && !error ? (
           <Card>
@@ -381,5 +520,46 @@ export function LintWorkbench() {
         ) : null}
       </div>
     </div>
+  );
+}
+
+/** The "Add AI review" choice with this month's AI Lint usage or why it is off. */
+function AiOption({ ai, wanted, onChange }: { ai: LintInfo["ai"]; wanted: boolean; onChange: (v: boolean) => void }) {
+  const t = useTranslations("lint");
+  const id = useId();
+  const allowed = aiAllowed(ai);
+  return (
+    <Card className="space-y-2">
+      <label htmlFor={id} className="flex items-center gap-2 text-sm font-medium text-foreground">
+        <input
+          id={id}
+          type="checkbox"
+          className="size-4 accent-primary"
+          checked={allowed && wanted}
+          disabled={!allowed}
+          aria-describedby={`${id}-hint`}
+          onChange={(e) => onChange(e.target.checked)}
+        />
+        <Sparkles aria-hidden="true" className="size-4 text-primary" />
+        {t("ai.toggleLabel")}
+      </label>
+      <div id={`${id}-hint`} className="space-y-1 text-sm text-muted-foreground" data-testid="ai-usage">
+        {ai.available ? (
+          <>
+            <p>{t("ai.toggleHint")}</p>
+            <p>
+              <AiUsageText usage={ai.usage} />
+            </p>
+          </>
+        ) : (
+          <p>{t("ai.unavailable")}</p>
+        )}
+      </div>
+      {ai.available && !allowed ? (
+        <Link href={PRICING_PATH} className="text-sm font-medium text-primary underline">
+          {t("refused.upgrade")}
+        </Link>
+      ) : null}
+    </Card>
   );
 }

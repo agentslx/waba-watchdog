@@ -213,7 +213,8 @@
     "lint_language_unsupported": "Lint todavía no admite este idioma.",
     "lint_draft_invalid": "Revisa el borrador: el cuerpo es obligatorio y cada parte debe respetar los límites de Meta (encabezado y pie de página, 60 caracteres; cuerpo, 1.024; botones, 25).",
     "lint_not_in_plan": "Tu plan actual no incluye Lint. Mejora tu plan para revisar tus borradores de plantillas.",
-    "lint_limit_reached": "Ya usaste todas las revisiones Lint de tu plan este mes. Mejora tu plan para tener más o espera al próximo mes."
+    "lint_limit_reached": "Ya usaste todas las revisiones Lint de tu plan este mes. Mejora tu plan para tener más o espera al próximo mes.",
+    "lint_review_not_found": "No encontramos esta revisión con IA."
   },
   "onboarding": {
     "title": "Configura tu espacio de trabajo",
@@ -489,6 +490,38 @@
         "title": "Usaste todas las revisiones Lint del mes"
       },
       "upgrade": "Comparar planes"
+    },
+    "ai": {
+      "toggleLabel": "Agregar revisión con IA",
+      "toggleHint": "Un modelo de IA revisa la redacción además de las reglas. Usa una revisión Lint con IA.",
+      "usage": {
+        "remaining": "Te quedan {remaining} de {limit} revisiones Lint con IA este mes",
+        "unlimited": "Revisiones Lint con IA este mes: {used}.",
+        "notIncluded": "Tu plan no incluye la revisión con IA."
+      },
+      "unavailable": "La revisión con IA no está disponible en este momento. Las reglas se aplican como siempre.",
+      "running": "Revisión con IA en curso…",
+      "runningBody": "Abajo verás los hallazgos de las reglas. Los hallazgos de la IA se agregan cuando termine la revisión, normalmente en menos de un minuto.",
+      "doneTitle": "Revisión con IA terminada",
+      "doneBody": "{count, plural, =0 {La revisión con IA no encontró nada más allá de las reglas.} one {La revisión con IA agregó # hallazgo.} other {La revisión con IA agregó # hallazgos.}}",
+      "badge": "IA",
+      "failed": {
+        "title": "No se pudo terminar la revisión con IA",
+        "timed_out": "La revisión con IA tardó demasiado.",
+        "provider_error": "El servicio de IA no respondió.",
+        "invalid_output": "La revisión con IA devolvió un resultado que no pudimos usar.",
+        "notCounted": "No se descontó de tus revisiones Lint con IA. Los hallazgos de las reglas están completos; vuelve a intentarlo más tarde."
+      },
+      "refused": {
+        "not_in_plan": {
+          "title": "Tu plan no incluye la revisión con IA",
+          "body": "Mejora tu plan para sumar una revisión con IA a las reglas. Los hallazgos de las reglas están completos."
+        },
+        "limit_reached": {
+          "title": "Usaste todas las revisiones Lint con IA del mes",
+          "body": "Ya usaste todas las revisiones Lint con IA de tu plan este mes. Los hallazgos de las reglas están completos; mejora tu plan para tener más."
+        }
+      }
     }
   }
 }

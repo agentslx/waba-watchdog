@@ -209,3 +209,43 @@ async fn the_bearer_scheme_is_case_insensitive() {
         assert_eq!(res.body["workspace_id"], WS);
     }
 }
+
+fn ai_lint(delta: i64, event_id: &str) -> Envelope {
+    let usage = shared_entities::lint::AiLintUsage {
+        workspace_id: WS.to_owned(),
+        period: "2027-01".to_owned(),
+        delta,
+        event_id: event_id.to_owned(),
+    };
+    Envelope::new(
+        shared_entities::lint::event_types::AI_LINT_USAGE,
+        shared_entities::lint::VERSION,
+        T0,
+        &usage,
+    )
+    .unwrap()
+    .with_id(event_id)
+    .workspace(WS)
+}
+
+#[tokio::test]
+async fn ai_lints_reported_by_templates_show_in_the_usage_once_per_event() {
+    let app = app().await;
+    app.workspace_of(ANN, WS, T0).await;
+    let counted = ai_lint(1, "lint_review.r1.counted");
+    app.lambda(sns_event(&[
+        counted.clone(),
+        ai_lint(1, "lint_review.r2.counted"),
+    ]))
+    .await
+    .unwrap();
+    // Redelivery, then a failed review given back.
+    app.lambda(sns_event(&[
+        counted,
+        ai_lint(-1, "lint_review.r2.refunded"),
+    ]))
+    .await
+    .unwrap();
+    let b = app.billing(ANN).await.body;
+    assert_eq!(b["usage"]["llm_lints"], 1);
+}

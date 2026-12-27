@@ -124,6 +124,9 @@ Config keys (see `Pulumi.dev.yaml` / `Pulumi.prod.yaml`):
 | `checkoutBindingKey` (secret) | yes | SSM `checkout_binding_key` (`billing` only): HMAC key that signs the Workspace id in checkout `custom_data`, so a webhook can only bind a Subscription to the Workspace that started the checkout. 32+ chars (`openssl rand -hex 32`). Rotation: `docs/runbooks/paddle-setup.md`. Required, since a placeholder would let anyone sign. |
 | `paddlePriceIds` | yes | `billing` `PADDLE_PRICE_IDS` (all ten `<plan>_<cycle>=pri_...`, `docs/runbooks/paddle-setup.md`). Deployed `billing` always uses Paddle (`PAYMENTS_PROVIDER=paddle`). |
 | `paddleApiKey`, `paddleWebhookSecret` (secrets) | yes | SSM `paddle_api_key`, `paddle_webhook_secret` (`billing` only). The webhook secret is required, since a placeholder would let anyone sign a webhook. |
+| `llmBaseUrl` | no | AI Lint model (ticket 36, ADR-0007): base URL of any OpenAI-compatible Chat Completions API, `templates` `LLM_BASE_URL` (e.g. `https://generativelanguage.googleapis.com/v1beta/openai`). Unset = AI Lint unavailable (the app says so; rule Lint still works). Needs `llmApiKey`. |
+| `llmApiKey` (secret) | with `llmBaseUrl` | SSM `llm_api_key` (`templates` only): the provider API key. Ours, users never bring keys. Set a spend cap at the provider. |
+| `llmModel`, `llmJsonSchema` | no | `LLM_MODEL` (default `gemini-2.5-flash-lite`, a cheap model); `LLM_JSON_SCHEMA` (default `true`: the answer's JSON Schema goes as `response_format`; `false` for providers that reject it, the prompt still asks for the same JSON). |
 | `paddleEnvironment` | no | `sandbox` (default) or `production`: `billing` `PADDLE_ENV` and app build `NEXT_PUBLIC_PADDLE_ENV`. |
 | `paddleClientToken` | no | Paddle.js client-side token (public, `test_...` / `live_...`): app build `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN`. Unset = checkout unavailable. |
 | `appUrl` | no | `billing` `APP_URL` (checkout success URL); default the app Pages URL. |

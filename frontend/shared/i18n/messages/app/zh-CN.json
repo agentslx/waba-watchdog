@@ -213,7 +213,8 @@
     "lint_language_unsupported": "Lint 暂不支持该语言。",
     "lint_draft_invalid": "请检查草稿：正文为必填项，且各部分须符合 Meta 的长度限制（页眉和页脚 60 个字符，正文 1,024 个字符，按钮 25 个字符）。",
     "lint_not_in_plan": "您当前的方案不包含 Lint。升级方案后即可检查模板草稿。",
-    "lint_limit_reached": "本月方案内的 Lint 次数已用完。升级方案可获得更多次数，或等到下个月再使用。"
+    "lint_limit_reached": "本月方案内的 Lint 次数已用完。升级方案可获得更多次数，或等到下个月再使用。",
+    "lint_review_not_found": "未找到该 AI 审查。"
   },
   "onboarding": {
     "title": "设置您的工作区",
@@ -489,6 +490,38 @@
         "title": "本月 Lint 次数已用完"
       },
       "upgrade": "比较方案"
+    },
+    "ai": {
+      "toggleLabel": "添加 AI 审查",
+      "toggleHint": "在规则之外，由 AI 模型再审查一遍措辞。消耗 1 次 AI Lint 检查。",
+      "usage": {
+        "remaining": "本月剩余 {remaining} 次 AI Lint 检查（共 {limit} 次）",
+        "unlimited": "本月 AI Lint 检查次数：{used}。",
+        "notIncluded": "您的方案不包含 AI 审查。"
+      },
+      "unavailable": "AI 审查暂时不可用，规则检查照常进行。",
+      "running": "AI 审查进行中…",
+      "runningBody": "下方已显示规则检查发现的问题。AI 审查完成后（通常在一分钟内）会补充 AI 发现的问题。",
+      "doneTitle": "AI 审查已完成",
+      "doneBody": "{count, plural, =0 {AI 审查未发现规则之外的问题。} other {AI 审查新增了 # 个问题。}}",
+      "badge": "AI",
+      "failed": {
+        "title": "AI 审查未能完成",
+        "timed_out": "AI 审查耗时过长。",
+        "provider_error": "AI 服务没有响应。",
+        "invalid_output": "AI 审查返回的结果无法使用。",
+        "notCounted": "本次未计入您的 AI Lint 检查次数。下方的规则检查结果完整有效，请稍后重试。"
+      },
+      "refused": {
+        "not_in_plan": {
+          "title": "您的方案不包含 AI 审查",
+          "body": "升级方案即可在规则检查之外获得 AI 审查。下方的规则检查结果完整有效。"
+        },
+        "limit_reached": {
+          "title": "本月 AI Lint 检查次数已用完",
+          "body": "本月方案内的 AI Lint 检查次数已用完。下方的规则检查结果完整有效；升级方案可获得更多次数。"
+        }
+      }
     }
   }
 }
