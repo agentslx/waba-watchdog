@@ -281,6 +281,7 @@ fn envelope(
         Observation::TemplateCategoryUpdate(o) => Envelope::new(event_type, version, at, o),
         Observation::PhoneQualityUpdate(o) => Envelope::new(event_type, version, at, o),
         Observation::TemplateQualityUpdate(o) => Envelope::new(event_type, version, at, o),
+        Observation::TemplateState(o) => Envelope::new(event_type, version, at, o),
     }?;
     let id = hex::encode(Sha256::digest(format!(
         "{}|{}",

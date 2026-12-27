@@ -25,6 +25,8 @@ pub mod event_types {
     pub const TEMPLATE_CATEGORY_UPDATE: &str = "observation.template_category_update";
     pub const PHONE_QUALITY_UPDATE: &str = "observation.phone_quality_update";
     pub const TEMPLATE_QUALITY_UPDATE: &str = "observation.template_quality_update";
+    /// A Template as read from the Graph API (Polling, discovery).
+    pub const TEMPLATE_STATE: &str = "observation.template_state";
 }
 
 /// Meta error code of a Frequency-Cap Failure.
@@ -36,6 +38,7 @@ pub enum Observation {
     TemplateCategoryUpdate(TemplateCategoryUpdate),
     PhoneQualityUpdate(PhoneQualityUpdate),
     TemplateQualityUpdate(TemplateQualityUpdate),
+    TemplateState(TemplateState),
 }
 
 impl Observation {
@@ -45,6 +48,7 @@ impl Observation {
             Self::TemplateCategoryUpdate(_) => event_types::TEMPLATE_CATEGORY_UPDATE,
             Self::PhoneQualityUpdate(_) => event_types::PHONE_QUALITY_UPDATE,
             Self::TemplateQualityUpdate(_) => event_types::TEMPLATE_QUALITY_UPDATE,
+            Self::TemplateState(_) => event_types::TEMPLATE_STATE,
         }
     }
 
@@ -87,6 +91,19 @@ impl Observation {
                 u.new_quality_score,
                 u.observed_at
             ),
+            // Same state read twice (any poll) = one fact. The category part
+            // is the spec's key `(template_id, category, correct_category)`;
+            // status and content hash make a content-only change a new fact
+            // too (a snapshot is kept at every change).
+            Self::TemplateState(s) => format!(
+                "template_state|{}|{}|{}|{}|{}|{}",
+                s.template.waba_id,
+                s.template.template_id,
+                s.category.as_deref().unwrap_or_default(),
+                s.correct_category.as_deref().unwrap_or_default(),
+                s.status.as_deref().unwrap_or_default(),
+                s.content_sha256
+            ),
         }
     }
 
@@ -97,6 +114,7 @@ impl Observation {
             Self::TemplateCategoryUpdate(u) => u.observed_at,
             Self::PhoneQualityUpdate(u) => u.observed_at,
             Self::TemplateQualityUpdate(u) => u.observed_at,
+            Self::TemplateState(s) => s.observed_at,
         }
     }
 }
@@ -250,5 +268,28 @@ pub struct TemplateQualityUpdate {
     pub template: TemplateRef,
     pub previous_quality_score: Option<String>,
     pub new_quality_score: String,
+    pub observed_at: i64,
+}
+
+/// A Template's full state as read from the Graph API (`message_templates`),
+/// by a poll or at discovery. `templates` diffs it against its stored state
+/// (Reclassification detection, snapshots). Categories are Meta's raw
+/// strings.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TemplateState {
+    pub template: TemplateRef,
+    pub status: Option<String>,
+    pub category: Option<String>,
+    /// Set by Meta when it considers another Category right (Impending
+    /// Reclassification while it differs from `category`).
+    pub correct_category: Option<String>,
+    /// Meta's Category before its last change, when it gives one.
+    pub previous_category: Option<String>,
+    /// Meta's `components` array as JSON text (Template content: header,
+    /// body, footer, buttons). `None` when Meta sent none.
+    pub components: Option<String>,
+    /// Hex SHA-256 of `components` (empty when none): content changes.
+    pub content_sha256: String,
+    /// Unix seconds: when it was read.
     pub observed_at: i64,
 }

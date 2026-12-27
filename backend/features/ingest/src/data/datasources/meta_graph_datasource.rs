@@ -8,6 +8,7 @@ use crate::domain::entities::connection::{
     DiscoveredWaba, PhoneNumber, SystemUserToken, Template, TokenScope,
 };
 use crate::domain::repositories::{GraphError, MetaGraph};
+use infra_meta_graph::MessageTemplate;
 
 pub struct GraphMetaApi {
     graph: GraphClient,
@@ -16,6 +17,19 @@ pub struct GraphMetaApi {
 impl GraphMetaApi {
     pub fn new(graph: GraphClient) -> Self {
         Self { graph }
+    }
+}
+
+fn template(t: MessageTemplate) -> Template {
+    Template {
+        template_id: t.id,
+        name: t.name,
+        language: t.language,
+        status: t.status,
+        category: t.category,
+        correct_category: t.correct_category,
+        previous_category: t.previous_category,
+        components: t.components.map(|c| c.to_string()),
     }
 }
 
@@ -81,17 +95,21 @@ impl MetaGraph for GraphMetaApi {
                     quality_rating: p.quality_rating,
                 })
                 .collect(),
-            templates: templates
-                .into_iter()
-                .map(|t| Template {
-                    template_id: t.id,
-                    name: t.name,
-                    language: t.language,
-                    status: t.status,
-                    category: t.category,
-                })
-                .collect(),
+            templates: templates.into_iter().map(template).collect(),
         })
+    }
+
+    async fn templates(
+        &self,
+        token: &SystemUserToken,
+        waba_id: &str,
+    ) -> Result<Vec<Template>, GraphError> {
+        let templates = self
+            .graph
+            .message_templates(token.expose(), waba_id)
+            .await
+            .map_err(graph_error)?;
+        Ok(templates.into_iter().map(template).collect())
     }
 
     async fn check_waba(&self, token: &SystemUserToken, waba_id: &str) -> Result<(), GraphError> {

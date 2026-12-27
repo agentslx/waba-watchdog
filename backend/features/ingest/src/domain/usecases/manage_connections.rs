@@ -6,16 +6,23 @@ use crate::domain::entities::connection::{
     ConnectionView, DiscoveredWaba, MAX_WABAS_PER_CONNECTION, SystemUserToken, TokenScope,
     is_meta_id,
 };
+use crate::domain::entities::observation_scope::ObservationScope;
 use crate::domain::repositories::{
-    ClaimError, ConnectionAdmin, CurrencySuggestions, GraphError, Memberships, MetaGraph,
-    RepositoryError,
+    ClaimError, ConnectionAdmin, CurrencySuggestions, FeatureFlags, GraphError, Memberships,
+    MetaGraph, ObservationPublisher, ObservationRepository, RepositoryError,
 };
+use crate::domain::usecases::poll_templates::record_templates;
+use shared_entities::flag_catalog::TEMPLATE_MONITORING;
 
 pub struct Ports<'a> {
     pub memberships: &'a dyn Memberships,
     pub connections: &'a dyn ConnectionAdmin,
     pub graph: &'a dyn MetaGraph,
     pub suggestions: &'a dyn CurrencySuggestions,
+    /// Discovered Templates go to `templates` as Observations.
+    pub observations: &'a dyn ObservationRepository,
+    pub publisher: &'a dyn ObservationPublisher,
+    pub flags: &'a dyn FeatureFlags,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -176,6 +183,33 @@ pub async fn connect_polling(
             .await
     {
         tracing::warn!(error = %e, "currency suggestion not published");
+    }
+
+    // Best effort: the Templates just read become `templates`' first
+    // state now; a failure here is caught up by the next poll.
+    if ports
+        .flags
+        .enabled(TEMPLATE_MONITORING, &workspace_id)
+        .await
+    {
+        let scope = ObservationScope {
+            workspace_id: workspace_id.clone(),
+            connection_id: connection.connection_id.clone(),
+            received_at: now,
+        };
+        for waba in &wabas {
+            if let Err(e) = record_templates(
+                &scope,
+                &waba.waba_id,
+                &waba.templates,
+                ports.observations,
+                ports.publisher,
+            )
+            .await
+            {
+                tracing::warn!(error = %e, "discovered Templates not published");
+            }
+        }
     }
 
     Ok(Connected {

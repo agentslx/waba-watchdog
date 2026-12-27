@@ -43,7 +43,8 @@ use crate::domain::entities::lint::{LintLanguage, TemplateDraft};
 use crate::domain::entities::review::ReviewStatus;
 use crate::domain::repositories::{
     AiLintUsageReporter, EntitlementsRepository, FeatureFlags, LintReviewRepository,
-    LintRuleRepository, LintUsageRepository, LlmReviewer, ReviewQueue, StoreError, WorkspaceLookup,
+    LintRuleRepository, LintUsageRepository, LlmReviewer, ReclassificationPublisher, ReviewQueue,
+    StoreError, TemplateStateRepository, WorkspaceLookup,
 };
 use crate::domain::usecases::ai_review::{AiDeps, AiStart, ai_review, ai_usage, start_ai_review};
 use crate::domain::usecases::lint_template::{LintDeps, LintError, lint_template, lint_usage};
@@ -66,6 +67,9 @@ pub struct AppState {
     pub entitlements: Arc<dyn EntitlementsRepository>,
     pub workspaces: Arc<dyn WorkspaceLookup>,
     pub flags: Arc<dyn FeatureFlags>,
+    /// Template state, history, category state Observations (ticket 22).
+    pub states: Arc<dyn TemplateStateRepository>,
+    pub reclassifications: Arc<dyn ReclassificationPublisher>,
     pub verifier: SharedVerifier,
     pub clock: SharedClock,
 }
@@ -110,7 +114,7 @@ pub(crate) fn internal(e: impl std::fmt::Display) -> Response {
     error(StatusCode::INTERNAL_SERVER_ERROR, "internal")
 }
 
-async fn workspace_of(state: &AppState, user_id: &str) -> Result<String, Response> {
+pub(crate) async fn workspace_of(state: &AppState, user_id: &str) -> Result<String, Response> {
     match state.workspaces.workspace_of(user_id).await {
         Ok(Some(ws)) => Ok(ws),
         Ok(None) => Err(error(StatusCode::NOT_FOUND, "workspace_not_found")),

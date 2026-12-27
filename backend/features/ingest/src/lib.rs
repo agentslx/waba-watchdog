@@ -3,7 +3,9 @@
 //!   auth; trust comes from the verify token and `X-Hub-Signature-256`).
 //! - Polling: owners connect WABAs with a read-only system user token
 //!   (`/connections`, user auth); WABAs, Phone Numbers and Templates are
-//!   discovered over the Graph API (`infra-meta-graph`).
+//!   discovered over the Graph API (`infra-meta-graph`). Templates are
+//!   polled on a schedule ([`jobs`]) and published as Observations
+//!   (`templates` owns Template state).
 //!
 //! Layers: `presentation` (HTTP) -> `domain` (use cases, repository traits)
 //! <- `data` (repository impls). `domain` depends on no infra crate.
@@ -34,6 +36,7 @@ use crate::data::workspace_impl::{BusCurrencySuggestions, DirectoryMemberships};
 use crate::domain::entities::recipient::PhoneHashKey;
 use crate::presentation::connections_handler::{self, ConnectionsState};
 use crate::presentation::lambda_handler::{self, AppState};
+use crate::presentation::schedule_handler::Jobs;
 
 /// Live handles the feature runs on. `main.rs` builds it with
 /// [`Infra::from_config`]; tests build it directly (`Db::memory()`, a test
@@ -64,6 +67,19 @@ impl Infra {
     }
 }
 
+/// Scheduled jobs (Template polling). Used by `main.rs` and Seam-1 tests.
+pub fn jobs(infra: &Infra) -> Arc<dyn infra_runtime::ScheduleHandler> {
+    Arc::new(Jobs {
+        targets: Arc::new(infra.connections()),
+        graph: Arc::new(GraphMetaApi::new(infra.graph.clone())),
+        observations: Arc::new(DbObservationRepository::new(infra.db.clone())),
+        publisher: Arc::new(BusObservationPublisher::new(infra.bus.clone())),
+        flags: Arc::new(SharedFeatureFlags::new(infra.flags.clone())),
+        health: HealthCounters::new(infra.db.clone(), infra.clock.clone()),
+        clock: infra.clock.clone(),
+    })
+}
+
 /// Composition root: wires data impls into the use cases and returns the
 /// router. Used by `main.rs` and by Seam-1 tests.
 pub fn app(infra: Infra) -> Router {
@@ -83,6 +99,8 @@ pub fn app(infra: Infra) -> Router {
         connections: Arc::new(infra.connections()),
         graph: Arc::new(GraphMetaApi::new(infra.graph.clone())),
         suggestions: Arc::new(BusCurrencySuggestions::new(infra.bus.clone())),
+        observations: Arc::new(DbObservationRepository::new(infra.db.clone())),
+        publisher: Arc::new(BusObservationPublisher::new(infra.bus.clone())),
         flags: Arc::new(SharedFeatureFlags::new(infra.flags.clone())),
         verifier: infra.verifier.clone(),
         clock: infra.clock.clone(),

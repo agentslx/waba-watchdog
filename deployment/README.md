@@ -38,7 +38,7 @@ Add one entry to `domains` in `src/domains.ts`, e.g.
 }
 ```
 
-Every Lambda gets `APP_ENV`, `RUST_LOG=info` and (unless `table: "none"`) `DYNAMODB_TABLE`. A new secret name goes into `secrets` in the same file (value from a Pulumi config secret). Schedules invoke the Lambda with `{"schedule": "<name>", ...input}`; `infra-runtime` does not dispatch schedule events yet (ticket 04 Comments), so the first domain with a schedule adds that arm.
+Every Lambda gets `APP_ENV`, `RUST_LOG=info` and (unless `table: "none"`) `DYNAMODB_TABLE`. A new secret name goes into `secrets` in the same file (value from a Pulumi config secret). Schedules invoke the Lambda with `{"schedule": "<name>", ...input}`; `infra-runtime` dispatches them to the domain's `ScheduleHandler` (`App::on_schedule`; billing: trial/override expiry, ingest: Template polling `poll-templates` daily + `poll-templates-month-end`).
 
 ## Deploy order
 

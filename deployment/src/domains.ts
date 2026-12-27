@@ -211,9 +211,11 @@ export const domains: DomainSpec[] = [
     // Data acquisition (ADR-0005): Meta webhooks, and Meta App Connections
     // in Polling mode (ticket 20: token check, WABA discovery over the
     // Graph API, user auth on `/connections`). Discovery pages through
-    // Templates and may wait out short Meta throttling: 30 s.
+    // Templates and may wait out short Meta throttling. Template polling
+    // (ticket 22) loops over every connected WABA in one scheduled run, so
+    // the limit leaves room for many WABAs: 300 s.
     name: "ingest",
-    timeoutSeconds: 30,
+    timeoutSeconds: 300,
     // Observations, `workspace.currency_suggested`.
     publishes: true,
     secrets: ["cipher_master_keys", "phone_hash_key", "auth_verification_keys"],
@@ -222,7 +224,6 @@ export const domains: DomainSpec[] = [
       waba_claim: "readwrite",
       connected_waba: "readwrite",
       waba_phone_number: "readwrite",
-      waba_template: "readwrite",
       webhook_dedupe: "readwrite",
       webhook_payload: "readwrite",
       observation_dedupe: "readwrite",
@@ -235,6 +236,14 @@ export const domains: DomainSpec[] = [
       // Feature flag `waba_connections` gates `/connections`.
       [FEATURE_FLAG]: "read",
     },
+    // Template polling (ticket 22, spec): daily, plus every 6 h in the last
+    // 5 days of the month. EventBridge cannot say "last 5 days": the
+    // month-end schedule fires on days 24-31 and the Lambda skips the days
+    // outside the window (`poll_templates::in_month_end_window`).
+    schedules: [
+      { name: "poll-templates", expression: "cron(0 3 * * ? *)" },
+      { name: "poll-templates-month-end", expression: "cron(0 0/6 24-31 * ? *)" },
+    ],
     env: authEnv,
     routes: [{ prefix: "/webhooks/meta/" }, { prefix: "/connections" }],
     // Unknown connection: 404 from the Lambda (cold start read SSM keys).
@@ -349,16 +358,19 @@ export const domains: DomainSpec[] = [
     // Lint (ticket 35): rule-based review of Template drafts, rules per
     // language (seeded defaults, edited in admin), monthly Lint Entitlement
     // from a local copy of billing's `entitlements.changed`. Template state,
-    // Reclassification and Appeal Pack join later (tickets 22, 37).
+    // history and Reclassification detection (ticket 22) from ingest's
+    // `observation.template_state`; publishes `reclassification.detected`.
+    // Appeal Pack joins later (ticket 37).
     name: "templates",
     // AI Lint (ticket 36): the review job runs on this Lambda (it publishes
     // and consumes `lint.review_requested`) and calls the model for up to
     // `LLM_TIMEOUT_SECS` (40 s default, at most 50).
     timeoutSeconds: 60,
-    // `lint.review_requested` (own job), `lint.ai_usage` (to billing).
+    // `lint.review_requested` (own job), `lint.ai_usage` (to billing),
+    // `reclassification.detected` (to alerts).
     publishes: true,
     secrets: ["auth_verification_keys", "llm_api_key"],
-    subscribes: ["entitlements.changed", "lint.review_requested"],
+    subscribes: ["entitlements.changed", "lint.review_requested", "observation.template_state"],
     tables: {
       // The caller's Workspace (`workspace::directory`, Members by user).
       user_profile: "read",
@@ -372,6 +384,10 @@ export const domains: DomainSpec[] = [
       ai_lint_usage: "readwrite",
       lint_review: "readwrite",
       templates_entitlements: "readwrite",
+      // Template monitoring (ticket 22).
+      template_state: "readwrite",
+      template_revision: "readwrite",
+      template_observation: "readwrite",
       // Lint rule edits are audited.
       [AUDIT_ENTRY]: "readwrite",
     },

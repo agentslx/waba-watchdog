@@ -1,9 +1,11 @@
-//! `templates` Lambda. Lint for now: rule-based review of Template drafts
-//! (ticket 35, rules per language edited by the operator, monthly Lint
+//! `templates` Lambda. Lint: rule-based review of Template drafts (ticket
+//! 35, rules per language edited by the operator, monthly Lint
 //! Entitlement) plus the AI Lint review on top (ticket 36: an LLM through
 //! any OpenAI-compatible provider, run as an async job, monthly AI Lint
-//! Entitlement). Template state, Reclassification and Appeal Pack come
-//! with later tickets.
+//! Entitlement). Template monitoring (ticket 22): owner of Template state,
+//! revisions (snapshots, Category history) and Reclassification detection,
+//! fed by `ingest`'s `observation.template_state`; publishes
+//! `reclassification.detected`. Appeal Pack comes later.
 //!
 //! Layers: `presentation` (HTTP, SNS) -> `domain` (use cases, repository
 //! traits) <- `data` (repository impls). `domain` depends on no infra crate.
@@ -27,10 +29,11 @@ use crate::data::repository_impl::{
     DbAiLintUsage, DbEntitlements, DbLintReviews, DbLintRules, DbLintUsage, DirectoryLookup,
 };
 use crate::data::review_events::{BusAiLintUsageReporter, BusReviewQueue};
+use crate::data::template_state_impl::{BusReclassifications, DbTemplateStates};
 use crate::domain::repositories::LlmReviewer;
-use crate::presentation::admin_handler;
 use crate::presentation::event_handlers::OnTemplatesEvent;
 use crate::presentation::lambda_handler::{self, AppState};
+use crate::presentation::{admin_handler, template_handler};
 
 /// Live handles the feature runs on. `main.rs` builds it with
 /// [`Infra::from_config`]; tests build it directly with in-memory impls.
@@ -77,6 +80,8 @@ fn state(infra: &Infra) -> AppState {
         entitlements: Arc::new(DbEntitlements::new(infra.db.clone())),
         workspaces: Arc::new(DirectoryLookup::new(infra.db.clone())),
         flags: Arc::new(SharedFeatureFlags::new(infra.flags.clone())),
+        states: Arc::new(DbTemplateStates::new(infra.db.clone())),
+        reclassifications: Arc::new(BusReclassifications::new(infra.bus.clone())),
         verifier: infra.verifier.clone(),
         clock: infra.clock.clone(),
     }
@@ -86,11 +91,14 @@ fn state(infra: &Infra) -> AppState {
 /// router. Used by `main.rs` and by Seam-1 tests.
 pub fn app(infra: Infra) -> Router {
     let state = state(&infra);
-    lambda_handler::router(state.clone()).merge(admin_handler::router(state))
+    lambda_handler::router(state.clone())
+        .merge(template_handler::router(state.clone()))
+        .merge(admin_handler::router(state))
 }
 
 /// SNS handler: billing's `entitlements.changed` -> the local Entitlements
-/// copy; `lint.review_requested` -> the AI Lint review job. Used by
+/// copy; `lint.review_requested` -> the AI Lint review job;
+/// `observation.template_state` -> Template state + Reclassification. Used by
 /// `main.rs` and by Seam-1 tests.
 pub fn events(infra: &Infra) -> Arc<dyn EventHandler> {
     Arc::new(OnTemplatesEvent {

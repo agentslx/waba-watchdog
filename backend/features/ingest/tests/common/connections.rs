@@ -45,6 +45,8 @@ pub struct ConnectionsApp {
     pub bus: MemoryBus,
     pub meta: FakeMeta,
     pub infra: Infra,
+    /// Same clock as `infra.clock` (move time, then fire a schedule).
+    pub clock: infra_clock::FakeClock,
     workspace: Router,
 }
 
@@ -95,7 +97,8 @@ impl ConnectionsApp {
                     user("8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0c03", "new@acme.example"),
                 ),
         );
-        let clock: infra_clock::SharedClock = Arc::new(infra_clock::FakeClock::at(T0));
+        let fake_clock = infra_clock::FakeClock::at(T0);
+        let clock: infra_clock::SharedClock = Arc::new(fake_clock.clone());
         let db = Db::memory().with_clock(clock.clone());
         let bus = MemoryBus::new();
         let http = infra_http::client(infra_http::DEFAULT_TIMEOUT);
@@ -122,6 +125,7 @@ impl ConnectionsApp {
             bus,
             meta,
             infra,
+            clock: fake_clock,
             workspace,
         }
     }

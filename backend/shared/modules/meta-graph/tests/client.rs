@@ -79,6 +79,27 @@ async fn reads_waba_phone_numbers_and_templates() {
 }
 
 #[tokio::test]
+async fn templates_carry_reclassification_fields_and_components() {
+    let (meta, graph) = setup().await;
+    meta.update_template(
+        "1001",
+        "3001",
+        serde_json::json!({
+            "correct_category": "MARKETING",
+            "components": [{"type": "BODY", "text": "Your order {{1}} shipped"}],
+        }),
+    );
+    let t = &graph.message_templates(TOKEN, "1001").await.unwrap()[0];
+    assert_eq!(t.id, "3001");
+    assert_eq!(t.correct_category.as_deref(), Some("MARKETING"));
+    assert_eq!(t.previous_category, None);
+    assert_eq!(
+        t.components.as_ref().unwrap()[0]["text"],
+        "Your order {{1}} shipped"
+    );
+}
+
+#[tokio::test]
 async fn waba_outside_the_token_is_not_found() {
     let (_meta, graph) = setup().await;
     assert!(matches!(

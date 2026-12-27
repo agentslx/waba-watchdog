@@ -14,8 +14,10 @@ async fn main() -> Result<(), infra_runtime::Error> {
     {
         seed(&infra, options).await?;
     }
+    let jobs = ingest::jobs(&infra);
     infra_runtime::App::new("ingest", ingest::app(infra))
         .local_port(8081)
+        .on_schedule(jobs)
         .run()
         .await
 }

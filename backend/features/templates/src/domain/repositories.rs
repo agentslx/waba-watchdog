@@ -3,7 +3,11 @@ use shared_entities::entitlements::{Entitlements, EntitlementsChanged};
 
 use crate::domain::entities::lint::{LintLanguage, LintRule};
 use crate::domain::entities::review::{LintReview, ReviewStatus};
+use crate::domain::entities::template_state::{
+    Detection, ObservedTemplate, Revision, TemplateRecord,
+};
 use crate::domain::usecases::llm_review::ReviewPrompt;
+use shared_entities::reclassification::ReclassificationDetected;
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -120,4 +124,52 @@ pub trait AiLintUsageReporter: Send + Sync {
         delta: i64,
         event_id: &str,
     ) -> Result<(), StoreError>;
+}
+
+/// One page of Templates and the cursor of the next one.
+pub type TemplatePage = (Vec<TemplateRecord>, Option<String>);
+
+/// Template state (owner: `templates`), its revisions (snapshots) and the
+/// category state Observations, per Workspace.
+#[async_trait]
+pub trait TemplateStateRepository: Send + Sync {
+    async fn get(
+        &self,
+        workspace_id: &str,
+        template_id: &str,
+    ) -> Result<Option<TemplateRecord>, StoreError>;
+
+    /// Stores the new revision (snapshot) and the new state, all or
+    /// nothing. `Conflict` when that revision exists (another writer won).
+    async fn save(&self, workspace_id: &str, detection: &Detection) -> Result<(), StoreError>;
+
+    /// Records the category state Observation `(template_id, category,
+    /// correct_category)`, first writer wins. `true` = it was new.
+    async fn note_observation(
+        &self,
+        workspace_id: &str,
+        observed: &ObservedTemplate,
+        now: i64,
+    ) -> Result<bool, StoreError>;
+
+    /// Templates of the Workspace (all, or only flagged ones), by id.
+    async fn list(
+        &self,
+        workspace_id: &str,
+        flagged_only: bool,
+        cursor: Option<String>,
+    ) -> Result<TemplatePage, StoreError>;
+
+    /// Every revision of the Template, newest first.
+    async fn history(
+        &self,
+        workspace_id: &str,
+        template_id: &str,
+    ) -> Result<Vec<Revision>, StoreError>;
+}
+
+/// Announces Reclassifications (`reclassification.detected`, for `alerts`).
+#[async_trait]
+pub trait ReclassificationPublisher: Send + Sync {
+    async fn publish(&self, signal: &ReclassificationDetected) -> Result<(), StoreError>;
 }

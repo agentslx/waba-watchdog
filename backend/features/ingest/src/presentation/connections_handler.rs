@@ -7,6 +7,9 @@
 //! | `PUT /connections/{id}/token`      | rotate the system user token                  |
 //! | `DELETE /connections/{id}`         | remove connection, free its WABAs (204)       |
 //!
+//! A connect also publishes the discovered Templates as
+//! `observation.template_state` (flag `template_monitoring`; best effort).
+//!
 //! Feature flag `waba_connections` (`shared_entities::flag_catalog`): when
 //! off for the caller's Workspace, every route answers 403
 //! `feature_disabled` (checked after auth, before any other work).
@@ -35,6 +38,7 @@ use shared_entities::flag_catalog::WABA_CONNECTIONS;
 
 use crate::domain::repositories::{
     ConnectionAdmin, CurrencySuggestions, FeatureFlags, Memberships, MetaGraph,
+    ObservationPublisher, ObservationRepository,
 };
 use crate::domain::usecases::manage_connections::{
     ConnectRequest, ConnectionError, Ports, connect_polling, list_connections, remove_connection,
@@ -50,6 +54,8 @@ pub struct ConnectionsState {
     pub connections: Arc<dyn ConnectionAdmin>,
     pub graph: Arc<dyn MetaGraph>,
     pub suggestions: Arc<dyn CurrencySuggestions>,
+    pub observations: Arc<dyn ObservationRepository>,
+    pub publisher: Arc<dyn ObservationPublisher>,
     pub flags: Arc<dyn FeatureFlags>,
     pub verifier: SharedVerifier,
     pub clock: SharedClock,
@@ -68,6 +74,9 @@ impl ConnectionsState {
             connections: self.connections.as_ref(),
             graph: self.graph.as_ref(),
             suggestions: self.suggestions.as_ref(),
+            observations: self.observations.as_ref(),
+            publisher: self.publisher.as_ref(),
+            flags: self.flags.as_ref(),
         }
     }
 }

@@ -83,7 +83,15 @@ impl Entity for WabaClaimRow {
     }
 }
 
+/// Every connected WABA, for the pollers (one partition, sorted by WABA id:
+/// a daily job reads it page by page).
+pub const ALL_WABAS: Index = Index::new("all_wabas");
+/// The one partition of [`ALL_WABAS`].
+pub const ALL_WABAS_PARTITION: &str = "all";
+
 /// A WABA under its connection (discovered with the connection's token).
+/// Templates are not kept here: `templates` owns Template state (from the
+/// `observation.template_state` Observations ingest publishes).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ConnectedWabaRow {
     pub connection_id: String,
@@ -99,9 +107,14 @@ pub struct ConnectedWabaRow {
 
 impl Entity for ConnectedWabaRow {
     const TABLE: &'static str = "connected_waba";
+    const INDEXES: &'static [Index] = &[ALL_WABAS];
 
     fn key(&self) -> Key {
         Key::new(&self.connection_id, &self.waba_id)
+    }
+
+    fn index_key(&self, index: &Index) -> Option<Key> {
+        (*index == ALL_WABAS).then(|| Key::new(ALL_WABAS_PARTITION, &self.waba_id))
     }
 }
 
@@ -121,27 +134,6 @@ impl Entity for WabaPhoneNumberRow {
 
     fn key(&self) -> Key {
         Key::new(&self.waba_id, &self.phone_number_id)
-    }
-}
-
-/// A Template under its WABA, as discovered (snapshots come with the
-/// templates feature).
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct WabaTemplateRow {
-    pub waba_id: String,
-    pub template_id: String,
-    pub name: String,
-    pub language: Option<String>,
-    pub status: Option<String>,
-    pub category: Option<String>,
-    pub discovered_at: i64,
-}
-
-impl Entity for WabaTemplateRow {
-    const TABLE: &'static str = "waba_template";
-
-    fn key(&self) -> Key {
-        Key::new(&self.waba_id, &self.template_id)
     }
 }
 
