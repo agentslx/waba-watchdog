@@ -34,6 +34,7 @@ use infra_health::HealthCounters;
 use infra_meta_graph::GraphClient;
 
 use crate::data::billing_impl::BusBandCountryReports;
+use crate::data::coverage_impl::DbCoverageWatermarks;
 use crate::data::datasources::meta_graph_datasource::GraphMetaApi;
 use crate::data::feature_flags::SharedFeatureFlags;
 use crate::data::health_impl::DbHealthStore;
@@ -89,6 +90,8 @@ pub fn jobs(infra: &Infra) -> Arc<dyn infra_runtime::ScheduleHandler> {
         flags: Arc::new(SharedFeatureFlags::new(infra.flags.clone())),
         health: HealthCounters::new(infra.db.clone(), infra.clock.clone()),
         signals: Arc::new(DbHealthStore::new(infra.db.clone())),
+        health_reader: Arc::new(DbHealthStore::new(infra.db.clone())),
+        coverage: Arc::new(DbCoverageWatermarks::new(infra.db.clone())),
         clock: infra.clock.clone(),
     })
 }
@@ -100,6 +103,7 @@ pub fn app(infra: Infra) -> Router {
     let health = Arc::new(DbHealthStore::new(infra.db.clone()));
     let state = AppState {
         health_signals: health.clone(),
+        coverage: Arc::new(DbCoverageWatermarks::new(infra.db.clone())),
         connections: Arc::new(infra.connections()),
         payloads: Arc::new(DbPayloadRepository::new(infra.db.clone())),
         observations: Arc::new(DbObservationRepository::new(infra.db.clone())),

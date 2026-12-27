@@ -3,6 +3,7 @@
 
 pub mod billing_impl;
 pub mod connections_impl;
+pub mod coverage_impl;
 pub mod datasources;
 pub mod feature_flags;
 pub mod health_impl;

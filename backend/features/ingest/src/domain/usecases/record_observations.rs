@@ -7,6 +7,7 @@
 //! consumers drop the repeat by event id. Facts are never lost: nothing is
 //! marked before it was published.
 
+use crate::domain::entities::coverage_watermark::{DataKind, pushed_kinds};
 use crate::domain::entities::observation_scope::ObservationScope;
 use crate::domain::entities::raw_payload::RawPayload;
 use crate::domain::repositories::{
@@ -22,11 +23,14 @@ pub enum RecordError {
     Publish(#[from] PublishError),
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct RecordReport {
     pub published: usize,
     pub duplicates: usize,
     pub skipped: usize,
+    /// (WABA, kind, latest event time) of the Coverage Watermark kinds in
+    /// the payload (new or duplicate facts alike).
+    pub pushed: Vec<(String, DataKind, i64)>,
 }
 
 pub async fn record_observations(
@@ -45,6 +49,7 @@ pub async fn record_observations(
     };
     let mut report = RecordReport {
         skipped: normalized.skipped.len(),
+        pushed: pushed_kinds(&normalized.observations),
         ..Default::default()
     };
     for observation in &normalized.observations {

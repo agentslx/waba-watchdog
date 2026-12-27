@@ -491,6 +491,7 @@ describe("domain list", () => {
       "entitlements.changed",
       "lint.review_requested",
       "observation.template_state",
+      "observation.template_category_update",
     ]);
     expect(templates.timeoutSeconds).toBe(60);
     expect(templates.tables).toMatchObject({ ai_lint_usage: "readwrite", lint_review: "readwrite" });

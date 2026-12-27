@@ -254,6 +254,8 @@ export const domains: DomainSpec[] = [
       observation_dedupe: "readwrite",
       // Connection health per WABA (ticket 21: last event, poll, error).
       connection_health: "readwrite",
+      // Coverage Watermark per (WABA, data kind) (ticket 24: routine polls skip covered WABAs).
+      coverage_watermark: "readwrite",
       // Webhook health counters (`infra-health`), read by admin.
       [HEALTH_COUNTER]: "readwrite",
       // The caller's Workspace (`workspace::directory` read model).
@@ -404,7 +406,13 @@ export const domains: DomainSpec[] = [
     // `reclassification.detected` (to alerts).
     publishes: true,
     secrets: ["auth_verification_keys", "llm_api_key"],
-    subscribes: ["entitlements.changed", "lint.review_requested", "observation.template_state"],
+    subscribes: [
+      "entitlements.changed",
+      "lint.review_requested",
+      "observation.template_state",
+      // Category webhooks (ticket 24): same detection as polls.
+      "observation.template_category_update",
+    ],
     tables: {
       // The caller's Workspace (`workspace::directory`, Members by user).
       user_profile: "read",

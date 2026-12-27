@@ -9,6 +9,10 @@
 //!   Meta's `previous_category` alone tells of an earlier change.
 //! - Status and content changes make a new revision (snapshot) without a
 //!   signal. A reading older than the stored one is ignored (out of order).
+//! - Webhook and poll readings are diffed the same way: whichever arrives
+//!   first makes the revision and the signal, the other finds nothing new
+//!   (no double Alerts). A webhook reading carries no status or content
+//!   (kept as stored).
 
 use shared_entities::reclassification::ReclassificationKind;
 
@@ -66,7 +70,11 @@ pub fn detect(current: Option<&TemplateRecord>, observed: &ObservedTemplate) -> 
         let record = TemplateRecord {
             waba_id: o.waba_id.clone(),
             template_id: o.template_id.clone(),
-            name: o.name.clone(),
+            name: if o.name.is_empty() {
+                o.template_id.clone()
+            } else {
+                o.name.clone()
+            },
             language: o.language.clone(),
             status: o.status.clone(),
             category,
@@ -152,7 +160,12 @@ pub fn detect(current: Option<&TemplateRecord>, observed: &ObservedTemplate) -> 
     let record = TemplateRecord {
         waba_id: o.waba_id.clone(),
         template_id: o.template_id.clone(),
-        name: o.name.clone(),
+        // A webhook may carry no name: keep the stored one.
+        name: if o.name.is_empty() {
+            c.name.clone()
+        } else {
+            o.name.clone()
+        },
         language: o.language.clone().or_else(|| c.language.clone()),
         status,
         category,
