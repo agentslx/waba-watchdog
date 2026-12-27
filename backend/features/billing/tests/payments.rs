@@ -287,12 +287,34 @@ async fn updates_of_a_bound_subscription_need_no_token() {
 }
 
 #[tokio::test]
-async fn a_signed_but_unreadable_webhook_is_a_bad_request() {
+async fn a_signed_but_unreadable_webhook_is_acknowledged_and_counted() {
+    // A signed event we cannot read (e.g. a price id missing from
+    // PADDLE_PRICE_IDS) would fail every Paddle retry the same way: answer
+    // 2xx so retries stop, count it on the health view, and leave the plan
+    // alone. The operator fixes the config and replays it from Paddle.
     let app = signed_in().await;
     let res = app.paddle_body("{\"event_id\":1}".to_owned()).await;
     assert_eq!(
-        (res.status, res.body["code"].clone()),
-        (400, json!("invalid_body"))
+        (res.status, res.body["status"].clone()),
+        (200, json!("unreadable"))
+    );
+
+    let mut unknown_price: Value =
+        serde_json::from_str(&TestApp::fixture("subscription_created_pro_monthly")).unwrap();
+    unknown_price["data"]["items"][0]["price"]["id"] = json!("pri_not_in_the_price_book");
+    let res = app.paddle_body(unknown_price.to_string()).await;
+    assert_eq!(
+        (res.status, res.body["status"].clone()),
+        (200, json!("unreadable"))
+    );
+    assert_ne!(app.billing(ANN).await.body["base_plan"], "pro");
+
+    let health =
+        infra_health::HealthCounters::new(app.db.clone(), std::sync::Arc::new(app.clock.clone()));
+    let today = &health.days(1).await.unwrap()[0];
+    assert_eq!(
+        today.counts.get(infra_health::counters::EVENT_ERROR),
+        Some(&2)
     );
 }
 

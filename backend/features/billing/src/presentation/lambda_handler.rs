@@ -23,6 +23,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use infra_auth::{AuthUser, SharedVerifier};
 use infra_clock::SharedClock;
+use infra_health::{HealthCounters, counters};
 use serde::de::DeserializeOwned;
 
 use crate::domain::entities::discount::RedeemError;
@@ -65,6 +66,8 @@ pub struct AppState {
     pub binding: Arc<dyn CheckoutBinding>,
     /// App origin for the checkout success URL.
     pub app_url: Arc<str>,
+    /// System health counters (admin `/health`).
+    pub health: HealthCounters,
 }
 
 impl FromRef<AppState> for SharedVerifier {
@@ -317,8 +320,22 @@ async fn post_paddle_webhook(
             return error(StatusCode::UNAUTHORIZED, "invalid_signature");
         }
         Err(PaymentError::Malformed(m)) => {
-            tracing::error!(error = %m, "signed paddle webhook unreadable");
-            return error(StatusCode::BAD_REQUEST, "invalid_body");
+            // Signed, so it is Paddle's: every retry would fail the same way
+            // (e.g. a price id missing from PADDLE_PRICE_IDS). Stop the
+            // retries, count it, alert; the operator fixes the config and
+            // replays the event from Paddle's notification log.
+            let head: serde_json::Value = serde_json::from_str(body).unwrap_or_default();
+            tracing::error!(
+                error = %m,
+                event_id = head["event_id"].as_str().unwrap_or("?"),
+                event_type = head["event_type"].as_str().unwrap_or("?"),
+                "signed paddle webhook unreadable: fix config, replay from Paddle"
+            );
+            state.health.incr(counters::EVENT_ERROR, 1).await;
+            return Json(WebhookAck {
+                status: "unreadable",
+            })
+            .into_response();
         }
         Err(e) => return payment_error(e),
     };

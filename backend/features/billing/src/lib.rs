@@ -106,6 +106,7 @@ pub fn app(infra: Infra) -> Billing {
         verifier: infra.verifier,
         clock: infra.clock,
         binding: infra.checkout_binding,
+        health: health.clone(),
     };
     Billing {
         router: lambda_handler::router(state.clone())
