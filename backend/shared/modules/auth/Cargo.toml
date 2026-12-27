@@ -9,7 +9,7 @@ publish.workspace = true
 # Own EdDSA access tokens: `JwtVerifier` (every feature) and
 # `AccessTokenSigner` (the `auth` feature). Keys from infra-secrets.
 jwt = ["dep:jsonwebtoken", "dep:base64", "dep:infra-clock", "dep:infra-secrets"]
-# Local dev without keys (AUTH_MODE=dev). Refused when APP_ENV=prod.
+# Local dev without keys (AUTH_MODE=dev). Refused when deployed (infra-env).
 dev = ["dep:base64"]
 # Fixed token -> user map for Seam-1 tests.
 testing = []
@@ -24,6 +24,7 @@ thiserror.workspace = true
 tracing.workspace = true
 base64 = { workspace = true, optional = true }
 infra-clock = { workspace = true, optional = true }
+infra-env.workspace = true
 infra-secrets = { workspace = true, optional = true, features = ["ssm"] }
 jsonwebtoken = { workspace = true, optional = true }
 

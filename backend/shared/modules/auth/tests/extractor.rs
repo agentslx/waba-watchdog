@@ -10,7 +10,7 @@ use axum::routing::get;
 use infra_auth::dev::DevTokenVerifier;
 use infra_auth::testing::FakeTokenVerifier;
 use infra_auth::{
-    AdminUser, AuthUser, SharedVerifier, TokenVerifier, User, UserId, dev_mode_allowed,
+    AdminUser, AuthUser, SharedVerifier, TokenVerifier, User, UserId, dev_mode_allowed_in,
 };
 use infra_runtime::testing::send;
 
@@ -177,9 +177,17 @@ async fn dev_tokens_round_trip() {
 
 #[test]
 fn dev_mode_is_refused_in_production() {
-    assert!(dev_mode_allowed(None, false).is_ok());
-    assert!(dev_mode_allowed(Some("dev"), false).is_ok());
-    assert!(dev_mode_allowed(Some("prod"), false).is_err());
-    assert!(dev_mode_allowed(Some("Production"), false).is_err());
-    assert!(dev_mode_allowed(None, true).is_err());
+    fn env(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
+        let map: std::collections::HashMap<String, String> = pairs
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect();
+        move |name| map.get(name).cloned()
+    }
+    assert!(dev_mode_allowed_in(env(&[])).is_ok());
+    assert!(dev_mode_allowed_in(env(&[("APP_ENV", "dev")])).is_ok());
+    assert!(dev_mode_allowed_in(env(&[("APP_ENV", "prod")])).is_err());
+    assert!(dev_mode_allowed_in(env(&[("APP_ENV", "Production")])).is_err());
+    assert!(dev_mode_allowed_in(env(&[("AWS_EXECUTION_ENV", "AWS_Lambda_provided.al2023")])).is_err());
+    assert!(dev_mode_allowed_in(env(&[("AWS_LAMBDA_RUNTIME_API", "127.0.0.1:9001")])).is_err());
 }

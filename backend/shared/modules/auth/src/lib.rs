@@ -164,19 +164,12 @@ where
     }
 }
 
-/// `APP_ENV` values that mean production. Dev auth is refused there.
-const PROD_ENVS: &[&str] = &["prod", "production"];
-
-/// Whether dev auth may run. Refused when `app_env` is a production value or
-/// the process runs on AWS Lambda (`AWS_EXECUTION_ENV`), whatever `AUTH_MODE` says.
-pub fn dev_mode_allowed(app_env: Option<&str>, on_aws: bool) -> Result<(), String> {
-    if let Some(env) = app_env
-        && PROD_ENVS.contains(&env.trim().to_ascii_lowercase().as_str())
-    {
-        return Err(format!("AUTH_MODE=dev is refused when APP_ENV={env}"));
-    }
-    if on_aws {
-        return Err("AUTH_MODE=dev is refused on AWS Lambda".to_owned());
+/// Whether dev auth may run, over any variable source (tests pass a map).
+/// Refused when [`infra_env::deployed_in`] (`APP_ENV=prod` or on AWS Lambda),
+/// whatever `AUTH_MODE` says.
+pub fn dev_mode_allowed_in(var: impl Fn(&str) -> Option<String>) -> Result<(), String> {
+    if infra_env::deployed_in(var) {
+        return Err("AUTH_MODE=dev is refused with APP_ENV=prod and on AWS Lambda".to_owned());
     }
     Ok(())
 }
@@ -191,11 +184,7 @@ pub async fn from_env() -> Result<SharedVerifier, String> {
     match mode.as_str() {
         #[cfg(feature = "dev")]
         "dev" => {
-            let app_env = std::env::var("APP_ENV").ok();
-            dev_mode_allowed(
-                app_env.as_deref(),
-                std::env::var_os("AWS_EXECUTION_ENV").is_some(),
-            )?;
+            dev_mode_allowed_in(|name| std::env::var(name).ok())?;
             tracing::warn!("AUTH_MODE=dev: accepting unsigned dev tokens (local only)");
             Ok(Arc::new(dev::DevTokenVerifier))
         }
