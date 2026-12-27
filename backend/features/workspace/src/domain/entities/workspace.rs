@@ -22,13 +22,52 @@ impl fmt::Display for WorkspaceId {
     }
 }
 
+/// Old IANA name -> modern name. Same table as the app
+/// (`frontend/app/src/lib/time-zone-aliases.json`, checked by `tests/settings.rs`).
+const ZONE_ALIASES: &[(&str, &str)] = &[
+    ("Africa/Asmera", "Africa/Asmara"),
+    ("America/Buenos_Aires", "America/Argentina/Buenos_Aires"),
+    ("America/Catamarca", "America/Argentina/Catamarca"),
+    ("America/Coral_Harbour", "America/Atikokan"),
+    ("America/Cordoba", "America/Argentina/Cordoba"),
+    ("America/Godthab", "America/Nuuk"),
+    ("America/Indianapolis", "America/Indiana/Indianapolis"),
+    ("America/Jujuy", "America/Argentina/Jujuy"),
+    ("America/Louisville", "America/Kentucky/Louisville"),
+    ("America/Mendoza", "America/Argentina/Mendoza"),
+    ("Asia/Ashkhabad", "Asia/Ashgabat"),
+    ("Asia/Calcutta", "Asia/Kolkata"),
+    ("Asia/Dacca", "Asia/Dhaka"),
+    ("Asia/Katmandu", "Asia/Kathmandu"),
+    ("Asia/Macao", "Asia/Macau"),
+    ("Asia/Rangoon", "Asia/Yangon"),
+    ("Asia/Saigon", "Asia/Ho_Chi_Minh"),
+    ("Asia/Thimbu", "Asia/Thimphu"),
+    ("Asia/Ujung_Pandang", "Asia/Makassar"),
+    ("Asia/Ulan_Bator", "Asia/Ulaanbaatar"),
+    ("Atlantic/Faeroe", "Atlantic/Faroe"),
+    ("Etc/UCT", "UTC"),
+    ("Etc/UTC", "UTC"),
+    ("Europe/Kiev", "Europe/Kyiv"),
+    ("Pacific/Enderbury", "Pacific/Kanton"),
+    ("Pacific/Ponape", "Pacific/Pohnpei"),
+    ("Pacific/Samoa", "Pacific/Pago_Pago"),
+    ("Pacific/Truk", "Pacific/Chuuk"),
+];
+
 /// IANA time zone name (`Asia/Ho_Chi_Minh`, `UTC`). Budget days and dates
 /// use it; a change affects future days only.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Timezone(String);
 
 impl Timezone {
+    /// Accepts IANA names, old ones too (`Asia/Saigon`), and stores the modern
+    /// name (`Asia/Ho_Chi_Minh`): browsers still report old names.
     pub fn parse(name: &str) -> Option<Self> {
+        let name = ZONE_ALIASES
+            .iter()
+            .find(|(old, _)| *old == name)
+            .map_or(name, |(_, modern)| modern);
         name.parse::<chrono_tz::Tz>()
             .ok()
             .map(|tz| Timezone(tz.name().to_owned()))

@@ -45,6 +45,44 @@ async fn partial_update_keeps_other_fields() {
 }
 
 #[tokio::test]
+async fn old_zone_names_are_stored_under_the_modern_name() {
+    let app = app();
+    for (old, modern) in [
+        ("Asia/Saigon", "Asia/Ho_Chi_Minh"),
+        ("Asia/Calcutta", "Asia/Kolkata"),
+        ("Europe/Kiev", "Europe/Kyiv"),
+        ("Asia/Kolkata", "Asia/Kolkata"),
+    ] {
+        let res = app
+            .patch("/workspace", Some(ANN), json!({"timezone": old}))
+            .await;
+        assert_eq!(res.status, 200, "{old}");
+        assert_eq!(res.body["workspace"]["timezone"], modern, "{old}");
+    }
+}
+
+/// The app maps old zone names to modern ones with the same table
+/// (`frontend/app/src/lib/time-zone-aliases.json`); every name in it is accepted.
+#[tokio::test]
+async fn accepts_every_zone_alias_of_the_app() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../frontend/app/src/lib/time-zone-aliases.json");
+    let json = std::fs::read_to_string(path).expect("app time zone aliases");
+    let aliases: std::collections::BTreeMap<String, String> =
+        serde_json::from_str(&json).expect("alias map");
+    let app = app();
+    for (old, modern) in &aliases {
+        for sent in [old, modern] {
+            let res = app
+                .patch("/workspace", Some(ANN), json!({"timezone": sent}))
+                .await;
+            assert_eq!(res.status, 200, "{sent}");
+            assert_eq!(res.body["workspace"]["timezone"], modern.as_str(), "{sent}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn rejects_invalid_timezone() {
     let app = app();
     for tz in ["Mars/Olympus", "", "utc+7", "../../etc/passwd"] {

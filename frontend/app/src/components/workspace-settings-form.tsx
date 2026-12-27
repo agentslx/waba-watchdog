@@ -9,7 +9,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useProfile } from "@/lib/profile";
 import { track } from "@/lib/analytics";
 import { ApiError, type ApiErrorCode } from "@/lib/api";
-import { browserTimeZone, currencyOptions, timeZoneOptions } from "@/lib/settings-options";
+import { browserTimeZone, canonicalTimeZone, currencyOptions, timeZoneOptions } from "@/lib/settings-options";
 
 type FieldName = "timezone" | "currency" | "language";
 const FIELD_OF: Partial<Record<ApiErrorCode, FieldName>> = {
@@ -34,7 +34,7 @@ export function WorkspaceSettingsForm({ variant }: { variant: "onboarding" | "se
   const ws = profile.workspace;
 
   const onboarding = variant === "onboarding";
-  const [timezone, setTimezone] = useState(() => (onboarding ? browserTimeZone() : ws.timezone));
+  const [timezone, setTimezone] = useState(() => (onboarding ? browserTimeZone() : canonicalTimeZone(ws.timezone)));
   const [currency, setCurrency] = useState(ws.currency);
   const [language, setLanguage] = useState<AppLocale>(profile.user.language ?? locale);
   const [saving, setSaving] = useState(false);

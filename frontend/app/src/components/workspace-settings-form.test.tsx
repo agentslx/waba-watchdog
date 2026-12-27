@@ -92,16 +92,16 @@ function browserZoneIs(timeZone: string) {
   });
 }
 
-it("onboarding preselects the browser's time zone and the UI language, and sends both", async () => {
+it("onboarding preselects the browser time zone (modern name) and the UI language, and sends both", async () => {
   const m = APP_MESSAGES.vi;
-  browserZoneIs("Asia/Jakarta");
+  browserZoneIs("Asia/Saigon");
   renderForm("vi");
-  expect(screen.getByLabelText(m.workspaceSettings.timezoneLabel)).toHaveValue("Asia/Jakarta");
+  expect(screen.getByLabelText(m.workspaceSettings.timezoneLabel)).toHaveValue("Asia/Ho_Chi_Minh");
   expect(screen.getByLabelText(m.workspaceSettings.languageLabel)).toHaveValue("vi");
   await userEvent.setup().click(screen.getByRole("button", { name: m.workspaceSettings.submitOnboarding }));
 
   await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/", { locale: "vi" }));
-  expect(api.profile(EMAIL)!.workspace.timezone).toBe("Asia/Jakarta");
+  expect(api.profile(EMAIL)!.workspace.timezone).toBe("Asia/Ho_Chi_Minh");
   expect(api.profile(EMAIL)!.user.language).toBe("vi");
 });
 
