@@ -30,6 +30,33 @@ pub struct RefreshToken {
     pub user_id: String,
     pub created_at: i64,
     pub expires_at: i64,
-    /// Rotated already: presenting it again is reuse.
+    /// Rotated already: presenting it again is reuse (outside the grace
+    /// window).
     pub used: bool,
+    /// Unix seconds of the rotation.
+    pub used_at: Option<i64>,
+    /// Hash of the token it was rotated into.
+    pub successor: Option<String>,
+    /// Access tokens handed out for it during the grace window.
+    pub grace_uses: u32,
+}
+
+/// Two tabs refreshing at nearly the same time present the same token: the
+/// later one, within this many seconds of the rotation, gets an access
+/// token of the same session (no new refresh token) instead of a reuse
+/// revocation. Only while the successor token is unused.
+pub const REFRESH_GRACE_SECS: i64 = 30;
+/// At most this many grace access tokens per rotated token; one more is
+/// reuse.
+pub const REFRESH_GRACE_MAX_USES: u32 = 3;
+
+impl RefreshToken {
+    /// Within the grace window of its rotation, with grace uses left.
+    pub fn in_grace(&self, now: i64) -> bool {
+        self.used
+            && self.grace_uses < REFRESH_GRACE_MAX_USES
+            && self
+                .used_at
+                .is_some_and(|at| now >= at && now - at <= REFRESH_GRACE_SECS)
+    }
 }

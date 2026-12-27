@@ -2,6 +2,7 @@
 // with `credentials: "include"` (the refresh cookie `waba_refresh` is HttpOnly,
 // Path=/auth: JavaScript never sees it) and the CSRF header `X-Requested-With`.
 // Errors carry the backend's stable `code` (`{"code": ...}`), or `network`.
+import { browserTabSync, type TabSync } from "./tabs.ts";
 
 /** Error codes of the auth API, plus `network` (unreachable) and `generic` (anything else). */
 export const AUTH_ERROR_CODES = [
@@ -60,25 +61,25 @@ export interface AuthClient {
 export const CSRF_HEADER = "X-Requested-With";
 export const CSRF_VALUE = "fetch";
 
-/** Name of the Web Lock that serializes refreshes across tabs. */
-const REFRESH_LOCK = "waba-auth-refresh";
-
 const isKnownCode = (code: unknown): code is AuthErrorCode =>
   typeof code === "string" && (AUTH_ERROR_CODES as readonly string[]).includes(code);
 
-/**
- * Runs `fn` under a browser-wide lock when the Web Locks API exists. The refresh
- * cookie rotates on every use and the backend revokes the whole session when an
- * old one comes back, so two tabs must never refresh with the same cookie.
- */
-async function exclusive<T>(fn: () => Promise<T>): Promise<T> {
-  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
-  if (!locks) return fn();
-  return locks.request(REFRESH_LOCK, fn);
+export interface AuthClientOptions {
+  /** Cross-tab lock and session sharing (default {@link browserTabSync}). */
+  tabs?: TabSync;
 }
 
-export function createAuthClient(baseUrl: string): AuthClient {
+/**
+ * The refresh cookie rotates on every use and the backend revokes the whole
+ * session when an old one comes back (after a 30 s grace window), so refreshes are
+ * single-flight across tabs: one tab refreshes under a browser-wide lock, tabs that
+ * waited for it take its session (shared in memory) instead of refreshing again.
+ * Within a tab, `SessionStore` keeps one refresh in flight.
+ */
+export function createAuthClient(baseUrl: string, options: AuthClientOptions = {}): AuthClient {
   const root = baseUrl.replace(/\/+$/, "");
+  const tabs = options.tabs ?? browserTabSync();
+  const exclusive = <T>(fn: () => Promise<T>) => tabs.exclusive(fn);
 
   async function post<T>(path: string, body?: unknown): Promise<T> {
     const headers: Record<string, string> = { [CSRF_HEADER]: CSRF_VALUE };
@@ -109,7 +110,17 @@ export function createAuthClient(baseUrl: string): AuthClient {
       await post("request-code", { email: email.trim(), locale });
     },
     verifyCode: (email, code) => post<Session>("verify-code", { email: email.trim(), code }),
-    refresh: () => exclusive(() => post<Session>("refresh")),
+    refresh: () => {
+      const asked = tabs.mark();
+      return exclusive(async () => {
+        // Another tab refreshed while this one waited: same cookie, use its session.
+        const shared = await tabs.sharedSince(asked);
+        if (shared) return shared;
+        const session = await post<Session>("refresh");
+        tabs.share(session);
+        return session;
+      });
+    },
     logout: () => exclusive(() => post<void>("logout")),
     logoutAll: () => exclusive(() => post<void>("logout-all")),
   };

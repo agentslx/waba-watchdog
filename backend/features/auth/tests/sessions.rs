@@ -1,4 +1,5 @@
-//! Seam 1: refresh with rotation and reuse detection, logout, logout-all.
+//! Seam 1: refresh with rotation, the grace window for parallel tabs and
+//! reuse detection, logout, logout-all.
 
 mod common;
 
@@ -38,6 +39,8 @@ async fn reusing_an_old_refresh_token_revokes_the_session() {
         .await
         .refresh_cookie()
         .unwrap();
+    // Past the 30 s grace window for parallel tabs.
+    app.clock.advance(31);
 
     // Someone replays the old token: rejected, and the cookie is cleared.
     let res = app.with_cookie("/auth/refresh", &stolen).await;
@@ -49,6 +52,70 @@ async fn reusing_an_old_refresh_token_revokes_the_session() {
     // The whole family is gone: also the legitimate, newer token.
     let res = app.with_cookie("/auth/refresh", &rotated).await;
     assert_eq!(res.status, 401);
+}
+
+#[tokio::test]
+async fn two_tabs_refreshing_at_once_both_stay_signed_in() {
+    let app = app();
+    let (signed_in, cookie) = app.sign_in("ann@acme.example").await;
+    app.clock.advance(14 * 60);
+
+    // Tab A rotates the cookie; tab B sent the same old cookie a moment later.
+    let a = app.with_cookie("/auth/refresh", &cookie).await;
+    assert_eq!(a.status, 200);
+    let rotated = a.refresh_cookie().unwrap();
+    app.clock.advance(2);
+    let b = app.with_cookie("/auth/refresh", &cookie).await;
+
+    // Grace: B gets a fresh access token of the same session and leaves the
+    // cookie alone (the browser keeps A's rotated one).
+    assert_eq!(b.status, 200, "{:?}", b.body);
+    assert_eq!(b.body["user"]["id"], signed_in.body["user"]["id"]);
+    assert!(b.set_cookie.is_none(), "{:?}", b.set_cookie);
+    let token = b.body["access_token"].as_str().unwrap();
+    assert!(app.verify_access_token(token).await.is_ok());
+
+    // Nothing was revoked: A's rotated cookie keeps working.
+    assert_eq!(app.with_cookie("/auth/refresh", &rotated).await.status, 200);
+}
+
+#[tokio::test]
+async fn the_grace_window_hands_out_a_few_access_tokens_only() {
+    let app = app();
+    let (_, old) = app.sign_in("ann@acme.example").await;
+    let rotated = app
+        .with_cookie("/auth/refresh", &old)
+        .await
+        .refresh_cookie()
+        .unwrap();
+
+    // A handful of tabs is fine; a loop replaying the old token is reuse.
+    for _ in 0..3 {
+        assert_eq!(app.with_cookie("/auth/refresh", &old).await.status, 200);
+    }
+    let res = app.with_cookie("/auth/refresh", &old).await;
+    assert_eq!(res.status, 401);
+    assert_eq!(app.with_cookie("/auth/refresh", &rotated).await.status, 401);
+}
+
+#[tokio::test]
+async fn the_grace_window_ends_once_the_new_token_was_used() {
+    let app = app();
+    let (_, old) = app.sign_in("ann@acme.example").await;
+    let rotated = app
+        .with_cookie("/auth/refresh", &old)
+        .await
+        .refresh_cookie()
+        .unwrap();
+    // The legitimate client already moved on: a replay of `old` is theft.
+    let newest = app
+        .with_cookie("/auth/refresh", &rotated)
+        .await
+        .refresh_cookie()
+        .unwrap();
+
+    assert_eq!(app.with_cookie("/auth/refresh", &old).await.status, 401);
+    assert_eq!(app.with_cookie("/auth/refresh", &newest).await.status, 401);
 }
 
 #[tokio::test]

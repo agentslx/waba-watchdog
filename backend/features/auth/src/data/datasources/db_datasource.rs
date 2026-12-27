@@ -103,6 +103,13 @@ pub struct RefreshTokenRow {
     pub created_at: i64,
     pub expires_at: i64,
     pub used: bool,
+    #[serde(default)]
+    pub used_at: Option<i64>,
+    /// `token_hash` of the token it was rotated into.
+    #[serde(default)]
+    pub successor: Option<String>,
+    #[serde(default)]
+    pub grace_uses: u32,
 }
 
 impl Entity for RefreshTokenRow {

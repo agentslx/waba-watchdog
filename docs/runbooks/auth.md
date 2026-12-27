@@ -6,10 +6,18 @@ Email code login, own access tokens, rotating refresh cookies. Code: `backend/fe
 
 1. App -> `POST /auth/request-code {email, locale}` -> 6-digit code by email (SES), 10 min, 5 tries. Same answer for new and known emails.
 2. App -> `POST /auth/verify-code {email, code}` -> first time: user (UUID) + Login Identity (`email`, address) created. Answer: access token (EdDSA JWT, 15 min, kept in memory) + cookie `waba_refresh` (HttpOnly, Secure, SameSite, `Path=/auth`, 30 days, max 90 days per session).
-3. App -> `POST /auth/refresh` before the token expires (and once after a 401). Each refresh rotates the cookie; an old cookie used again revokes that session.
+3. App -> `POST /auth/refresh` before the token expires (and once after a 401). Each refresh rotates the cookie; an old cookie used again revokes that session, except in the grace window below.
 4. `POST /auth/logout` (this device), `POST /auth/logout-all` (all devices). Access tokens already issued stay valid until they expire (<= 15 min).
 
 All `/auth/*` calls need header `X-Requested-With` and an `Origin` from `AUTH_ALLOWED_ORIGINS` (CSRF). The edge Worker rate limits `/auth/` per IP; the Lambda also limits codes per email (5/h) and per IP (20/h), and code entries per IP (30/10 min).
+
+## Refresh races (grace window)
+
+Two tabs, or a tab and a retry after a lost response, can send the same refresh cookie at nearly the same time. The first rotates it; without a grace the second would look like reuse and sign the user out everywhere.
+
+- Server (`features/auth/src/domain/usecases/sessions.rs`): a used refresh token still gets an **access token only** (no new cookie, `Cache-Control: no-store`) when all hold: it was used less than `REFRESH_GRACE_SECS` = 30 s ago, at most `REFRESH_GRACE_MAX_USES` = 3 times, and its successor token exists and was **not used yet**. Otherwise it is reuse: the session is revoked and the answer is 401 `session_expired`.
+- Why this is safe enough: a thief with a stolen old cookie gets at most 3 access tokens of 15 min inside 30 s, and never a new refresh cookie, so they cannot keep the session. As soon as the real client uses the new cookie, the grace ends and a later replay revokes the session as before. Tokens are stored hashed; the grace counter is a conditional write, so parallel replays cannot pass the limit.
+- Client (`frontend/shared/auth/src/tabs.ts`): refreshes are single-flight in a tab and across tabs. Lock: Web Locks (`navigator.locks`), else a localStorage lock (owner + expiry 10 s), else none. The tab that refreshed shares the new session on `BroadcastChannel("waba-auth")` with a generation counter in localStorage; a tab that waited for the lock takes the shared session instead of sending its (now old) cookie. The server grace covers what is left (no lock support, lost responses).
 
 ## Local dev
 
@@ -122,7 +130,7 @@ DYNAMODB_TABLE=waba-watchdog-dev AWS_PROFILE=<p> make make-admin EMAIL=ops@<doma
 make make-admin EMAIL=ops@<domain> REMOVE=1              # take it away
 ```
 
-The user is created if they never signed in. The role is in the access token from the next refresh (<= 15 min) or sign-in. The admin portal also sits behind Cloudflare Access.
+The user is created if they never signed in. The role is in the access token from the next refresh (<= 15 min) or sign-in. The admin portal and the admin API paths (`/admin`, `/billing/admin/` on the edge) also sit behind Cloudflare Access (`edge/README.md`).
 
 ## Troubleshooting
 

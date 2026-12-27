@@ -5,7 +5,7 @@
 //! |--------------------------|-----------------|------------------------------------------------|
 //! | `POST /auth/request-code`| `{email,locale}`| 202, emails a code (same answer for any email) |
 //! | `POST /auth/verify-code` | `{email,code}`  | 200 session + refresh cookie; user on first use|
-//! | `POST /auth/refresh`     | -, cookie       | 200 session, rotated cookie                    |
+//! | `POST /auth/refresh`     | -, cookie       | 200 session, rotated cookie (none in grace)    |
 //! | `POST /auth/logout`      | -, cookie       | 204, ends this session, clears cookie          |
 //! | `POST /auth/logout-all`  | -, cookie       | 204, ends every session of the user            |
 //! | `GET /auth/oidc/{p}/start?return_to=` | - | 302 to the provider + state cookie   |
@@ -152,11 +152,16 @@ fn with_cookie(mut res: Response, cookie: HeaderValue) -> Response {
 }
 
 fn session_response(state: &AppState, session: &Session, new_user: bool) -> Response {
-    let res = Json(SessionResponse::new(session, new_user)).into_response();
-    with_cookie(
-        res,
-        cookie_header(state, &session.refresh_token, session.refresh_expires_in),
-    )
+    let mut res = Json(SessionResponse::new(session, new_user)).into_response();
+    match &session.refresh_token {
+        Some(token) => with_cookie(res, cookie_header(state, token, session.refresh_expires_in)),
+        // Grace refresh: the browser keeps the cookie another tab just got.
+        None => {
+            res.headers_mut()
+                .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+            res
+        }
+    }
 }
 
 fn cleared(state: &AppState, res: Response) -> Response {
@@ -364,9 +369,10 @@ async fn get_oidc_callback(
     let clear = oidc_cookie("", 0);
     match oidc_login::finish(&state.ports, &provider, callback, state.clock.now()).await {
         Ok(f) => {
+            // A sign-in always issues a refresh token.
             let session = cookie_header(
                 &state,
-                &f.session.refresh_token,
+                f.session.refresh_token.as_deref().unwrap_or_default(),
                 f.session.refresh_expires_in,
             );
             redirect(&f.return_to, vec![session, clear])

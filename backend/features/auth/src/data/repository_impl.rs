@@ -247,6 +247,9 @@ fn token_row(t: &RefreshToken) -> RefreshTokenRow {
         created_at: t.created_at,
         expires_at: t.expires_at,
         used: t.used,
+        used_at: t.used_at,
+        successor: t.successor.clone(),
+        grace_uses: t.grace_uses,
     }
 }
 
@@ -313,6 +316,9 @@ impl SessionRepository for DbSessions {
                 created_at: v.item.created_at,
                 expires_at: v.item.expires_at,
                 used: v.item.used,
+                used_at: v.item.used_at,
+                successor: v.item.successor,
+                grace_uses: v.item.grace_uses,
             },
             revision: revision(v.version),
         }))
