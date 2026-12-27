@@ -443,6 +443,39 @@ export const domains: DomainSpec[] = [
     smoke: { method: "GET", path: "/templates/lint", expectStatus: 401 },
   },
   {
+    // Alerts (ticket 23): Alert-worthy signals in (`reclassification.detected`
+    // from templates), Alerts + Playbooks, outbox delivery by email (SES) to
+    // the Workspace owner, retried by `deliver-alerts`. Ticket 25 adds chat
+    // Channels. Consumes only: no `publishes`.
+    name: "alerts",
+    secrets: ["auth_verification_keys"],
+    sendsEmail: true,
+    subscribes: ["reclassification.detected"],
+    schedules: [{ name: "deliver-alerts", expression: "rate(5 minutes)" }],
+    tables: {
+      // Owner (recipient, language), time zone, the caller's Workspace
+      // (`workspace::directory`).
+      user_profile: "read",
+      workspace: "read",
+      member: "read",
+      // Feature flag `alerts`.
+      [FEATURE_FLAG]: "read",
+      // Failed deliveries (`delivery_failed`, admin health).
+      [HEALTH_COUNTER]: "readwrite",
+      alert: "readwrite",
+      alert_signal: "readwrite",
+      alert_active: "readwrite",
+      alert_delivery: "readwrite",
+    },
+    env: (ctx) => ({
+      ...authEnv(ctx),
+      // Deep links in Alert messages.
+      ...(ctx.appUrl ? { APP_URL: ctx.appUrl } : {}),
+    }),
+    routes: [{ prefix: "/alerts" }],
+    smoke: { method: "GET", path: "/alerts", expectStatus: 401 },
+  },
+  {
     // Own auth (ADR-0009): email code login, Google (OIDC), TOTP two-step
     // verification (ticket 46), access tokens, refresh cookies. Verification
     // keys check our own tokens on the TOTP settings routes; the cipher keys

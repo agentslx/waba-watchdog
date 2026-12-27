@@ -92,7 +92,9 @@ test("the signed-in header holds no language, email, Plan or sign-out controls",
   const m = APP_MESSAGES.en;
   await signIn("min@acme.example");
   await page.goto("/en/alerts/");
-  await expect(page.getByRole("combobox")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.alerts.title);
+  // The shell only: the Alerts page has its own filters inside `main`.
+  await expect(page.locator(":is(select, [role=combobox]):not(main *)")).toHaveCount(0);
   await expect(page.getByRole("button", { name: m.profile.signOut })).toHaveCount(0);
   await expect(page.getByRole("banner")).toBeHidden();
 });

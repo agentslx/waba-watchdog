@@ -17,3 +17,38 @@ login-code-body =
     Ingrésalo en la página de inicio de sesión en los próximos { $minutes } minutos. El código solo se puede usar una vez.
 
     Si no solicitaste este código, puedes ignorar este correo. Nadie puede iniciar sesión sin él. Nunca te pediremos que lo compartas.
+
+## Alertas (ticket 23): textos de Alertas y Playbooks, en el correo y en la app.
+alert-impending-title = Reclasificación próxima: { $template }
+alert-applied-title = Plantilla reclasificada: { $template }
+alert-impending-summary = Meta prevé cambiar la plantilla { $template } de { $from } a { $to }.
+alert-applied-summary = Meta cambió la plantilla { $template } de { $from } a { $to }.
+alert-category-current = su categoría actual
+alert-category-previous = su categoría anterior
+alert-label-what = Qué pasó
+alert-label-why = Por qué importa
+alert-label-next-steps = Próximos pasos
+alert-label-open = Abrir la Alerta
+alert-email-footer = Recibes este correo porque eres el propietario de este espacio de trabajo de WABA Watchdog. WABA Watchdog solo analiza y recomienda: nunca modifica nada en tu cuenta de WhatsApp.
+playbook-impending-marketing-what = Meta anunció que la plantilla { $template } (WABA { $waba }) pasará de { $from } a Marketing.
+playbook-impending-marketing-why = En la mayoría de los mercados, los mensajes de Marketing cuestan más que los de Utility. Además cuentan para el límite de marketing por usuario de Meta, así que algunos podrían no entregarse (fallos por límite de frecuencia).
+playbook-impending-other-what = Meta anunció que la plantilla { $template } (WABA { $waba }) pasará de { $from } a { $to }.
+playbook-impending-other-why = La categoría define el precio de cada mensaje que se envía con esta plantilla.
+playbook-applied-marketing-what = Meta cambió la plantilla { $template } (WABA { $waba }) de { $from } a Marketing. Los nuevos mensajes con esta plantilla se cobran como Marketing.
+playbook-applied-marketing-why = Cada mensaje ahora cuesta la tarifa de Marketing y cuenta para el límite de marketing por usuario de Meta, por lo que algunos podrían bloquearse como fallos por límite de frecuencia. Puedes apelar dentro de los 60 días.
+playbook-applied-other-what = Meta cambió la plantilla { $template } (WABA { $waba }) de { $from } a { $to }.
+playbook-applied-other-why = La categoría define el precio de cada mensaje que se envía con esta plantilla.
+playbook-applies-on = Meta aplicará el cambio el { $date }.
+playbook-applies-unknown = Meta no indicó cuándo; estos cambios suelen aplicarse en 24 horas o a inicios del mes siguiente.
+playbook-first-seen = Lo detectamos la primera vez que leímos la plantilla, así que pudo ocurrir antes de que conectaras la WABA.
+playbook-step-lint-wording = Revisa el texto de la plantilla con Lint para encontrar las frases que suenan promocionales.
+playbook-step-split-promotion = Pasa el contenido promocional a una plantilla de Marketing aparte, para que el mensaje transaccional siga siendo Utility.
+playbook-step-review-template = Revisa la plantilla, su historial de categorías y sus versiones guardadas.
+playbook-step-appeal = Si la plantilla es transaccional, apela el cambio en WhatsApp Manager antes del { $deadline }.
+playbook-step-resubmit-rewrite = Reescribe el texto para que sea claramente transaccional y envíalo como una plantilla nueva.
+playbook-step-expect-cost = Prevé un costo mayor por mensaje y revisa tus presupuestos.
+playbook-step-watch-frequency-cap = Vigila los fallos por límite de frecuencia: Meta puede bloquear mensajes de Marketing a personas que recibieron muchos hace poco.
+playbook-step-confirm-use = No hace falta actuar con urgencia. Confirma que la plantilla sigue ajustándose a cómo la usas.
+playbook-link-template = Ver historial de la plantilla
+playbook-link-lint = Revisar con Lint
+playbook-link-appeal = Abrir el Paquete de apelación

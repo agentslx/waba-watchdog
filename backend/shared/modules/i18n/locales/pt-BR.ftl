@@ -17,3 +17,38 @@ login-code-body =
     Digite-o na página de login em até { $minutes } minutos. O código só pode ser usado uma vez.
 
     Se você não solicitou este código, ignore este e-mail. Ninguém consegue entrar sem ele. Nunca pediremos que você o compartilhe.
+
+## Alertas (ticket 23): textos de Alertas e Playbooks, no e-mail e no app.
+alert-impending-title = Reclassificação prevista: { $template }
+alert-applied-title = Modelo reclassificado: { $template }
+alert-impending-summary = A Meta pretende mudar o modelo { $template } de { $from } para { $to }.
+alert-applied-summary = A Meta mudou o modelo { $template } de { $from } para { $to }.
+alert-category-current = sua categoria atual
+alert-category-previous = sua categoria anterior
+alert-label-what = O que aconteceu
+alert-label-why = Por que isso importa
+alert-label-next-steps = Próximos passos
+alert-label-open = Abrir o Alerta
+alert-email-footer = Você recebe este e-mail porque é o proprietário deste espaço de trabalho do WABA Watchdog. O WABA Watchdog apenas analisa e recomenda: ele nunca altera nada na sua conta do WhatsApp.
+playbook-impending-marketing-what = A Meta anunciou que o modelo { $template } (WABA { $waba }) vai passar de { $from } para Marketing.
+playbook-impending-marketing-why = Na maioria dos mercados, mensagens de Marketing custam mais que mensagens de Utility. Elas também contam para o limite de marketing por usuário da Meta, então algumas podem não ser entregues (falhas por limite de frequência).
+playbook-impending-other-what = A Meta anunciou que o modelo { $template } (WABA { $waba }) vai passar de { $from } para { $to }.
+playbook-impending-other-why = A categoria define o preço de cada mensagem enviada com este modelo.
+playbook-applied-marketing-what = A Meta mudou o modelo { $template } (WABA { $waba }) de { $from } para Marketing. Novas mensagens com este modelo são cobradas como Marketing.
+playbook-applied-marketing-why = Cada mensagem agora custa a tarifa de Marketing e conta para o limite de marketing por usuário da Meta, então algumas podem ser bloqueadas como falhas por limite de frequência. Você pode recorrer em até 60 dias.
+playbook-applied-other-what = A Meta mudou o modelo { $template } (WABA { $waba }) de { $from } para { $to }.
+playbook-applied-other-why = A categoria define o preço de cada mensagem enviada com este modelo.
+playbook-applies-on = A Meta aplica a mudança em { $date }.
+playbook-applies-unknown = A Meta não informou quando; mudanças assim costumam valer em até 24 horas ou no início do mês seguinte.
+playbook-first-seen = Identificamos isso na primeira leitura do modelo, então pode ter acontecido antes de você conectar a WABA.
+playbook-step-lint-wording = Analise o texto do modelo com o Lint para encontrar as frases que soam promocionais.
+playbook-step-split-promotion = Leve o conteúdo promocional para um modelo de Marketing separado, para que a mensagem transacional continue como Utility.
+playbook-step-review-template = Confira o modelo, o histórico de categorias e as versões salvas do conteúdo.
+playbook-step-appeal = Se o modelo for transacional, recorra da mudança no WhatsApp Manager até { $deadline }.
+playbook-step-resubmit-rewrite = Reescreva o texto para que fique claramente transacional e envie como um novo modelo.
+playbook-step-expect-cost = Conte com um custo maior por mensagem e revise seus orçamentos.
+playbook-step-watch-frequency-cap = Fique atento às falhas por limite de frequência: a Meta pode bloquear mensagens de Marketing para pessoas que receberam muitas recentemente.
+playbook-step-confirm-use = Nenhuma ação urgente é necessária. Confirme se o modelo ainda atende ao seu uso.
+playbook-link-template = Ver histórico do modelo
+playbook-link-lint = Analisar com o Lint
+playbook-link-appeal = Abrir o Pacote de recurso

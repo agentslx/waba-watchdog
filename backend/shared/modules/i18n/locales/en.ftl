@@ -17,3 +17,40 @@ login-code-body =
     Enter it on the sign-in page within { $minutes } minutes. The code works once.
 
     If you did not ask for this code, you can ignore this email. Nobody can sign in without it. We will never ask you to share it.
+
+## Alerts (ticket 23): Alert texts and Playbooks, in email and the app.
+## Arguments: $template (Template name), $from / $to (Category names), $waba,
+## $date / $deadline (YYYY-MM-DD in the Workspace time zone).
+alert-impending-title = Reclassification coming: { $template }
+alert-applied-title = Template reclassified: { $template }
+alert-impending-summary = Meta plans to move the Template { $template } from { $from } to { $to }.
+alert-applied-summary = Meta moved the Template { $template } from { $from } to { $to }.
+alert-category-current = its current Category
+alert-category-previous = its previous Category
+alert-label-what = What happened
+alert-label-why = Why it matters
+alert-label-next-steps = Next steps
+alert-label-open = Open the Alert
+alert-email-footer = You receive this email because you own this WABA Watchdog Workspace. WABA Watchdog only analyzes and advises: it never changes anything in your WhatsApp account.
+playbook-impending-marketing-what = Meta announced that the Template { $template } (WABA { $waba }) will move from { $from } to Marketing.
+playbook-impending-marketing-why = Marketing messages cost more than Utility messages in most Markets. They also count toward Meta's per-user marketing cap, so some of them may not be delivered (Frequency-Cap Failures).
+playbook-impending-other-what = Meta announced that the Template { $template } (WABA { $waba }) will move from { $from } to { $to }.
+playbook-impending-other-why = The Category sets the price of every message sent with this Template.
+playbook-applied-marketing-what = Meta moved the Template { $template } (WABA { $waba }) from { $from } to Marketing. New messages with this Template are billed as Marketing.
+playbook-applied-marketing-why = Every message now costs the Marketing rate and counts toward Meta's per-user marketing cap, so some may be blocked as Frequency-Cap Failures. You can appeal within 60 days.
+playbook-applied-other-what = Meta moved the Template { $template } (WABA { $waba }) from { $from } to { $to }.
+playbook-applied-other-why = The Category sets the price of every message sent with this Template.
+playbook-applies-on = Meta applies the change on { $date }.
+playbook-applies-unknown = Meta did not say when; such changes usually apply within 24 hours or at the start of next month.
+playbook-first-seen = We found this when we first read the Template, so it may have happened before you connected the WABA.
+playbook-step-lint-wording = Run a Lint on the Template's wording to find the phrases that read as promotional.
+playbook-step-split-promotion = Move any promotional content into a separate Marketing Template, so the transactional message can stay Utility.
+playbook-step-review-template = Check the Template, its Category history and its content snapshots.
+playbook-step-appeal = If the Template is transactional, appeal the change in WhatsApp Manager by { $deadline }.
+playbook-step-resubmit-rewrite = Rewrite the wording so it is clearly transactional and submit it as a new Template.
+playbook-step-expect-cost = Expect a higher cost per message and check your Budgets.
+playbook-step-watch-frequency-cap = Watch for Frequency-Cap Failures: Meta may block Marketing messages to people who recently received many of them.
+playbook-step-confirm-use = No urgent action is needed. Check that the Template still fits how you use it.
+playbook-link-template = View Template history
+playbook-link-lint = Run a Lint
+playbook-link-appeal = Open the Appeal Pack

@@ -28,13 +28,13 @@ DEV_AUTH_MODE ?= dev
 # call them directly (`infra_runtime::dev_cors`; refused with APP_ENV=prod and
 # on Lambda). Behind `make edge-dev` it is not needed.
 DEV_CORS ?= http://localhost:3000,http://localhost:3001,http://localhost:5173
-dev dev-workspace dev-billing dev-admin dev-auth dev-spend dev-templates: export DEV_CORS_ORIGINS ?= $(DEV_CORS)
+dev dev-workspace dev-billing dev-admin dev-auth dev-spend dev-templates dev-alerts: export DEV_CORS_ORIGINS ?= $(DEV_CORS)
 
 # DynamoDB Local from compose.yaml. The DynamoDB contract suite runs only when
 # DYNAMODB_ENDPOINT is set (CI sets it; locally use `make test-dynamodb`).
 DYNAMODB_LOCAL := http://localhost:8000
 
-.PHONY: dev dev-workspace dev-billing dev-admin dev-auth dev-spend dev-templates make-admin auth-keygen db test test-dynamodb lint fmt lambda notify-test seed replay
+.PHONY: dev dev-workspace dev-billing dev-admin dev-auth dev-spend dev-templates dev-alerts make-admin auth-keygen db test test-dynamodb lint fmt lambda notify-test seed replay
 
 ## Run one feature as a local server (FEATURE=ingest by default, dev auth for /connections).
 ## Starts DynamoDB Local first if Docker runs. Meta Graph API: META_GRAPH_URL (default graph.facebook.com).
@@ -124,6 +124,11 @@ dev-spend:
 ## so point both at the same table (DynamoDB Local: DYNAMODB_ENDPOINT=http://localhost:8000 for both).
 dev-templates:
 	cd backend && AUTH_MODE=$(DEV_AUTH_MODE) cargo run -p templates
+
+## alerts API on :8088 (Alerts page; dev auth). Reads the owner and time zone from the workspace tables
+## (same table as `make dev-workspace`). No SES locally: Alert emails are printed to the log.
+dev-alerts:
+	cd backend && AUTH_MODE=$(DEV_AUTH_MODE) cargo run -p alerts
 
 ## Build one feature as an arm64 Lambda (needs cargo-lambda + zig).
 lambda:

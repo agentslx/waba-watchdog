@@ -42,9 +42,93 @@
   },
   "alerts": {
     "title": "Peringatan",
-    "description": "Reklasifikasi, lonjakan kegagalan akibat batas frekuensi, penurunan kualitas, dan anggaran yang terlampaui ditampilkan di sini.",
+    "description": "Reklasifikasi, lonjakan kegagalan akibat batas frekuensi, penurunan kualitas, dan anggaran yang terlampaui ditampilkan di sini, masing-masing dengan Playbook-nya.",
     "emptyTitle": "Tidak ada peringatan terbuka",
-    "emptyBody": "Saat sebuah aturan terpicu, peringatan akan muncul di sini dan dikirim ke kanal Anda."
+    "emptyBody": "Saat sebuah aturan terpicu, peringatan akan muncul di sini dan dikirim ke kanal Anda.",
+    "loading": "Memuat Peringatan…",
+    "loadFailed": "Peringatan Anda tidak dapat dimuat",
+    "retry": "Coba lagi",
+    "disabledTitle": "Peringatan tidak tersedia",
+    "disabledBody": "Peringatan dinonaktifkan untuk ruang kerja ini. Hubungi tim dukungan jika Anda membutuhkannya.",
+    "emptyFiltered": "Tidak ada Peringatan yang cocok dengan filter ini.",
+    "listLabel": "Peringatan",
+    "open": "Lihat Peringatan",
+    "loadMore": "Tampilkan lebih banyak",
+    "raised": "Dibuat {date}",
+    "repeats": "{count, plural, other {Terdeteksi lagi # kali}}",
+    "filters": {
+      "state": "Status",
+      "type": "Jenis Peringatan",
+      "allStates": "Semua status",
+      "allTypes": "Semua jenis"
+    },
+    "states": {
+      "open": "Terbuka",
+      "acknowledged": "Sudah diketahui",
+      "resolved": "Selesai"
+    },
+    "types": {
+      "reclassification_impending": "Reklasifikasi akan terjadi",
+      "reclassification_applied": "Reklasifikasi diterapkan"
+    }
+  },
+  "alertDetail": {
+    "title": "Peringatan",
+    "description": "Apa yang terjadi, mengapa ini penting, dan apa yang perlu dilakukan.",
+    "back": "Semua Peringatan",
+    "loading": "Memuat Peringatan…",
+    "loadFailed": "Peringatan ini tidak dapat dimuat",
+    "retry": "Coba lagi",
+    "notFoundTitle": "Peringatan tidak ditemukan",
+    "notFoundBody": "Peringatan ini tidak ada di ruang kerja Anda. Buka dari daftar Peringatan.",
+    "acknowledge": "Tandai diketahui",
+    "acknowledging": "Menandai…",
+    "resolve": "Selesaikan",
+    "resolving": "Menyelesaikan…",
+    "actionFailed": "Peringatan tidak dapat diperbarui",
+    "notEmailed": "Kami menemukan ini saat pertama kali membaca template, jadi hanya ditampilkan di sini dan tidak dikirim lewat email.",
+    "facts": {
+      "template": "Template",
+      "waba": "WABA",
+      "language": "Bahasa",
+      "from": "Kategori lama",
+      "to": "Kategori baru",
+      "detected": "Terdeteksi",
+      "appliesAt": "Berlaku",
+      "appealUntil": "Banding hingga",
+      "none": "Belum diatur"
+    },
+    "playbookTitle": "Playbook",
+    "whatTitle": "Apa yang terjadi",
+    "whyTitle": "Mengapa ini penting",
+    "stepsTitle": "Langkah berikutnya",
+    "advisory": "WABA Watchdog hanya memberi saran. Tidak ada yang berubah di akun WhatsApp Anda kecuali Anda sendiri yang mengubahnya.",
+    "deliveriesTitle": "Pengiriman",
+    "deliveriesEmpty": "Peringatan ini tidak dikirim ke saluran mana pun.",
+    "channels": {
+      "email": "Email ke pemilik ruang kerja",
+      "slack": "Slack",
+      "discord": "Discord",
+      "telegram": "Telegram"
+    },
+    "delivery": {
+      "pending": "Sedang dikirim",
+      "delivered": "Terkirim",
+      "failed": "Gagal",
+      "skipped": "Tidak dikirim"
+    },
+    "nextAttempt": "percobaan berikutnya {date}",
+    "attempts": "{count, plural, other {# percobaan}}",
+    "failedHint": "Kami tidak dapat mengirim Peringatan ini. Periksa alamat penerima, atau hubungi tim dukungan.",
+    "historyTitle": "Riwayat",
+    "history": {
+      "raised": "Dibuat pada {date}",
+      "acknowledged": "Ditandai diketahui oleh {email} pada {date}",
+      "resolved": "Diselesaikan oleh {email} pada {date}",
+      "superseded": "Selesai pada {date}: digantikan oleh Peringatan yang lebih baru tentang template ini.",
+      "openNewer": "Lihat Peringatan yang lebih baru",
+      "repeats": "{count, plural, other {Terdeteksi lagi # kali}}"
+    }
   },
   "templates": {
     "title": "Template",
@@ -311,7 +395,9 @@
     "webhook_not_enabled": "Mode Webhook belum aktif untuk koneksi ini.",
     "signup_code_invalid": "Pendaftaran Meta sudah kedaluwarsa atau sudah digunakan. Mulai lagi koneksi dengan Meta.",
     "tech_provider_connection": "Tindakan ini tidak tersedia untuk koneksi yang dibuat melalui pendaftaran sekali klik Meta.",
-    "tech_provider_unavailable": "Koneksi sekali klik dengan Meta sedang tidak tersedia. Silakan hubungkan dengan token pengguna sistem."
+    "tech_provider_unavailable": "Koneksi sekali klik dengan Meta sedang tidak tersedia. Silakan hubungkan dengan token pengguna sistem.",
+    "alert_not_found": "Peringatan ini tidak ditemukan.",
+    "alert_resolved": "Peringatan ini sudah selesai."
   },
   "onboarding": {
     "title": "Siapkan ruang kerja Anda",

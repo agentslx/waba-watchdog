@@ -87,6 +87,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "alerts"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "chrono-tz",
+ "hex",
+ "infra-auth",
+ "infra-clock",
+ "infra-db",
+ "infra-env",
+ "infra-event-bus",
+ "infra-flags",
+ "infra-health",
+ "infra-i18n",
+ "infra-notifier",
+ "infra-observability",
+ "infra-runtime",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "shared-entities",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+ "workspace",
+]
+
+[[package]]
 name = "android_system_properties"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -42,9 +42,93 @@
   },
   "alerts": {
     "title": "Cảnh báo",
-    "description": "Các trường hợp phân loại lại, số lỗi do giới hạn tần suất tăng đột biến, chất lượng giảm và vượt ngân sách được liệt kê tại đây.",
+    "description": "Các trường hợp phân loại lại, số lỗi do giới hạn tần suất tăng đột biến, chất lượng giảm và vượt ngân sách được liệt kê tại đây, kèm Playbook cho từng cảnh báo.",
     "emptyTitle": "Không có cảnh báo nào đang mở",
-    "emptyBody": "Khi một quy tắc được kích hoạt, cảnh báo sẽ hiển thị tại đây và được gửi đến các kênh của bạn."
+    "emptyBody": "Khi một quy tắc được kích hoạt, cảnh báo sẽ hiển thị tại đây và được gửi đến các kênh của bạn.",
+    "loading": "Đang tải cảnh báo…",
+    "loadFailed": "Không thể tải cảnh báo của bạn",
+    "retry": "Thử lại",
+    "disabledTitle": "Tính năng cảnh báo không khả dụng",
+    "disabledBody": "Cảnh báo đang tắt cho không gian làm việc này. Hãy liên hệ bộ phận hỗ trợ nếu bạn cần.",
+    "emptyFiltered": "Không có cảnh báo nào khớp với bộ lọc này.",
+    "listLabel": "Cảnh báo",
+    "open": "Xem cảnh báo",
+    "loadMore": "Xem thêm",
+    "raised": "Tạo lúc {date}",
+    "repeats": "{count, plural, other {Ghi nhận lại # lần}}",
+    "filters": {
+      "state": "Trạng thái",
+      "type": "Loại cảnh báo",
+      "allStates": "Tất cả trạng thái",
+      "allTypes": "Tất cả loại"
+    },
+    "states": {
+      "open": "Đang mở",
+      "acknowledged": "Đã tiếp nhận",
+      "resolved": "Đã xử lý"
+    },
+    "types": {
+      "reclassification_impending": "Sắp bị phân loại lại",
+      "reclassification_applied": "Đã bị phân loại lại"
+    }
+  },
+  "alertDetail": {
+    "title": "Cảnh báo",
+    "description": "Chuyện gì đã xảy ra, vì sao quan trọng và cần làm gì tiếp theo.",
+    "back": "Tất cả cảnh báo",
+    "loading": "Đang tải cảnh báo…",
+    "loadFailed": "Không thể tải cảnh báo này",
+    "retry": "Thử lại",
+    "notFoundTitle": "Không tìm thấy cảnh báo",
+    "notFoundBody": "Cảnh báo này không có trong không gian làm việc của bạn. Hãy mở từ danh sách cảnh báo.",
+    "acknowledge": "Tiếp nhận",
+    "acknowledging": "Đang tiếp nhận…",
+    "resolve": "Đánh dấu đã xử lý",
+    "resolving": "Đang cập nhật…",
+    "actionFailed": "Không thể cập nhật cảnh báo",
+    "notEmailed": "Chúng tôi phát hiện điều này khi đọc mẫu tin nhắn lần đầu, nên cảnh báo chỉ hiển thị tại đây và không gửi email.",
+    "facts": {
+      "template": "Mẫu tin nhắn",
+      "waba": "WABA",
+      "language": "Ngôn ngữ",
+      "from": "Danh mục cũ",
+      "to": "Danh mục mới",
+      "detected": "Phát hiện lúc",
+      "appliesAt": "Có hiệu lực",
+      "appealUntil": "Kháng nghị trước",
+      "none": "Chưa có"
+    },
+    "playbookTitle": "Playbook",
+    "whatTitle": "Chuyện gì đã xảy ra",
+    "whyTitle": "Vì sao điều này quan trọng",
+    "stepsTitle": "Các bước tiếp theo",
+    "advisory": "WABA Watchdog chỉ đưa ra khuyến nghị. Tài khoản WhatsApp của bạn không thay đổi trừ khi chính bạn thực hiện.",
+    "deliveriesTitle": "Gửi cảnh báo",
+    "deliveriesEmpty": "Cảnh báo này không được gửi đến kênh nào.",
+    "channels": {
+      "email": "Email đến chủ sở hữu không gian làm việc",
+      "slack": "Slack",
+      "discord": "Discord",
+      "telegram": "Telegram"
+    },
+    "delivery": {
+      "pending": "Đang gửi",
+      "delivered": "Đã gửi",
+      "failed": "Gửi thất bại",
+      "skipped": "Không gửi"
+    },
+    "nextAttempt": "thử lại lúc {date}",
+    "attempts": "{count, plural, other {# lần thử}}",
+    "failedHint": "Chúng tôi không gửi được cảnh báo này. Hãy kiểm tra địa chỉ người nhận hoặc liên hệ bộ phận hỗ trợ.",
+    "historyTitle": "Lịch sử",
+    "history": {
+      "raised": "Tạo lúc {date}",
+      "acknowledged": "{email} đã tiếp nhận lúc {date}",
+      "resolved": "{email} đã xử lý lúc {date}",
+      "superseded": "Đã xử lý lúc {date}: được thay bằng một cảnh báo mới hơn về mẫu tin nhắn này.",
+      "openNewer": "Xem cảnh báo mới hơn",
+      "repeats": "{count, plural, other {Ghi nhận lại # lần}}"
+    }
   },
   "templates": {
     "title": "Mẫu tin nhắn",
@@ -311,7 +395,9 @@
     "webhook_not_enabled": "Kết nối này chưa bật chế độ Webhook.",
     "signup_code_invalid": "Phiên đăng ký với Meta đã hết hạn hoặc đã được dùng. Vui lòng bắt đầu kết nối với Meta lại.",
     "tech_provider_connection": "Thao tác này không áp dụng cho kết nối tạo bằng đăng ký một cú nhấp của Meta.",
-    "tech_provider_unavailable": "Hiện chưa thể kết nối một cú nhấp với Meta. Vui lòng kết nối bằng token người dùng hệ thống."
+    "tech_provider_unavailable": "Hiện chưa thể kết nối một cú nhấp với Meta. Vui lòng kết nối bằng token người dùng hệ thống.",
+    "alert_not_found": "Không tìm thấy cảnh báo này.",
+    "alert_resolved": "Cảnh báo này đã được xử lý."
   },
   "onboarding": {
     "title": "Thiết lập không gian làm việc",

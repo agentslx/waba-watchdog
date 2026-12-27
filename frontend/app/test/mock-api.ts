@@ -35,6 +35,11 @@
 // WABA 1001 connection (`seedConnection` or POST /connections); `template_monitoring`
 // off: 403 feature_disabled.
 //
+// Alerts (`alerts` API): GET /alerts (`?state=`, `?type=`), GET /alerts/{id}, POST
+// /alerts/{id}/acknowledge|resolve over `MOCK_ALERTS` (texts in English for every
+// `locale`), seeded with the same first WABA 1001 connection; `alerts` off: 403
+// feature_disabled; resolved Alerts answer 409 alert_resolved.
+//
 // Meta App Connections (the `ingest` API, /connections): fake system user tokens in
 // `META_TOKENS` (anything else is `token_invalid`); each connects WABA 1001 (EUR) unless
 // noted. Rotation accepts any known token that reads the connection's WABAs.
@@ -73,6 +78,7 @@ import type {
 } from "../src/lib/api";
 import type { Finding, LintRequest, LintResult, LintReview, LintUsage, ReviewFailure } from "../src/lib/lint-api";
 import type { TemplateDetail } from "../src/lib/templates-api";
+import type { AlertDetail } from "../src/lib/alerts-api";
 
 const body = (text: string, extra: object[] = []) => [{ type: "BODY", text }, ...extra];
 
@@ -139,6 +145,56 @@ export const MOCK_TEMPLATES: TemplateDetail[] = [
         status: "APPROVED", category: "MARKETING", correct_category: null, components: body("Spring sale: 20% off everything this week."),
       },
     ],
+  },
+];
+
+const playbookImpending = {
+  what: "Meta announced that the Template order_update (WABA 1001) will move from Utility to Marketing. Meta did not say when; such changes usually apply within 24 hours or at the start of next month.",
+  why: "Marketing messages cost more than Utility messages in most Markets.",
+  steps: [
+    { text: "Run a Lint on the Template's wording to find the phrases that read as promotional.", link: { kind: "lint" as const, path: "/templates/lint/?template=3001", label: "Run a Lint" } },
+    { text: "Move any promotional content into a separate Marketing Template.", link: null },
+    { text: "Check the Template, its Category history and its content snapshots.", link: { kind: "template" as const, path: "/templates/view/?id=3001", label: "View Template history" } },
+  ],
+};
+
+/**
+ * Alerts the backend opens for the flagged `MOCK_TEMPLATES` (seeded with the first WABA
+ * 1001 connection): an open Impending one for `order_update` (emailed), and an Applied
+ * one for `shipping_notice` that is acknowledged and whose email failed.
+ */
+export const MOCK_ALERTS: AlertDetail[] = [
+  {
+    alert: {
+      id: "1798400000aaaa000000000001", type: "reclassification_impending", state: "open", severity: "warning",
+      title: "Reclassification coming: order_update",
+      summary: "Meta plans to move the Template order_update from Utility to Marketing.",
+      template: { waba_id: "1001", id: "3001", name: "order_update", language: "en_US" },
+      from_category: "UTILITY", to_category: "MARKETING", applies_at: null, detected_at: 1798400000, appeal_until: null,
+      first_seen: false, created_at: 1798400000, updated_at: 1798400000, repeats: 0, acknowledged: null, resolved: null,
+    },
+    playbook: playbookImpending,
+    deliveries: [{ channel: "email", status: "delivered", attempts: 1, last_attempt_at: 1798400000, next_attempt_at: null, delivered_at: 1798400000 }],
+  },
+  {
+    alert: {
+      id: "1798500000bbbb000000000002", type: "reclassification_applied", state: "acknowledged", severity: "critical",
+      title: "Template reclassified: shipping_notice",
+      summary: "Meta moved the Template shipping_notice from Utility to Marketing.",
+      template: { waba_id: "1001", id: "3004", name: "shipping_notice", language: "pt_BR" },
+      from_category: "UTILITY", to_category: "MARKETING", applies_at: null, detected_at: 1798500000, appeal_until: 1803684000,
+      first_seen: false, created_at: 1798500000, updated_at: 1798510000, repeats: 1,
+      acknowledged: { at: 1798510000, by: "teammate@acme.example" }, resolved: null,
+    },
+    playbook: {
+      what: "Meta moved the Template shipping_notice (WABA 1001) from Utility to Marketing.",
+      why: "Every message now costs the Marketing rate. You can appeal within 60 days.",
+      steps: [
+        { text: "Check the Template, its Category history and its content snapshots.", link: { kind: "template", path: "/templates/view/?id=3004", label: "View Template history" } },
+        { text: "If the Template is transactional, appeal the change in WhatsApp Manager by 2027-02-17.", link: { kind: "appeal", path: "/templates/appeal/?id=3004&revision=2", label: "Open the Appeal Pack" } },
+      ],
+    },
+    deliveries: [{ channel: "email", status: "failed", attempts: 6, last_attempt_at: 1798540000, next_attempt_at: null, delivered_at: null }],
   },
 ];
 
@@ -269,10 +325,15 @@ export const MOCK_FEATURES = {
   webhook_mode: true,
   template_monitoring: true,
   tech_provider: false,
+  alerts: true,
 } as const;
 /** Template monitoring (`templates` API) at an origin root, with or without a query. */
 const CATALOG_API = /^https?:\/\/[^/]+\/templates\/catalog(\?.*)?$/;
 const TEMPLATE_API = /^https?:\/\/[^/]+\/templates\/catalog\/[^/?]+$/;
+/** Alerts (`alerts` API) at an origin root: not the app pages `/<locale>/alerts/...`. */
+const ALERTS_API = /^https?:\/\/[^/]+\/alerts(\?.*)?$/;
+const ALERT_API = /^https?:\/\/[^/]+\/alerts\/[^/?]+(\?.*)?$/;
+const ALERT_ACTION_API = /^https?:\/\/[^/]+\/alerts\/[^/?]+\/(acknowledge|resolve)(\?.*)?$/;
 const REVIEW_API = /^https?:\/\/[^/]+\/templates\/lint\/reviews\/[^/]+$/;
 
 const verdictOf = (findings: Finding[]): LintResult["verdict"] =>
@@ -467,6 +528,9 @@ export class MockApi {
   /** Templates per Workspace id (`MOCK_TEMPLATES` arrive with the first connection). */
   readonly templates = new Map<string, TemplateDetail[]>();
 
+  /** Alerts per Workspace id, newest first (`MOCK_ALERTS` arrive with the first connection). */
+  readonly alerts = new Map<string, AlertDetail[]>();
+
   /** Meta App Connections per Workspace id. */
   readonly connections = new Map<string, MetaConnection[]>();
   private connectionSeq = 0;
@@ -527,6 +591,8 @@ export class MockApi {
     this.connections.set(workspaceId, [...(this.connections.get(workspaceId) ?? []), connection]);
     if (wabas.some((w) => w.id === MOCK_WABA.id) && !this.templates.has(workspaceId))
       this.templates.set(workspaceId, structuredClone(MOCK_TEMPLATES));
+    if (wabas.some((w) => w.id === MOCK_WABA.id) && !this.alerts.has(workspaceId))
+      this.alerts.set(workspaceId, structuredClone(MOCK_ALERTS).reverse());
     return connection;
   }
 
@@ -893,6 +959,49 @@ export class MockApi {
           body = { ...base, state: "failed", failure: this.aiOutcome, usage: this.aiUsage(review.workspaceId) };
         }
         return HttpResponse.json(body);
+      }),
+      http.get(ALERTS_API, ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        if (!this.features.alerts) return error(403, "feature_disabled");
+        const q = new URL(request.url).searchParams;
+        const state = q.get("state");
+        const type = q.get("type");
+        const list = (this.alerts.get(profile.workspace.id) ?? [])
+          .map((a) => a.alert)
+          .filter((a) => (!state || a.state === state) && (!type || a.type === type))
+          .sort((a, b) => b.id.localeCompare(a.id));
+        return HttpResponse.json({ alerts: list, next: null });
+      }),
+      http.get(ALERT_API, ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        if (!this.features.alerts) return error(403, "feature_disabled");
+        const id = decodeURIComponent(new URL(request.url).pathname.split("/").pop() ?? "");
+        const found = (this.alerts.get(profile.workspace.id) ?? []).find((a) => a.alert.id === id);
+        return found ? HttpResponse.json(found) : error(404, "alert_not_found");
+      }),
+      http.post(ALERT_ACTION_API, ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        if (!this.features.alerts) return error(403, "feature_disabled");
+        const parts = new URL(request.url).pathname.split("/");
+        const action = parts.pop();
+        const id = decodeURIComponent(parts.pop() ?? "");
+        const found = (this.alerts.get(profile.workspace.id) ?? []).find((a) => a.alert.id === id);
+        if (!found) return error(404, "alert_not_found");
+        const a = found.alert;
+        if (a.state === "resolved") return error(409, "alert_resolved");
+        const now = 1798600000;
+        if (action === "acknowledge" && a.state === "open") {
+          a.state = "acknowledged";
+          a.acknowledged = { at: now, by: profile.user.email };
+        } else if (action === "resolve") {
+          a.state = "resolved";
+          a.resolved = { at: now, by: profile.user.email, reason: "by_user", superseded_by: null };
+        }
+        a.updated_at = now;
+        return HttpResponse.json({ alert: a });
       }),
       http.post("*/billing/portal", ({ request }) => {
         const profile = this.authed(request);

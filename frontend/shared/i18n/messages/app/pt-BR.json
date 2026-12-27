@@ -42,9 +42,93 @@
   },
   "alerts": {
     "title": "Alertas",
-    "description": "Reclassificações, picos de falhas por limite de frequência, quedas de qualidade e orçamentos excedidos aparecem aqui.",
+    "description": "Reclassificações, picos de falhas por limite de frequência, quedas de qualidade e orçamentos excedidos aparecem aqui, cada um com seu Playbook.",
     "emptyTitle": "Nenhum alerta em aberto",
-    "emptyBody": "Quando uma regra é acionada, o alerta aparece aqui e é enviado aos seus canais."
+    "emptyBody": "Quando uma regra é acionada, o alerta aparece aqui e é enviado aos seus canais.",
+    "loading": "Carregando Alertas…",
+    "loadFailed": "Não foi possível carregar seus Alertas",
+    "retry": "Tentar novamente",
+    "disabledTitle": "Os Alertas não estão disponíveis",
+    "disabledBody": "Os Alertas estão desativados para este espaço de trabalho. Fale com o suporte se precisar deles.",
+    "emptyFiltered": "Nenhum Alerta corresponde a estes filtros.",
+    "listLabel": "Alertas",
+    "open": "Ver Alerta",
+    "loadMore": "Mostrar mais",
+    "raised": "Gerado em {date}",
+    "repeats": "{count, plural, one {Detectado novamente # vez} other {Detectado novamente # vezes}}",
+    "filters": {
+      "state": "Status",
+      "type": "Tipo de Alerta",
+      "allStates": "Todos os status",
+      "allTypes": "Todos os tipos"
+    },
+    "states": {
+      "open": "Aberto",
+      "acknowledged": "Reconhecido",
+      "resolved": "Resolvido"
+    },
+    "types": {
+      "reclassification_impending": "Reclassificação prevista",
+      "reclassification_applied": "Reclassificação aplicada"
+    }
+  },
+  "alertDetail": {
+    "title": "Alerta",
+    "description": "O que aconteceu, por que isso importa e o que fazer agora.",
+    "back": "Todos os Alertas",
+    "loading": "Carregando o Alerta…",
+    "loadFailed": "Não foi possível carregar este Alerta",
+    "retry": "Tentar novamente",
+    "notFoundTitle": "Alerta não encontrado",
+    "notFoundBody": "Este Alerta não existe no seu espaço de trabalho. Abra-o pela lista de Alertas.",
+    "acknowledge": "Reconhecer",
+    "acknowledging": "Reconhecendo…",
+    "resolve": "Resolver",
+    "resolving": "Resolvendo…",
+    "actionFailed": "Não foi possível atualizar o Alerta",
+    "notEmailed": "Identificamos isso na primeira leitura do modelo, por isso ele aparece só aqui e não foi enviado por e-mail.",
+    "facts": {
+      "template": "Modelo",
+      "waba": "WABA",
+      "language": "Idioma",
+      "from": "Categoria anterior",
+      "to": "Nova categoria",
+      "detected": "Detectado",
+      "appliesAt": "Entra em vigor",
+      "appealUntil": "Recorrer até",
+      "none": "Não definido"
+    },
+    "playbookTitle": "Playbook",
+    "whatTitle": "O que aconteceu",
+    "whyTitle": "Por que isso importa",
+    "stepsTitle": "Próximos passos",
+    "advisory": "O WABA Watchdog apenas recomenda. Nada muda na sua conta do WhatsApp sem que você faça a alteração.",
+    "deliveriesTitle": "Entrega",
+    "deliveriesEmpty": "Este Alerta não foi enviado para nenhum canal.",
+    "channels": {
+      "email": "E-mail para o proprietário do espaço de trabalho",
+      "slack": "Slack",
+      "discord": "Discord",
+      "telegram": "Telegram"
+    },
+    "delivery": {
+      "pending": "Enviando",
+      "delivered": "Entregue",
+      "failed": "Falhou",
+      "skipped": "Não enviado"
+    },
+    "nextAttempt": "próxima tentativa {date}",
+    "attempts": "{count, plural, one {# tentativa} other {# tentativas}}",
+    "failedHint": "Não foi possível entregar este Alerta. Confira o endereço do destinatário ou fale com o suporte.",
+    "historyTitle": "Histórico",
+    "history": {
+      "raised": "Gerado em {date}",
+      "acknowledged": "Reconhecido por {email} em {date}",
+      "resolved": "Resolvido por {email} em {date}",
+      "superseded": "Resolvido em {date}: um Alerta mais recente sobre este modelo o substituiu.",
+      "openNewer": "Ver o Alerta mais recente",
+      "repeats": "{count, plural, one {Detectado novamente # vez} other {Detectado novamente # vezes}}"
+    }
   },
   "templates": {
     "title": "Modelos",
@@ -311,7 +395,9 @@
     "webhook_not_enabled": "O modo Webhook não está ativado nesta conexão.",
     "signup_code_invalid": "O cadastro com a Meta expirou ou já foi usado. Inicie a conexão com a Meta novamente.",
     "tech_provider_connection": "Esta ação não está disponível para uma conexão feita pelo cadastro em um clique da Meta.",
-    "tech_provider_unavailable": "A conexão em um clique com a Meta não está disponível no momento. Conecte com um token de usuário do sistema."
+    "tech_provider_unavailable": "A conexão em um clique com a Meta não está disponível no momento. Conecte com um token de usuário do sistema.",
+    "alert_not_found": "Este Alerta não foi encontrado.",
+    "alert_resolved": "Este Alerta já foi resolvido."
   },
   "onboarding": {
     "title": "Configure seu espaço de trabalho",

@@ -241,7 +241,8 @@
       "tech_provider": "Connect a WABA through Meta's one-click signup (Tech Provider).",
       "appeal_pack": "Export an Appeal Pack after a Reclassification.",
       "appeal_pack_ai_text": "LLM-drafted appeal text in the Appeal Pack.",
-      "bsp_reconciliation": "BSP Reconciliation of a BSP invoice."
+      "bsp_reconciliation": "BSP Reconciliation of a BSP invoice.",
+      "alerts": "Alerts: Reclassification Alerts with Playbooks, delivered by email, and the Alerts page."
     }
   },
   "audit": {

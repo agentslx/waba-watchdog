@@ -17,7 +17,8 @@ export type FeatureName =
   | "waba_connections"
   | "webhook_mode"
   | "template_monitoring"
-  | "tech_provider";
+  | "tech_provider"
+  | "alerts";
 
 const STALE_MS = 30_000;
 

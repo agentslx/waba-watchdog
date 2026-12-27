@@ -38,7 +38,7 @@ Add one entry to `domains` in `src/domains.ts`, e.g.
 }
 ```
 
-Every Lambda gets `APP_ENV`, `RUST_LOG=info` and (unless `table: "none"`) `DYNAMODB_TABLE`. A new secret name goes into `secrets` in the same file (value from a Pulumi config secret). Schedules invoke the Lambda with `{"schedule": "<name>", ...input}`; `infra-runtime` dispatches them to the domain's `ScheduleHandler` (`App::on_schedule`; billing: trial/override expiry, ingest: Template polling `poll-templates` daily + `poll-templates-month-end`).
+Every Lambda gets `APP_ENV`, `RUST_LOG=info` and (unless `table: "none"`) `DYNAMODB_TABLE`. A new secret name goes into `secrets` in the same file (value from a Pulumi config secret). Schedules invoke the Lambda with `{"schedule": "<name>", ...input}`; `infra-runtime` dispatches them to the domain's `ScheduleHandler` (`App::on_schedule`; billing: trial/override expiry, ingest: Template polling `poll-templates` daily + `poll-templates-month-end`; alerts: delivery retries `deliver-alerts` every 5 minutes).
 
 ## Deploy order
 
@@ -156,7 +156,7 @@ After the first deploy: open the admin `pages.dev` URL, Access asks for an email
 
 ## Smoke test
 
-`make smoke STACK=dev` reads `functionUrls` from the stack outputs and sends each domain's `smoke` request signed SigV4 (service `lambda`) with your credentials. `ok` = the Lambda answered with the expected status (ingest: 404 for an unknown connection, after reading the keyring from SSM; workspace: 401 from `GET /workspace` without a token, after reading its verification keys from SSM; auth: 403 `csrf_rejected` from `POST /auth/refresh` without the CSRF header, after reading its keys from SSM). A `403` means IAM/SigV4 rejected the call before the Lambda. Logs: `aws logs tail /aws/lambda/waba-watchdog-dev-<domain> --follow`.
+`make smoke STACK=dev` reads `functionUrls` from the stack outputs and sends each domain's `smoke` request signed SigV4 (service `lambda`) with your credentials. `ok` = the Lambda answered with the expected status (ingest: 404 for an unknown connection, after reading the keyring from SSM; workspace: 401 from `GET /workspace` without a token, after reading its verification keys from SSM; auth: 403 `csrf_rejected` from `POST /auth/refresh` without the CSRF header, after reading its keys from SSM; alerts: 401 from `GET /alerts` without a token). A `403` means IAM/SigV4 rejected the call before the Lambda. Logs: `aws logs tail /aws/lambda/waba-watchdog-dev-<domain> --follow`.
 
 The edge Worker calls the Function URLs as IAM user `waba-watchdog-<stack>-edge-invoker`: `lambda:InvokeFunctionUrl` (condition `lambda:FunctionUrlAuthType=AWS_IAM`) and `lambda:InvokeFunction` (condition `lambda:InvokedViaFunctionUrl=true`, needed for URLs created since Oct 2025) on the routed functions only. The deployer's admin identity already has both. Worker docs: `edge/README.md`.
 

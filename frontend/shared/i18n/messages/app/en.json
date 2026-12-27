@@ -42,9 +42,93 @@
   },
   "alerts": {
     "title": "Alerts",
-    "description": "Reclassifications, frequency-cap failure spikes, quality drops and Budget overruns are listed here.",
+    "description": "Reclassifications, frequency-cap failure spikes, quality drops and Budget overruns are listed here, each with a Playbook.",
     "emptyTitle": "No open Alerts",
-    "emptyBody": "When a rule fires, the Alert appears here and is delivered to your Channels."
+    "emptyBody": "When a rule fires, the Alert appears here and is delivered to your Channels.",
+    "loading": "Loading Alerts…",
+    "loadFailed": "Your Alerts couldn't be loaded",
+    "retry": "Try again",
+    "disabledTitle": "Alerts are not available",
+    "disabledBody": "Alerts are turned off for this Workspace. Contact support if you need them.",
+    "emptyFiltered": "No Alert matches these filters.",
+    "listLabel": "Alerts",
+    "open": "View Alert",
+    "loadMore": "Show more",
+    "raised": "Raised {date}",
+    "repeats": "{count, plural, one {Reported again # time} other {Reported again # times}}",
+    "filters": {
+      "state": "State",
+      "type": "Alert type",
+      "allStates": "All states",
+      "allTypes": "All types"
+    },
+    "states": {
+      "open": "Open",
+      "acknowledged": "Acknowledged",
+      "resolved": "Resolved"
+    },
+    "types": {
+      "reclassification_impending": "Reclassification coming",
+      "reclassification_applied": "Reclassification applied"
+    }
+  },
+  "alertDetail": {
+    "title": "Alert",
+    "description": "What happened, why it matters and what to do next.",
+    "back": "All Alerts",
+    "loading": "Loading the Alert…",
+    "loadFailed": "This Alert couldn't be loaded",
+    "retry": "Try again",
+    "notFoundTitle": "Alert not found",
+    "notFoundBody": "This Alert does not exist in your Workspace. Open it from the Alerts list.",
+    "acknowledge": "Acknowledge",
+    "acknowledging": "Acknowledging…",
+    "resolve": "Resolve",
+    "resolving": "Resolving…",
+    "actionFailed": "The Alert couldn't be updated",
+    "notEmailed": "We found this when we first read the Template, so it is shown here only and was not emailed.",
+    "facts": {
+      "template": "Template",
+      "waba": "WABA",
+      "language": "Language",
+      "from": "From Category",
+      "to": "To Category",
+      "detected": "Detected",
+      "appliesAt": "Takes effect",
+      "appealUntil": "Appeal until",
+      "none": "Not set"
+    },
+    "playbookTitle": "Playbook",
+    "whatTitle": "What happened",
+    "whyTitle": "Why it matters",
+    "stepsTitle": "Next steps",
+    "advisory": "WABA Watchdog only advises. Nothing changes in your WhatsApp account unless you make the change.",
+    "deliveriesTitle": "Delivery",
+    "deliveriesEmpty": "This Alert was not sent to any Channel.",
+    "channels": {
+      "email": "Email to the Workspace owner",
+      "slack": "Slack",
+      "discord": "Discord",
+      "telegram": "Telegram"
+    },
+    "delivery": {
+      "pending": "Sending",
+      "delivered": "Delivered",
+      "failed": "Failed",
+      "skipped": "Not sent"
+    },
+    "nextAttempt": "next try {date}",
+    "attempts": "{count, plural, one {# attempt} other {# attempts}}",
+    "failedHint": "We couldn't deliver this Alert. Check the recipient address, or contact support.",
+    "historyTitle": "History",
+    "history": {
+      "raised": "Raised on {date}",
+      "acknowledged": "Acknowledged by {email} on {date}",
+      "resolved": "Resolved by {email} on {date}",
+      "superseded": "Resolved on {date}: a newer Alert about this Template replaced it.",
+      "openNewer": "View the newer Alert",
+      "repeats": "{count, plural, one {Reported again # time} other {Reported again # times}}"
+    }
   },
   "templates": {
     "title": "Templates",
@@ -311,7 +395,9 @@
     "webhook_not_enabled": "Webhook mode is not on for this connection.",
     "signup_code_invalid": "The Meta signup expired or was already used. Start the connection with Meta again.",
     "tech_provider_connection": "This action isn't available for a connection made with Meta's one-click signup.",
-    "tech_provider_unavailable": "One-click connection with Meta isn't available right now. Connect with a system user token instead."
+    "tech_provider_unavailable": "One-click connection with Meta isn't available right now. Connect with a system user token instead.",
+    "alert_not_found": "This Alert was not found.",
+    "alert_resolved": "This Alert is already resolved."
   },
   "onboarding": {
     "title": "Set up your Workspace",

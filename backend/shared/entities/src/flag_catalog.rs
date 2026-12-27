@@ -26,6 +26,9 @@ pub const APPEAL_PACK: &str = "appeal_pack";
 pub const APPEAL_PACK_AI_TEXT: &str = "appeal_pack_ai_text";
 /// BSP Reconciliation of a BSP invoice (ticket 39).
 pub const BSP_RECONCILIATION: &str = "bsp_reconciliation";
+/// Alerts: Alerts from signals, Playbooks, delivery to Channels, Alerts
+/// page (ticket 23).
+pub const ALERTS: &str = "alerts";
 
 const fn basic(name: &'static str) -> FlagDef {
     FlagDef {
@@ -61,4 +64,5 @@ pub const CATALOG: &[FlagDef] = &[
     basic(APPEAL_PACK),
     llm(APPEAL_PACK_AI_TEXT),
     basic(BSP_RECONCILIATION),
+    basic(ALERTS),
 ];

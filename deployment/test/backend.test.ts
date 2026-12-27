@@ -510,6 +510,32 @@ describe("domain list", () => {
     expect(on).not.toHaveProperty("LLM_API_KEY");
   });
 
+  it("wires alerts (23): signals in, email out, outbox schedule, app deep links", async () => {
+    const { domains } = await import("../src/domains.js");
+    const alerts = domains.find((d) => d.name === "alerts")!;
+    expect(alerts.subscribes).toEqual(["reclassification.detected"]);
+    expect(alerts.publishes).toBeUndefined();
+    expect(alerts.sendsEmail).toBe(true);
+    expect(alerts.schedules).toEqual([{ name: "deliver-alerts", expression: "rate(5 minutes)" }]);
+    expect(alerts.routes).toEqual([{ prefix: "/alerts" }]);
+    const ctx = {
+      stack: "dev",
+      appEnv: "dev",
+      authIssuer: "https://i",
+      authAudience: "waba-watchdog",
+      authCookieSameSite: "Strict",
+      sesFromAddress: "login@example.invalid",
+      corsAllowedOrigins: "https://c",
+      paddle: { environment: "sandbox" as const, priceIds: "starter_monthly=pri_1" },
+    };
+    expect(alerts.env!({ ...ctx, appUrl: "https://app.example" })).toMatchObject({
+      APP_URL: "https://app.example",
+      AUTH_MODE: "jwt",
+    });
+    // The templates Lambda publishes the signal alerts consumes.
+    expect(domains.find((d) => d.name === "templates")!.publishes).toBe(true);
+  });
+
   it("gives only ingest the required Recipient Hash key", async () => {
     const { domains, secrets } = await import("../src/domains.js");
     expect(secrets.phone_hash_key).toMatchObject({ config: "phoneHashKey", required: true });

@@ -42,9 +42,93 @@
   },
   "alerts": {
     "title": "告警",
-    "description": "此处列出重新分类、频次上限导致的发送失败激增、质量下降以及预算超支。",
+    "description": "此处列出重新分类、频次上限导致的发送失败激增、质量下降以及预算超支，并为每条告警提供 Playbook。",
     "emptyTitle": "暂无未处理告警",
-    "emptyBody": "规则触发后，告警会显示在此处，并发送到您的通知渠道。"
+    "emptyBody": "规则触发后，告警会显示在此处，并发送到您的通知渠道。",
+    "loading": "正在加载告警…",
+    "loadFailed": "无法加载您的告警",
+    "retry": "重试",
+    "disabledTitle": "告警功能不可用",
+    "disabledBody": "此工作区已关闭告警功能。如需使用，请联系支持团队。",
+    "emptyFiltered": "没有符合这些筛选条件的告警。",
+    "listLabel": "告警",
+    "open": "查看告警",
+    "loadMore": "显示更多",
+    "raised": "生成于 {date}",
+    "repeats": "{count, plural, other {再次检测到 # 次}}",
+    "filters": {
+      "state": "状态",
+      "type": "告警类型",
+      "allStates": "全部状态",
+      "allTypes": "全部类型"
+    },
+    "states": {
+      "open": "未处理",
+      "acknowledged": "已确认",
+      "resolved": "已解决"
+    },
+    "types": {
+      "reclassification_impending": "即将重新分类",
+      "reclassification_applied": "已重新分类"
+    }
+  },
+  "alertDetail": {
+    "title": "告警",
+    "description": "发生了什么、有何影响，以及下一步怎么做。",
+    "back": "全部告警",
+    "loading": "正在加载告警…",
+    "loadFailed": "无法加载此告警",
+    "retry": "重试",
+    "notFoundTitle": "未找到告警",
+    "notFoundBody": "您的工作区中不存在此告警。请从告警列表中打开。",
+    "acknowledge": "确认",
+    "acknowledging": "正在确认…",
+    "resolve": "解决",
+    "resolving": "正在处理…",
+    "actionFailed": "无法更新此告警",
+    "notEmailed": "这是我们首次读取该模板时发现的，因此只在此处显示，未发送邮件。",
+    "facts": {
+      "template": "模板",
+      "waba": "WABA",
+      "language": "语言",
+      "from": "原类别",
+      "to": "新类别",
+      "detected": "检测时间",
+      "appliesAt": "生效日期",
+      "appealUntil": "申诉截止",
+      "none": "未设置"
+    },
+    "playbookTitle": "Playbook",
+    "whatTitle": "发生了什么",
+    "whyTitle": "影响",
+    "stepsTitle": "后续步骤",
+    "advisory": "WABA Watchdog 只提供建议。除非您自己操作，否则您的 WhatsApp 账户不会有任何变化。",
+    "deliveriesTitle": "发送情况",
+    "deliveriesEmpty": "此告警未发送到任何渠道。",
+    "channels": {
+      "email": "发送给工作区所有者的邮件",
+      "slack": "Slack",
+      "discord": "Discord",
+      "telegram": "Telegram"
+    },
+    "delivery": {
+      "pending": "发送中",
+      "delivered": "已送达",
+      "failed": "发送失败",
+      "skipped": "未发送"
+    },
+    "nextAttempt": "下次重试 {date}",
+    "attempts": "{count, plural, other {尝试 # 次}}",
+    "failedHint": "此告警未能送达。请检查收件地址，或联系支持团队。",
+    "historyTitle": "历史",
+    "history": {
+      "raised": "生成于 {date}",
+      "acknowledged": "{email} 于 {date} 确认",
+      "resolved": "{email} 于 {date} 解决",
+      "superseded": "已于 {date} 解决：被关于此模板的更新告警取代。",
+      "openNewer": "查看更新的告警",
+      "repeats": "{count, plural, other {再次检测到 # 次}}"
+    }
   },
   "templates": {
     "title": "模板",
@@ -311,7 +395,9 @@
     "webhook_not_enabled": "此连接尚未开启 Webhook 模式。",
     "signup_code_invalid": "Meta 注册已过期或已被使用。请重新通过 Meta 发起连接。",
     "tech_provider_connection": "通过 Meta 一键注册创建的连接不支持此操作。",
-    "tech_provider_unavailable": "Meta 一键连接暂不可用。请改用系统用户令牌连接。"
+    "tech_provider_unavailable": "Meta 一键连接暂不可用。请改用系统用户令牌连接。",
+    "alert_not_found": "未找到此告警。",
+    "alert_resolved": "此告警已解决。"
   },
   "onboarding": {
     "title": "设置您的工作区",

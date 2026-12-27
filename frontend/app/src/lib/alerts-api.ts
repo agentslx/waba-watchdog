@@ -1,0 +1,137 @@
+// Client for Alerts (`alerts` Lambda, ticket 23): GET /alerts (newest first, `state`,
+// `type`, cursor paging), GET /alerts/{id} (with its Playbook and Deliveries),
+// POST /alerts/{id}/acknowledge|resolve. Alert texts (title, summary, Playbook) come
+// rendered from the backend in `locale`, so the app and the email say the same.
+// Ids are strings; times are Unix seconds. Advisory only: nothing here acts on Meta.
+import { check, createJsonApi, decoder, JsonApiError } from "@waba/auth";
+import { API_ERROR_CODES } from "./api";
+import type { Auth } from "./auth/context";
+import { config } from "./config";
+
+export type AlertState = "open" | "acknowledged" | "resolved";
+export type AlertType = "reclassification_impending" | "reclassification_applied";
+export type AlertSeverity = "info" | "warning" | "critical";
+export const ALERT_STATES: AlertState[] = ["open", "acknowledged", "resolved"];
+export const ALERT_TYPES: AlertType[] = ["reclassification_impending", "reclassification_applied"];
+
+export interface Alert {
+  id: string;
+  type: AlertType;
+  state: AlertState;
+  severity: AlertSeverity;
+  title: string;
+  summary: string;
+  template: { waba_id: string; id: string; name: string; language: string | null };
+  from_category: string | null;
+  to_category: string;
+  applies_at: number | null;
+  detected_at: number;
+  /** Applied only: last day to appeal with Meta. */
+  appeal_until: number | null;
+  /** Found on the first read of the Template: shown here, not emailed. */
+  first_seen: boolean;
+  created_at: number;
+  updated_at: number;
+  repeats: number;
+  acknowledged: { at: number; by: string } | null;
+  /** `by` null + reason `superseded`: a newer Alert about the Template replaced it. */
+  resolved: { at: number; by: string | null; reason: "by_user" | "superseded"; superseded_by: string | null } | null;
+}
+
+export interface PlaybookStep {
+  text: string;
+  /** App path without the locale prefix (`/templates/view?id=...`). */
+  link: { kind: "template" | "lint" | "appeal"; path: string; label: string } | null;
+}
+
+export interface Playbook {
+  what: string;
+  why: string;
+  steps: PlaybookStep[];
+}
+
+export interface Delivery {
+  channel: "email" | "slack" | "discord" | "telegram";
+  status: "pending" | "delivered" | "failed" | "skipped";
+  attempts: number;
+  last_attempt_at: number | null;
+  next_attempt_at: number | null;
+  delivered_at: number | null;
+}
+
+export interface AlertDetail {
+  alert: Alert;
+  playbook: Playbook;
+  deliveries: Delivery[];
+}
+
+export const ALERT_ERROR_CODES = [
+  ...API_ERROR_CODES,
+  "workspace_not_found",
+  "alert_not_found",
+  "alert_resolved",
+  "invalid_query",
+] as const;
+export type AlertErrorCode = (typeof ALERT_ERROR_CODES)[number];
+
+export class AlertApiError extends JsonApiError<AlertErrorCode> {}
+
+const api = createJsonApi(ALERT_ERROR_CODES, AlertApiError);
+
+export const authorizedAlerts: <T>(auth: Pick<Auth, "getToken">, call: (token: string) => Promise<T>) => Promise<T> =
+  api.authorized;
+
+const alertShape = check.shape({
+  id: check.string,
+  type: check.string,
+  state: check.string,
+  title: check.string,
+  summary: check.string,
+});
+const decodeList = decoder<{ alerts: Alert[]; next: string | null }>(
+  "AlertList",
+  check.shape({ alerts: check.arrayOf(alertShape) }),
+);
+const decodeDetail = decoder<AlertDetail>(
+  "AlertDetail",
+  check.shape({
+    alert: alertShape,
+    playbook: check.shape({ what: check.string, why: check.string, steps: check.arrayOf(check.shape({ text: check.string })) }),
+    deliveries: check.arrayOf(check.shape({ channel: check.string, status: check.string })),
+  }),
+);
+const decodeOne = decoder<{ alert: Alert }>("Alert", check.shape({ alert: alertShape }));
+
+export interface AlertQuery {
+  state?: AlertState;
+  type?: AlertType;
+  cursor?: string | null;
+  locale: string;
+}
+
+/** One page of Alerts (50), newest first. */
+export function listAlerts(token: string, q: AlertQuery) {
+  const query = new URLSearchParams({ locale: q.locale });
+  if (q.state) query.set("state", q.state);
+  if (q.type) query.set("type", q.type);
+  if (q.cursor) query.set("cursor", q.cursor);
+  return api.request(`${config.alertsApiUrl}/alerts?${query.toString()}`, "GET", token, undefined, decodeList);
+}
+
+export const getAlert = (token: string, id: string, locale: string) =>
+  api.request(
+    `${config.alertsApiUrl}/alerts/${encodeURIComponent(id)}?locale=${encodeURIComponent(locale)}`,
+    "GET",
+    token,
+    undefined,
+    decodeDetail,
+  );
+
+export const changeAlert = (token: string, id: string, action: "acknowledge" | "resolve", locale: string) =>
+  api.request(
+    `${config.alertsApiUrl}/alerts/${encodeURIComponent(id)}/${action}?locale=${encodeURIComponent(locale)}`,
+    "POST",
+    token,
+    undefined,
+    decodeOne,
+  );
