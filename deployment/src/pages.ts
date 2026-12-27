@@ -48,6 +48,12 @@ export interface PagesArgs {
      */
     createOtpLogin: boolean;
     sessionDuration?: string;
+    /**
+     * The admin API on the edge: `host` (e.g. `api.<domain>` or
+     * `<script>.<sub>.workers.dev`) and the path prefixes of `access` routes.
+     * Same policy as the portal. Omitted = no Access app for the API.
+     */
+    api?: { host: pulumi.Input<string>; paths: string[] };
   };
 }
 
@@ -56,6 +62,18 @@ export interface PagesOutputs {
   /** `https://<subdomain>.pages.dev` per site. */
   urls: Record<SiteName, pulumi.Output<string>>;
   accessApplicationId: pulumi.Output<string>;
+  /** Access app of the admin API: for the edge Worker's JWT check. */
+  apiAccess?: { applicationId: pulumi.Output<string>; aud: pulumi.Output<string>; teamDomain: pulumi.Output<string> };
+}
+
+/**
+ * Access destinations for edge path prefixes on `host`. A prefix matches on a
+ * segment boundary (edge/src/routes.ts): `/admin` = `/admin` and `/admin/*`;
+ * a prefix ending in `/` = everything below it.
+ */
+export function accessDestinations(host: string, prefixes: string[]): string[] {
+  const h = host.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+  return prefixes.flatMap((p) => (p.endsWith("/") ? [`${h}${p}*`] : [`${h}${p}`, `${h}${p}/*`]));
 }
 
 export function createPages(args: PagesArgs): PagesOutputs {
@@ -80,9 +98,9 @@ export function createPages(args: PagesArgs): PagesOutputs {
     urls[site] = pulumi.interpolate`https://${project.subdomain}`;
   }
 
-  // ---- Cloudflare Access in front of the admin portal only. The admin API
-  // (`/admin/*` on the Worker) is not behind Access: the browser calls it
-  // cross-origin, and the `admin` Lambda checks `role=admin` itself.
+  // ---- Cloudflare Access in front of the admin portal and (with
+  // `access.api`) the admin API paths on the edge. The Lambdas still check
+  // `role=admin` themselves.
   const sessionDuration = args.access.sessionDuration ?? "24h";
   const otp = args.access.createOtpLogin
     ? new cloudflare.ZeroTrustAccessIdentityProvider("access-otp", {
@@ -118,7 +136,33 @@ export function createPages(args: PagesArgs): PagesOutputs {
     sameSiteCookieAttribute: "lax",
   });
 
-  return { projectNames, urls, accessApplicationId: app.id };
+  let apiAccess: PagesOutputs["apiAccess"];
+  if (args.access.api) {
+    const api = args.access.api;
+    const apiApp = new cloudflare.ZeroTrustAccessApplication("admin-api-access", {
+      accountId: args.cloudflareAccountId,
+      name: `waba-watchdog-${args.stack} admin API`,
+      type: "self_hosted",
+      destinations: pulumi
+        .output(api.host)
+        .apply((host) => accessDestinations(host, api.paths).map((uri) => ({ type: "public", uri }))),
+      policies: [{ id: policy.id, precedence: 1 }],
+      sessionDuration,
+      appLauncherVisible: false,
+      ...(otp ? { allowedIdps: [otp.id], autoRedirectToIdentity: true } : {}),
+      httpOnlyCookieAttribute: true,
+      // The portal calls the API cross-origin with `credentials: "include"`:
+      // before a custom domain they are different sites (pages.dev vs
+      // workers.dev), so the cookie must be SameSite=None.
+      sameSiteCookieAttribute: "none",
+      // Preflights carry no cookie: pass them to the Worker, which owns CORS.
+      optionsPreflightBypass: true,
+    });
+    const org = cloudflare.getZeroTrustOrganizationOutput({ accountId: args.cloudflareAccountId });
+    apiAccess = { applicationId: apiApp.id, aud: apiApp.aud, teamDomain: org.authDomain };
+  }
+
+  return { projectNames, urls, accessApplicationId: app.id, apiAccess };
 }
 
 /** Public build-time values; undefined ones are left out. */
@@ -129,6 +173,8 @@ export interface BuildEnvInput {
   apiUrl?: pulumi.Input<string>;
   /** Sign-in providers shown in app + admin ("google" when `googleClientId` is set). */
   authProviders?: string;
+  /** The admin API paths are behind Cloudflare Access. */
+  adminApiAccess?: boolean;
   urls: Record<SiteName, pulumi.Input<string>>;
   sentryDsn: Partial<Record<SiteName, string>>;
   analytics: {
@@ -189,6 +235,8 @@ export function pagesBuildEnv(input: BuildEnvInput): Record<SiteName, pulumi.Out
         // Plan overrides are `billing` admin routes, same edge origin.
         VITE_BILLING_API_URL: input.apiUrl,
         VITE_AUTH_PROVIDERS: input.authProviders,
+        // The admin API is behind Cloudflare Access: send its cookie, log in on demand.
+        VITE_API_ACCESS: input.adminApiAccess ? "cloudflare" : undefined,
         ...sentry("VITE_", "admin"),
       },
       input.extra.admin,

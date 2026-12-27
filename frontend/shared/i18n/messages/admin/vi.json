@@ -145,6 +145,7 @@
     "invalid_query": "Tìm kiếm hoặc trang này không còn hợp lệ. Hãy tìm lại từ đầu.",
     "auth_unavailable": "Hiện không thể kiểm tra đăng nhập. Vui lòng thử lại sau ít phút.",
     "network": "Không kết nối được máy chủ. Hãy kiểm tra kết nối mạng và thử lại.",
+    "access_required": "Phiên đăng nhập Cloudflare Access đã hết hạn. Hãy tải lại trang để đăng nhập lại.",
     "generic": "Đã xảy ra lỗi. Vui lòng thử lại.",
     "invalid_body": "Không thể xử lý yêu cầu. Hãy tải lại trang và thử lại.",
     "invalid_email": "Hãy nhập địa chỉ email hợp lệ, ví dụ ten@congty.com.",

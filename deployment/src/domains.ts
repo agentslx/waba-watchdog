@@ -75,6 +75,12 @@ export interface EdgeRoute {
   prefix: string;
   /** Per-IP rate limit at the edge (auth-like public routes). */
   rateLimit?: boolean;
+  /**
+   * Operator-only path: behind a Cloudflare Access application (Pulumi,
+   * src/pages.ts) and the edge verifies the Access JWT. The Lambda role
+   * check (`AdminUser`) stays.
+   */
+  access?: boolean;
 }
 
 /** Secret names known to `infra-secrets` (SSM `<SSM_PREFIX>/<name>`). */
@@ -114,11 +120,11 @@ export const secrets = {
     required: true,
     description: "infra-cipher keyring, \"<version>:<base64 32 bytes>,...\"",
   },
-  // Required: a placeholder value would itself be a valid token.
-  internal_api_token: {
-    config: "internalApiToken",
+  // Required: a placeholder value would be a known signing key.
+  checkout_binding_key: {
+    config: "checkoutBindingKey",
     required: true,
-    description: "x-internal-token for internal reads between domains (billing)",
+    description: "HMAC key(s) binding a Paddle checkout to its Workspace, \"<key>[,<older>]\" (billing only)",
   },
   auth_signing_key: {
     config: "authSigningKey",
@@ -197,7 +203,7 @@ export const domains: DomainSpec[] = [
     name: "billing",
     // `entitlements.changed`.
     publishes: true,
-    secrets: ["internal_api_token", "auth_verification_keys", "paddle_api_key", "paddle_webhook_secret"],
+    secrets: ["checkout_binding_key", "auth_verification_keys", "paddle_api_key", "paddle_webhook_secret"],
     subscribes: ["workspace.created"],
     schedules: [
       { name: "end-expired-trials", expression: "rate(1 hour)" },
@@ -215,14 +221,12 @@ export const domains: DomainSpec[] = [
       PADDLE_PRICE_IDS: ctx.paddle.priceIds,
     }),
     routes: [
-      // Also exposes `/billing/internal/...`, which refuses calls without the
-      // internal token.
       { prefix: "/billing" },
       // Checkout checks typed Discount Codes with Paddle: rate limited per IP
       // so codes cannot be guessed (ticket 11).
       { prefix: "/billing/checkout", rateLimit: true },
       // Admin overrides, Discount Codes, founding-member offer (`AdminUser`, our access token with role admin).
-      { prefix: "/billing/admin/" },
+      { prefix: "/billing/admin/", access: true },
       // Paddle notifications: no token, the `Paddle-Signature` HMAC over the
       // raw body is the auth (the edge forwards body and headers unchanged).
       { prefix: "/billing/webhooks/paddle" },
@@ -236,7 +240,7 @@ export const domains: DomainSpec[] = [
     name: "admin",
     secrets: ["auth_verification_keys"],
     env: authEnv,
-    routes: [{ prefix: "/admin" }],
+    routes: [{ prefix: "/admin", access: true }],
     smoke: { method: "GET", path: "/admin/me", expectStatus: 401 },
   },
   {
@@ -260,3 +264,8 @@ export const domains: DomainSpec[] = [
     smoke: { method: "POST", path: "/auth/refresh", expectStatus: 403 },
   },
 ];
+
+/** Path prefixes of the routes behind Cloudflare Access (admin API). */
+export function accessPrefixes(list: DomainSpec[]): string[] {
+  return list.flatMap((d) => (d.routes ?? []).filter((r) => r.access).map((r) => r.prefix));
+}

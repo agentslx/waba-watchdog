@@ -5,6 +5,7 @@
 // Errors carry a stable `code` that the UI translates under `errors.*`.
 import { AuthError, withToken } from "@waba/auth";
 import type { Auth } from "./auth/context";
+import { accessLoginNeeded } from "./access";
 import { config } from "./config";
 
 export type Onboarding = "pending" | "completed";
@@ -88,6 +89,8 @@ export const API_ERROR_CODES = [
   "invalid_usage_limit",
   "code_exists",
   "payments_unavailable",
+  // Cloudflare Access in front of the admin API (edge Worker).
+  "access_required",
   "network",
   "generic",
 ] as const;
@@ -121,13 +124,19 @@ async function request<T>(
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
+      // The Cloudflare Access cookie of the API host (cross-origin).
+      ...(config.apiAccess ? { credentials: "include" as const } : {}),
     });
   } catch {
+    // Behind Access an expired cookie shows up as a failed (redirected,
+    // CORS-blocked) request: log in through Access once, else report it.
+    if (config.apiAccess && accessLoginNeeded(config.apiUrl)) throw new ApiError(401, "access_required");
     throw new ApiError(0, "network");
   }
   const data: unknown = await res.json().catch(() => null);
   if (!res.ok) {
     const code = (data as { code?: unknown } | null)?.code;
+    if (code === "access_required" && config.apiAccess) accessLoginNeeded(config.apiUrl);
     throw new ApiError(res.status, isKnownCode(code) ? code : "generic");
   }
   return data as T;

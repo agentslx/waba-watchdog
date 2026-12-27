@@ -17,12 +17,15 @@
       { "prefix": "/workspace/email-check", "domain": "workspace", "origin": "http://localhost:8082", "rateLimit": true },
       { "prefix": "/billing", "domain": "billing", "origin": "http://localhost:8083" },
       { "prefix": "/billing/checkout", "domain": "billing", "origin": "http://localhost:8083", "rateLimit": true },
-      { "prefix": "/billing/admin/", "domain": "billing", "origin": "http://localhost:8083" },
+      { "prefix": "/billing/admin/", "domain": "billing", "origin": "http://localhost:8083", "access": true },
       { "prefix": "/billing/webhooks/paddle", "domain": "billing", "origin": "http://localhost:8083" },
-      { "prefix": "/admin", "domain": "admin", "origin": "http://localhost:8084" },
+      { "prefix": "/admin", "domain": "admin", "origin": "http://localhost:8084", "access": true },
       { "prefix": "/auth/", "domain": "auth", "origin": "http://localhost:8085", "rateLimit": true }
     ],
-    "CORS_ALLOWED_ORIGINS": "http://localhost:3000,http://localhost:3001,http://localhost:5173"
+    "CORS_ALLOWED_ORIGINS": "http://localhost:3000,http://localhost:3001,http://localhost:5173",
+    // No Cloudflare Access locally (`access` routes skip the JWT check).
+    // Deployed Workers get ACCESS_TEAM_DOMAIN + ACCESS_AUD instead.
+    "ACCESS_DISABLED": "true"
   },
   // Workers Rate Limiting binding (all plans). Counted per Cloudflare
   // location, so it is a cheap abuse brake, not an exact quota.

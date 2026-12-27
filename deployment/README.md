@@ -1,6 +1,6 @@
 # deployment
 
-Pulumi (TypeScript) program for the backend: one DynamoDB table, one Lambda per domain with an `AWS_IAM` Function URL, the SNS event bus with filtered subscriptions + DLQs, EventBridge Scheduler (group + role), SSM SecureString secrets, 14-day log groups and the $1 AWS Budgets alarm; plus the Cloudflare edge Worker (`edge/`) with its IAM invoker user, three Cloudflare Pages projects (app, admin, landing) and Cloudflare Access in front of the admin portal. Stacks: `dev`, `prod` (one AWS account). Design: `docs/design.md` section 2, ADRs 0001-0004.
+Pulumi (TypeScript) program for the backend: one DynamoDB table, one Lambda per domain with an `AWS_IAM` Function URL, the SNS event bus with filtered subscriptions + DLQs, EventBridge Scheduler (group + role), SSM SecureString secrets, 14-day log groups and the $1 AWS Budgets alarm; plus the Cloudflare edge Worker (`edge/`) with its IAM invoker user, three Cloudflare Pages projects (app, admin, landing) and Cloudflare Access in front of the admin portal and the admin API paths. Stacks: `dev`, `prod` (one AWS account). Design: `docs/design.md` section 2, ADRs 0001-0004.
 
 Nothing here has a fixed monthly cost: no customer-managed KMS key, no NAT, no API Gateway, no Secrets Manager. SQS queues are only dead-letter targets (no Lambda pollers), so they make no requests while idle.
 
@@ -11,7 +11,7 @@ Nothing here has a fixed monthly cost: no customer-managed KMS key, no NAT, no A
 | `src/domains.ts` | **Domain list.** One entry = one Lambda: name, env, table access, publishes, secrets, subscribed event types, schedules, smoke request. |
 | `src/backend.ts` | All resources, built from the domain list. |
 | `src/edge.ts` | Edge Worker: IAM invoker user + key, Cloudflare Worker script + bindings, workers.dev, optional custom domain. Route table from `routes` in the domain list. |
-| `src/pages.ts` | Pages projects (direct upload, no Cloudflare builds), Access app + policy (email one-time PIN, `adminEmails`) on the admin project only, public build env per site. |
+| `src/pages.ts` | Pages projects (direct upload, no Cloudflare builds), Access apps + policy (email one-time PIN, `adminEmails`) on the admin project and on the admin API paths of the edge (`access` routes; the Worker verifies the JWT, `edge/README.md`), public build env per site. |
 | `scripts/deploy-pages.ts` | Builds app/admin/landing with the stack's build env and runs `wrangler pages deploy` (`make deploy-pages`). |
 | `src/edge-bundle.ts` | Worker bundle path (`edge/dist/index.js`, `EDGE_BUNDLE` overrides) and settings read from `edge/wrangler.jsonc`. |
 | `src/artifacts.ts` | Artifact path: `deployment/dist/<domain>/bootstrap.zip` (`LAMBDA_ARTIFACTS_DIR` overrides). |
@@ -93,7 +93,7 @@ pulumi config set sesFromAddress 'WABA Watchdog <login@<domain>>' -s dev
 make auth-keygen    # then set authSigningKey / authVerificationKeys / authCodeKey (docs/runbooks/auth.md)
 pulumi config set budgetEmail <you@your-domain> -s dev
 pulumi config set --secret cipherMasterKeys "1:$(openssl rand -base64 32)" -s dev
-pulumi config set --secret internalApiToken "$(openssl rand -hex 32)" -s dev
+pulumi config set --secret checkoutBindingKey "$(openssl rand -hex 32)" -s dev
 # Paddle sandbox (docs/runbooks/paddle-setup.md):
 pulumi config set paddlePriceIds 'starter_monthly=pri_...,...' -s dev
 pulumi config set --secret paddleApiKey pdl_sdbx_apikey_... -s dev
@@ -119,7 +119,7 @@ Config keys (see `Pulumi.dev.yaml` / `Pulumi.prod.yaml`):
 | `sesFromAddress` | yes | `auth` Lambda `SES_FROM_ADDRESS`; IAM `ses:SendEmail` only from this address. SES sandbox/production: `docs/runbooks/auth.md`. |
 | `authSigningKey`, `authCodeKey` (secrets) | yes | SSM `auth_signing_key`, `auth_code_key` (`auth` only). `make auth-keygen`. |
 | `authVerificationKeys` (secret) | yes | SSM `auth_verification_keys` (every verifier). Rotation: `docs/runbooks/auth.md`. |
-| `internalApiToken` (secret) | yes | SSM `internal_api_token`: `x-internal-token` of `GET /billing/internal/...`. Required, since a placeholder would be a valid token. |
+| `checkoutBindingKey` (secret) | yes | SSM `checkout_binding_key` (`billing` only): HMAC key that signs the Workspace id in checkout `custom_data`, so a webhook can only bind a Subscription to the Workspace that started the checkout. 32+ chars (`openssl rand -hex 32`). Rotation: `docs/runbooks/paddle-setup.md`. Required, since a placeholder would let anyone sign. |
 | `paddlePriceIds` | yes | `billing` `PADDLE_PRICE_IDS` (all ten `<plan>_<cycle>=pri_...`, `docs/runbooks/paddle-setup.md`). Deployed `billing` always uses Paddle (`PAYMENTS_PROVIDER=paddle`). |
 | `paddleApiKey`, `paddleWebhookSecret` (secrets) | yes | SSM `paddle_api_key`, `paddle_webhook_secret` (`billing` only). The webhook secret is required, since a placeholder would let anyone sign a webhook. |
 | `paddleEnvironment` | no | `sandbox` (default) or `production`: `billing` `PADDLE_ENV` and app build `NEXT_PUBLIC_PADDLE_ENV`. |
@@ -142,7 +142,7 @@ Config keys (see `Pulumi.dev.yaml` / `Pulumi.prod.yaml`):
 | `appBuildEnv`, `adminBuildEnv`, `landingBuildEnv` | no | Extra public build env per site (object), e.g. `NEXT_PUBLIC_AUTH_API_URL` / `VITE_AUTH_API_URL` when auth is not on the API URL. Never secrets: inlined into JS. |
 The budget has a few hours of delay; it is an alarm, not a cap.
 
-After the first deploy: open the admin `pages.dev` URL, Access asks for an email and sends a code; only `adminEmails` get in. App and landing are public. Pages URLs: `pulumi stack output pages`.
+After the first deploy: open the admin `pages.dev` URL, Access asks for an email and sends a code; only `adminEmails` get in. The first API call then sends the browser once more through Access for the API host and back (third-party cookie until a custom domain: `edge/README.md`). App and landing are public. Pages URLs: `pulumi stack output pages`.
 
 ## Smoke test
 

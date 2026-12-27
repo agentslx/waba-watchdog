@@ -99,7 +99,7 @@ const binding = (name: string) =>
 
 beforeAll(async () => {
   const { createEdge } = await import("../src/edge.js");
-  createEdge(edgeArgs());
+  createEdge(edgeArgs({ access: { teamDomain: "waba-test.cloudflareaccess.com", aud: "fake-aud-tag" } }));
   await settle();
 });
 
@@ -166,6 +166,12 @@ describe("edge Worker stack", () => {
     });
   });
 
+  it("binds the Cloudflare Access team domain and audience for the admin routes", () => {
+    expect(binding("ACCESS_TEAM_DOMAIN")).toMatchObject({ type: "plain_text", text: "waba-test.cloudflareaccess.com" });
+    expect(binding("ACCESS_AUD")).toMatchObject({ type: "plain_text", text: "fake-aud-tag" });
+    expect(binding("ACCESS_DISABLED")).toBeUndefined();
+  });
+
   it("serves on workers.dev; no custom domain until one is configured", () => {
     const sub = one("cloudflare:index/workersScriptSubdomain:WorkersScriptSubdomain", "edge-workers-dev");
     expect(sub.inputs).toMatchObject({ enabled: true, scriptName: "waba-watchdog-dev-edge" });
@@ -190,13 +196,22 @@ describe("edge route table", () => {
     expect(() => edgeRoutes([{ name: "a", routes: [{ prefix: "x" }], smoke }], urls)).toThrow(/start with/);
   });
 
+  it("marks Access routes in the table", async () => {
+    const { edgeRoutes } = await import("../src/edge.js");
+    const smoke = { method: "GET", path: "/", expectStatus: 200 } as const;
+    expect(
+      edgeRoutes([{ name: "a", routes: [{ prefix: "/admin", access: true }], smoke }], {
+        a: "https://a.lambda-url.us-east-1.on.aws/",
+      }),
+    ).toEqual([{ prefix: "/admin", domain: "a", origin: "https://a.lambda-url.us-east-1.on.aws", access: true }]);
+  });
+
   it("edge/wrangler.jsonc (local dev) routes the same prefixes as the domain list", async () => {
     const { domains } = await import("../src/domains.js");
     const { readWranglerConfig } = await import("../src/edge-bundle.js");
-    const local = readWranglerConfig().vars.ROUTES.map((r) => [r.prefix, r.domain, r.rateLimit === true]);
-    const deployed = domains.flatMap((d) =>
-      (d.routes ?? []).map((r) => [r.prefix, d.name, r.rateLimit === true]),
-    );
+    const flags = (r: { rateLimit?: boolean; access?: boolean }) => [r.rateLimit === true, r.access === true];
+    const local = readWranglerConfig().vars.ROUTES.map((r) => [r.prefix, r.domain, ...flags(r)]);
+    const deployed = domains.flatMap((d) => (d.routes ?? []).map((r) => [r.prefix, d.name, ...flags(r)]));
     expect(local.sort()).toEqual(deployed.sort());
   });
 

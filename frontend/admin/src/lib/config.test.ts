@@ -22,6 +22,11 @@ describe("resolveConfig", () => {
     expect(resolveConfig({ VITE_BILLING_API_URL: "https://api.example/" }).billingApiUrl).toBe("https://api.example");
   });
 
+  it("sends the Cloudflare Access cookie only when the API is behind Access", () => {
+    expect(resolveConfig({}).apiAccess).toBe(false);
+    expect(resolveConfig({ VITE_API_ACCESS: "cloudflare" }).apiAccess).toBe(true);
+  });
+
   it("refuses the dev mode in production builds", () => {
     expect(() => resolveConfig({ VITE_AUTH_MODE: "dev", VITE_APP_ENV: "production" })).toThrow();
   });

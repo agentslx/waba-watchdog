@@ -1,12 +1,13 @@
-// The edge proxy: route by path prefix, answer CORS preflights, rate limit
-// auth-like routes per IP, forward the request with the raw body
+// The edge proxy: route by path prefix, answer CORS preflights, verify the
+// Cloudflare Access JWT on admin routes, rate limit auth-like routes per IP, forward the request with the raw body
 // byte-for-byte, sign it SigV4 for Function URLs, and pass the response back.
 
+import { ACCESS_RETURN_PATH, accessReturn, verifyAccess, type AccessEnv } from "./access.js";
 import { applyCors, isPreflight, parseOrigins, preflight } from "./cors.js";
 import { matchRoute, validateRoutes, type RouteSpec } from "./routes.js";
 import { functionUrlRegion, signFunctionUrlRequest } from "./sign.js";
 
-export interface Env {
+export interface Env extends AccessEnv {
   /** Route table (JSON binding). */
   ROUTES: unknown;
   /** Comma separated app/admin origins allowed by CORS. */
@@ -73,6 +74,13 @@ export async function handle(request: Request, env: Env, deps: Deps): Promise<Re
 
   if (!route) return reply(404, "not_found");
   if (isPreflight(request)) return preflight(request, allowed);
+
+  // Admin API: Cloudflare Access JWT first (preflights carry no cookies).
+  if (route.access) {
+    const access = await verifyAccess(request, env, deps);
+    if (!access.ok) return reply(access.status, access.code);
+    if (url.pathname === ACCESS_RETURN_PATH && request.method === "GET") return accessReturn(url, allowed);
+  }
 
   const clientIp = request.headers.get("CF-Connecting-IP") ?? "unknown";
   if (route.rateLimit && env.AUTH_RATE_LIMITER) {

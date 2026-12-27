@@ -13,5 +13,6 @@ declare namespace Cloudflare {
     ROUTES: unknown;
     CORS_ALLOWED_ORIGINS: string;
     AUTH_RATE_LIMITER: RateLimit;
+    ACCESS_DISABLED: string;
   }
 }

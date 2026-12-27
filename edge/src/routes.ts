@@ -11,6 +11,8 @@ export interface RouteSpec {
   origin: string;
   /** Per-IP rate limit (auth-like routes). */
   rateLimit?: boolean;
+  /** Behind Cloudflare Access: the Worker verifies the Access JWT (access.ts). */
+  access?: boolean;
 }
 
 /**
@@ -48,6 +50,12 @@ export function validateRoutes(value: unknown): RouteSpec[] {
     if (origin.pathname !== "/" || origin.search) {
       throw new Error(`ROUTES[${i}].origin must have no path: ${r.origin}`);
     }
-    return { prefix: r.prefix, domain: r.domain, origin: origin.origin, rateLimit: r.rateLimit === true };
+    return {
+      prefix: r.prefix,
+      domain: r.domain,
+      origin: origin.origin,
+      rateLimit: r.rateLimit === true,
+      access: r.access === true,
+    };
   });
 }

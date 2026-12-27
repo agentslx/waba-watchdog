@@ -16,6 +16,8 @@ export const EDGE_BINDINGS = {
   accessKeyId: "AWS_ACCESS_KEY_ID",
   secretAccessKey: "AWS_SECRET_ACCESS_KEY",
   rateLimiter: "AUTH_RATE_LIMITER",
+  accessTeamDomain: "ACCESS_TEAM_DOMAIN",
+  accessAud: "ACCESS_AUD",
 } as const;
 
 export interface EdgeArgs {
@@ -34,6 +36,12 @@ export interface EdgeArgs {
   rateLimit: { namespaceId: string; limit: number; period: number };
   /** `api.<domain>` on a Cloudflare zone; omitted = workers.dev only. */
   customDomain?: { hostname: string; zoneId: string };
+  /**
+   * Cloudflare Access app of the admin API paths (`access` routes): team
+   * domain + audience tag, for the Worker's JWT check. Omitted = those
+   * routes answer 500 (fail closed).
+   */
+  access?: { teamDomain: pulumi.Input<string>; aud: pulumi.Input<string> };
 }
 
 export interface EdgeOutputs {
@@ -48,6 +56,7 @@ export interface RouteEntry {
   domain: string;
   origin: string;
   rateLimit?: boolean;
+  access?: boolean;
 }
 
 /** Route table for the Worker from the domain list and the Function URLs. */
@@ -69,6 +78,7 @@ export function edgeRoutes(
         domain: d.name,
         origin: new URL(url).origin,
         ...(r.rateLimit ? { rateLimit: true } : {}),
+        ...(r.access ? { access: true } : {}),
       });
     }
   }
@@ -154,6 +164,12 @@ export function createEdge(args: EdgeArgs): EdgeOutputs {
         namespaceId: args.rateLimit.namespaceId,
         simple: { limit: args.rateLimit.limit, period: args.rateLimit.period },
       },
+      ...(args.access
+        ? [
+            { name: EDGE_BINDINGS.accessTeamDomain, type: "plain_text", text: args.access.teamDomain },
+            { name: EDGE_BINDINGS.accessAud, type: "plain_text", text: args.access.aud },
+          ]
+        : []),
     ],
     observability: { enabled: true },
   });
