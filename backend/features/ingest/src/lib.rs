@@ -21,6 +21,7 @@ use crate::config::{BusConfig, Config, DbConfig};
 use crate::data::repository_impl::{
     BusObservationPublisher, DbConnectionRepository, DbObservationRepository, DbPayloadRepository,
 };
+use crate::domain::entities::recipient::PhoneHashKey;
 use crate::presentation::lambda_handler::{self, AppState};
 
 /// Infra handles the feature runs on. Tests build it directly
@@ -32,11 +33,14 @@ pub struct Infra {
     pub cipher: Arc<dyn Cipher>,
     /// Where new Observations are published.
     pub bus: Arc<dyn EventBus>,
+    /// Keys the Recipient Hash that replaces recipient phone numbers.
+    pub phone_hash_key: Arc<PhoneHashKey>,
 }
 
 impl Infra {
-    /// Db from config; cipher keyring from secret `cipher_master_keys`
-    /// (env locally, SSM when `SSM_PREFIX` is set).
+    /// Db from config; cipher keyring from secret `cipher_master_keys`,
+    /// Recipient Hash key from `phone_hash_key` (env locally, SSM when
+    /// `SSM_PREFIX` is set).
     pub async fn from_config(config: &Config) -> Result<Self, infra_runtime::Error> {
         let db = match &config.db {
             DbConfig::Memory => Db::memory(),
@@ -49,6 +53,8 @@ impl Infra {
         let keys = secrets
             .get(infra_secrets::names::CIPHER_MASTER_KEYS)
             .await?;
+        let phone_hash_key = secrets.get(infra_secrets::names::PHONE_HASH_KEY).await?;
+        let phone_hash_key = PhoneHashKey::parse(&phone_hash_key)?;
         let bus: Arc<dyn EventBus> = match &config.bus {
             BusConfig::Memory => Arc::new(MemoryBus::new()),
             BusConfig::Sns { topic_arn } => {
@@ -59,6 +65,7 @@ impl Infra {
             db,
             cipher: Arc::new(Keyring::parse(&keys)?),
             bus,
+            phone_hash_key: Arc::new(phone_hash_key),
         })
     }
 
@@ -76,6 +83,7 @@ pub fn app(infra: Infra) -> Router {
         payloads: Arc::new(DbPayloadRepository::new(infra.db.clone())),
         observations: Arc::new(DbObservationRepository::new(infra.db.clone())),
         publisher: Arc::new(BusObservationPublisher::new(infra.bus.clone())),
+        phone_hash_key: infra.phone_hash_key.clone(),
     };
     lambda_handler::router(state)
 }

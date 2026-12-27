@@ -93,6 +93,7 @@ pulumi config set sesFromAddress 'WABA Watchdog <login@<domain>>' -s dev
 make auth-keygen    # then set authSigningKey / authVerificationKeys / authCodeKey (docs/runbooks/auth.md)
 pulumi config set budgetEmail <you@your-domain> -s dev
 pulumi config set --secret cipherMasterKeys "1:$(openssl rand -base64 32)" -s dev
+pulumi config set --secret phoneHashKey "1:$(openssl rand -base64 32)" -s dev
 pulumi config set --secret internalApiToken "$(openssl rand -hex 32)" -s dev
 # Paddle sandbox (docs/runbooks/paddle-setup.md):
 pulumi config set paddlePriceIds 'starter_monthly=pri_...,...' -s dev
@@ -127,6 +128,7 @@ Config keys (see `Pulumi.dev.yaml` / `Pulumi.prod.yaml`):
 | `appUrl` | no | `billing` `APP_URL` (checkout success URL); default the app Pages URL. |
 | `corsAllowedOrigins` | yes | Extra edge Worker CORS origins (e.g. `http://localhost:3000`); the app and admin Pages origins are added automatically. Also `auth` `AUTH_ALLOWED_ORIGINS` (CSRF origin check) and the Lambdas' `CORS_ALLOWED_ORIGINS` until their CorsLayer is removed. |
 | `cipherMasterKeys` (secret) | yes | SSM `/waba-watchdog/<stack>/cipher_master_keys`, keyring `"<v>:<base64 32 B>"`. Rotation: prepend `2:<new>,` and `pulumi up`. Different per stack. |
+| `phoneHashKey` (secret) | yes | SSM `phone_hash_key` (`ingest` only): HMAC key of the Recipient Hash that replaces recipient phone numbers, `"<v>:<base64 32 B>"`. Different per stack. Rotation and loss: `docs/runbooks/phone-hash-key.md`. |
 | `budgetEnabled`, `budgetEmail`, `budgetLimitUsd` | email if enabled | Monthly cost budget (default $1), alerts on actual and forecast > 100%. Account-wide, so only `dev` creates it. AWS Budgets: first 2 budgets free. Confirm the subscription email. |
 | `appEnv` | no | `APP_ENV` (default = stack name). |
 | `tableDeletionProtection`, `tablePointInTimeRecovery` | no | Default off; on in `prod`. |

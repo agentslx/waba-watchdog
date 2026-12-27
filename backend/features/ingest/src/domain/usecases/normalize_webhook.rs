@@ -1,4 +1,6 @@
-//! Accepted Meta webhook body -> Observations. Pure: no I/O.
+//! Sanitized Meta webhook body (`sanitize_webhook`: recipient numbers are
+//! already replaced by `recipient_country` + `recipient_hash`) ->
+//! Observations. Pure: no I/O.
 //!
 //! Lenient by design: a webhook is never failed because of its content.
 //! Unknown `object`s, change fields, statuses, or values we cannot read
@@ -101,7 +103,8 @@ fn statuses(waba_id: &str, value: &Value, out: &mut Normalized) {
                 wamid,
                 status: kind,
                 timestamp,
-                recipient_id: id_text(&status["recipient_id"]),
+                recipient_country: text(&status["recipient_country"]),
+                recipient_hash: text(&status["recipient_hash"]),
                 pricing: pricing(&status["pricing"]),
                 errors: status["errors"]
                     .as_array()

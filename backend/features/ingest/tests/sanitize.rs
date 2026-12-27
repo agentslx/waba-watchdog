@@ -1,8 +1,55 @@
-//! Seam 2: the allow-list that strips message content from accepted
-//! webhook bodies. End-to-end proof is in `webhook_privacy.rs`.
+//! Seam 2: the allow-list that strips message content and recipient
+//! phone numbers from accepted webhook bodies. End-to-end proof is in
+//! `webhook_privacy.rs`.
 
-use ingest::domain::usecases::sanitize_webhook::sanitize;
+use ingest::domain::entities::recipient::PhoneHashKey;
+use ingest::domain::usecases::sanitize_webhook::{Pseudonymize, sanitize as sanitize_with};
 use serde_json::{Value, json};
+
+/// Fake key, test only.
+const KEY: &str = "1:BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU=";
+const WORKSPACE_ID: &str = "ws-test";
+
+fn key() -> PhoneHashKey {
+    PhoneHashKey::parse(KEY).unwrap()
+}
+
+fn sanitize(body: &str) -> String {
+    let key = key();
+    sanitize_with(
+        body,
+        &Pseudonymize {
+            key: &key,
+            workspace_id: WORKSPACE_ID,
+        },
+    )
+}
+
+/// `body` as the sanitizer must keep it: every `statuses[].recipient_id`
+/// replaced by its country and Recipient Hash.
+fn pseudonymized(mut body: Value) -> Value {
+    let key = key();
+    for entry in body["entry"].as_array_mut().unwrap() {
+        for change in entry["changes"].as_array_mut().unwrap() {
+            let statuses = change.get_mut("value").and_then(|v| v.get_mut("statuses"));
+            let Some(statuses) = statuses.and_then(Value::as_array_mut) else {
+                continue;
+            };
+            for status in statuses {
+                let status = status.as_object_mut().unwrap();
+                let number = status.remove("recipient_id").unwrap();
+                let number = number.as_str().unwrap();
+                let country = ingest::domain::entities::recipient::recipient_country(number);
+                status.insert("recipient_country".into(), json!(country.unwrap()));
+                status.insert(
+                    "recipient_hash".into(),
+                    json!(key.recipient_hash(WORKSPACE_ID, number)),
+                );
+            }
+        }
+    }
+    body
+}
 
 /// Fixtures that carry metadata only: sanitizing keeps all of it.
 const METADATA_ONLY: &[&str] = &[
@@ -35,12 +82,84 @@ fn waba_change(field: &str, value: Value) -> Value {
 }
 
 #[test]
-fn status_and_template_events_keep_every_field() {
+fn status_and_template_events_keep_every_field_but_the_number() {
     for name in METADATA_ONLY {
         let body: Value = serde_json::from_str(&fixture(name)).unwrap();
 
-        assert_eq!(sanitized(&body), body, "{name}");
+        assert_eq!(sanitized(&body), pseudonymized(body), "{name}");
     }
+}
+
+#[test]
+fn recipient_number_becomes_country_and_hash() {
+    let value = json!({ "statuses": [
+        { "id": "wamid.1", "status": "sent", "timestamp": "1", "recipient_id": "5511987654321" },
+        { "id": "wamid.2", "status": "sent", "timestamp": "1", "recipient_id": "16505551234" },
+        { "id": "wamid.3", "status": "sent", "timestamp": "1", "recipient_id": "5511987654321" },
+    ] });
+
+    let out = sanitized(&waba_change("messages", value));
+
+    let statuses = &out["entry"][0]["changes"][0]["value"]["statuses"];
+    assert_eq!(statuses[0]["recipient_country"], "BR");
+    assert_eq!(statuses[1]["recipient_country"], "US");
+    assert!(
+        statuses[0]["recipient_hash"]
+            .as_str()
+            .unwrap()
+            .starts_with("1:")
+    );
+    assert_eq!(statuses[0]["recipient_hash"], statuses[2]["recipient_hash"]);
+    assert_ne!(statuses[0]["recipient_hash"], statuses[1]["recipient_hash"]);
+    let text = out.to_string();
+    assert!(!text.contains("recipient_id"), "{text}");
+    assert!(
+        !text.contains("987654321") && !text.contains("5551234"),
+        "{text}"
+    );
+}
+
+#[test]
+fn unknown_country_is_left_out_but_the_hash_is_kept() {
+    let value = json!({ "statuses": [
+        { "id": "wamid.1", "status": "sent", "timestamp": "1", "recipient_id": "10005551234" },
+    ] });
+
+    let out = sanitized(&waba_change("messages", value));
+
+    let status = &out["entry"][0]["changes"][0]["value"]["statuses"][0];
+    assert!(status.get("recipient_country").is_none(), "{status}");
+    assert!(status["recipient_hash"].is_string(), "{status}");
+    assert!(!out.to_string().contains("5551234"));
+}
+
+#[test]
+fn incoming_country_and_hash_keys_are_not_trusted() {
+    let value = json!({ "statuses": [{ "id": "wamid.1", "status": "sent", "timestamp": "1",
+        "recipient_country": "XX", "recipient_hash": "forged" }] });
+
+    let out = sanitize(&waba_change("messages", value).to_string());
+
+    assert!(!out.contains("XX") && !out.contains("forged"), "{out}");
+}
+
+#[test]
+fn inbound_sender_and_contact_numbers_are_dropped() {
+    let value = json!({
+        "metadata": { "display_phone_number": "15550783881", "phone_number_id": "106540352242922" },
+        "contacts": [{ "profile": { "name": "SECRET" }, "wa_id": "16505551234",
+                       "user_id": "US.13491208655302741918" }],
+        "messages": [{ "from": "16505551234", "from_user_id": "US.13491208655302741918",
+                       "id": "wamid.IN", "timestamp": "1", "type": "text" }] });
+
+    let out = sanitized(&waba_change("messages", value));
+
+    assert_eq!(
+        out["entry"][0]["changes"][0]["value"],
+        json!({
+            "metadata": { "display_phone_number": "15550783881", "phone_number_id": "106540352242922" },
+            "messages": [{ "id": "wamid.IN", "timestamp": "1", "type": "text" }] })
+    );
 }
 
 #[test]

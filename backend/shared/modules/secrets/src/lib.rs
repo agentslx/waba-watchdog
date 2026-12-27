@@ -30,6 +30,9 @@ pub use memory::MemorySecrets;
 pub mod names {
     /// Cipher keyring, `"<version>:<base64 32 bytes>,..."` (see `infra-cipher`).
     pub const CIPHER_MASTER_KEYS: &str = "cipher_master_keys";
+    /// Recipient Hash key, `"<version>:<base64 >= 32 bytes>"` (`ingest` only;
+    /// `docs/runbooks/phone-hash-key.md`).
+    pub const PHONE_HASH_KEY: &str = "phone_hash_key";
     /// Shared token for service-to-service reads (`x-internal-token`).
     pub const INTERNAL_API_TOKEN: &str = "internal_api_token";
     /// Access token signing key, `"<kid>:<base64 PKCS#8 DER Ed25519>"` (`auth` feature only).

@@ -12,6 +12,7 @@ use axum::routing::get;
 
 use crate::data::repository_impl::now;
 use crate::domain::entities::raw_payload::StoreOutcome;
+use crate::domain::entities::recipient::PhoneHashKey;
 use crate::domain::repositories::{
     ConnectionRepository, ObservationPublisher, ObservationRepository, PayloadRepository,
 };
@@ -29,6 +30,7 @@ pub struct AppState {
     pub payloads: Arc<dyn PayloadRepository>,
     pub observations: Arc<dyn ObservationRepository>,
     pub publisher: Arc<dyn ObservationPublisher>,
+    pub phone_hash_key: Arc<PhoneHashKey>,
 }
 
 const SIGNATURE_HEADER: &str = "x-hub-signature-256";
@@ -88,6 +90,7 @@ async fn receive(
         payloads: state.payloads.as_ref(),
         observations: state.observations.as_ref(),
         publisher: state.publisher.as_ref(),
+        phone_hash_key: &state.phone_hash_key,
     };
     match receive_webhook(webhook, ports).await {
         Ok(StoreOutcome::Stored) => StatusCode::OK.into_response(),

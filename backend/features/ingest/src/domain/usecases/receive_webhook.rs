@@ -1,6 +1,8 @@
 //! Meta webhook POST: authenticate the raw body with the connection's App
 //! Secret (`X-Hub-Signature-256` = `sha256=<hex HMAC-SHA256(body)>`) before
-//! anything reads it, strip message content (`sanitize_webhook`), then
+//! anything reads it, strip message content and replace recipient phone
+//! numbers by country + Recipient Hash (`sanitize_webhook`; the number
+//! stays in request memory only), then
 //! store it once (dedupe by sha256 of the original body, so Meta retries
 //! still dedupe), then turn a newly stored body into Observations
 //! (`record_observations`).
@@ -9,12 +11,13 @@ use hmac::{Hmac, Mac};
 use sha2::{Digest, Sha256};
 
 use crate::domain::entities::raw_payload::{RawPayload, StoreOutcome};
+use crate::domain::entities::recipient::PhoneHashKey;
 use crate::domain::repositories::{
     ConnectionRepository, ObservationPublisher, ObservationRepository, PayloadRepository,
     RepositoryError,
 };
 use crate::domain::usecases::record_observations::{RecordError, record_observations};
-use crate::domain::usecases::sanitize_webhook::sanitize;
+use crate::domain::usecases::sanitize_webhook::{Pseudonymize, sanitize};
 
 pub struct ReceivedWebhook {
     pub connection_id: String,
@@ -48,6 +51,8 @@ pub struct Ports<'a> {
     pub payloads: &'a dyn PayloadRepository,
     pub observations: &'a dyn ObservationRepository,
     pub publisher: &'a dyn ObservationPublisher,
+    /// Keys the Recipient Hash (secret `phone_hash_key`).
+    pub phone_hash_key: &'a PhoneHashKey,
 }
 
 pub async fn receive_webhook(
@@ -59,6 +64,7 @@ pub async fn receive_webhook(
         payloads,
         observations,
         publisher,
+        phone_hash_key,
     } = ports;
     let connection = connections
         .find(&webhook.connection_id)
@@ -72,7 +78,13 @@ pub async fn receive_webhook(
 
     let sha256 = hex::encode(Sha256::digest(&webhook.body));
     let body = std::str::from_utf8(&webhook.body).map_err(|_| ReceiveError::NotUtf8)?;
-    let body = sanitize(body);
+    let body = sanitize(
+        body,
+        &Pseudonymize {
+            key: phone_hash_key,
+            workspace_id: &connection.workspace_id,
+        },
+    );
     let payload = RawPayload {
         connection_id: connection.connection_id,
         workspace_id: connection.workspace_id,

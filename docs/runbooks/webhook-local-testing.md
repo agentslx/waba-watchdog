@@ -96,3 +96,4 @@ The script signs the exact file bytes (`X-Hub-Signature-256: sha256=<HMAC-SHA256
 - `401` on every POST: the secret differs between the seed and the replay or Meta app. Also check that a proxy in front of the server does not change the body (the signature covers the raw bytes).
 - `404`: the connection id in the URL is not in this db.
 - `cipher_master_keys` not found: run through `make` (it exports a fake local `CIPHER_MASTER_KEYS`), or export it yourself.
+- `phone_hash_key` not found: same, `make` exports a fake `PHONE_HASH_KEY` (`docs/runbooks/phone-hash-key.md`). Stored payloads and Observations carry `recipient_country` + `recipient_hash`, never the recipient's number.

@@ -15,7 +15,9 @@
 use serde::{Deserialize, Serialize};
 
 /// Payload schema version of every `observation.*` event type.
-pub const VERSION: u32 = 1;
+/// 2: `MessageStatus.recipient_id` (a phone number) replaced by
+/// `recipient_country` + `recipient_hash`.
+pub const VERSION: u32 = 2;
 
 /// Event types on the bus (SNS filter attribute `event_type`).
 pub mod event_types {
@@ -109,7 +111,14 @@ pub struct MessageStatus {
     pub status: MessageStatusKind,
     /// Unix seconds (Meta's status timestamp).
     pub timestamp: i64,
-    pub recipient_id: Option<String>,
+    /// ISO 3166 alpha-2 country of the recipient's phone number (drives the
+    /// Market). `None` when unknown: never guessed. The number itself never
+    /// leaves `ingest`.
+    pub recipient_country: Option<String>,
+    /// Recipient Hash: `"<key version>:<hex>"`, a keyed pseudonym of the
+    /// recipient, stable within one Workspace and one key version. Compare
+    /// for equality only (per-recipient counts); never reversible.
+    pub recipient_hash: Option<String>,
     /// On `sent` and on one of `delivered`/`read`.
     pub pricing: Option<Pricing>,
     #[serde(default)]

@@ -18,6 +18,7 @@ config:
   waba-watchdog:budgetLimitUsd: 1
   # waba-watchdog:budgetEmail: <set with `pulumi config set budgetEmail ...`>
   # waba-watchdog:cipherMasterKeys: <set with `pulumi config set --secret cipherMasterKeys ...`>
+  # waba-watchdog:phoneHashKey: <--secret "1:$(openssl rand -base64 32)", docs/runbooks/phone-hash-key.md>
   waba-watchdog:tableDeletionProtection: false
   waba-watchdog:tablePointInTimeRecovery: false
   # Edge Worker (edge/, ADR-0004). Not created until cloudflareAccountId is
