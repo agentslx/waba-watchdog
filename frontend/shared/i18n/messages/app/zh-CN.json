@@ -15,15 +15,18 @@
     "dashboard": "概览",
     "alerts": "告警",
     "templates": "模板",
-    "settings": "设置",
-    "plan": "方案"
+    "settings": "工作区设置",
+    "plan": "方案",
+    "profile": "个人资料"
   },
   "languageSwitcher": {
     "label": "语言"
   },
   "devTools": {
     "rtlPreview": "RTL 预览",
-    "rtlPreviewHint": "仅限开发环境：以从右到左的方向显示布局。"
+    "rtlPreviewHint": "仅限开发环境：以从右到左的方向显示布局。",
+    "title": "开发者工具",
+    "description": "仅在开发构建中显示。"
   },
   "dashboard": {
     "title": "概览",
@@ -57,16 +60,81 @@
     "emptyBody": "连接第一个 WABA 后，模板将显示在此处。"
   },
   "settings": {
-    "title": "设置",
+    "title": "工作区设置",
     "description": "管理您的工作区、Meta 应用连接、通知渠道和预算。",
     "emptyTitle": "更多设置即将推出",
     "emptyBody": "Meta 应用连接、通知渠道和预算将在后续版本中提供。",
     "workspaceTitle": "工作区",
-    "workspaceDescription": "时区、工作区货币和您的语言。",
+    "workspaceDescription": "时区和工作区货币。"
+  },
+  "profile": {
+    "title": "个人资料",
+    "description": "您的邮箱、语言和登录方式。",
+    "signedInAs": "当前登录邮箱",
+    "languageTitle": "语言",
+    "languageDescription": "仅对您本人生效，每位成员可自行选择语言。",
+    "languageSaving": "正在保存…",
+    "signInTitle": "登录方式",
+    "signInDescription": "您可以通过以下方式验证身份并登录。",
+    "emailMethod": "邮箱验证码",
+    "emailMethodBody": "发送到 {email} 的一次性验证码。",
+    "googleMethod": "Google",
+    "googleMethodBody": "使用邮箱为 {email} 的 Google 账号，通过 Google 登录。",
+    "twoStepTitle": "两步验证",
+    "twoStepDescription": "在邮箱验证码或 Google 登录之后，再要求输入身份验证器应用（如 Google Authenticator、Microsoft Authenticator、1Password 或 Authy）中的验证码。",
     "sessionsTitle": "会话",
     "sessionsDescription": "曾在共用或丢失的设备上登录？可一键退出所有设备。之后每台设备都需要新的登录验证码。",
+    "signOut": "退出登录",
     "signOutEverywhere": "退出所有设备",
     "signingOutEverywhere": "正在退出…"
+  },
+  "twoStep": {
+    "challengeTitle": "两步验证",
+    "challengeDescription": "请输入身份验证器应用中的 6 位验证码以完成登录。",
+    "codeLabel": "验证码",
+    "codeHint": "打开身份验证器应用，输入当前显示的 6 位验证码。",
+    "verify": "验证",
+    "verifying": "正在验证…",
+    "useRecoveryCode": "使用恢复码",
+    "useAuthenticator": "使用身份验证器应用",
+    "recoveryLabel": "恢复码",
+    "recoveryHint": "请输入开启两步验证时保存的任一恢复码。每个恢复码仅可使用一次。",
+    "startOver": "重新开始",
+    "invalidCode": "验证码不正确，请检查身份验证器应用后重试。",
+    "enrollStart": "设置身份验证器应用",
+    "starting": "正在准备…",
+    "scanStep": "使用身份验证器应用扫描此二维码。",
+    "qrLabel": "用于将 WABA Watchdog 添加到身份验证器应用的二维码",
+    "manualKeyLabel": "无法扫描？请在应用中手动输入此密钥",
+    "copyKey": "复制密钥",
+    "copied": "已复制",
+    "confirmStep": "输入应用当前显示的 6 位验证码。",
+    "confirm": "开启两步验证",
+    "confirming": "正在开启…",
+    "expiresNote": "为保障安全，此设置将在 {minutes, plural, other {# 分钟}}后失效。",
+    "recoveryTitle": "保存恢复码",
+    "recoveryDescription": "如果无法使用身份验证器应用，每个恢复码可用于登录一次。恢复码仅显示这一次，请妥善保存，例如存入密码管理器。",
+    "recoveryListLabel": "恢复码",
+    "copyCodes": "复制恢复码",
+    "downloadCodes": "下载为文本文件",
+    "recoveryFileHeader": "{email} 的 WABA Watchdog 恢复码。每个恢复码仅可使用一次。",
+    "savedConfirm": "我已保存恢复码",
+    "continue": "继续",
+    "statusOn": "两步验证已开启",
+    "statusOff": "两步验证未开启",
+    "recoveryLeft": "{count, plural, other {剩余 # 个恢复码}}",
+    "recoveryLow": "恢复码即将用完，请生成新的恢复码。",
+    "settingsCodeLabel": "身份验证器应用中的验证码或恢复码",
+    "regenerateTitle": "生成新的恢复码",
+    "regenerateBody": "生成 10 个新的恢复码，当前的恢复码将全部失效。",
+    "regenerate": "生成新恢复码",
+    "regenerating": "正在生成…",
+    "disableTitle": "关闭两步验证",
+    "disableBody": "关闭后，登录只需邮箱验证码或 Google。您可以随时重新开启。",
+    "disable": "关闭",
+    "disabling": "正在关闭…",
+    "done": "完成",
+    "devMode": "开发环境登录不使用两步验证。"
   },
   "auth": {
     "signInTitle": "登录 WABA Watchdog",
@@ -133,15 +201,20 @@
     "discount_code_invalid": "该折扣码无效，请检查拼写后重试。",
     "discount_code_expired": "该折扣码已过期。",
     "discount_code_used_up": "该折扣码已达到使用次数上限。",
-    "discount_code_not_applicable": "该折扣码不适用于此方案或计费周期。"
+    "discount_code_not_applicable": "该折扣码不适用于此方案或计费周期。",
+    "mfa_expired": "此登录步骤已过期，请重新登录。",
+    "mfa_already_enabled": "两步验证已开启。",
+    "mfa_not_enabled": "两步验证尚未开启。",
+    "mfa_enrollment_expired": "此设置已过期，请重新开始以获取新的二维码。"
   },
   "onboarding": {
     "title": "设置您的工作区",
-    "description": "选择日期和金额的显示方式。之后可以随时在“设置”中修改。"
+    "description": "选择日期和金额的显示方式。之后可以随时在“工作区设置”中修改。"
   },
   "workspaceSettings": {
     "timezoneLabel": "时区",
     "timezoneHint": "预算日和每日数据均按此时区计算。修改仅对之后的日期生效。",
+    "useBrowserZone": "使用我的时区（{zone}）",
     "currencyLabel": "工作区货币",
     "currencyHint": "所有金额均以此货币显示和编制预算。如保留默认设置，将自动改为您首个 WABA 的货币。",
     "languageLabel": "语言",
@@ -182,8 +255,6 @@
       "scale": "规模版",
       "enterprise": "企业版"
     },
-    "badgeTrial": "{plan}试用",
-    "badgeLabel": "当前方案：{plan}。查看方案详情",
     "trialDaysLeft": "{days, plural, =0 {今天是{plan}试用的最后一天} other {{plan}试用还剩 # 天}}",
     "trialEnds": "试用将于 {date} 结束。之后将切换为{basePlan}，监控和告警照常进行。",
     "comparePlans": "比较方案",

@@ -1,10 +1,10 @@
 "use client";
 
-// Header Plan badge, the trial banner and the past-due banner. They render nothing
+// The trial banner and the past-due banner (the Plan page shows the Plan). They render nothing
 // until billing is loaded, and nothing at all when it failed (billing never blocks
 // the app).
 import { formatDate } from "@waba/i18n";
-import { Badge, cn } from "@waba/ui";
+import { cn } from "@waba/ui";
 import { CircleAlert, Clock, TriangleAlert } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useId } from "react";
@@ -20,21 +20,6 @@ const WARN_DAYS = 3;
 /** Workspace time zone for dates (UTC outside the gate). */
 export function useWorkspaceTimeZone(): string {
   return useOptionalProfile()?.profile.workspace.timezone ?? "UTC";
-}
-
-export function PlanBadge() {
-  const t = useTranslations("plan");
-  const billing = useBilling();
-  if (billing?.status !== "ready") return null;
-  const { plan, trial } = billing.billing;
-  const label = trial ? t("badgeTrial", { plan: t(`names.${trial.plan}`) }) : t(`names.${plan}`);
-  return (
-    <Link href="/plan" aria-label={t("badgeLabel", { plan: label })} className="shrink-0 rounded-sm">
-      <Badge tone={trial ? "info" : "neutral"} className="whitespace-nowrap">
-        {label}
-      </Badge>
-    </Link>
-  );
 }
 
 export function TrialBanner() {

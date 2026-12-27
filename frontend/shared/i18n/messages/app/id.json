@@ -15,15 +15,18 @@
     "dashboard": "Dasbor",
     "alerts": "Peringatan",
     "templates": "Template",
-    "settings": "Pengaturan",
-    "plan": "Paket"
+    "settings": "Pengaturan ruang kerja",
+    "plan": "Paket",
+    "profile": "Profil"
   },
   "languageSwitcher": {
     "label": "Bahasa"
   },
   "devTools": {
     "rtlPreview": "Pratinjau RTL",
-    "rtlPreviewHint": "Khusus pengembangan: menampilkan tata letak dari kanan ke kiri."
+    "rtlPreviewHint": "Khusus pengembangan: menampilkan tata letak dari kanan ke kiri.",
+    "title": "Alat pengembang",
+    "description": "Hanya tampil di build pengembangan."
   },
   "dashboard": {
     "title": "Dasbor",
@@ -57,16 +60,81 @@
     "emptyBody": "Template akan muncul di sini setelah Anda menghubungkan WABA pertama."
   },
   "settings": {
-    "title": "Pengaturan",
+    "title": "Pengaturan ruang kerja",
     "description": "Kelola ruang kerja, Koneksi Aplikasi Meta, kanal, dan anggaran Anda.",
     "emptyTitle": "Pengaturan lainnya segera hadir",
     "emptyBody": "Koneksi Aplikasi Meta, kanal, dan anggaran akan tersedia dalam rilis mendatang.",
     "workspaceTitle": "Ruang kerja",
-    "workspaceDescription": "Zona waktu, mata uang ruang kerja, dan bahasa Anda.",
+    "workspaceDescription": "Zona waktu dan mata uang ruang kerja."
+  },
+  "profile": {
+    "title": "Profil",
+    "description": "Email, bahasa, dan cara Anda masuk.",
+    "signedInAs": "Masuk sebagai",
+    "languageTitle": "Bahasa",
+    "languageDescription": "Hanya untuk Anda. Setiap anggota memilih bahasanya sendiri.",
+    "languageSaving": "Menyimpan…",
+    "signInTitle": "Metode masuk",
+    "signInDescription": "Cara Anda membuktikan identitas saat masuk.",
+    "emailMethod": "Kode email",
+    "emailMethodBody": "Kode sekali pakai yang dikirim ke {email}.",
+    "googleMethod": "Google",
+    "googleMethodBody": "Lanjutkan dengan Google, memakai akun Google dengan email {email}.",
+    "twoStepTitle": "Verifikasi dua langkah",
+    "twoStepDescription": "Setelah kode email atau Google, minta juga kode dari aplikasi autentikator seperti Google Authenticator, Microsoft Authenticator, 1Password, atau Authy.",
     "sessionsTitle": "Sesi",
     "sessionsDescription": "Pernah masuk di perangkat bersama atau perangkat yang hilang? Keluar dari semua perangkat. Setiap perangkat lalu memerlukan kode masuk baru.",
+    "signOut": "Keluar",
     "signOutEverywhere": "Keluar dari semua perangkat",
     "signingOutEverywhere": "Sedang keluar…"
+  },
+  "twoStep": {
+    "challengeTitle": "Verifikasi dua langkah",
+    "challengeDescription": "Masukkan kode 6 digit dari aplikasi autentikator Anda untuk menyelesaikan proses masuk.",
+    "codeLabel": "Kode verifikasi",
+    "codeHint": "Buka aplikasi autentikator Anda dan masukkan kode 6 digit yang sedang tampil.",
+    "verify": "Verifikasi",
+    "verifying": "Memverifikasi…",
+    "useRecoveryCode": "Gunakan kode pemulihan",
+    "useAuthenticator": "Gunakan aplikasi autentikator",
+    "recoveryLabel": "Kode pemulihan",
+    "recoveryHint": "Masukkan salah satu kode pemulihan yang Anda simpan saat mengaktifkan verifikasi dua langkah. Setiap kode hanya berlaku sekali.",
+    "startOver": "Mulai lagi",
+    "invalidCode": "Kode tidak benar. Periksa aplikasi autentikator Anda, lalu coba lagi.",
+    "enrollStart": "Siapkan aplikasi autentikator",
+    "starting": "Menyiapkan…",
+    "scanStep": "Pindai kode QR ini dengan aplikasi autentikator Anda.",
+    "qrLabel": "Kode QR untuk menambahkan WABA Watchdog ke aplikasi autentikator Anda",
+    "manualKeyLabel": "Tidak bisa memindai kode? Masukkan kunci ini di aplikasi",
+    "copyKey": "Salin kunci",
+    "copied": "Disalin",
+    "confirmStep": "Masukkan kode 6 digit yang sekarang tampil di aplikasi.",
+    "confirm": "Aktifkan verifikasi dua langkah",
+    "confirming": "Mengaktifkan…",
+    "expiresNote": "Demi keamanan, penyiapan ini berakhir dalam {minutes, plural, other {# menit}}.",
+    "recoveryTitle": "Simpan kode pemulihan Anda",
+    "recoveryDescription": "Jika Anda kehilangan akses ke aplikasi autentikator, setiap kode ini dapat dipakai untuk masuk satu kali. Kode hanya ditampilkan sekarang, jadi simpan di tempat yang aman, misalnya pengelola kata sandi Anda.",
+    "recoveryListLabel": "Kode pemulihan",
+    "copyCodes": "Salin kode",
+    "downloadCodes": "Unduh sebagai file teks",
+    "recoveryFileHeader": "Kode pemulihan WABA Watchdog untuk {email}. Setiap kode hanya berlaku sekali.",
+    "savedConfirm": "Saya sudah menyimpan kode pemulihan",
+    "continue": "Lanjutkan",
+    "statusOn": "Verifikasi dua langkah aktif",
+    "statusOff": "Verifikasi dua langkah nonaktif",
+    "recoveryLeft": "{count, plural, other {Tersisa # kode pemulihan}}",
+    "recoveryLow": "Kode pemulihan Anda hampir habis. Buat kode baru.",
+    "settingsCodeLabel": "Kode dari aplikasi autentikator, atau kode pemulihan",
+    "regenerateTitle": "Kode pemulihan baru",
+    "regenerateBody": "Membuat 10 kode pemulihan baru. Kode yang ada saat ini tidak berlaku lagi.",
+    "regenerate": "Buat kode baru",
+    "regenerating": "Membuat…",
+    "disableTitle": "Nonaktifkan verifikasi dua langkah",
+    "disableBody": "Proses masuk hanya akan memerlukan kode email atau Google. Anda dapat mengaktifkannya lagi kapan saja.",
+    "disable": "Nonaktifkan",
+    "disabling": "Menonaktifkan…",
+    "done": "Selesai",
+    "devMode": "Mode masuk pengembangan tidak menggunakan verifikasi dua langkah."
   },
   "auth": {
     "signInTitle": "Masuk ke WABA Watchdog",
@@ -133,15 +201,20 @@
     "discount_code_invalid": "Kode diskon ini tidak valid. Periksa penulisannya, lalu coba lagi.",
     "discount_code_expired": "Kode diskon ini sudah kedaluwarsa.",
     "discount_code_used_up": "Kode diskon ini sudah mencapai batas penggunaan.",
-    "discount_code_not_applicable": "Kode diskon ini tidak berlaku untuk paket atau periode penagihan ini."
+    "discount_code_not_applicable": "Kode diskon ini tidak berlaku untuk paket atau periode penagihan ini.",
+    "mfa_expired": "Langkah masuk ini sudah kedaluwarsa. Silakan masuk lagi.",
+    "mfa_already_enabled": "Verifikasi dua langkah sudah aktif.",
+    "mfa_not_enabled": "Verifikasi dua langkah belum diaktifkan.",
+    "mfa_enrollment_expired": "Penyiapan ini sudah kedaluwarsa. Mulai lagi untuk mendapatkan kode QR baru."
   },
   "onboarding": {
     "title": "Siapkan ruang kerja Anda",
-    "description": "Tentukan cara tanggal dan nominal uang ditampilkan. Anda dapat mengubahnya nanti di Pengaturan."
+    "description": "Tentukan cara tanggal dan nominal uang ditampilkan. Anda dapat mengubahnya nanti di Pengaturan ruang kerja."
   },
   "workspaceSettings": {
     "timezoneLabel": "Zona waktu",
     "timezoneHint": "Hari anggaran dan angka harian mengikuti zona waktu ini. Perubahan hanya berlaku untuk hari-hari berikutnya.",
+    "useBrowserZone": "Gunakan zona waktu saya ({zone})",
     "currencyLabel": "Mata uang ruang kerja",
     "currencyHint": "Semua nominal ditampilkan dan dianggarkan dalam mata uang ini. Jika Anda mempertahankan default, mata uang akan mengikuti WABA pertama Anda.",
     "languageLabel": "Bahasa",
@@ -182,8 +255,6 @@
       "scale": "Scale",
       "enterprise": "Enterprise"
     },
-    "badgeTrial": "Uji coba {plan}",
-    "badgeLabel": "Paket saat ini: {plan}. Lihat detail paket",
     "trialDaysLeft": "{days, plural, =0 {Hari terakhir uji coba {plan} Anda} other {Uji coba {plan} Anda tersisa # hari}}",
     "trialEnds": "Uji coba berakhir pada {date}. Setelah itu, pemantauan dan peringatan tetap berjalan di paket {basePlan}.",
     "comparePlans": "Bandingkan paket",

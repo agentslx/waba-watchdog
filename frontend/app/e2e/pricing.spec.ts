@@ -84,7 +84,6 @@ for (const locale of APP_LOCALES) {
     await emit(page, "checkout.completed");
     await expect(page.getByRole("status").filter({ hasText: t("completedTitle") })).toBeVisible();
     await expect(pro.getByRole("button", { name: t("current") })).toBeDisabled();
-    await expect(page.getByRole("link", { name: p("badgeLabel", { plan: p("names.pro") }) })).toBeVisible();
   });
 }
 

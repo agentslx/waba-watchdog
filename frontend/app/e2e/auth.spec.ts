@@ -48,6 +48,8 @@ for (const locale of APP_LOCALES) {
 
     await expect(page).toHaveURL(`/${locale}/onboarding/`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.onboarding.title);
+    // The Workspace time zone starts at UTC (spec story 15); the browser's zone is one click away.
+    await expect(page.getByLabel(m.workspaceSettings.timezoneLabel, { exact: true })).toHaveValue("UTC");
     await page.getByLabel(m.workspaceSettings.timezoneLabel, { exact: true }).selectOption("Asia/Jakarta");
     await page.getByLabel(m.workspaceSettings.currencyLabel, { exact: true }).selectOption("VND");
     await expect(page.getByLabel(m.workspaceSettings.languageLabel, { exact: true })).toHaveValue(locale);
@@ -72,7 +74,9 @@ test("an existing user signs in with a code, the session survives a reload, sign
   await page.reload();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.dashboard.title);
 
-  await page.getByRole("button", { name: m.auth.signOut }).click();
+  // Sign out lives on the Profile page (bottom of the navigation rail).
+  await page.getByRole("link", { name: new RegExp(m.nav.profile) }).click();
+  await page.getByRole("button", { name: m.profile.signOut }).click();
   await expect(page).toHaveURL("/en/sign-in/");
   expect(api.auth.calls.logout).toBe(1);
   await page.goto("/en/alerts/");
@@ -108,8 +112,8 @@ test("an expired access token is refreshed silently", async ({ page, signIn, api
 test("sign out of all devices ends the session", async ({ page, signIn, api }) => {
   const m = APP_MESSAGES["zh-CN"];
   await signIn("all@acme.example", { language: "zh-CN" });
-  await page.goto("/zh-CN/settings/");
-  await page.getByRole("button", { name: m.settings.signOutEverywhere }).click();
+  await page.goto("/zh-CN/profile/");
+  await page.getByRole("button", { name: m.profile.signOutEverywhere }).click();
   await expect(page).toHaveURL("/zh-CN/sign-in/");
   expect(api.auth.calls.logoutAll).toBe(1);
   expect(api.auth.signedInEmail).toBeNull();
@@ -195,4 +199,11 @@ test("a new Google account goes to onboarding", async ({ page, api }) => {
   await page.getByRole("link", { name: m.auth.continueWithGoogle }).click();
   await expect(page).toHaveURL("/en/onboarding/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.onboarding.title);
+});
+
+test("before sign-in the language can still be chosen on the sign-in page", async ({ page }) => {
+  await page.goto("/en/sign-in/");
+  await page.getByRole("combobox", { name: APP_MESSAGES.en.languageSwitcher.label }).selectOption("id");
+  await expect(page).toHaveURL("/id/sign-in/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(APP_MESSAGES.id.auth.signInTitle);
 });

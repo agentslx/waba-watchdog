@@ -24,15 +24,15 @@ afterAll(() => server.close());
 
 const EMAIL = "owner@acme.example";
 
-function renderForm(locale: "en" | "vi") {
+function renderForm(locale: "en" | "vi", variant: "onboarding" | "settings" = "onboarding") {
   const profile = api.seed(EMAIL, { onboarded: false });
   const token = devToken(devIdentity(EMAIL, false));
-  const auth = { status: "signedIn" as const, email: EMAIL, getToken: async () => token, signOut: async () => {}, signOutEverywhere: async () => {} };
+  const auth = { status: "signedIn" as const, email: EMAIL, getToken: async () => token, signOut: async () => {}, signOutEverywhere: async () => {}, mfaPending: false, store: null };
   renderIn(
     locale,
     <AuthContext.Provider value={auth}>
       <ProfileProvider initial={structuredClone(profile)}>
-        <WorkspaceSettingsForm variant="onboarding" />
+        <WorkspaceSettingsForm variant={variant} />
       </ProfileProvider>
     </AuthContext.Provider>,
   );
@@ -82,4 +82,23 @@ it("shows a rejected field's translated error next to it", async () => {
   expect(await screen.findByText(m.errors.invalid_timezone)).toBeInTheDocument();
   expect(screen.getByLabelText(m.workspaceSettings.timezoneLabel)).toHaveAttribute("aria-invalid", "true");
   expect(router.replace).not.toHaveBeenCalled();
+});
+
+it("starts at the Workspace time zone (UTC) and offers the browser's zone in one click", async () => {
+  const m = APP_MESSAGES.en;
+  const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  renderForm("en");
+  const zone = screen.getByLabelText(m.workspaceSettings.timezoneLabel);
+  expect(zone).toHaveValue("UTC");
+  if (browserZone && browserZone !== "UTC") {
+    await userEvent.setup().click(screen.getByRole("button", { name: new RegExp(m.workspaceSettings.useBrowserZone.split("(")[0]!.trim()) }));
+    expect(zone).toHaveValue(browserZone);
+  }
+});
+
+it("Workspace settings do not hold the language (it is on the Profile page)", () => {
+  const m = APP_MESSAGES.en;
+  renderForm("en", "settings");
+  expect(screen.queryByLabelText(m.workspaceSettings.languageLabel)).not.toBeInTheDocument();
+  expect(screen.getByLabelText(m.workspaceSettings.currencyLabel)).toBeInTheDocument();
 });

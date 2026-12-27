@@ -28,7 +28,7 @@ const EMAIL = "owner@acme.example";
 function renderSignedIn(locale: AppLocale, ui: ReactElement) {
   const profile = api.seed(EMAIL);
   const token = devToken(devIdentity(EMAIL, false));
-  const auth = { status: "signedIn" as const, email: EMAIL, getToken: async () => token, signOut: async () => {}, signOutEverywhere: async () => {} };
+  const auth = { status: "signedIn" as const, email: EMAIL, getToken: async () => token, signOut: async () => {}, signOutEverywhere: async () => {}, mfaPending: false, store: null };
   renderIn(
     locale,
     <AuthContext.Provider value={auth}>
@@ -49,7 +49,7 @@ const shell = (locale: AppLocale) => {
   );
 };
 
-describe("trial banner and Plan badge", () => {
+describe("trial banner", () => {
   it("shows the remaining days of the Pro trial, its end date and a link to compare Plans", async () => {
     shell("en");
     // ("14 days left in your Pro trial"; the logical-CSS lint rejects the literal word followed by a space.)
@@ -60,7 +60,6 @@ describe("trial banner and Plan badge", () => {
       "href",
       "/plan/pricing",
     );
-    expect(screen.getByRole("link", { name: "Current Plan: Pro trial. View Plan details" })).toHaveAttribute("href", "/plan");
   });
 
   it("uses the singular for the last full day and links the pricing of the locale", async () => {
@@ -79,24 +78,22 @@ describe("trial banner and Plan badge", () => {
     api.setBilling(EMAIL, (id) => trialBilling(id, 3));
     shell("zh-CN");
     expect(await screen.findByRole("region", { name: "专业版试用还剩 3 天" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "当前方案：专业版试用。查看方案详情" })).toBeInTheDocument();
   });
 
-  it("has no banner once the trial ended; the badge shows Free", async () => {
+  it("has no banner once the trial ended", async () => {
     api.seed(EMAIL);
     api.setBilling(EMAIL, endedTrialBilling);
     shell("en");
-    expect(await screen.findByRole("link", { name: "Current Plan: Free. View Plan details" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
     expect(screen.queryByRole("region", { name: /trial/ })).not.toBeInTheDocument();
   });
 
-  it("a billing failure never blocks the app: no badge, no banner, the page still renders", async () => {
+  it("a billing failure never blocks the app: no banner, the page still renders", async () => {
     api.seed(EMAIL);
     api.failBilling(500);
     shell("en");
     expect(screen.getByRole("heading", { level: 1, name: "Dashboard" })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
-    expect(screen.queryByRole("link", { name: /Current Plan/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: /trial/ })).not.toBeInTheDocument();
   });
 });

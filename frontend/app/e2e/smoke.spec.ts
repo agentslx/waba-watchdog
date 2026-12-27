@@ -10,6 +10,7 @@ const PAGES = [
   { path: "plan/", section: "plan", nav: "plan" },
   { path: "plan/pricing/", section: "pricing", nav: "plan" },
   { path: "settings/", section: "settings", nav: "settings" },
+  { path: "profile/", section: "profile", nav: null },
 ] as const;
 
 // App pages need a signed-in, onboarded user (dev auth + mocked API).
@@ -32,8 +33,10 @@ for (const locale of APP_LOCALES) {
         await expect(page.locator("html")).toHaveAttribute("lang", locale);
         await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
         await expect(page.getByRole("heading", { level: 1 })).toHaveText(m[section].title);
-        const nav = page.getByRole("navigation", { name: m.nav.label });
-        await expect(nav.getByRole("link", { name: m.nav[navKey], exact: true })).toHaveAttribute("aria-current", "page");
+        const current = navKey
+          ? page.getByRole("navigation", { name: m.nav.label }).getByRole("link", { name: m.nav[navKey], exact: true })
+          : page.getByRole("link", { name: new RegExp(m.nav.profile) });
+        await expect(current).toHaveAttribute("aria-current", "page");
         await expectNoHorizontalScroll(page);
       }
     });
@@ -50,16 +53,16 @@ for (const locale of APP_LOCALES) {
   });
 }
 
-test("language switcher keeps the page and switches the locale", async ({ page }) => {
-  await page.goto("/en/alerts/");
+test("language switcher on the Profile page keeps the page and switches the locale", async ({ page }) => {
+  await page.goto("/en/profile/");
   await page.getByRole("combobox", { name: APP_MESSAGES.en.languageSwitcher.label }).selectOption("pt-BR");
-  await expect(page).toHaveURL("/pt-BR/alerts/");
+  await expect(page).toHaveURL("/pt-BR/profile/");
   await expect(page.locator("html")).toHaveAttribute("lang", "pt-BR");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(APP_MESSAGES["pt-BR"].alerts.title);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(APP_MESSAGES["pt-BR"].profile.title);
 
   await page.getByRole("combobox", { name: APP_MESSAGES["pt-BR"].languageSwitcher.label }).selectOption("zh-CN");
-  await expect(page).toHaveURL("/zh-CN/alerts/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(APP_MESSAGES["zh-CN"].alerts.title);
+  await expect(page).toHaveURL("/zh-CN/profile/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(APP_MESSAGES["zh-CN"].profile.title);
 });
 
 test.describe("root", () => {
@@ -96,5 +99,25 @@ test.describe("small screen", () => {
     await expect(page).toHaveURL("/vi/settings/");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.settings.title);
     await expectNoHorizontalScroll(page);
+  });
+
+  test("the drawer takes focus, keeps Tab inside, closes on Escape and has the Profile entry", async ({ page }) => {
+    const m = APP_MESSAGES.en;
+    await page.goto("/en/");
+    const menu = page.getByRole("button", { name: m.common.openNavigation });
+    await menu.click();
+    const drawer = page.getByRole("dialog", { name: m.nav.label });
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByRole("button", { name: m.common.closeNavigation })).toBeFocused();
+    const profile = drawer.getByRole("link", { name: new RegExp(m.nav.profile) });
+    await expect(profile).toBeVisible();
+    // Shift+Tab from the first control wraps to the last one (the Profile entry), Tab wraps back.
+    await page.keyboard.press("Shift+Tab");
+    await expect(profile).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(drawer.getByRole("button", { name: m.common.closeNavigation })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await expect(menu).toBeFocused();
   });
 });

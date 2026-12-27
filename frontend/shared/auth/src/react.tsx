@@ -1,17 +1,15 @@
-// React side of the email-code login: `useSessionState` (subscribes to a
-// SessionStore), `EmailCodeForm` (email -> 6-digit code), and two-factor parts:
+// React side of the email-code login: the auth context and providers
+// (`provider.tsx`), `EmailCodeForm` (email -> 6-digit code), and two-factor parts:
 // `MfaCodeForm` (sign-in step 2: TOTP or recovery code), `TotpQrCode` (QR of the
 // `otpauth://` URI, drawn as SVG), `RecoveryCodeList`. No UI text inside:
 // callers pass translated labels and an error translator.
 import { Button, Field, Input, describedBy } from "@waba/ui";
-import { type FormEvent, type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { type FormEvent, type ReactNode, useEffect, useMemo, useState } from "react";
 import { encode } from "uqr";
 import { AuthError, type AuthErrorCode, isMfaRequired, type Session } from "./client.ts";
-import type { SessionState, SessionStore } from "./session.ts";
+import type { SessionStore } from "./session.ts";
 
-export function useSessionState(store: SessionStore): SessionState {
-  return useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
-}
+export * from "./provider.tsx";
 
 /** Seconds before "Resend code" is enabled again after a code was sent. */
 export const RESEND_COOLDOWN_SECONDS = 30;
@@ -218,7 +216,7 @@ export function EmailCodeForm({
 }
 
 /** Google's "G" mark (brand asset, official colors: never recolor or mirror). */
-function GoogleMark() {
+export function GoogleMark() {
   return (
     <svg aria-hidden="true" viewBox="0 0 48 48" className="size-5 shrink-0">
       <path

@@ -15,15 +15,18 @@
     "dashboard": "Dashboard",
     "alerts": "Alerts",
     "templates": "Templates",
-    "settings": "Settings",
-    "plan": "Plan"
+    "settings": "Workspace settings",
+    "plan": "Plan",
+    "profile": "Profile"
   },
   "languageSwitcher": {
     "label": "Language"
   },
   "devTools": {
     "rtlPreview": "RTL preview",
-    "rtlPreviewHint": "Development only: renders the layout right-to-left."
+    "rtlPreviewHint": "Development only: renders the layout right-to-left.",
+    "title": "Developer tools",
+    "description": "Shown in development builds only."
   },
   "dashboard": {
     "title": "Dashboard",
@@ -57,16 +60,81 @@
     "emptyBody": "Templates appear here after you connect your first WABA."
   },
   "settings": {
-    "title": "Settings",
+    "title": "Workspace settings",
     "description": "Manage your Workspace, Meta App Connections, Channels and Budgets.",
     "emptyTitle": "More settings are coming soon",
     "emptyBody": "Meta App Connections, Channels and Budgets will be available in an upcoming release.",
     "workspaceTitle": "Workspace",
-    "workspaceDescription": "Time zone, Workspace Currency and your language.",
+    "workspaceDescription": "Time zone and Workspace Currency."
+  },
+  "profile": {
+    "title": "Profile",
+    "description": "Your email, your language and how you sign in.",
+    "signedInAs": "Signed in as",
+    "languageTitle": "Language",
+    "languageDescription": "Only for you. Each Member chooses their own language.",
+    "languageSaving": "Saving…",
+    "signInTitle": "Sign-in methods",
+    "signInDescription": "The ways you can prove it is you.",
+    "emailMethod": "Email code",
+    "emailMethodBody": "A one-time code sent to {email}.",
+    "googleMethod": "Google",
+    "googleMethodBody": "Continue with Google, using a Google account with the email {email}.",
+    "twoStepTitle": "Two-Step Verification",
+    "twoStepDescription": "After the email code or Google, also ask for a code from an authenticator app such as Google Authenticator, Microsoft Authenticator, 1Password or Authy.",
     "sessionsTitle": "Sessions",
     "sessionsDescription": "Signed in on a shared or lost device? Sign out everywhere. Each device then needs a new sign-in code.",
+    "signOut": "Sign out",
     "signOutEverywhere": "Sign out of all devices",
     "signingOutEverywhere": "Signing out…"
+  },
+  "twoStep": {
+    "challengeTitle": "Two-Step Verification",
+    "challengeDescription": "Enter the 6-digit code from your authenticator app to finish signing in.",
+    "codeLabel": "Verification code",
+    "codeHint": "Open your authenticator app and enter the current 6-digit code.",
+    "verify": "Verify",
+    "verifying": "Verifying…",
+    "useRecoveryCode": "Use a Recovery Code",
+    "useAuthenticator": "Use the authenticator app",
+    "recoveryLabel": "Recovery Code",
+    "recoveryHint": "Enter one of the Recovery Codes you saved when you turned on Two-Step Verification. Each code works once.",
+    "startOver": "Start over",
+    "invalidCode": "That code is not correct. Check your authenticator app and try again.",
+    "enrollStart": "Set up authenticator app",
+    "starting": "Preparing…",
+    "scanStep": "Scan this QR code with your authenticator app.",
+    "qrLabel": "QR code to add WABA Watchdog to your authenticator app",
+    "manualKeyLabel": "Can't scan the code? Enter this key in the app instead",
+    "copyKey": "Copy key",
+    "copied": "Copied",
+    "confirmStep": "Enter the 6-digit code the app now shows.",
+    "confirm": "Turn on Two-Step Verification",
+    "confirming": "Turning on…",
+    "expiresNote": "For your security, this setup expires in {minutes, plural, one {# minute} other {# minutes}}.",
+    "recoveryTitle": "Save your Recovery Codes",
+    "recoveryDescription": "If you lose access to your authenticator app, each of these codes lets you sign in once. They are shown only now, so store them somewhere safe, such as your password manager.",
+    "recoveryListLabel": "Recovery Codes",
+    "copyCodes": "Copy codes",
+    "downloadCodes": "Download as text file",
+    "recoveryFileHeader": "WABA Watchdog Recovery Codes for {email}. Each code works once.",
+    "savedConfirm": "I have saved my Recovery Codes",
+    "continue": "Continue",
+    "statusOn": "Two-Step Verification is on",
+    "statusOff": "Two-Step Verification is off",
+    "recoveryLeft": "{count, plural, one {# Recovery Code left} other {# Recovery Codes left}}",
+    "recoveryLow": "You are running out of Recovery Codes. Create new ones.",
+    "settingsCodeLabel": "Code from your authenticator app, or a Recovery Code",
+    "regenerateTitle": "New Recovery Codes",
+    "regenerateBody": "Creates 10 new Recovery Codes. Your current codes stop working.",
+    "regenerate": "Create new codes",
+    "regenerating": "Creating…",
+    "disableTitle": "Turn off Two-Step Verification",
+    "disableBody": "Signing in then needs only the email code or Google. You can turn it on again at any time.",
+    "disable": "Turn off",
+    "disabling": "Turning off…",
+    "done": "Done",
+    "devMode": "Two-Step Verification is not used with the development sign-in."
   },
   "auth": {
     "signInTitle": "Sign in to WABA Watchdog",
@@ -133,15 +201,20 @@
     "discount_code_invalid": "This Discount Code is not valid. Check the spelling and try again.",
     "discount_code_expired": "This Discount Code has expired.",
     "discount_code_used_up": "This Discount Code has reached its usage limit.",
-    "discount_code_not_applicable": "This Discount Code does not apply to this Plan or billing period."
+    "discount_code_not_applicable": "This Discount Code does not apply to this Plan or billing period.",
+    "mfa_expired": "This sign-in step has expired. Sign in again.",
+    "mfa_already_enabled": "Two-Step Verification is already on.",
+    "mfa_not_enabled": "Two-Step Verification is not turned on.",
+    "mfa_enrollment_expired": "This setup has expired. Start again to get a new QR code."
   },
   "onboarding": {
     "title": "Set up your Workspace",
-    "description": "Choose how dates and money are shown. You can change this later in Settings."
+    "description": "Choose how dates and money are shown. You can change this later in Workspace settings."
   },
   "workspaceSettings": {
     "timezoneLabel": "Time zone",
     "timezoneHint": "Budget days and daily figures follow this time zone. A change applies to future days only.",
+    "useBrowserZone": "Use my time zone ({zone})",
     "currencyLabel": "Workspace Currency",
     "currencyHint": "All money is shown and budgeted in this currency. If you keep the default, it switches to your first WABA's currency.",
     "languageLabel": "Language",
@@ -182,8 +255,6 @@
       "scale": "Scale",
       "enterprise": "Enterprise"
     },
-    "badgeTrial": "{plan} trial",
-    "badgeLabel": "Current Plan: {plan}. View Plan details",
     "trialDaysLeft": "{days, plural, =0 {Last day of your {plan} trial} one {# day left in your {plan} trial} other {# days left in your {plan} trial}}",
     "trialEnds": "The trial ends on {date}. Monitoring and Alerts continue afterwards on {basePlan}.",
     "comparePlans": "Compare Plans",

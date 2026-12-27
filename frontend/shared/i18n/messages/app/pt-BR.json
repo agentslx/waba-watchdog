@@ -15,15 +15,18 @@
     "dashboard": "Painel",
     "alerts": "Alertas",
     "templates": "Modelos",
-    "settings": "Configurações",
-    "plan": "Plano"
+    "settings": "Configurações do espaço de trabalho",
+    "plan": "Plano",
+    "profile": "Perfil"
   },
   "languageSwitcher": {
     "label": "Idioma"
   },
   "devTools": {
     "rtlPreview": "Prévia RTL",
-    "rtlPreviewHint": "Somente em desenvolvimento: exibe o layout da direita para a esquerda."
+    "rtlPreviewHint": "Somente em desenvolvimento: exibe o layout da direita para a esquerda.",
+    "title": "Ferramentas de desenvolvimento",
+    "description": "Exibido apenas em builds de desenvolvimento."
   },
   "dashboard": {
     "title": "Painel",
@@ -57,16 +60,81 @@
     "emptyBody": "Os modelos aparecerão aqui depois que você conectar sua primeira WABA."
   },
   "settings": {
-    "title": "Configurações",
+    "title": "Configurações do espaço de trabalho",
     "description": "Gerencie seu espaço de trabalho, as conexões de apps da Meta, os canais e os orçamentos.",
     "emptyTitle": "Mais configurações em breve",
     "emptyBody": "Conexões de apps da Meta, canais e orçamentos estarão disponíveis em uma próxima versão.",
     "workspaceTitle": "Espaço de trabalho",
-    "workspaceDescription": "Fuso horário, moeda do espaço de trabalho e seu idioma.",
+    "workspaceDescription": "Fuso horário e moeda do espaço de trabalho."
+  },
+  "profile": {
+    "title": "Perfil",
+    "description": "Seu e-mail, seu idioma e como você faz login.",
+    "signedInAs": "Conectado como",
+    "languageTitle": "Idioma",
+    "languageDescription": "Somente para você. Cada membro escolhe o próprio idioma.",
+    "languageSaving": "Salvando…",
+    "signInTitle": "Formas de login",
+    "signInDescription": "As formas de confirmar que é você.",
+    "emailMethod": "Código por e-mail",
+    "emailMethodBody": "Um código de uso único enviado para {email}.",
+    "googleMethod": "Google",
+    "googleMethodBody": "Continuar com o Google, usando uma conta Google com o e-mail {email}.",
+    "twoStepTitle": "Verificação em duas etapas",
+    "twoStepDescription": "Depois do código por e-mail ou do Google, peça também um código de um app autenticador, como Google Authenticator, Microsoft Authenticator, 1Password ou Authy.",
     "sessionsTitle": "Sessões",
     "sessionsDescription": "Entrou em um dispositivo compartilhado ou perdido? Saia de todos. Cada dispositivo vai precisar de um novo código de acesso.",
+    "signOut": "Sair",
     "signOutEverywhere": "Sair de todos os dispositivos",
     "signingOutEverywhere": "Saindo…"
+  },
+  "twoStep": {
+    "challengeTitle": "Verificação em duas etapas",
+    "challengeDescription": "Digite o código de 6 dígitos do seu app autenticador para concluir o login.",
+    "codeLabel": "Código de verificação",
+    "codeHint": "Abra seu app autenticador e digite o código de 6 dígitos atual.",
+    "verify": "Verificar",
+    "verifying": "Verificando…",
+    "useRecoveryCode": "Usar um código de recuperação",
+    "useAuthenticator": "Usar o app autenticador",
+    "recoveryLabel": "Código de recuperação",
+    "recoveryHint": "Digite um dos códigos de recuperação que você salvou ao ativar a verificação em duas etapas. Cada código funciona uma única vez.",
+    "startOver": "Recomeçar",
+    "invalidCode": "Código incorreto. Confira seu app autenticador e tente novamente.",
+    "enrollStart": "Configurar app autenticador",
+    "starting": "Preparando…",
+    "scanStep": "Escaneie este QR code com seu app autenticador.",
+    "qrLabel": "QR code para adicionar o WABA Watchdog ao seu app autenticador",
+    "manualKeyLabel": "Não consegue escanear o código? Digite esta chave no app",
+    "copyKey": "Copiar chave",
+    "copied": "Copiado",
+    "confirmStep": "Digite o código de 6 dígitos que o app mostra agora.",
+    "confirm": "Ativar verificação em duas etapas",
+    "confirming": "Ativando…",
+    "expiresNote": "Por segurança, esta configuração expira em {minutes, plural, one {# minuto} other {# minutos}}.",
+    "recoveryTitle": "Salve seus códigos de recuperação",
+    "recoveryDescription": "Se você perder o acesso ao app autenticador, cada um destes códigos permite fazer login uma vez. Eles só aparecem agora, então guarde-os em um lugar seguro, como seu gerenciador de senhas.",
+    "recoveryListLabel": "Códigos de recuperação",
+    "copyCodes": "Copiar códigos",
+    "downloadCodes": "Baixar como arquivo de texto",
+    "recoveryFileHeader": "Códigos de recuperação do WABA Watchdog para {email}. Cada código funciona uma única vez.",
+    "savedConfirm": "Já salvei meus códigos de recuperação",
+    "continue": "Continuar",
+    "statusOn": "A verificação em duas etapas está ativada",
+    "statusOff": "A verificação em duas etapas está desativada",
+    "recoveryLeft": "{count, plural, one {Resta # código de recuperação} other {Restam # códigos de recuperação}}",
+    "recoveryLow": "Seus códigos de recuperação estão acabando. Gere novos.",
+    "settingsCodeLabel": "Código do app autenticador ou um código de recuperação",
+    "regenerateTitle": "Novos códigos de recuperação",
+    "regenerateBody": "Gera 10 novos códigos de recuperação. Os códigos atuais deixam de funcionar.",
+    "regenerate": "Gerar novos códigos",
+    "regenerating": "Gerando…",
+    "disableTitle": "Desativar verificação em duas etapas",
+    "disableBody": "O login passará a exigir apenas o código por e-mail ou o Google. Você pode ativá-la de novo quando quiser.",
+    "disable": "Desativar",
+    "disabling": "Desativando…",
+    "done": "Concluir",
+    "devMode": "O login de desenvolvimento não usa verificação em duas etapas."
   },
   "auth": {
     "signInTitle": "Entre no WABA Watchdog",
@@ -133,15 +201,20 @@
     "discount_code_invalid": "Este código de desconto não é válido. Confira se foi digitado corretamente e tente novamente.",
     "discount_code_expired": "Este código de desconto expirou.",
     "discount_code_used_up": "Este código de desconto atingiu o limite de usos.",
-    "discount_code_not_applicable": "Este código de desconto não vale para este plano ou período de cobrança."
+    "discount_code_not_applicable": "Este código de desconto não vale para este plano ou período de cobrança.",
+    "mfa_expired": "Esta etapa do login expirou. Faça login novamente.",
+    "mfa_already_enabled": "A verificação em duas etapas já está ativada.",
+    "mfa_not_enabled": "A verificação em duas etapas não está ativada.",
+    "mfa_enrollment_expired": "Esta configuração expirou. Comece de novo para receber um novo QR code."
   },
   "onboarding": {
     "title": "Configure seu espaço de trabalho",
-    "description": "Escolha como datas e valores são exibidos. Você pode alterar isso depois em Configurações."
+    "description": "Escolha como datas e valores são exibidos. Você pode alterar isso depois em Configurações do espaço de trabalho."
   },
   "workspaceSettings": {
     "timezoneLabel": "Fuso horário",
     "timezoneHint": "Os dias de orçamento e os números diários seguem este fuso horário. Uma alteração vale apenas para os próximos dias.",
+    "useBrowserZone": "Usar meu fuso horário ({zone})",
     "currencyLabel": "Moeda do espaço de trabalho",
     "currencyHint": "Todos os valores são exibidos e orçados nesta moeda. Se você mantiver o padrão, ela passará a ser a moeda da sua primeira WABA.",
     "languageLabel": "Idioma",
@@ -182,8 +255,6 @@
       "scale": "Scale",
       "enterprise": "Enterprise"
     },
-    "badgeTrial": "Teste {plan}",
-    "badgeLabel": "Plano atual: {plan}. Ver detalhes do plano",
     "trialDaysLeft": "{days, plural, =0 {Último dia do seu teste do {plan}} one {Falta # dia no seu teste do {plan}} other {Faltam # dias no seu teste do {plan}}}",
     "trialEnds": "O teste termina em {date}. Depois disso, o monitoramento e os alertas continuam no plano {basePlan}.",
     "comparePlans": "Comparar planos",

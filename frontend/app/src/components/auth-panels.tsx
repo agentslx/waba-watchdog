@@ -5,10 +5,10 @@
 // (`new_user` -> onboarding). "Continue with Google" (when configured) leaves for
 // Google and comes back here signed in (restored from the refresh cookie, then
 // the redirect below) or with `?auth_error=`. Dev auth mode shows the dev-only form instead.
-import { type OidcErrorCode, oidcStartUrl, readOidcError, type SessionStore, withoutOidcError } from "@waba/auth";
-import { EmailCodeForm, type EmailCodeLabels, GoogleSignInLink, OrDivider } from "@waba/auth/react";
+import { oidcStartUrl, type Session, type SessionStore } from "@waba/auth";
+import { EmailCodeForm, type EmailCodeLabels, GoogleSignInLink, OrDivider, useProviderError } from "@waba/auth/react";
 import { Button, Callout, describedBy, Field, Input } from "@waba/ui";
-import { CircleAlert, FlaskConical } from "lucide-react";
+import { CircleAlert, FlaskConical, ShieldCheck } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -18,6 +18,7 @@ import { config } from "@/lib/config";
 import { devIdentity, useDevSignIn } from "@/lib/auth/dev-auth";
 import { useOptionalSessionStore } from "@/lib/auth/email-auth";
 import { CenteredLayout } from "./centered-layout";
+import { MfaChallenge } from "./two-step";
 import { FullPageSpinner } from "./workspace-gate";
 
 /**
@@ -123,10 +124,16 @@ function useCodeLabels(): EmailCodeLabels {
   );
 }
 
+/** After a sign-in on this page: onboarding for a new user, else the app. */
+function useAfterSignIn() {
+  const router = useRouter();
+  return (session: Session) => router.replace(session.new_user ? "/onboarding" : "/");
+}
+
 function CodeSignIn({ store }: { store: SessionStore }) {
   const te = useTranslations("errors");
   const locale = useLocale();
-  const router = useRouter();
+  const afterSignIn = useAfterSignIn();
   const labels = useCodeLabels();
   return (
     <EmailCodeForm
@@ -134,21 +141,9 @@ function CodeSignIn({ store }: { store: SessionStore }) {
       locale={locale}
       labels={labels}
       errorMessage={(code) => te((API_ERROR_CODES as readonly string[]).includes(code) ? (code as ApiErrorCode) : "generic")}
-      onSignedIn={(session) => router.replace(session.new_user ? "/onboarding" : "/")}
+      onSignedIn={afterSignIn}
     />
   );
-}
-
-/** The provider sign-in error on the address (read once, then removed from it). */
-function useProviderError(): OidcErrorCode | null {
-  const [code, setCode] = useState<OidcErrorCode | null>(null);
-  useEffect(() => {
-    const found = readOidcError(window.location.search);
-    if (!found) return;
-    setCode(found);
-    window.history.replaceState(window.history.state, "", withoutOidcError(window.location.href));
-  }, []);
-  return code;
 }
 
 /** "Continue with Google" back to this page (its URL is known in the browser only). */
@@ -165,13 +160,35 @@ function ProviderSignIn() {
   );
 }
 
+/** Sign-in step 2 for users with Two-Step Verification (after the email code or Google). */
+function MfaStep({ store }: { store: SessionStore }) {
+  const t = useTranslations("twoStep");
+  const afterSignIn = useAfterSignIn();
+  return (
+    <CenteredLayout>
+      <div className="space-y-5">
+        <div className="flex items-start gap-3">
+          <ShieldCheck aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-primary" />
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight text-foreground">{t("challengeTitle")}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">{t("challengeDescription")}</p>
+          </div>
+        </div>
+        <MfaChallenge store={store} onSignedIn={afterSignIn} />
+      </div>
+    </CenteredLayout>
+  );
+}
+
 function AuthPanel({ kind }: { kind: "signIn" | "signUp" }) {
   const t = useTranslations("auth");
   const te = useTranslations("errors");
+  const auth = useAuth();
   const store = useOptionalSessionStore();
   const providerError = useProviderError();
   const waiting = useRedirectWhenSignedIn();
   if (waiting) return <FullPageSpinner />;
+  if (store && auth.mfaPending) return <MfaStep store={store} />;
 
   const signIn = kind === "signIn";
   return (

@@ -5,3 +5,4 @@ export * from "./session.ts";
 export * from "./oidc.ts";
 export * from "./tabs.ts";
 export * from "./http.ts";
+export * from "./dev-token.ts";

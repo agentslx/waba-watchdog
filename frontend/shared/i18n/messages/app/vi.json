@@ -15,15 +15,18 @@
     "dashboard": "Tổng quan",
     "alerts": "Cảnh báo",
     "templates": "Mẫu tin nhắn",
-    "settings": "Cài đặt",
-    "plan": "Gói dịch vụ"
+    "settings": "Cài đặt không gian làm việc",
+    "plan": "Gói dịch vụ",
+    "profile": "Hồ sơ"
   },
   "languageSwitcher": {
     "label": "Ngôn ngữ"
   },
   "devTools": {
     "rtlPreview": "Xem trước RTL",
-    "rtlPreviewHint": "Chỉ dùng khi phát triển: hiển thị bố cục từ phải sang trái."
+    "rtlPreviewHint": "Chỉ dùng khi phát triển: hiển thị bố cục từ phải sang trái.",
+    "title": "Công cụ dành cho nhà phát triển",
+    "description": "Chỉ hiển thị trong bản dựng phát triển."
   },
   "dashboard": {
     "title": "Tổng quan",
@@ -57,16 +60,81 @@
     "emptyBody": "Mẫu tin nhắn sẽ hiển thị tại đây sau khi bạn kết nối WABA đầu tiên."
   },
   "settings": {
-    "title": "Cài đặt",
+    "title": "Cài đặt không gian làm việc",
     "description": "Quản lý không gian làm việc, kết nối ứng dụng Meta, kênh nhận cảnh báo và ngân sách.",
     "emptyTitle": "Các phần cài đặt khác sắp ra mắt",
     "emptyBody": "Kết nối ứng dụng Meta, kênh nhận cảnh báo và ngân sách sẽ có trong phiên bản sắp tới.",
     "workspaceTitle": "Không gian làm việc",
-    "workspaceDescription": "Múi giờ, đơn vị tiền tệ của không gian làm việc và ngôn ngữ của bạn.",
+    "workspaceDescription": "Múi giờ và đơn vị tiền tệ của không gian làm việc."
+  },
+  "profile": {
+    "title": "Hồ sơ",
+    "description": "Email, ngôn ngữ và cách bạn đăng nhập.",
+    "signedInAs": "Đang đăng nhập bằng",
+    "languageTitle": "Ngôn ngữ",
+    "languageDescription": "Chỉ áp dụng cho bạn. Mỗi thành viên tự chọn ngôn ngữ của mình.",
+    "languageSaving": "Đang lưu…",
+    "signInTitle": "Phương thức đăng nhập",
+    "signInDescription": "Các cách bạn có thể xác nhận danh tính khi đăng nhập.",
+    "emailMethod": "Mã qua email",
+    "emailMethodBody": "Mã dùng một lần được gửi tới {email}.",
+    "googleMethod": "Google",
+    "googleMethodBody": "Tiếp tục với Google, dùng tài khoản Google có email {email}.",
+    "twoStepTitle": "Xác minh hai bước",
+    "twoStepDescription": "Sau mã qua email hoặc Google, yêu cầu thêm mã từ ứng dụng xác thực như Google Authenticator, Microsoft Authenticator, 1Password hoặc Authy.",
     "sessionsTitle": "Phiên đăng nhập",
     "sessionsDescription": "Bạn đã đăng nhập trên thiết bị dùng chung hoặc bị mất? Hãy đăng xuất khỏi mọi thiết bị. Sau đó, mỗi thiết bị cần một mã đăng nhập mới.",
+    "signOut": "Đăng xuất",
     "signOutEverywhere": "Đăng xuất khỏi mọi thiết bị",
     "signingOutEverywhere": "Đang đăng xuất…"
+  },
+  "twoStep": {
+    "challengeTitle": "Xác minh hai bước",
+    "challengeDescription": "Nhập mã 6 chữ số trong ứng dụng xác thực để hoàn tất đăng nhập.",
+    "codeLabel": "Mã xác thực",
+    "codeHint": "Mở ứng dụng xác thực và nhập mã 6 chữ số đang hiển thị.",
+    "verify": "Xác minh",
+    "verifying": "Đang xác minh…",
+    "useRecoveryCode": "Dùng mã khôi phục",
+    "useAuthenticator": "Dùng ứng dụng xác thực",
+    "recoveryLabel": "Mã khôi phục",
+    "recoveryHint": "Nhập một trong các mã khôi phục bạn đã lưu khi bật xác minh hai bước. Mỗi mã chỉ dùng được một lần.",
+    "startOver": "Bắt đầu lại",
+    "invalidCode": "Mã không đúng. Vui lòng kiểm tra ứng dụng xác thực và thử lại.",
+    "enrollStart": "Thiết lập ứng dụng xác thực",
+    "starting": "Đang chuẩn bị…",
+    "scanStep": "Quét mã QR này bằng ứng dụng xác thực của bạn.",
+    "qrLabel": "Mã QR để thêm WABA Watchdog vào ứng dụng xác thực",
+    "manualKeyLabel": "Không quét được mã? Hãy nhập khóa này vào ứng dụng",
+    "copyKey": "Sao chép khóa",
+    "copied": "Đã sao chép",
+    "confirmStep": "Nhập mã 6 chữ số mà ứng dụng đang hiển thị.",
+    "confirm": "Bật xác minh hai bước",
+    "confirming": "Đang bật…",
+    "expiresNote": "Để bảo mật, phiên thiết lập này sẽ hết hạn sau {minutes, plural, other {# phút}}.",
+    "recoveryTitle": "Lưu mã khôi phục",
+    "recoveryDescription": "Nếu bạn mất quyền truy cập ứng dụng xác thực, mỗi mã dưới đây cho phép đăng nhập một lần. Các mã chỉ hiển thị lúc này, vì vậy hãy cất giữ ở nơi an toàn, chẳng hạn trình quản lý mật khẩu.",
+    "recoveryListLabel": "Mã khôi phục",
+    "copyCodes": "Sao chép mã",
+    "downloadCodes": "Tải xuống tệp văn bản",
+    "recoveryFileHeader": "Mã khôi phục WABA Watchdog của {email}. Mỗi mã chỉ dùng được một lần.",
+    "savedConfirm": "Tôi đã lưu mã khôi phục",
+    "continue": "Tiếp tục",
+    "statusOn": "Xác minh hai bước đang bật",
+    "statusOff": "Xác minh hai bước đang tắt",
+    "recoveryLeft": "{count, plural, other {Còn # mã khôi phục}}",
+    "recoveryLow": "Bạn sắp hết mã khôi phục. Hãy tạo mã mới.",
+    "settingsCodeLabel": "Mã từ ứng dụng xác thực hoặc mã khôi phục",
+    "regenerateTitle": "Mã khôi phục mới",
+    "regenerateBody": "Tạo 10 mã khôi phục mới. Các mã hiện tại sẽ không còn dùng được.",
+    "regenerate": "Tạo mã mới",
+    "regenerating": "Đang tạo…",
+    "disableTitle": "Tắt xác minh hai bước",
+    "disableBody": "Khi đó, bạn chỉ cần mã gửi qua email hoặc Google để đăng nhập. Bạn có thể bật lại bất cứ lúc nào.",
+    "disable": "Tắt",
+    "disabling": "Đang tắt…",
+    "done": "Xong",
+    "devMode": "Chế độ đăng nhập phát triển không dùng xác minh hai bước."
   },
   "auth": {
     "signInTitle": "Đăng nhập WABA Watchdog",
@@ -133,15 +201,20 @@
     "discount_code_invalid": "Mã giảm giá không hợp lệ. Vui lòng kiểm tra lại và thử lần nữa.",
     "discount_code_expired": "Mã giảm giá đã hết hạn.",
     "discount_code_used_up": "Mã giảm giá đã hết lượt sử dụng.",
-    "discount_code_not_applicable": "Mã giảm giá không áp dụng cho gói hoặc chu kỳ thanh toán này."
+    "discount_code_not_applicable": "Mã giảm giá không áp dụng cho gói hoặc chu kỳ thanh toán này.",
+    "mfa_expired": "Bước đăng nhập này đã hết hạn. Vui lòng đăng nhập lại.",
+    "mfa_already_enabled": "Xác minh hai bước đã được bật.",
+    "mfa_not_enabled": "Xác minh hai bước chưa được bật.",
+    "mfa_enrollment_expired": "Phiên thiết lập đã hết hạn. Hãy bắt đầu lại để nhận mã QR mới."
   },
   "onboarding": {
     "title": "Thiết lập không gian làm việc",
-    "description": "Chọn cách hiển thị ngày giờ và số tiền. Bạn có thể thay đổi sau trong phần Cài đặt."
+    "description": "Chọn cách hiển thị ngày giờ và số tiền. Bạn có thể thay đổi sau trong phần Cài đặt không gian làm việc."
   },
   "workspaceSettings": {
     "timezoneLabel": "Múi giờ",
     "timezoneHint": "Ngày tính ngân sách và số liệu hằng ngày theo múi giờ này. Thay đổi chỉ áp dụng cho các ngày tiếp theo.",
+    "useBrowserZone": "Dùng múi giờ của tôi ({zone})",
     "currencyLabel": "Đơn vị tiền tệ của không gian làm việc",
     "currencyHint": "Mọi số tiền được hiển thị và lập ngân sách theo đơn vị này. Nếu giữ mặc định, hệ thống sẽ chuyển sang đơn vị tiền tệ của WABA đầu tiên.",
     "languageLabel": "Ngôn ngữ",
@@ -182,8 +255,6 @@
       "scale": "Scale",
       "enterprise": "Enterprise"
     },
-    "badgeTrial": "Dùng thử {plan}",
-    "badgeLabel": "Gói hiện tại: {plan}. Xem chi tiết gói",
     "trialDaysLeft": "{days, plural, =0 {Hôm nay là ngày cuối dùng thử gói {plan}} other {Còn # ngày dùng thử gói {plan}}}",
     "trialEnds": "Thời gian dùng thử kết thúc vào {date}. Sau đó, việc giám sát và cảnh báo vẫn tiếp tục trên gói {basePlan}.",
     "comparePlans": "So sánh các gói",
