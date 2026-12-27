@@ -27,22 +27,59 @@ pub enum EmailVerdict {
     Malformed,
 }
 
-/// Checks the address shape loosely (`local@domain.tld`) and the domain and
-/// each parent domain against the disposable list.
+/// Longest address (RFC 5321 path limit minus the brackets).
+pub const MAX_EMAIL_LEN: usize = 254;
+const MAX_LOCAL_LEN: usize = 64;
+const MAX_LABEL_LEN: usize = 63;
+
+/// Checks the address shape strictly (one plain `addr-spec`: no display
+/// name, no quotes, no comments, no lists, no whitespace or control
+/// characters, ASCII only, at most 254 characters) and the domain and each
+/// parent domain against the disposable list. Mail providers (SES) get one
+/// recipient, and the address is safe as a stored login identity.
 pub fn check_email(email: &str) -> EmailVerdict {
     let email = email.trim().to_ascii_lowercase();
-    let Some((local, domain)) = email.rsplit_once('@') else {
-        return EmailVerdict::Malformed;
-    };
-    if local.is_empty() || !domain.contains('.') || domain.starts_with('.') || domain.ends_with('.')
-    {
+    if !is_plain_address(&email) {
         return EmailVerdict::Malformed;
     }
+    let Some((_, domain)) = email.rsplit_once('@') else {
+        return EmailVerdict::Malformed;
+    };
     if is_disposable_domain(domain) {
         EmailVerdict::Disposable
     } else {
         EmailVerdict::Allowed
     }
+}
+
+/// `local@domain`: dot-atom local part (RFC 5322 `atext` without the
+/// characters mail clients treat as list or address syntax), domain of
+/// 2+ LDH labels (IDNs as `xn--` punycode).
+fn is_plain_address(email: &str) -> bool {
+    if email.len() > MAX_EMAIL_LEN {
+        return false;
+    }
+    let Some((local, domain)) = email.split_once('@') else {
+        return false;
+    };
+    let local_ok = !local.is_empty()
+        && local.len() <= MAX_LOCAL_LEN
+        && local.split('.').all(|part| {
+            !part.is_empty()
+                && part
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+/=?^_`{|}~-".contains(&b))
+        });
+    let labels: Vec<&str> = domain.split('.').collect();
+    let domain_ok = labels.len() >= 2
+        && labels.iter().all(|l| {
+            !l.is_empty()
+                && l.len() <= MAX_LABEL_LEN
+                && !l.starts_with('-')
+                && !l.ends_with('-')
+                && l.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        });
+    local_ok && domain_ok
 }
 
 /// `sub.mailinator.com` is disposable because `mailinator.com` is.
