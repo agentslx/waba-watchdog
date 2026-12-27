@@ -13,5 +13,6 @@ thiserror.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+infra-db = { workspace = true, features = ["dynamodb"] }
 infra-clock = { workspace = true, features = ["fake"] }
 tokio.workspace = true

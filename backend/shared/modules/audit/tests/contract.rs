@@ -20,9 +20,8 @@ fn entry(at: i64, ws: Option<&str>, action: &str) -> AuditEntry {
     )
 }
 
-#[tokio::test]
-async fn lists_newest_first_with_every_field() {
-    let log = AuditLog::new(Db::memory());
+async fn lists_newest_first_with_every_field(db: Db) {
+    let log = AuditLog::new(db);
     log.record(&entry(100, Some("ws_a"), "billing.override.set"))
         .await
         .unwrap();
@@ -45,9 +44,8 @@ async fn lists_newest_first_with_every_field() {
     assert!(page.next.is_none());
 }
 
-#[tokio::test]
-async fn lists_one_workspace() {
-    let log = AuditLog::new(Db::memory());
+async fn lists_one_workspace(db: Db) {
+    let log = AuditLog::new(db);
     log.record(&entry(100, Some("ws_a"), "a1")).await.unwrap();
     log.record(&entry(150, Some("ws_b"), "b1")).await.unwrap();
     log.record(&entry(200, Some("ws_a"), "a2")).await.unwrap();
@@ -58,9 +56,8 @@ async fn lists_one_workspace() {
     assert_eq!(actions, vec!["a2", "a1"]);
 }
 
-#[tokio::test]
-async fn pages_without_gaps_and_refuses_bad_cursors() {
-    let log = AuditLog::new(Db::memory());
+async fn pages_without_gaps_and_refuses_bad_cursors(db: Db) {
+    let log = AuditLog::new(db);
     for i in 0..5 {
         log.record(&entry(100 + i, None, &format!("e{i}")))
             .await
@@ -93,9 +90,7 @@ impl Entity for Thing {
     }
 }
 
-#[tokio::test]
-async fn joins_the_callers_transaction() {
-    let db = Db::memory();
+async fn joins_the_callers_transaction(db: Db) {
     let log = AuditLog::new(db.clone());
     let thing = Thing { id: "t1".into() };
     db.table::<Thing>().put(&thing).await.unwrap();
@@ -118,3 +113,10 @@ async fn joins_the_callers_transaction() {
     db.transact(tx).await.unwrap();
     assert_eq!(log.list(&AuditQuery::all(10)).await.unwrap().items.len(), 1);
 }
+
+infra_db::contract_suite!(
+    lists_newest_first_with_every_field,
+    lists_one_workspace,
+    pages_without_gaps_and_refuses_bad_cursors,
+    joins_the_callers_transaction,
+);

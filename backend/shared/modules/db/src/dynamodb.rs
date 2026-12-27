@@ -92,6 +92,27 @@ pub async fn local(endpoint: &str, table_name: &str) -> Result<Db, Error> {
     Ok(from_client(client, table_name))
 }
 
+/// Contract suites only: a fresh, empty table in DynamoDB Local at
+/// `DYNAMODB_ENDPOINT`, or `None` when that is unset (see
+/// [`contract_suite!`](crate::contract_suite)).
+pub async fn fresh_local_table() -> Option<Db> {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static N: AtomicU32 = AtomicU32::new(0);
+    let endpoint = std::env::var("DYNAMODB_ENDPOINT")
+        .ok()
+        .filter(|e| !e.is_empty())?;
+    let table = format!(
+        "contract-{}-{}",
+        uuid::Uuid::new_v4().simple(),
+        N.fetch_add(1, Ordering::Relaxed)
+    );
+    Some(
+        local(&endpoint, &table)
+            .await
+            .expect("create table in DynamoDB Local"),
+    )
+}
+
 /// Creates the physical table (keys, GSIs, TTL) unless it exists. In AWS the
 /// table comes from Pulumi with the same schema; this is for local use.
 pub async fn create_table(client: &Client, table_name: &str) -> Result<(), Error> {

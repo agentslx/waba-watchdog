@@ -57,9 +57,12 @@ db:
 test:
 	$(CARGO) test --workspace --all-features
 
-## Contract suite against DynamoDB Local (run `make db` first).
+## Contract suites against DynamoDB Local (run `make db` first): db, and the
+## modules that own a table (flags, health, audit).
+DYNAMODB_ENDPOINT ?= $(DYNAMODB_LOCAL)
 test-dynamodb:
-	cd backend && DYNAMODB_ENDPOINT=$(DYNAMODB_LOCAL) cargo test -p infra-db --features dynamodb --test contract
+	cd backend && DYNAMODB_ENDPOINT=$(DYNAMODB_ENDPOINT) cargo test -p infra-db --features dynamodb --test contract
+	cd backend && DYNAMODB_ENDPOINT=$(DYNAMODB_ENDPOINT) cargo test -p infra-flags -p infra-health -p infra-audit --test contract
 
 ## fmt check + clippy (warnings are errors) + domain layer rule (and its self-test).
 lint:

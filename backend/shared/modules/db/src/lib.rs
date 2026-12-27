@@ -53,6 +53,46 @@ use serde::de::DeserializeOwned;
 
 use backend::{Backend, Row, Stored, Write};
 
+/// Runs each `async fn case(db: Db)` of a module's contract suite against
+/// the in-memory store and DynamoDB Local (a fresh table per case; skipped
+/// unless `DYNAMODB_ENDPOINT` is set, e.g. `make test-dynamodb`). For modules
+/// that own a table (flags, health, audit). Needs dev-dependencies
+/// `infra-db` with feature `dynamodb` and `tokio`.
+///
+/// ```ignore
+/// async fn lists_newest_first(db: Db) { .. }
+/// infra_db::contract_suite!(lists_newest_first, ...);
+/// ```
+#[cfg(feature = "dynamodb")]
+#[macro_export]
+macro_rules! contract_suite {
+    ($($case:ident),* $(,)?) => {
+        mod memory {
+            $(
+                #[tokio::test]
+                async fn $case() {
+                    super::$case($crate::Db::memory()).await;
+                }
+            )*
+        }
+
+        mod dynamodb {
+            $(
+                #[tokio::test]
+                async fn $case() {
+                    match $crate::dynamodb::fresh_local_table().await {
+                        Some(db) => super::$case(db).await,
+                        None => eprintln!(
+                            "SKIPPED dynamodb::{}: set DYNAMODB_ENDPOINT to run against DynamoDB Local",
+                            stringify!($case)
+                        ),
+                    }
+                }
+            )*
+        }
+    };
+}
+
 /// Most writes one [`Transaction`] may hold (DynamoDB's limit).
 pub const MAX_TRANSACTION_ITEMS: usize = 100;
 /// Most indexes one entity may declare.
