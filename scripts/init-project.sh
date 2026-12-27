@@ -71,6 +71,14 @@ done < <(find . \
      -o -name .astro -o -name .pulumi-state -o -name .dev-logs -o -name test-results -o -name playwright-report \) -prune \
   -o -type f -print0)
 
+# Longer or shorter names change line lengths: let rustfmt re-wrap the Rust code
+# so `make lint` stays green.
+if command -v cargo >/dev/null 2>&1; then
+  (cd backend && cargo fmt --all) || echo "warn: cargo fmt failed; run 'make fmt'" >&2
+else
+  echo "warn: cargo not found; run 'make fmt' before 'make lint'" >&2
+fi
+
 echo "Renamed identifiers in $changed files: saas-template -> $SLUG, \"SaaS Template\" -> \"$NAME\"."
 cat <<EOF
 
