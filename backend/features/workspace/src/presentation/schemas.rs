@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::domain::entities::account::Account;
+use crate::domain::entities::profile::Profile;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -37,7 +37,7 @@ pub struct ErrorBody {
 
 /// `GET /workspace` and every successful PATCH.
 #[derive(Debug, Serialize)]
-pub struct AccountResponse {
+pub struct ProfileResponse {
     pub user: UserOut,
     pub member: MemberOut,
     pub workspace: WorkspaceOut,
@@ -66,25 +66,25 @@ pub struct WorkspaceOut {
     pub created_at: i64,
 }
 
-impl AccountResponse {
-    pub fn new(account: &Account, is_admin: bool) -> Self {
-        let settings = &account.workspace.settings;
-        AccountResponse {
+impl ProfileResponse {
+    pub fn new(profile: &Profile, is_admin: bool) -> Self {
+        let settings = &profile.workspace.settings;
+        ProfileResponse {
             user: UserOut {
-                id: account.profile.user_id.as_str().to_owned(),
-                email: account.profile.email.clone(),
-                language: account.profile.language.map(|l| l.tag()),
+                id: profile.user.user_id.as_str().to_owned(),
+                email: profile.user.email.clone(),
+                language: profile.user.language.map(|l| l.tag()),
                 is_admin,
             },
             member: MemberOut {
-                role: account.member.role.as_str(),
+                role: profile.member.role.as_str(),
             },
             workspace: WorkspaceOut {
-                id: account.workspace.id.as_str().to_owned(),
+                id: profile.workspace.id.as_str().to_owned(),
                 timezone: settings.timezone.as_str().to_owned(),
                 currency: settings.currency.as_str().to_owned(),
                 onboarding_completed: settings.onboarding_completed,
-                created_at: account.workspace.created_at,
+                created_at: profile.workspace.created_at,
             },
         }
     }

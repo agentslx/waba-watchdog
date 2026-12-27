@@ -38,6 +38,11 @@ mod backend;
 pub mod dynamodb;
 #[cfg(feature = "memory")]
 mod memory;
+#[cfg(all(feature = "memory", feature = "dynamodb"))]
+mod select;
+
+#[cfg(all(feature = "memory", feature = "dynamodb"))]
+pub use select::{DEFAULT_TABLE, DbConfig};
 
 use std::marker::PhantomData;
 use std::sync::Arc;

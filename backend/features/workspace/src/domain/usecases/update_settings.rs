@@ -1,9 +1,9 @@
 //! Changes to Workspace settings and to the user's UI language. Input is
 //! validated as a whole: one bad field rejects the update.
 
-use crate::domain::entities::account::{Account, Language};
+use crate::domain::entities::profile::{Language, Profile};
 use crate::domain::entities::workspace::{Currency, CurrencySource, Timezone};
-use crate::domain::repositories::{AccountRepository, StorageError};
+use crate::domain::repositories::{ProfileRepository, StorageError};
 
 /// Raw fields from the request; `None` = unchanged.
 #[derive(Debug, Default)]
@@ -28,11 +28,11 @@ pub enum UpdateError {
 }
 
 pub async fn update_workspace_settings(
-    mut account: Account,
+    mut profile: Profile,
     change: SettingsChange,
-    accounts: &dyn AccountRepository,
-) -> Result<Account, UpdateError> {
-    if !account.member.role.can_manage_workspace() {
+    profiles: &dyn ProfileRepository,
+) -> Result<Profile, UpdateError> {
+    if !profile.member.role.can_manage_workspace() {
         return Err(UpdateError::Forbidden);
     }
     let timezone = change
@@ -44,7 +44,7 @@ pub async fn update_workspace_settings(
         .map(|c| Currency::parse(&c).ok_or(UpdateError::InvalidCurrency))
         .transpose()?;
 
-    let settings = &mut account.workspace.settings;
+    let settings = &mut profile.workspace.settings;
     if let Some(tz) = timezone {
         settings.timezone = tz;
     }
@@ -55,21 +55,21 @@ pub async fn update_workspace_settings(
     if let Some(done) = change.onboarding_completed {
         settings.onboarding_completed = done;
     }
-    accounts
-        .save_settings(&account.workspace.id, &account.workspace.settings)
+    profiles
+        .save_settings(&profile.workspace.id, &profile.workspace.settings)
         .await?;
-    Ok(account)
+    Ok(profile)
 }
 
 pub async fn update_language(
-    mut account: Account,
+    mut profile: Profile,
     language: &str,
-    accounts: &dyn AccountRepository,
-) -> Result<Account, UpdateError> {
+    profiles: &dyn ProfileRepository,
+) -> Result<Profile, UpdateError> {
     let language = Language::from_tag(language).ok_or(UpdateError::InvalidLanguage)?;
-    accounts
-        .save_language(&account.profile.user_id, language)
+    profiles
+        .save_language(&profile.user.user_id, language)
         .await?;
-    account.profile.language = Some(language);
-    Ok(account)
+    profile.user.language = Some(language);
+    Ok(profile)
 }

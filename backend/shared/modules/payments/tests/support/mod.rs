@@ -30,15 +30,18 @@ pub const TIERS: AgencyTiers = AgencyTiers {
 };
 
 pub fn paddle(api_base: &str, clock: &FakeClock) -> Paddle {
-    Paddle::new(PaddleConfig {
-        api_base: api_base.to_owned(),
-        api_key: API_KEY.to_owned(),
-        webhook_secret: WEBHOOK_SECRET.to_owned(),
-        prices: PriceBook::parse(PRICES).unwrap(),
-        agency: TIERS,
-        tolerance_secs: 300,
-        clock: Arc::new(clock.clone()),
-    })
+    Paddle::new(
+        PaddleConfig {
+            api_base: api_base.to_owned(),
+            api_key: API_KEY.to_owned(),
+            webhook_secret: WEBHOOK_SECRET.to_owned(),
+            prices: PriceBook::parse(PRICES).unwrap(),
+            agency: TIERS,
+            tolerance_secs: 300,
+            clock: Arc::new(clock.clone()),
+        },
+        infra_http::client(infra_http::DEFAULT_TIMEOUT),
+    )
 }
 
 pub async fn paddle_with_server() -> (Paddle, MockServer, FakeClock) {

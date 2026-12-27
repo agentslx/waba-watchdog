@@ -17,13 +17,14 @@ pub mod domain;
 pub mod presentation;
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use axum::Router;
-use axum::http::{HeaderValue, Method, header};
-use tower_http::cors::{AllowOrigin, CorsLayer};
+use infra_auth::SharedVerifier;
+use infra_clock::SharedClock;
+use infra_db::Db;
+use infra_event_bus::EventBus;
+use infra_payments::PaymentProvider;
 
-use crate::config::Config;
 use crate::data::datasources::workspace_api_datasource::WorkspaceApi;
 use crate::data::event_publisher::BusEntitlementsPublisher;
 use crate::data::payment_gateway::ProviderGateway;
@@ -67,39 +68,48 @@ impl Billing {
     }
 }
 
+/// Live handles and resolved settings the feature runs on. `main.rs` builds
+/// it with [`Infra::from_config`]; tests build it directly with in-memory
+/// impls (wiremock for the workspace API and Paddle).
+#[derive(Clone)]
+pub struct Infra {
+    pub db: Db,
+    pub verifier: SharedVerifier,
+    /// Where `entitlements.changed` is published.
+    pub bus: Arc<dyn EventBus>,
+    pub clock: SharedClock,
+    /// The shared outbound client (`infra_http::client`).
+    pub http: infra_http::Client,
+    pub workspace_api_url: String,
+    /// `internal_api_token`; `None` disables the internal read.
+    pub internal_token: Option<String>,
+    pub payments: Arc<dyn PaymentProvider>,
+    /// App origin (no trailing slash).
+    pub app_url: String,
+}
+
 /// Composition root: wires data impls into the use cases. Used by
 /// `main.rs` and by Seam-1 tests.
-pub fn app(config: Config) -> Billing {
-    let health = HealthCounters::new(config.db.clone(), config.clock.clone());
+pub fn app(infra: Infra) -> Billing {
+    let health = HealthCounters::new(infra.db.clone(), infra.clock.clone());
     let state = AppState {
-        plans: Arc::new(DbPlanStateRepository::new(config.db.clone())),
-        usage: Arc::new(DbUsageRepository::new(config.db.clone())),
-        discounts: Arc::new(DbDiscountRepository::new(config.db.clone())),
-        founding: Arc::new(DbFoundingRepository::new(config.db.clone())),
-        processed: Arc::new(DbProcessedEvents::new(config.db)),
-        payments: Arc::new(ProviderGateway::new(config.payments)),
-        app_url: Arc::from(config.app_url),
-        publisher: Arc::new(BusEntitlementsPublisher::new(config.bus)),
-        directory: Arc::new(WorkspaceApi::new(config.workspace_api_url)),
-        verifier: config.verifier,
-        clock: config.clock,
-        internal_token: config.internal_token.map(Arc::from),
+        plans: Arc::new(DbPlanStateRepository::new(infra.db.clone())),
+        usage: Arc::new(DbUsageRepository::new(infra.db.clone())),
+        discounts: Arc::new(DbDiscountRepository::new(infra.db.clone())),
+        founding: Arc::new(DbFoundingRepository::new(infra.db.clone())),
+        processed: Arc::new(DbProcessedEvents::new(infra.db)),
+        payments: Arc::new(ProviderGateway::new(infra.payments)),
+        app_url: Arc::from(infra.app_url),
+        publisher: Arc::new(BusEntitlementsPublisher::new(infra.bus)),
+        directory: Arc::new(WorkspaceApi::new(infra.workspace_api_url, infra.http)),
+        verifier: infra.verifier,
+        clock: infra.clock,
+        internal_token: infra.internal_token.map(Arc::from),
     };
-    let origins: Vec<HeaderValue> = config
-        .cors_origins
-        .iter()
-        .filter_map(|o| HeaderValue::from_str(o).ok())
-        .collect();
-    let cors = CorsLayer::new()
-        .allow_origin(AllowOrigin::list(origins))
-        .allow_methods([Method::GET, Method::POST, Method::PUT])
-        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE])
-        .max_age(Duration::from_secs(600));
     Billing {
         router: lambda_handler::router(state.clone())
             .merge(admin_handler::router(state.clone()))
-            .merge(discount_admin_handler::router(state.clone()))
-            .layer(cors),
+            .merge(discount_admin_handler::router(state.clone())),
         health,
         state,
     }

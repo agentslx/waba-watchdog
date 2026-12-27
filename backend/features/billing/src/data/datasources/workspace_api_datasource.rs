@@ -18,13 +18,9 @@ pub struct WorkspaceApi {
 }
 
 impl WorkspaceApi {
-    pub fn new(base_url: impl Into<String>) -> Self {
-        let client = Client::builder()
-            .timeout(TIMEOUT)
-            .connect_timeout(TIMEOUT)
-            .user_agent(concat!("waba-watchdog-billing/", env!("CARGO_PKG_VERSION")))
-            .build()
-            .expect("static reqwest config is valid");
+    /// `client`: the Lambda's shared client (`infra_http::client`); each call
+    /// is capped at 5 s.
+    pub fn new(base_url: impl Into<String>, client: Client) -> Self {
         Self {
             base_url: base_url.into().trim_end_matches('/').to_owned(),
             client,
@@ -33,7 +29,7 @@ impl WorkspaceApi {
 }
 
 #[derive(Deserialize)]
-struct AccountBody {
+struct ProfileBody {
     workspace: WorkspaceBody,
 }
 
@@ -57,13 +53,14 @@ impl WorkspaceDirectory for WorkspaceApi {
         let res = self
             .client
             .get(format!("{}/workspace", self.base_url))
+            .timeout(TIMEOUT)
             .bearer_auth(bearer_token)
             .send()
             .await
             .map_err(|e| DirectoryError::Unavailable(e.without_url().to_string()))?;
         let status = res.status();
         if status.is_success() {
-            let body: AccountBody = res
+            let body: ProfileBody = res
                 .json()
                 .await
                 .map_err(|e| DirectoryError::Unavailable(e.without_url().to_string()))?;

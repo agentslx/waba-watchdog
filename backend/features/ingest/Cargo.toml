@@ -16,6 +16,7 @@ path = "src/bin/seed_connection.rs"
 
 [dependencies]
 infra-cipher.workspace = true
+infra-clock.workspace = true
 infra-db = { workspace = true, features = ["dynamodb"] }
 infra-event-bus = { workspace = true, features = ["sns"] }
 infra-observability.workspace = true

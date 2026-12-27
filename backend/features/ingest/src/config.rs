@@ -1,44 +1,53 @@
-//! Runtime config, read from env in `main.rs` / the seed command.
-//! Secrets are not config: they come from `infra-secrets` (see `Infra`).
+//! Env config (`Config::from_env`, plain values, no secrets) and
+//! `Infra::from_config` (live handles; reads secrets). Tests build `Infra`
+//! directly (`Db::memory()`, a test keyring, a `MemoryBus`, a clock).
+//!
+//! Env:
+//! - `DYNAMODB_ENDPOINT` / `DYNAMODB_TABLE`: see `infra_db::DbConfig`.
+//! - `EVENT_BUS_TOPIC_ARN`: the shared SNS topic (ADR-0003); unset:
+//!   in-process bus (published events stay in memory).
+//! - Secret `cipher_master_keys` (env locally, SSM when `SSM_PREFIX` is set).
+
+use std::sync::Arc;
+
+use infra_cipher::Keyring;
+use infra_event_bus::{EventBus, MemoryBus};
+
+pub use infra_db::DbConfig;
+
+use crate::Infra;
 
 pub struct Config {
     pub db: DbConfig,
-    pub bus: BusConfig,
+    pub event_bus_topic_arn: Option<String>,
 }
-
-pub enum BusConfig {
-    /// In-process bus (default locally): published events stay in memory.
-    Memory,
-    /// `EVENT_BUS_TOPIC_ARN` set (AWS): the shared SNS topic (ADR-0003).
-    Sns { topic_arn: String },
-}
-
-pub enum DbConfig {
-    /// In-process store (default locally; lost on restart).
-    Memory,
-    /// `DYNAMODB_ENDPOINT` set (e.g. `make db`): DynamoDB Local.
-    DynamoDbLocal { endpoint: String, table: String },
-    /// `DYNAMODB_TABLE` set (AWS): the real single table.
-    DynamoDb { table: String },
-}
-
-const LOCAL_TABLE: &str = "waba-watchdog-local";
 
 impl Config {
     pub fn from_env() -> Result<Self, String> {
-        let var = |name| std::env::var(name).ok().filter(|v: &String| !v.is_empty());
-        let db = match (var("DYNAMODB_TABLE"), var("DYNAMODB_ENDPOINT")) {
-            (table, Some(endpoint)) => DbConfig::DynamoDbLocal {
-                endpoint,
-                table: table.unwrap_or_else(|| LOCAL_TABLE.to_owned()),
-            },
-            (Some(table), None) => DbConfig::DynamoDb { table },
-            (None, None) => DbConfig::Memory,
+        Ok(Self {
+            db: DbConfig::from_env()?,
+            event_bus_topic_arn: std::env::var("EVENT_BUS_TOPIC_ARN")
+                .ok()
+                .filter(|v| !v.is_empty()),
+        })
+    }
+}
+
+impl Infra {
+    pub async fn from_config(config: &Config) -> Result<Self, infra_runtime::Error> {
+        let secrets = infra_secrets::from_env().await;
+        let keys = secrets
+            .get(infra_secrets::names::CIPHER_MASTER_KEYS)
+            .await?;
+        let bus: Arc<dyn EventBus> = match &config.event_bus_topic_arn {
+            Some(arn) => Arc::new(infra_event_bus::sns::SnsBus::from_env(arn).await),
+            None => Arc::new(MemoryBus::new()),
         };
-        let bus = match var("EVENT_BUS_TOPIC_ARN") {
-            Some(topic_arn) => BusConfig::Sns { topic_arn },
-            None => BusConfig::Memory,
-        };
-        Ok(Self { db, bus })
+        Ok(Self {
+            db: config.db.connect().await?,
+            cipher: Arc::new(Keyring::parse(&keys)?),
+            bus,
+            clock: Arc::new(infra_clock::SystemClock),
+        })
     }
 }

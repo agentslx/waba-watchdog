@@ -12,7 +12,10 @@ use infra_db::Db;
 use infra_event_bus::MemoryBus;
 use infra_runtime::testing::send;
 use serde_json::Value;
-use workspace::config::Config;
+use workspace::Infra;
+
+/// 2027-01-01T10:00:00Z: the fake clock's start.
+pub const T0: i64 = 1_798_797_600;
 
 pub const ANN: &str = "token-ann";
 pub const BEN: &str = "token-ben";
@@ -63,11 +66,11 @@ pub fn app() -> TestApp {
         );
     let db = Db::memory();
     let bus = MemoryBus::new();
-    let router = workspace::app(Config {
+    let router = workspace::app(Infra {
         db: db.clone(),
         verifier: Arc::new(verifier),
         bus: Arc::new(bus.clone()),
-        cors_origins: vec!["http://localhost:3000".to_owned()],
+        clock: Arc::new(infra_clock::FakeClock::at(T0)),
     });
     TestApp { db, bus, router }
 }

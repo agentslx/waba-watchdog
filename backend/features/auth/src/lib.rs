@@ -11,21 +11,43 @@ pub mod domain;
 pub mod presentation;
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use axum::Router;
-use axum::http::{HeaderName, HeaderValue, Method, header};
+use infra_clock::SharedClock;
 use infra_db::Db;
 use infra_i18n::Catalog;
-use tower_http::cors::{AllowOrigin, CorsLayer};
+use infra_notifier::Notifier;
 
-use crate::config::Config;
+use crate::config::OidcProviderConfig;
 use crate::data::crypto::RealCrypto;
 use crate::data::mailer::{EmailCodeMailer, SignedAccessTokens};
 use crate::data::oidc::{OidcHttp, OidcProvider};
 use crate::data::repository_impl::{DbCodes, DbPendingLogins, DbRateLimiter, DbSessions, DbUsers};
 use crate::domain::repositories::{CodeMailer, IdentityProvider, Ports, Providers};
-use crate::presentation::lambda_handler::{self, AppState, CSRF_HEADER};
+use crate::presentation::lambda_handler::{self, AppState};
+
+/// Live handles and resolved settings the feature runs on. `main.rs` builds
+/// it with [`Infra::from_config`]; tests build it directly (in-memory db,
+/// `FakeClock`, `RecordingNotifier`, fake keys).
+pub struct Infra {
+    pub db: Db,
+    pub clock: SharedClock,
+    /// The shared outbound client (`infra_http::client`; OIDC calls).
+    pub http: infra_http::Client,
+    /// Email notifier (SES in AWS).
+    pub notifier: Arc<dyn Notifier>,
+    pub signer: infra_auth::jwt::AccessTokenSigner,
+    /// HMAC key for login codes.
+    pub code_key: Vec<u8>,
+    /// Exact origins allowed to call (CSRF check, OIDC `return_to`).
+    pub allowed_origins: Vec<String>,
+    /// `Strict` | `Lax` | `None`.
+    pub cookie_same_site: String,
+    /// OIDC providers ("Continue with Google").
+    pub oidc_providers: Vec<OidcProviderConfig>,
+    /// Public origin of this API (OIDC redirect URIs).
+    pub public_url: String,
+}
 
 /// Ports over `db` with the real crypto and token signer.
 pub fn ports(
@@ -49,40 +71,27 @@ pub fn ports(
 }
 
 /// Composition root: used by `main.rs` and Seam-1 tests.
-pub fn app(config: Config) -> Router {
+pub fn app(infra: Infra) -> Router {
     let catalog = Arc::new(Catalog::embedded().expect("embedded i18n catalog parses"));
-    let mailer = Arc::new(EmailCodeMailer::new(catalog, config.notifier));
-    let http = OidcHttp::new();
+    let mailer = Arc::new(EmailCodeMailer::new(catalog, infra.notifier));
+    let http = OidcHttp::new(infra.http);
     let providers: Providers = Arc::new(
-        config
+        infra
             .oidc_providers
             .into_iter()
             .map(|p| {
                 let name = p.name.clone();
-                let provider = OidcProvider::new(p, &config.public_url, http.clone())
+                let provider = OidcProvider::new(p, &infra.public_url, http.clone())
                     .expect("OIDC provider config");
                 (name, Arc::new(provider) as Arc<dyn IdentityProvider>)
             })
             .collect(),
     );
     let state = AppState {
-        ports: ports(config.db, config.signer, config.code_key, mailer, providers),
-        clock: config.clock,
-        allowed_origins: Arc::new(config.allowed_origins.clone()),
-        cookie_same_site: Arc::from(config.cookie_same_site.as_str()),
+        ports: ports(infra.db, infra.signer, infra.code_key, mailer, providers),
+        clock: infra.clock,
+        allowed_origins: Arc::new(infra.allowed_origins),
+        cookie_same_site: Arc::from(infra.cookie_same_site.as_str()),
     };
-    // Behind the edge Worker this is dropped and replaced by the edge's CORS;
-    // it makes local dev (app -> :8085 directly) work.
-    let origins: Vec<HeaderValue> = config
-        .allowed_origins
-        .iter()
-        .filter_map(|o| HeaderValue::from_str(o).ok())
-        .collect();
-    let cors = CorsLayer::new()
-        .allow_origin(AllowOrigin::list(origins))
-        .allow_credentials(true)
-        .allow_methods([Method::POST])
-        .allow_headers([header::CONTENT_TYPE, HeaderName::from_static(CSRF_HEADER)])
-        .max_age(Duration::from_secs(600));
-    lambda_handler::router(state).layer(cors)
+    lambda_handler::router(state)
 }

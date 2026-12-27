@@ -12,43 +12,40 @@ pub mod domain;
 pub mod presentation;
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use axum::Router;
-use axum::http::{HeaderValue, Method, header};
-use tower_http::cors::{AllowOrigin, CorsLayer};
+use infra_auth::SharedVerifier;
+use infra_clock::SharedClock;
+use infra_db::Db;
 
-use crate::config::Config;
 use crate::data::ops_impl::{SharedAudit, SharedFlags, SharedHealth};
 use crate::data::repository_impl::WorkspaceDirectory;
 use crate::presentation::lambda_handler::{self, AppState};
 use crate::presentation::ops_handler::{self, OpsState};
 
+/// Live handles the feature runs on. `main.rs` builds it with
+/// [`Infra::from_config`]; tests build it directly with in-memory impls.
+#[derive(Clone)]
+pub struct Infra {
+    pub db: Db,
+    pub verifier: SharedVerifier,
+    /// Flag/audit times and health days (tests: `FakeClock`).
+    pub clock: SharedClock,
+}
+
 /// Composition root: wires data impls into the use cases and returns the
 /// router. Used by `main.rs` and by Seam-1 tests.
-pub fn app(config: Config) -> Router {
+pub fn app(infra: Infra) -> Router {
     let ops = OpsState {
-        flags: Arc::new(SharedFlags::new(config.db.clone())),
-        audit: Arc::new(SharedAudit::new(config.db.clone())),
-        health: Arc::new(SharedHealth::new(config.db.clone(), config.clock.clone())),
-        clock: config.clock,
-        verifier: config.verifier.clone(),
+        flags: Arc::new(SharedFlags::new(infra.db.clone())),
+        audit: Arc::new(SharedAudit::new(infra.db.clone())),
+        health: Arc::new(SharedHealth::new(infra.db.clone(), infra.clock.clone())),
+        clock: infra.clock,
+        verifier: infra.verifier.clone(),
     };
     let state = AppState {
-        directory: Arc::new(WorkspaceDirectory::new(config.db)),
-        verifier: config.verifier,
+        directory: Arc::new(WorkspaceDirectory::new(infra.db)),
+        verifier: infra.verifier,
     };
-    let origins: Vec<HeaderValue> = config
-        .cors_origins
-        .iter()
-        .filter_map(|o| HeaderValue::from_str(o).ok())
-        .collect();
-    let cors = CorsLayer::new()
-        .allow_origin(AllowOrigin::list(origins))
-        .allow_methods([Method::GET, Method::PUT])
-        .allow_headers([header::AUTHORIZATION, header::CONTENT_TYPE])
-        .max_age(Duration::from_secs(600));
-    lambda_handler::router(state)
-        .merge(ops_handler::router(ops))
-        .layer(cors)
+    lambda_handler::router(state).merge(ops_handler::router(ops))
 }

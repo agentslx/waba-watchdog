@@ -162,8 +162,7 @@ const authEnv = (ctx: DomainContext) => ({
   AUTH_MODE: "jwt",
   AUTH_ISSUER: ctx.authIssuer,
   AUTH_AUDIENCE: ctx.authAudience,
-  // Unused behind the edge (it owns CORS); drop with the backend CorsLayer.
-  CORS_ALLOWED_ORIGINS: ctx.corsAllowedOrigins,
+  // No CORS env: only the edge Worker sets CORS headers.
 });
 
 export const domains: DomainSpec[] = [

@@ -1,8 +1,8 @@
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use infra_cipher::{Aad, Cipher};
+use infra_clock::SharedClock;
 use infra_db::{Db, Key, Transaction};
 use infra_event_bus::{Envelope, EventBus};
 use sha2::{Digest, Sha256};
@@ -54,11 +54,12 @@ pub struct CreatedConnection {
 pub struct DbConnectionRepository {
     db: Db,
     cipher: Arc<dyn Cipher>,
+    clock: SharedClock,
 }
 
 impl DbConnectionRepository {
-    pub fn new(db: Db, cipher: Arc<dyn Cipher>) -> Self {
-        Self { db, cipher }
+    pub fn new(db: Db, cipher: Arc<dyn Cipher>, clock: SharedClock) -> Self {
+        Self { db, cipher, clock }
     }
 
     /// Creates a connection with a fresh id and a fresh random verify token
@@ -82,7 +83,7 @@ impl DbConnectionRepository {
                 .map(|token| seal(SYSTEM_USER_TOKEN_FIELD, token))
                 .transpose()?,
             verify_token_sha256: hash_verify_token(&verify_token),
-            created_at: now(),
+            created_at: self.clock.now(),
             connection_id: connection_id.clone(),
             workspace_id: new.workspace_id,
             app_id: new.app_id,
@@ -286,11 +287,4 @@ impl ObservationPublisher for BusObservationPublisher {
             .await
             .map_err(|e| PublishError(e.to_string()))
     }
-}
-
-pub(crate) fn now() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or_default()
 }

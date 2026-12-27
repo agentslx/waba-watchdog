@@ -33,6 +33,8 @@ impl Harness {
             db: db.clone(),
             cipher: Arc::new(Keyring::parse(TEST_KEYRING).unwrap()),
             bus: Arc::new(bus.clone()),
+            // Wall clock: the in-memory db applies TTL against real time.
+            clock: Arc::new(infra_clock::SystemClock),
         };
         let created = infra
             .connections()

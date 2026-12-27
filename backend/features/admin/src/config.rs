@@ -1,60 +1,37 @@
-//! Runtime config, read from env in `main.rs`. Tests build it directly
-//! (`Db::memory()`, `FakeTokenVerifier`).
+//! Env config (`Config::from_env`, plain values, no secrets) and
+//! `Infra::from_config` (live handles). Tests build `Infra` directly
+//! (`Db::memory()`, `FakeTokenVerifier`, `FakeClock`).
 //!
 //! Env (same names as `workspace`; it reads the same table):
 //! - `AUTH_MODE` (`jwt` default | `dev`), `AUTH_ISSUER`, `AUTH_AUDIENCE`,
 //!   secret `auth_verification_keys`, `APP_ENV`: see `infra_auth::from_env`.
-//! - `DYNAMODB_TABLE`: physical table (AWS). `DYNAMODB_ENDPOINT`: DynamoDB
-//!   Local. Neither set: in-memory store (empty; local dev only, refused
-//!   when `APP_ENV=prod`).
-//! - `CORS_ALLOWED_ORIGINS`: comma separated admin portal origins
-//!   (default `http://localhost:5173`).
+//! - `DYNAMODB_ENDPOINT` / `DYNAMODB_TABLE`: see `infra_db::DbConfig` (point
+//!   it at the same table as `workspace` to see signed-up users).
 
 use std::sync::Arc;
 
-use infra_auth::SharedVerifier;
-use infra_clock::{SharedClock, SystemClock};
-use infra_db::Db;
+use infra_db::DbConfig;
+
+use crate::Infra;
 
 pub struct Config {
-    pub db: Db,
-    pub verifier: SharedVerifier,
-    pub cors_origins: Vec<String>,
-    /// Flag/audit times and health days (tests: `FakeClock`).
-    pub clock: SharedClock,
+    pub db: DbConfig,
 }
 
 impl Config {
-    pub async fn from_env() -> Result<Self, String> {
-        let verifier = infra_auth::from_env().await?;
-        let table = std::env::var("DYNAMODB_TABLE").unwrap_or_else(|_| "waba-watchdog".to_owned());
-        let db = if let Ok(endpoint) = std::env::var("DYNAMODB_ENDPOINT") {
-            infra_db::dynamodb::local(&endpoint, &table)
-                .await
-                .map_err(|e| format!("DynamoDB Local: {e}"))?
-        } else if std::env::var_os("DYNAMODB_TABLE").is_some() {
-            infra_db::dynamodb::from_env(table).await
-        } else {
-            if matches!(
-                std::env::var("APP_ENV").as_deref(),
-                Ok("prod" | "production")
-            ) {
-                return Err("DYNAMODB_TABLE is required when APP_ENV=prod".to_owned());
-            }
-            tracing::warn!("no DYNAMODB_TABLE / DYNAMODB_ENDPOINT: using in-memory store");
-            Db::memory()
-        };
-        let cors_origins = std::env::var("CORS_ALLOWED_ORIGINS")
-            .unwrap_or_else(|_| "http://localhost:5173".to_owned())
-            .split(',')
-            .map(|o| o.trim().trim_end_matches('/').to_owned())
-            .filter(|o| !o.is_empty())
-            .collect();
+    pub fn from_env() -> Result<Self, String> {
         Ok(Config {
-            db,
-            verifier,
-            cors_origins,
-            clock: Arc::new(SystemClock),
+            db: DbConfig::from_env()?,
+        })
+    }
+}
+
+impl Infra {
+    pub async fn from_config(config: &Config) -> Result<Self, infra_runtime::Error> {
+        Ok(Infra {
+            db: config.db.connect().await?,
+            verifier: infra_auth::from_env().await?,
+            clock: Arc::new(infra_clock::SystemClock),
         })
     }
 }

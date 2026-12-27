@@ -1,5 +1,6 @@
-//! Runtime config, read from env in `main.rs`. Tests build it directly
-//! (`Db::memory()`, `FakeClock`, `RecordingNotifier`, fake keys).
+//! Env config (`Config::from_env`, plain values, no secrets) and
+//! `Infra::from_config` (live handles; reads secrets). Tests build `Infra`
+//! directly (`Db::memory()`, `FakeClock`, `RecordingNotifier`, fake keys).
 //!
 //! Env:
 //! - `AUTH_ISSUER`, `AUTH_AUDIENCE`: `iss` / `aud` of access tokens (every
@@ -8,7 +9,7 @@
 //!   `auth_signing_key` (`<kid>:<base64 PKCS#8 Ed25519>`), `auth_code_key`
 //!   (base64, >= 32 bytes).
 //! - `AUTH_ALLOWED_ORIGINS`: comma separated app + admin origins (CSRF origin
-//!   check, local CORS). Default `http://localhost:3000,http://localhost:5173`.
+//!   check, OIDC `return_to`). Default `http://localhost:3000,http://localhost:5173`.
 //! - `AUTH_COOKIE_SAME_SITE`: `Strict` (default; app and API on one site),
 //!   `Lax`, or `None` (app and API on different sites, e.g. `*.pages.dev`
 //!   and `*.workers.dev` before a custom domain).
@@ -22,18 +23,17 @@
 //! - `AUTH_PUBLIC_URL`: public origin of this API (the edge host), for the
 //!   OIDC redirect URI `<AUTH_PUBLIC_URL>/auth/oidc/<name>/callback`.
 //!   Required with providers; default `http://localhost:8085`.
-//! - `DYNAMODB_TABLE` / `DYNAMODB_ENDPOINT`: as in `workspace`; neither set:
-//!   in-memory store (local only).
+//! - `DYNAMODB_ENDPOINT` / `DYNAMODB_TABLE`: see `infra_db::DbConfig`.
 
 use std::sync::Arc;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use infra_auth::jwt::{AccessTokenSigner, SigningKey};
-use infra_clock::SharedClock;
-use infra_db::Db;
+use infra_db::DbConfig;
 use infra_notifier::{Notifier, SesEmail};
 
+use crate::Infra;
 use crate::data::mailer::DevLogNotifier;
 pub use crate::data::oidc::OidcProviderConfig;
 
@@ -43,21 +43,23 @@ pub const GOOGLE_ISSUER: &str = "https://accounts.google.com";
 /// Access token lifetime.
 pub const ACCESS_TOKEN_TTL_SECS: i64 = 15 * 60;
 
+/// One OIDC provider from env; its client secret comes from infra-secrets.
+pub struct OidcProviderEnv {
+    pub name: String,
+    pub issuer: String,
+    pub client_id: String,
+}
+
 pub struct Config {
-    pub db: Db,
-    pub clock: SharedClock,
-    /// Email notifier (SES in AWS).
-    pub notifier: Arc<dyn Notifier>,
-    pub signer: AccessTokenSigner,
-    /// HMAC key for login codes.
-    pub code_key: Vec<u8>,
-    /// Exact origins allowed to call (CSRF check, local CORS).
+    pub db: DbConfig,
+    pub issuer: String,
+    pub audience: String,
+    /// `None`: codes are logged (local only).
+    pub ses_from_address: Option<String>,
     pub allowed_origins: Vec<String>,
     /// `Strict` | `Lax` | `None`.
     pub cookie_same_site: String,
-    /// OIDC providers ("Continue with Google").
-    pub oidc_providers: Vec<OidcProviderConfig>,
-    /// Public origin of this API (OIDC redirect URIs).
+    pub oidc_providers: Vec<OidcProviderEnv>,
     pub public_url: String,
 }
 
@@ -66,23 +68,6 @@ fn is_prod() -> bool {
         std::env::var("APP_ENV").as_deref(),
         Ok("prod" | "production")
     )
-}
-
-pub async fn db_from_env() -> Result<Db, String> {
-    let table = std::env::var("DYNAMODB_TABLE").unwrap_or_else(|_| "waba-watchdog".to_owned());
-    if let Ok(endpoint) = std::env::var("DYNAMODB_ENDPOINT") {
-        infra_db::dynamodb::local(&endpoint, &table)
-            .await
-            .map_err(|e| format!("DynamoDB Local: {e}"))
-    } else if std::env::var_os("DYNAMODB_TABLE").is_some() {
-        Ok(infra_db::dynamodb::from_env(table).await)
-    } else {
-        if is_prod() {
-            return Err("DYNAMODB_TABLE is required when APP_ENV=prod".to_owned());
-        }
-        tracing::warn!("no DYNAMODB_TABLE / DYNAMODB_ENDPOINT: using in-memory store");
-        Ok(Db::memory())
-    }
 }
 
 pub fn parse_same_site(value: &str) -> Result<String, String> {
@@ -97,40 +82,14 @@ pub fn parse_same_site(value: &str) -> Result<String, String> {
 }
 
 impl Config {
-    pub async fn from_env() -> Result<Self, String> {
+    pub fn from_env() -> Result<Self, String> {
         let env = |name: &str| std::env::var(name).map_err(|_| format!("{name} is not set"));
         let issuer = env("AUTH_ISSUER")?;
         let audience = env("AUTH_AUDIENCE")?;
-        let secrets = infra_secrets::from_env().await;
-        let signing = secrets
-            .get(infra_secrets::names::AUTH_SIGNING_KEY)
-            .await
-            .map_err(|e| e.to_string())?;
-        let code_key = secrets
-            .get(infra_secrets::names::AUTH_CODE_KEY)
-            .await
-            .map_err(|e| e.to_string())?;
-        let code_key = STANDARD
-            .decode(code_key.trim())
-            .map_err(|_| "auth_code_key is not base64".to_owned())?;
-        // Fail at cold start on a short key (`app` would panic later).
-        crate::data::crypto::RealCrypto::new(code_key.clone())?;
-        let signer = AccessTokenSigner::new(
-            SigningKey::parse(&signing)?,
-            &issuer,
-            &audience,
-            ACCESS_TOKEN_TTL_SECS,
-        );
-        let notifier: Arc<dyn Notifier> = match std::env::var("SES_FROM_ADDRESS") {
-            Ok(from) => Arc::new(SesEmail::from_env(from).await),
-            Err(_) => {
-                if is_prod() || infra_runtime::on_lambda() {
-                    return Err("SES_FROM_ADDRESS is required in prod and on Lambda".to_owned());
-                }
-                tracing::warn!("no SES_FROM_ADDRESS: login codes are logged (local dev only)");
-                Arc::new(DevLogNotifier)
-            }
-        };
+        let ses_from_address = std::env::var("SES_FROM_ADDRESS").ok();
+        if ses_from_address.is_none() && (is_prod() || infra_runtime::on_lambda()) {
+            return Err("SES_FROM_ADDRESS is required in prod and on Lambda".to_owned());
+        }
         let allowed_origins = std::env::var("AUTH_ALLOWED_ORIGINS")
             .unwrap_or_else(|_| "http://localhost:3000,http://localhost:5173".to_owned())
             .split(',')
@@ -160,14 +119,9 @@ impl Config {
                 Err(_) if name == "google" => GOOGLE_ISSUER.to_owned(),
                 Err(_) => return Err(format!("AUTH_OIDC_{upper}_ISSUER is not set")),
             };
-            let client_secret = secrets
-                .get(&format!("oidc_{name}_client_secret"))
-                .await
-                .map_err(|e| e.to_string())?;
-            oidc_providers.push(OidcProviderConfig {
+            oidc_providers.push(OidcProviderEnv {
                 client_id: env(&format!("AUTH_OIDC_{upper}_CLIENT_ID"))?,
                 issuer,
-                client_secret,
                 name,
             });
         }
@@ -179,15 +133,63 @@ impl Config {
             Err(_) => return Err("AUTH_PUBLIC_URL is required with OIDC providers".to_owned()),
         };
         Ok(Config {
-            db: db_from_env().await?,
-            clock: Arc::new(infra_clock::SystemClock),
-            notifier,
-            signer,
-            code_key,
+            db: DbConfig::from_env()?,
+            issuer,
+            audience,
+            ses_from_address,
             allowed_origins,
             cookie_same_site,
             oidc_providers,
             public_url,
+        })
+    }
+}
+
+impl Infra {
+    pub async fn from_config(config: &Config) -> Result<Self, infra_runtime::Error> {
+        let secrets = infra_secrets::from_env().await;
+        let signing = secrets.get(infra_secrets::names::AUTH_SIGNING_KEY).await?;
+        let code_key = secrets.get(infra_secrets::names::AUTH_CODE_KEY).await?;
+        let code_key = STANDARD
+            .decode(code_key.trim())
+            .map_err(|_| "auth_code_key is not base64".to_owned())?;
+        // Fail at cold start on a short key (`app` would panic later).
+        crate::data::crypto::RealCrypto::new(code_key.clone())?;
+        let signer = AccessTokenSigner::new(
+            SigningKey::parse(&signing)?,
+            &config.issuer,
+            &config.audience,
+            ACCESS_TOKEN_TTL_SECS,
+        );
+        let notifier: Arc<dyn Notifier> = match &config.ses_from_address {
+            Some(from) => Arc::new(SesEmail::from_env(from.clone()).await),
+            None => {
+                tracing::warn!("no SES_FROM_ADDRESS: login codes are logged (local dev only)");
+                Arc::new(DevLogNotifier)
+            }
+        };
+        let mut oidc_providers = Vec::new();
+        for p in &config.oidc_providers {
+            oidc_providers.push(OidcProviderConfig {
+                client_secret: secrets
+                    .get(&format!("oidc_{}_client_secret", p.name))
+                    .await?,
+                name: p.name.clone(),
+                issuer: p.issuer.clone(),
+                client_id: p.client_id.clone(),
+            });
+        }
+        Ok(Infra {
+            db: config.db.connect().await?,
+            clock: Arc::new(infra_clock::SystemClock),
+            http: infra_http::client(infra_http::DEFAULT_TIMEOUT),
+            notifier,
+            signer,
+            code_key,
+            allowed_origins: config.allowed_origins.clone(),
+            cookie_same_site: config.cookie_same_site.clone(),
+            oidc_providers,
+            public_url: config.public_url.clone(),
         })
     }
 }

@@ -3,7 +3,7 @@
 //!
 //! | route                          | auth   | does                                       |
 //! |--------------------------------|--------|--------------------------------------------|
-//! | `GET /workspace`               | user   | provision on first call, return account    |
+//! | `GET /workspace`               | user   | provision on first call, return profile    |
 //! | `PATCH /workspace`             | owner  | timezone, currency, onboarding_completed   |
 //! | `PATCH /workspace/me`          | user   | UI language of the caller                  |
 //! | `POST /workspace/email-check`  | public | disposable-email check before sign-up      |
@@ -11,7 +11,6 @@
 //! Every authenticated route provisions first, so call order does not matter.
 
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{FromRef, State};
@@ -20,24 +19,26 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, patch, post};
 use axum::{Json, Router};
 use infra_auth::{AuthUser, SharedVerifier};
+use infra_clock::SharedClock;
 use shared_entities::User;
 
-use crate::domain::entities::account::Account;
 use crate::domain::entities::email_policy::{EmailVerdict, check_email};
-use crate::domain::repositories::{AccountRepository, WorkspaceEvents};
-use crate::domain::usecases::provision_account::{ProvisionError, provision_account};
+use crate::domain::entities::profile::Profile;
+use crate::domain::repositories::{ProfileRepository, WorkspaceEvents};
+use crate::domain::usecases::provision_profile::{ProvisionError, provision_profile};
 use crate::domain::usecases::update_settings::{
     SettingsChange, UpdateError, update_language, update_workspace_settings,
 };
 use crate::presentation::schemas::{
-    AccountResponse, EmailAllowed, EmailCheck, ErrorBody, MePatch, WorkspacePatch,
+    EmailAllowed, EmailCheck, ErrorBody, MePatch, ProfileResponse, WorkspacePatch,
 };
 
 #[derive(Clone)]
 pub struct AppState {
-    pub accounts: Arc<dyn AccountRepository>,
+    pub profiles: Arc<dyn ProfileRepository>,
     pub events: Arc<dyn WorkspaceEvents>,
     pub verifier: SharedVerifier,
+    pub clock: SharedClock,
 }
 
 impl FromRef<AppState> for SharedVerifier {
@@ -58,28 +59,26 @@ fn error(status: StatusCode, code: &'static str) -> Response {
     (status, Json(ErrorBody { code })).into_response()
 }
 
-fn now() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or_default()
+fn ok(profile: &Profile, user: &User) -> Response {
+    Json(ProfileResponse::new(profile, user.is_admin())).into_response()
 }
 
-fn ok(account: &Account, user: &User) -> Response {
-    Json(AccountResponse::new(account, user.is_admin())).into_response()
-}
-
-async fn provisioned(state: &AppState, user: &User) -> Result<Account, Response> {
-    provision_account(user, state.accounts.as_ref(), state.events.as_ref(), now())
-        .await
-        .map_err(|e| match e {
-            ProvisionError::DisposableEmail => error(StatusCode::FORBIDDEN, "disposable_email"),
-            ProvisionError::EmailNotVerified => error(StatusCode::FORBIDDEN, "email_not_verified"),
-            ProvisionError::Storage(e) => {
-                tracing::error!(error = %e, "provisioning failed");
-                error(StatusCode::INTERNAL_SERVER_ERROR, "internal")
-            }
-        })
+async fn provisioned(state: &AppState, user: &User) -> Result<Profile, Response> {
+    provision_profile(
+        user,
+        state.profiles.as_ref(),
+        state.events.as_ref(),
+        state.clock.now(),
+    )
+    .await
+    .map_err(|e| match e {
+        ProvisionError::DisposableEmail => error(StatusCode::FORBIDDEN, "disposable_email"),
+        ProvisionError::EmailNotVerified => error(StatusCode::FORBIDDEN, "email_not_verified"),
+        ProvisionError::Storage(e) => {
+            tracing::error!(error = %e, "provisioning failed");
+            error(StatusCode::INTERNAL_SERVER_ERROR, "internal")
+        }
+    })
 }
 
 fn update_error(e: UpdateError) -> Response {
@@ -103,7 +102,7 @@ fn body<T>(payload: Result<Json<T>, JsonRejection>) -> Result<T, Response> {
 
 async fn get_workspace(State(state): State<AppState>, AuthUser(user): AuthUser) -> Response {
     match provisioned(&state, &user).await {
-        Ok(account) => ok(&account, &user),
+        Ok(profile) => ok(&profile, &user),
         Err(res) => res,
     }
 }
@@ -117,7 +116,7 @@ async fn patch_workspace(
         Ok(p) => p,
         Err(res) => return res,
     };
-    let account = match provisioned(&state, &user).await {
+    let profile = match provisioned(&state, &user).await {
         Ok(a) => a,
         Err(res) => return res,
     };
@@ -126,8 +125,8 @@ async fn patch_workspace(
         currency: patch.currency,
         onboarding_completed: patch.onboarding_completed,
     };
-    match update_workspace_settings(account, change, state.accounts.as_ref()).await {
-        Ok(account) => ok(&account, &user),
+    match update_workspace_settings(profile, change, state.profiles.as_ref()).await {
+        Ok(profile) => ok(&profile, &user),
         Err(e) => update_error(e),
     }
 }
@@ -141,12 +140,12 @@ async fn patch_me(
         Ok(p) => p,
         Err(res) => return res,
     };
-    let account = match provisioned(&state, &user).await {
+    let profile = match provisioned(&state, &user).await {
         Ok(a) => a,
         Err(res) => return res,
     };
-    match update_language(account, &patch.language, state.accounts.as_ref()).await {
-        Ok(account) => ok(&account, &user),
+    match update_language(profile, &patch.language, state.profiles.as_ref()).await {
+        Ok(profile) => ok(&profile, &user),
         Err(e) => update_error(e),
     }
 }
