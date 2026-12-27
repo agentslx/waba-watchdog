@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use axum::body::Bytes;
 use axum::extract::{FromRef, State};
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -132,18 +132,6 @@ fn order_error(e: OrderError) -> Response {
     }
 }
 
-/// The caller's token, forwarded to the workspace API. Behind the edge it
-/// arrives in `X-Client-Authorization` (SigV4 takes `Authorization`).
-fn bearer(headers: &HeaderMap) -> Option<&str> {
-    headers
-        .get(infra_auth::CLIENT_AUTHORIZATION)
-        .or_else(|| headers.get(header::AUTHORIZATION))?
-        .to_str()
-        .ok()?
-        .strip_prefix("Bearer ")
-        .map(str::trim)
-}
-
 fn json_body<T: DeserializeOwned>(body: &Bytes) -> Result<T, Response> {
     serde_json::from_slice(body).map_err(|_| error(StatusCode::BAD_REQUEST, "invalid_body"))
 }
@@ -164,7 +152,10 @@ async fn summary(state: &AppState, plan: &PlanState) -> Response {
 
 /// The caller's Plan state (starting the trial on first sight).
 async fn caller_plan(state: &AppState, headers: &HeaderMap) -> Result<PlanState, Response> {
-    let token = bearer(headers).ok_or_else(|| error(StatusCode::UNAUTHORIZED, "unauthorized"))?;
+    // The caller.s token, forwarded to the workspace API (same rule as
+    // `AuthUser`: `X-Client-Authorization` behind the edge).
+    let token = infra_auth::bearer_token(headers)
+        .ok_or_else(|| error(StatusCode::UNAUTHORIZED, "unauthorized"))?;
     let caller = match state.directory.caller_workspace(token).await {
         Ok(c) => c,
         Err(DirectoryError::Refused { status, code }) => {
