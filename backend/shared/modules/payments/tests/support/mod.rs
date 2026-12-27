@@ -22,7 +22,14 @@ pub const T0: i64 = 1_798_761_600;
 pub const PRICES: &str = "starter_monthly=pri_starter_m,starter_annual=pri_starter_y,\
 pro_monthly=pri_pro_m,pro_annual=pri_pro_y,agency_monthly=pri_agency_m,agency_annual=pri_agency_y,\
 agency_extra_waba_monthly=pri_extra_m,agency_extra_waba_annual=pri_extra_y,\
-agency_bulk_waba_monthly=pri_bulk_m,agency_bulk_waba_annual=pri_bulk_y";
+agency_bulk_waba_monthly=pri_bulk_m,agency_bulk_waba_annual=pri_bulk_y,\
+starter_annual_b=pri_starter_y_b,pro_monthly_b=pri_pro_m_b,pro_annual_b=pri_pro_y_b,\
+agency_monthly_b=pri_agency_m_b,agency_annual_b=pri_agency_y_b,\
+agency_extra_waba_monthly_b=pri_extra_m_b,agency_extra_waba_annual_b=pri_extra_y_b,\
+agency_bulk_waba_monthly_b=pri_bulk_m_b,agency_bulk_waba_annual_b=pri_bulk_y_b";
+
+/// [`PRICES`] has list prices and band `b` (no Starter monthly in `b`).
+pub const BAND: &str = "b";
 
 pub const TIERS: AgencyTiers = AgencyTiers {
     included: 10,

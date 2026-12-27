@@ -3,7 +3,7 @@
 //!
 //! | route                                      | auth      | does                                         |
 //! |--------------------------------------------|-----------|----------------------------------------------|
-//! | `GET /billing`                             | user      | caller's Plan, trial, Entitlements, usage    |
+//! | `GET /billing`                             | user      | caller's Plan, trial, Entitlements, usage, Regional Band |
 //! | `POST /billing/checkout`                   | user      | Paddle.js checkout data for a Plan (Discount Code or founding offer) |
 //! | `POST /billing/subscription`               | user      | change Plan/cycle/WABAs of a live Subscription |
 //! | `POST /billing/portal`                     | user      | Paddle customer portal URL                   |
@@ -28,8 +28,9 @@ use serde::de::DeserializeOwned;
 
 use crate::domain::entities::discount::RedeemError;
 use crate::domain::entities::plan_state::PlanState;
+use crate::domain::entities::regional_band::Band;
 use crate::domain::repositories::{
-    CheckoutBinding, DirectoryError, DiscountRepository, EntitlementsPublisher, FoundingRepository,
+    BandCountriesRepository, CheckoutBinding, DirectoryError, DiscountRepository, EntitlementsPublisher, FoundingRepository,
     PaymentError, PaymentGateway, PlanStateRepository, ProcessedEvents, StorageError,
     UsageRepository, WorkspaceDirectory,
 };
@@ -38,6 +39,7 @@ use crate::domain::usecases::checkout::{CheckoutInput, OrderError, start_checkou
 use crate::domain::usecases::current_plan::current_plan;
 use crate::domain::usecases::customer_portal::{PortalError, customer_portal};
 use crate::domain::usecases::handle_payment_event::{PaymentPorts, handle_payment_event};
+use crate::domain::usecases::price_band::workspace_band;
 use crate::domain::usecases::start_trial::{Announce, start_trial};
 use crate::presentation::schemas::{
     ChangePlanBody, CheckoutBody, CheckoutResponse, PlanResponse, PortalResponse, WebhookAck,
@@ -52,6 +54,10 @@ const APP_LOCALES: [&str; 6] = ["en", "es-419", "pt-BR", "id", "zh-CN", "vi"];
 #[derive(Clone)]
 pub struct AppState {
     pub plans: Arc<dyn PlanStateRepository>,
+    /// Countries of each Workspace's monitored Phone Numbers.
+    pub band_countries: Arc<dyn BandCountriesRepository>,
+    /// Regional Bands with complete provider prices (A always).
+    pub bands: Arc<[Band]>,
     pub usage: Arc<dyn UsageRepository>,
     pub publisher: Arc<dyn EntitlementsPublisher>,
     pub directory: Arc<dyn WorkspaceDirectory>,
@@ -117,6 +123,7 @@ fn order_error(e: OrderError) -> Response {
     match e {
         OrderError::InvalidPlan => error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_plan"),
         OrderError::InvalidQuantity => error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_quantity"),
+        OrderError::CycleNotOffered => error(StatusCode::UNPROCESSABLE_ENTITY, "cycle_not_offered"),
         OrderError::SubscriptionExists => error(StatusCode::CONFLICT, "subscription_exists"),
         OrderError::Discount(e) => error(
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -136,7 +143,18 @@ fn json_body<T: DeserializeOwned>(body: &Bytes) -> Result<T, Response> {
     serde_json::from_slice(body).map_err(|_| error(StatusCode::BAD_REQUEST, "invalid_body"))
 }
 
+/// The caller's Regional Band (server-side; the client never sends it).
+async fn band_of(state: &AppState, workspace_id: &str) -> Result<Band, Response> {
+    workspace_band(workspace_id, state.band_countries.as_ref(), &state.bands)
+        .await
+        .map_err(internal_error)
+}
+
 async fn summary(state: &AppState, plan: &PlanState) -> Response {
+    let band = match band_of(state, &plan.workspace_id).await {
+        Ok(b) => b,
+        Err(r) => return r,
+    };
     match current_plan(
         plan,
         state.usage.as_ref(),
@@ -145,7 +163,7 @@ async fn summary(state: &AppState, plan: &PlanState) -> Response {
     )
     .await
     {
-        Ok(s) => Json(PlanResponse::from(s)).into_response(),
+        Ok(s) => Json(PlanResponse::new(s, band)).into_response(),
         Err(e) => internal_error(e),
     }
 }
@@ -214,9 +232,14 @@ async fn post_checkout(
         .into_iter()
         .find(|l| *l == body.locale)
         .unwrap_or("en");
+    let band = match band_of(&state, &plan.workspace_id).await {
+        Ok(b) => b,
+        Err(r) => return r,
+    };
     let input = CheckoutInput {
         plan: body.plan,
         cycle: body.cycle,
+        band,
         wabas: body.wabas,
         email: user.email.clone(),
         discount_code: body.discount_code.filter(|c| !c.trim().is_empty()),
@@ -252,10 +275,15 @@ async fn post_change_plan(
         Ok(p) => p,
         Err(r) => return r,
     };
+    let band = match band_of(&state, &plan.workspace_id).await {
+        Ok(b) => b,
+        Err(r) => return r,
+    };
     let change = PlanChange {
         plan: body.plan,
         cycle: body.cycle,
         wabas: body.wabas,
+        band,
     };
     let result = change_plan(
         &plan,

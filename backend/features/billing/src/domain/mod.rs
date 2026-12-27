@@ -7,6 +7,7 @@ pub mod entities {
     pub mod overrides;
     pub mod plan;
     pub mod plan_state;
+    pub mod regional_band;
     pub mod subscription;
     pub mod usage;
 }
@@ -21,6 +22,7 @@ pub mod usecases {
     pub mod end_expired_trials;
     pub mod founding;
     pub mod handle_payment_event;
+    pub mod price_band;
     pub mod set_override;
     pub mod start_trial;
 }

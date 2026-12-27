@@ -1,6 +1,18 @@
 // The Plan catalog as JSON for the backend (`catalog.json`, read by a Rust parity test).
 // snake_case keys, Plans in display order. Regenerate: `pnpm --filter @waba/plans export:catalog`.
-import { type LimitValue, PLANS, type PlanLimits, TRIAL_DAYS, TRIAL_PLAN } from "./catalog.ts";
+import {
+  agencyTiers,
+  ANNUAL_MONTHS_PAID,
+  cycleOffered,
+  type LimitValue,
+  MIN_MONTHLY_USD,
+  PLANS,
+  type PlanLimits,
+  planPrice,
+  REGIONAL_BANDS,
+  TRIAL_DAYS,
+  TRIAL_PLAN,
+} from "./catalog.ts";
 
 const snake = (id: string) => id.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 
@@ -35,6 +47,22 @@ export function catalogJson(): string {
           }
         : {}),
     })),
+    min_monthly_usd: MIN_MONTHLY_USD,
+    annual_months_paid: ANNUAL_MONTHS_PAID,
+    regional_bands: REGIONAL_BANDS.map((b) => ({ id: b.id, percent_off: b.percentOff, countries: b.countries })),
+    // What each band sells (whole USD; monthly null = annual-only). The backend computes the
+    // same table and checks it; the Paddle prices must match it (runbook).
+    prices: REGIONAL_BANDS.flatMap((b) =>
+      PLANS.filter((p) => p.pricing.kind === "fixed" && p.pricing.monthlyUsd > 0).map((p) => ({
+        band: b.id,
+        plan: p.id,
+        monthly: cycleOffered(p.id, "monthly", b.id) ? planPrice(p.id, "monthly", b.id)!.totalUsd : null,
+        annual: planPrice(p.id, "annual", b.id)!.totalUsd,
+        ...(p.id === "agency"
+          ? { extra_waba_monthly: agencyTiers(b.id).monthlyUsd, bulk_waba_monthly: agencyTiers(b.id).bulkMonthlyUsd }
+          : {}),
+      })),
+    ),
   };
   return `${JSON.stringify(catalog, null, 2)}\n`;
 }

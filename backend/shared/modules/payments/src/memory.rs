@@ -1,5 +1,7 @@
 //! In-memory fake provider. Price ids are `pri_fake_<plan>_<cycle>` (one
-//! item, quantity as requested). Webhook bodies are the JSON of
+//! item, quantity as requested), `pri_fake_<plan>_<cycle>_<band>` in a price
+//! band. Every band is offered unless [`MemoryPayments::set_price_bands`]
+//! limits them. Webhook bodies are the JSON of
 //! [`WebhookEvent`], signed with a fake keyed hash (not cryptographic: tests
 //! only). Discounts get ids `dsc_fake_<n>`; codes are unique ignoring case;
 //! a discount made without a code gets `FAKE<n>`. `times_used` only moves
@@ -13,7 +15,7 @@ use async_trait::async_trait;
 use infra_clock::{SharedClock, SystemClock};
 
 use crate::{
-    Checkout, CheckoutCustomer, CheckoutItem, CheckoutRequest, CustomerId, Discount, DiscountDraft,
+    BillingCycle, Checkout, CheckoutCustomer, CheckoutItem, CheckoutRequest, CustomerId, Discount, DiscountDraft,
     DiscountId, DiscountStatus, Error, PaymentProvider, PortalSession, SELF_SERVE_PLANS,
     Subscription, SubscriptionChange, SubscriptionId, WebhookEvent, WebhookRequest,
 };
@@ -35,6 +37,9 @@ impl Default for MemoryPayments {
 #[derive(Default)]
 struct Inner {
     checkouts: Vec<CheckoutRequest>,
+    changes: Vec<(SubscriptionId, SubscriptionChange)>,
+    /// `None`: every band is offered.
+    price_bands: Option<Vec<String>>,
     subscriptions: HashMap<SubscriptionId, Subscription>,
     /// In creation order.
     discounts: Vec<Discount>,
@@ -70,6 +75,16 @@ impl MemoryPayments {
         self.lock()
             .subscriptions
             .insert(subscription.id.clone(), subscription);
+    }
+
+    /// Only these price bands (plus list prices) are offered from now on.
+    pub fn set_price_bands(&self, bands: &[&str]) {
+        self.lock().price_bands = Some(bands.iter().map(|b| (*b).to_owned()).collect());
+    }
+
+    /// Subscription changes asked for so far, in order.
+    pub fn changes(&self) -> Vec<(SubscriptionId, SubscriptionChange)> {
+        self.lock().changes.clone()
     }
 
     /// Checkouts started so far, in order.
@@ -108,14 +123,46 @@ fn check(plan: &str, quantity: u32) -> Result<(), Error> {
     Ok(())
 }
 
+impl MemoryPayments {
+    fn check_band(&self, plan: &str, band: Option<&str>) -> Result<(), Error> {
+        match band {
+            Some(b) if !self.band_offered(b) => {
+                Err(Error::Invalid(format!("no {plan} price in band {b}")))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn band_offered(&self, band: &str) -> bool {
+        self.lock()
+            .price_bands
+            .as_ref()
+            .is_none_or(|bands| bands.iter().any(|b| b == band))
+    }
+}
+
 #[async_trait]
 impl PaymentProvider for MemoryPayments {
+    fn offers(&self, plan: &str, _cycle: BillingCycle, price_band: Option<&str>) -> bool {
+        SELF_SERVE_PLANS.contains(&plan) && price_band.is_none_or(|b| self.band_offered(b))
+    }
+
     fn create_checkout(&self, request: &CheckoutRequest) -> Result<Checkout, Error> {
         check(&request.plan, request.quantity)?;
+        self.check_band(&request.plan, request.price_band.as_deref())?;
         self.lock().checkouts.push(request.clone());
+        let band = request
+            .price_band
+            .as_deref()
+            .map(|b| format!("_{b}"))
+            .unwrap_or_default();
         Ok(Checkout {
             items: vec![CheckoutItem {
-                price_id: format!("pri_fake_{}_{}", request.plan, request.cycle.as_str()),
+                price_id: format!(
+                    "pri_fake_{}_{}{band}",
+                    request.plan,
+                    request.cycle.as_str()
+                ),
                 quantity: request.quantity,
             }],
             workspace_id: request.workspace_id.clone(),
@@ -137,7 +184,9 @@ impl PaymentProvider for MemoryPayments {
         change: &SubscriptionChange,
     ) -> Result<Subscription, Error> {
         check(&change.plan, change.quantity)?;
+        self.check_band(&change.plan, change.price_band.as_deref())?;
         let mut inner = self.lock();
+        inner.changes.push((id.clone(), change.clone()));
         let s = inner.subscriptions.get_mut(id).ok_or(Error::NotFound)?;
         s.plan = change.plan.clone();
         s.cycle = change.cycle;

@@ -198,6 +198,7 @@ fn checkout_request() -> CheckoutRequest {
         plan: "pro".to_owned(),
         cycle: BillingCycle::Annual,
         quantity: 1,
+        price_band: None,
         customer_email: "ann@acme.example".to_owned(),
         customer_id: None,
         discount_code: None,
@@ -358,6 +359,7 @@ async fn change_moves_a_subscription_to_another_plan() {
             plan: "agency".to_owned(),
             cycle: BillingCycle::Annual,
             quantity: 12,
+            price_band: None,
         };
         let got = h
             .provider()
@@ -642,4 +644,53 @@ async fn fake_records_checkouts_for_assertions() {
     let p = MemoryPayments::new();
     p.create_checkout(&checkout_request()).unwrap();
     assert_eq!(p.checkouts(), vec![checkout_request()]);
+}
+
+#[tokio::test]
+async fn a_price_band_has_its_own_price_ids_and_an_unknown_band_is_refused() {
+    for (name, h) in harnesses().await {
+        let p = h.provider();
+        assert!(p.offers("pro", BillingCycle::Monthly, None), "{name}");
+        assert!(
+            p.offers("pro", BillingCycle::Monthly, Some(support::BAND)),
+            "{name}"
+        );
+        assert!(!p.offers("free", BillingCycle::Monthly, None), "{name}");
+        let list = p.create_checkout(&checkout_request()).unwrap();
+        let banded = p
+            .create_checkout(&CheckoutRequest {
+                price_band: Some(support::BAND.to_owned()),
+                ..checkout_request()
+            })
+            .unwrap();
+        assert_ne!(list.items[0].price_id, banded.items[0].price_id, "{name}");
+    }
+    // Paddle knows only the bands in its price book.
+    let (paddle, _s, _c) = support::paddle_with_server().await;
+    assert!(!paddle.offers("pro", BillingCycle::Monthly, Some("zz")));
+}
+
+#[tokio::test]
+async fn fake_limits_bands_and_records_changes() {
+    let p = MemoryPayments::new();
+    assert!(p.offers("pro", BillingCycle::Annual, Some("zz")));
+    p.set_price_bands(&["b"]);
+    assert!(p.offers("pro", BillingCycle::Annual, Some("b")));
+    assert!(!p.offers("pro", BillingCycle::Annual, Some("c")));
+    let req = CheckoutRequest {
+        price_band: Some("c".to_owned()),
+        ..checkout_request()
+    };
+    assert!(matches!(p.create_checkout(&req), Err(Error::Invalid(_))));
+    p.put_subscription(subscription());
+    let change = SubscriptionChange {
+        plan: "pro".to_owned(),
+        cycle: BillingCycle::Annual,
+        quantity: 1,
+        price_band: Some("b".to_owned()),
+    };
+    p.change_subscription(&SubscriptionId::new("sub_1"), &change)
+        .await
+        .unwrap();
+    assert_eq!(p.changes(), vec![(SubscriptionId::new("sub_1"), change)]);
 }

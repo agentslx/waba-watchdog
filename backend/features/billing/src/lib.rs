@@ -6,9 +6,13 @@
 //! Layers: `presentation` (HTTP, SNS, schedule) -> `domain` (catalog, use
 //! cases, ports) <- `data` (tables, bus, workspace API).
 //!
+//! Regional Bands (ticket 34): prices by the countries of the monitored
+//! Phone Numbers (`regional_band.countries`, from `ingest`).
+//!
 //! Entry points: HTTP (`GET /billing`, checkout, Plan change, portal, Paddle
 //! webhooks), SNS
-//! `workspace.created`, schedule `end-expired-trials`. Publishes
+//! `workspace.created`, `lint.ai_usage`, `regional_band.countries`,
+//! schedule `end-expired-trials`. Publishes
 //! `entitlements.changed`.
 
 pub mod config;
@@ -30,9 +34,12 @@ use crate::data::datasources::workspace_api_datasource::WorkspaceApi;
 use crate::data::event_publisher::BusEntitlementsPublisher;
 use crate::data::payment_gateway::ProviderGateway;
 use crate::data::repository_impl::{
-    DbDiscountRepository, DbFoundingRepository, DbPlanStateRepository, DbProcessedEvents,
+    DbBandCountriesRepository, DbDiscountRepository, DbFoundingRepository, DbPlanStateRepository, DbProcessedEvents,
     DbUsageRepository,
 };
+use crate::domain::entities::regional_band::Band;
+use crate::domain::repositories::PaymentGateway;
+use crate::domain::usecases::price_band::sold_bands;
 use crate::presentation::event_handlers::{Jobs, OnWorkspaceEvent};
 use crate::presentation::lambda_handler::{self, AppState};
 use crate::presentation::{admin_handler, discount_admin_handler};
@@ -93,13 +100,25 @@ pub struct Infra {
 /// `main.rs` and by Seam-1 tests.
 pub fn app(infra: Infra) -> Billing {
     let health = HealthCounters::new(infra.db.clone(), infra.clock.clone());
+    let payments = Arc::new(ProviderGateway::new(infra.payments));
+    // Regional Bands whose Paddle prices are configured; others pay list
+    // prices (decided once per cold start).
+    let bands = sold_bands(|plan, cycle, band| payments.offers(plan, cycle, band));
+    for band in Band::ALL.into_iter().filter(|b| !bands.contains(b)) {
+        tracing::warn!(
+            band = band.as_str(),
+            "regional band has no complete prices: its Workspaces pay list prices"
+        );
+    }
     let state = AppState {
+        bands: Arc::from(bands),
+        band_countries: Arc::new(DbBandCountriesRepository::new(infra.db.clone())),
         plans: Arc::new(DbPlanStateRepository::new(infra.db.clone())),
         usage: Arc::new(DbUsageRepository::new(infra.db.clone())),
         discounts: Arc::new(DbDiscountRepository::new(infra.db.clone())),
         founding: Arc::new(DbFoundingRepository::new(infra.db.clone())),
         processed: Arc::new(DbProcessedEvents::new(infra.db)),
-        payments: Arc::new(ProviderGateway::new(infra.payments)),
+        payments,
         app_url: Arc::from(infra.app_url),
         publisher: Arc::new(BusEntitlementsPublisher::new(infra.bus)),
         directory: Arc::new(WorkspaceApi::new(infra.workspace_api_url, infra.http)),

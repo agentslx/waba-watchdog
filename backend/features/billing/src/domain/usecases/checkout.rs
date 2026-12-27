@@ -8,13 +8,17 @@
 //! (`entities::founding`). A typed code replaces the founding price.
 //!
 //! The Workspace is always the caller's (never from the request); its
-//! `workspace_token` in the custom data proves that to the webhook.
+//! `workspace_token` in the custom data proves that to the webhook. The
+//! Regional Band is the caller's too (`usecases::price_band`): its price
+//! ids are charged, and a cycle the band does not sell (monthly under $15)
+//! is refused.
 
 use shared_entities::entitlements::PlanId;
 
 use crate::domain::entities::discount::{RedeemError, normalize_code, valid_code};
 use crate::domain::entities::plan::{AGENCY_INCLUDED_WABAS, AGENCY_MAX_WABAS, self_serve};
 use crate::domain::entities::plan_state::PlanState;
+use crate::domain::entities::regional_band::{Band, offered};
 use crate::domain::entities::subscription::Cycle;
 use crate::domain::repositories::{
     CheckoutBinding, CheckoutOrder, CheckoutSession, FoundingRepository, PaymentError,
@@ -29,6 +33,10 @@ pub enum OrderError {
     /// Agency WABAs outside included..=max.
     #[error("invalid WABA count")]
     InvalidQuantity,
+    /// The Workspace's Regional Band does not sell this Plan on this cycle
+    /// (discounted monthly under $15: annual only).
+    #[error("cycle not offered in this band")]
+    CycleNotOffered,
     /// A live Subscription exists: change it instead.
     #[error("workspace already has a subscription")]
     SubscriptionExists,
@@ -60,6 +68,8 @@ pub fn units(plan: PlanId, wabas: Option<u32>) -> Result<u32, OrderError> {
 pub struct CheckoutInput {
     pub plan: PlanId,
     pub cycle: Cycle,
+    /// The caller's Regional Band (`price_band::workspace_band`).
+    pub band: Band,
     pub wabas: Option<u32>,
     pub email: String,
     pub discount_code: Option<String>,
@@ -76,6 +86,9 @@ pub async fn start_checkout(
     binding: &dyn CheckoutBinding,
 ) -> Result<CheckoutSession, OrderError> {
     let wabas = units(input.plan, input.wabas)?;
+    if !offered(input.plan, input.cycle, input.band) {
+        return Err(OrderError::CycleNotOffered);
+    }
     if state.live_subscription().is_some() {
         return Err(OrderError::SubscriptionExists);
     }
@@ -114,6 +127,7 @@ pub async fn start_checkout(
         plan: input.plan,
         cycle: input.cycle,
         wabas,
+        band: input.band,
         email: input.email,
         customer_id: state.subscription.as_ref().map(|s| s.customer_id.clone()),
         discount_code,
