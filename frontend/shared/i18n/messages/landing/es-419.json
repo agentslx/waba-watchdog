@@ -235,7 +235,7 @@
     },
     "cookieTable": {
       "caption": "Cookies que usa WABA Watchdog",
-      "name": "Cookie",
+      "name": "Nombre",
       "provider": "Proveedor",
       "purpose": "Finalidad",
       "duration": "Duración",

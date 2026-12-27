@@ -235,7 +235,7 @@
     },
     "cookieTable": {
       "caption": "Các cookie WABA Watchdog sử dụng",
-      "name": "Cookie",
+      "name": "Tên",
       "provider": "Nhà cung cấp",
       "purpose": "Mục đích",
       "duration": "Thời hạn",
