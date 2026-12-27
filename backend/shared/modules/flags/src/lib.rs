@@ -218,33 +218,40 @@ impl Flags {
     }
 
     /// Whether `name` is on for `workspace_id` (or globally when `None`).
+    /// A read error at any scope answers `false` (never falls through to the
+    /// global value).
     pub async fn enabled(&self, name: &str, workspace_id: Option<&str>) -> bool {
-        if let Some(ws) = workspace_id
-            && let Some(v) = self.value(name, &Scope::Workspace(ws.to_owned())).await
-        {
-            return v;
-        }
-        self.value(name, &Scope::Global).await.unwrap_or(false)
-    }
-
-    async fn value(&self, name: &str, scope: &Scope) -> Option<bool> {
-        let key = (name.to_owned(), scope.as_key().to_owned());
-        if !self.ttl.is_zero()
-            && let Some((at, v)) = self.cache.lock().ok()?.get(&key).copied()
-            && at.elapsed() < self.ttl
-        {
-            return v;
-        }
-        let v = match self.store.get(name, scope).await {
+        let answer = async {
+            if let Some(ws) = workspace_id
+                && let Some(v) = self.value(name, &Scope::Workspace(ws.to_owned())).await?
+            {
+                return Ok(v);
+            }
+            Ok::<_, Error>(self.value(name, &Scope::Global).await?.unwrap_or(false))
+        };
+        match answer.await {
             Ok(v) => v,
             Err(e) => {
                 tracing::warn!(flag = name, error = %e, "feature flag read failed: off");
-                return None;
+                false
             }
-        };
+        }
+    }
+
+    /// `Ok(None)` = not set at this scope.
+    async fn value(&self, name: &str, scope: &Scope) -> Result<Option<bool>, Error> {
+        let key = (name.to_owned(), scope.as_key().to_owned());
+        // A poisoned lock only skips the cache; the store is still read.
+        if !self.ttl.is_zero()
+            && let Some((at, v)) = self.cache.lock().ok().and_then(|c| c.get(&key).copied())
+            && at.elapsed() < self.ttl
+        {
+            return Ok(v);
+        }
+        let v = self.store.get(name, scope).await?;
         if let Ok(mut cache) = self.cache.lock() {
             cache.insert(key, (Instant::now(), v));
         }
-        v
+        Ok(v)
     }
 }

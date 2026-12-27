@@ -11,7 +11,8 @@
 //!   tokens on the two-factor settings routes), `cipher_master_keys` (seals
 //!   TOTP secrets).
 //! - `AUTH_ALLOWED_ORIGINS`: comma separated app + admin origins (CSRF origin
-//!   check, OIDC `return_to`). Default `http://localhost:3000,http://localhost:5173`.
+//!   check, OIDC `return_to`). Local default `http://localhost:3000,http://localhost:5173`;
+//!   required with `APP_ENV=prod` and on Lambda.
 //! - `AUTH_COOKIE_SAME_SITE`: `Strict` (default; app and API on one site),
 //!   `Lax`, or `None` (app and API on different sites, e.g. `*.pages.dev`
 //!   and `*.workers.dev` before a custom domain).
@@ -71,13 +72,6 @@ pub struct Config {
     pub public_url: String,
 }
 
-fn is_prod() -> bool {
-    matches!(
-        std::env::var("APP_ENV").as_deref(),
-        Ok("prod" | "production")
-    )
-}
-
 pub fn parse_same_site(value: &str) -> Result<String, String> {
     match value.trim().to_ascii_lowercase().as_str() {
         "strict" => Ok("Strict".to_owned()),
@@ -95,15 +89,17 @@ impl Config {
         let issuer = env("AUTH_ISSUER")?;
         let audience = env("AUTH_AUDIENCE")?;
         let ses_from_address = std::env::var("SES_FROM_ADDRESS").ok();
-        if ses_from_address.is_none() && (is_prod() || infra_runtime::on_lambda()) {
+        if ses_from_address.is_none() && infra_env::deployed() {
             return Err("SES_FROM_ADDRESS is required in prod and on Lambda".to_owned());
         }
-        let allowed_origins = std::env::var("AUTH_ALLOWED_ORIGINS")
-            .unwrap_or_else(|_| "http://localhost:3000,http://localhost:5173".to_owned())
-            .split(',')
-            .map(|o| o.trim().trim_end_matches('/').to_owned())
-            .filter(|o| !o.is_empty())
-            .collect();
+        let allowed_origins = infra_env::local_default(
+            "AUTH_ALLOWED_ORIGINS",
+            "http://localhost:3000,http://localhost:5173",
+        )?
+        .split(',')
+        .map(|o| o.trim().trim_end_matches('/').to_owned())
+        .filter(|o| !o.is_empty())
+        .collect();
         let cookie_same_site = match std::env::var("AUTH_COOKIE_SAME_SITE") {
             Ok(v) => parse_same_site(&v)?,
             Err(_) => "Strict".to_owned(),
@@ -135,7 +131,7 @@ impl Config {
         }
         let public_url = match std::env::var("AUTH_PUBLIC_URL") {
             Ok(u) => u.trim().trim_end_matches('/').to_owned(),
-            Err(_) if oidc_providers.is_empty() || !(is_prod() || infra_runtime::on_lambda()) => {
+            Err(_) if oidc_providers.is_empty() || !infra_env::deployed() => {
                 "http://localhost:8085".to_owned()
             }
             Err(_) => return Err("AUTH_PUBLIC_URL is required with OIDC providers".to_owned()),

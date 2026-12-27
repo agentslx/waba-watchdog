@@ -6,8 +6,8 @@
 use std::time::Duration;
 
 use infra_notifier::{
-    DEFAULT_TIMEOUT, DeliveryError, Destination, DiscordWebhook, Notification, Notifier, Secret,
-    Severity, SlackWebhook, TelegramBot, http_client,
+    DeliveryError, Destination, DiscordWebhook, Notification, Notifier, Secret, Severity,
+    SlackWebhook, TelegramBot,
 };
 use wiremock::{Mock, MockServer, ResponseTemplate, matchers::any};
 
@@ -23,15 +23,15 @@ enum Impl {
 const ALL: [Impl; 3] = [Impl::Slack, Impl::Discord, Impl::Telegram];
 
 fn subject(which: Impl, base: &str, timeout: Duration) -> (Box<dyn Notifier>, Destination) {
-    let client = http_client(timeout);
+    let client = infra_http::client(timeout);
     let url = Secret::new(format!("{base}/hook/{SECRET}"));
     match which {
         Impl::Slack => (
-            Box::new(SlackWebhook::new(client)),
+            Box::new(SlackWebhook::new(client).with_unchecked_urls()),
             Destination::Slack { webhook_url: url },
         ),
         Impl::Discord => (
-            Box::new(DiscordWebhook::new(client)),
+            Box::new(DiscordWebhook::new(client).with_unchecked_urls()),
             Destination::Discord { webhook_url: url },
         ),
         Impl::Telegram => (
@@ -79,7 +79,7 @@ async fn success_status_is_delivered() {
     for which in ALL {
         let ok = ResponseTemplate::new(200).set_body_string(r#"{"ok":true}"#);
         assert_eq!(
-            send_with(which, ok, DEFAULT_TIMEOUT).await,
+            send_with(which, ok, infra_http::DEFAULT_TIMEOUT).await,
             Ok(()),
             "{which:?}"
         );
@@ -90,7 +90,7 @@ async fn success_status_is_delivered() {
 async fn rate_limit_is_retryable_with_retry_after() {
     for which in ALL {
         let response = ResponseTemplate::new(429).insert_header("Retry-After", "3");
-        let err = send_with(which, response, DEFAULT_TIMEOUT)
+        let err = send_with(which, response, infra_http::DEFAULT_TIMEOUT)
             .await
             .unwrap_err();
         match &err {
@@ -107,9 +107,13 @@ async fn rate_limit_is_retryable_with_retry_after() {
 async fn server_errors_are_retryable() {
     for which in ALL {
         for status in [500, 502, 503] {
-            let err = send_with(which, ResponseTemplate::new(status), DEFAULT_TIMEOUT)
-                .await
-                .unwrap_err();
+            let err = send_with(
+                which,
+                ResponseTemplate::new(status),
+                infra_http::DEFAULT_TIMEOUT,
+            )
+            .await
+            .unwrap_err();
             assert!(err.is_retryable(), "{which:?} {status}: {err:?}");
             assert_no_secret(which, &err);
         }
@@ -121,7 +125,7 @@ async fn client_errors_are_permanent() {
     for which in ALL {
         for status in [400, 403, 404, 410] {
             let response = ResponseTemplate::new(status).set_body_string("invalid_token");
-            let err = send_with(which, response, DEFAULT_TIMEOUT)
+            let err = send_with(which, response, infra_http::DEFAULT_TIMEOUT)
                 .await
                 .unwrap_err();
             assert!(!err.is_retryable(), "{which:?} {status}: {err:?}");
@@ -151,7 +155,11 @@ async fn unreachable_server_is_retryable() {
             .local_addr()
             .unwrap()
             .port();
-        let (notifier, to) = subject(which, &format!("http://127.0.0.1:{port}"), DEFAULT_TIMEOUT);
+        let (notifier, to) = subject(
+            which,
+            &format!("http://127.0.0.1:{port}"),
+            infra_http::DEFAULT_TIMEOUT,
+        );
         let err = notifier.send(&to, &notification()).await.unwrap_err();
         assert!(err.is_retryable(), "{which:?}: {err:?}");
         assert_no_secret(which, &err);

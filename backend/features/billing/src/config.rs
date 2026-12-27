@@ -9,15 +9,15 @@
 //! - `DYNAMODB_ENDPOINT` / `DYNAMODB_TABLE`: see `infra_db::DbConfig`.
 //! - `EVENT_BUS_TOPIC_ARN`: SNS topic for `entitlements.changed`; unset:
 //!   in-memory bus.
-//! - `WORKSPACE_API_URL`: base URL of the `workspace` API (default
-//!   `http://localhost:8082`).
+//! - `WORKSPACE_API_URL`: base URL of the `workspace` API (local default
+//!   `http://localhost:8082`; required with `APP_ENV=prod` and on Lambda).
 //! - Secret `checkout_binding_key` (env `CHECKOUT_BINDING_KEY`, or SSM):
 //!   `<key>[,<older key>...]`, each 32+ chars; signs the checkout's
 //!   `workspace_token` (`data::checkout_binding`). Required.
-//! - `APP_URL`: app origin for the checkout success URL (default
-//!   `http://localhost:3000`).
+//! - `APP_URL`: app origin for the checkout success URL (local default
+//!   `http://localhost:3000`; required with `APP_ENV=prod` and on Lambda).
 //! - `PAYMENTS_PROVIDER`: `paddle`, or `memory` (default; in-memory fake,
-//!   refused when `APP_ENV=prod`). Paddle (docs/runbooks/paddle-setup.md):
+//!   refused with `APP_ENV=prod` and on Lambda). Paddle (docs/runbooks/paddle-setup.md):
 //!   - `PADDLE_ENV`: `sandbox` (default) or `production` (API base URL).
 //!   - `PADDLE_PRICE_IDS`: `starter_monthly=pri_..,starter_annual=pri_..,`
 //!     `pro_*`, `agency_*`, `agency_extra_waba_*`, `agency_bulk_waba_*`
@@ -67,13 +67,6 @@ pub fn agency_tiers() -> AgencyTiers {
     }
 }
 
-fn prod() -> bool {
-    matches!(
-        std::env::var("APP_ENV").as_deref(),
-        Ok("prod" | "production")
-    )
-}
-
 fn paddle_from_env() -> Result<PaymentsConfig, String> {
     let api_base = match std::env::var("PADDLE_ENV").as_deref() {
         Ok("production") => LIVE_API,
@@ -104,8 +97,11 @@ impl Config {
         let payments = match std::env::var("PAYMENTS_PROVIDER").as_deref() {
             Ok("paddle") => paddle_from_env()?,
             Ok("memory") | Err(_) => {
-                if prod() {
-                    return Err("PAYMENTS_PROVIDER=paddle is required when APP_ENV=prod".to_owned());
+                if infra_env::deployed() {
+                    return Err(
+                        "PAYMENTS_PROVIDER=paddle is required with APP_ENV=prod and on Lambda"
+                            .to_owned(),
+                    );
                 }
                 PaymentsConfig::Memory
             }
@@ -114,10 +110,11 @@ impl Config {
         Ok(Config {
             db: DbConfig::from_env()?,
             event_bus_topic_arn: std::env::var("EVENT_BUS_TOPIC_ARN").ok(),
-            workspace_api_url: std::env::var("WORKSPACE_API_URL")
-                .unwrap_or_else(|_| "http://localhost:8082".to_owned()),
-            app_url: std::env::var("APP_URL")
-                .unwrap_or_else(|_| "http://localhost:3000".to_owned())
+            workspace_api_url: infra_env::local_default(
+                "WORKSPACE_API_URL",
+                "http://localhost:8082",
+            )?,
+            app_url: infra_env::local_default("APP_URL", "http://localhost:3000")?
                 .trim_end_matches('/')
                 .to_owned(),
             payments,

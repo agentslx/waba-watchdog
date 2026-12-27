@@ -18,7 +18,7 @@ use async_trait::async_trait;
 #[cfg(feature = "http")]
 mod http;
 #[cfg(feature = "http")]
-pub use http::{DEFAULT_TIMEOUT, http_client};
+pub use http::check_webhook_url;
 mod text;
 
 #[cfg(feature = "discord")]

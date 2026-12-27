@@ -15,8 +15,8 @@ use std::sync::Arc;
 
 use infra_i18n::{Args, Catalog, Locale};
 use infra_notifier::{
-    DEFAULT_TIMEOUT, Destination, DiscordWebhook, Link, Notification, Notifier, Secret, SesEmail,
-    Severity, SlackWebhook, TelegramBot, http_client,
+    Destination, DiscordWebhook, Link, Notification, Notifier, Secret, SesEmail, Severity,
+    SlackWebhook, TelegramBot,
 };
 
 const USAGE: &str = "usage: notify-test <slack|discord|telegram|email> [locale]";
@@ -70,7 +70,7 @@ fn test_notification(locale: Locale) -> Result<Notification, String> {
 }
 
 async fn channel_from_env(channel: &str) -> Result<(Arc<dyn Notifier>, Destination), String> {
-    let client = http_client(DEFAULT_TIMEOUT);
+    let client = infra_http::client(infra_http::DEFAULT_TIMEOUT);
     Ok(match channel {
         "slack" => (
             Arc::new(SlackWebhook::new(client)),

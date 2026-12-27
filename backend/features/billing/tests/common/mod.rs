@@ -120,7 +120,7 @@ async fn build(
             .with_amr(&["email", "otp"])
             .with_mfa_enrolled(true),
         );
-    let db = Db::memory();
+    let db = Db::memory().with_clock(Arc::new(clock.clone()));
     let bus = MemoryBus::new();
     let workspace_api = MockServer::start().await;
     let billing = billing::app(Infra {

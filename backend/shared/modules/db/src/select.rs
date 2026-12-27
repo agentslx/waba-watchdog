@@ -4,8 +4,8 @@
 //! - `DYNAMODB_ENDPOINT` set: DynamoDB Local at that URL (creates the table;
 //!   `make db`). Table `DYNAMODB_TABLE`, default [`DEFAULT_TABLE`].
 //! - else `DYNAMODB_TABLE` set: that physical table in AWS (Pulumi).
-//! - neither: in-memory store (lost on restart; local dev only, refused when
-//!   `APP_ENV=prod`).
+//! - neither: in-memory store (lost on restart; local dev only, refused with
+//!   `APP_ENV=prod` and on Lambda, see `infra_env::deployed`).
 //!
 //! Empty values count as unset.
 
@@ -40,8 +40,10 @@ impl DbConfig {
             },
             (None, Some(table)) => DbConfig::DynamoDb { table },
             (None, None) => {
-                if matches!(var("APP_ENV").as_deref(), Some("prod" | "production")) {
-                    return Err("DYNAMODB_TABLE is required when APP_ENV=prod".to_owned());
+                if infra_env::deployed_in(var) {
+                    return Err(
+                        "DYNAMODB_TABLE is required with APP_ENV=prod and on Lambda".to_owned()
+                    );
                 }
                 DbConfig::Memory
             }

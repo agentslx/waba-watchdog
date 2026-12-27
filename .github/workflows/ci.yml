@@ -22,12 +22,13 @@ jobs:
       - name: Test
         run: make test
 
-  # Seam 3: tables API contract suite against DynamoDB Local.
+  # Seam 3: tables API contract suites (db, flags, health, audit) against
+  # DynamoDB Local. Image pinned like compose.yaml (bump both together).
   dynamodb-contract:
     runs-on: ubuntu-latest
     services:
       dynamodb:
-        image: amazon/dynamodb-local:latest
+        image: amazon/dynamodb-local:3.3.2@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86
         ports:
           - 8000:8000
     env:

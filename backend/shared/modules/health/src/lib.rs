@@ -105,8 +105,12 @@ pub fn valid_name(name: &str) -> bool {
 }
 
 impl HealthCounters {
+    /// `clock` also decides when rows expire (see [`Db::with_clock`]).
     pub fn new(db: Db, clock: SharedClock) -> Self {
-        Self { db, clock }
+        Self {
+            db: db.with_clock(clock.clone()),
+            clock,
+        }
     }
 
     /// Adds `by` to today's `counter`. Best effort: an error is logged,
@@ -163,16 +167,10 @@ impl HealthCounters {
     }
 }
 
-/// `YYYY-MM-DD` (UTC) of a Unix time (H. Hinnant's civil-from-days).
+/// `YYYY-MM-DD` (UTC) of a Unix time.
 pub fn day_of(unix: i64) -> String {
-    let z = unix.div_euclid(DAY) + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = yoe + era * 400 + i64::from(m <= 2);
-    format!("{y:04}-{m:02}-{d:02}")
+    chrono::DateTime::from_timestamp(unix, 0)
+        .unwrap_or_default()
+        .format("%Y-%m-%d")
+        .to_string()
 }

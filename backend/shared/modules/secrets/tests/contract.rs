@@ -1,6 +1,5 @@
-//! Seam 3: secrets contract, run against every impl that works offline
-//! (env, memory). The SSM impl is the same contract over Parameter Store;
-//! it needs AWS and is checked manually (see `src/ssm.rs`).
+//! Seam 3: secrets contract for the env and memory impls. The SSM impl runs
+//! the same contract against a fake Parameter Store in `tests/ssm.rs`.
 
 use infra_secrets::{EnvSecrets, Error, MemorySecrets, Secrets};
 

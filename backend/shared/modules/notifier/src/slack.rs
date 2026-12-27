@@ -19,11 +19,23 @@ const BUTTONS_MAX: usize = 5;
 
 pub struct SlackWebhook {
     client: Client,
+    urls: http::UrlPolicy,
 }
 
 impl SlackWebhook {
+    /// Sends only to `Slack` webhook addresses ([`crate::check_webhook_url`]).
     pub fn new(client: Client) -> Self {
-        Self { client }
+        Self {
+            client,
+            urls: http::UrlPolicy::Checked,
+        }
+    }
+
+    /// Tests and local tools only: post to any URL (e.g. a fake server).
+    /// Ignored with `APP_ENV=prod` and on Lambda.
+    pub fn with_unchecked_urls(mut self) -> Self {
+        self.urls = http::UrlPolicy::Unchecked;
+        self
     }
 }
 
@@ -33,6 +45,7 @@ impl Notifier for SlackWebhook {
         let Destination::Slack { webhook_url } = to else {
             return Err(DeliveryError::wrong_destination(ChannelKind::Slack, to));
         };
+        self.urls.check(ChannelKind::Slack, webhook_url.expose())?;
         http::post_json(&self.client, webhook_url.expose(), &payload(n), |_| None).await?;
         Ok(())
     }

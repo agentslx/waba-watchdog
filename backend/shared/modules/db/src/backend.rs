@@ -84,19 +84,41 @@ pub(crate) struct RawPage {
     pub next: Option<Cursor>,
 }
 
-#[async_trait]
-pub(crate) trait Backend: Send + Sync {
-    async fn get(&self, table: &'static str, key: &Key) -> Result<Option<Stored>, Error>;
-    async fn query(&self, query: RawQuery) -> Result<RawPage, Error>;
-    /// Returns the stored item after the write (`None` for a delete).
-    async fn write(&self, write: Write) -> Result<Option<Stored>, Error>;
-    /// All-or-nothing. Callers guarantee 1..=100 writes on distinct items.
-    async fn transact(&self, writes: Vec<Write>) -> Result<(), Error>;
+/// Entity field names no impl accepts (the DynamoDB impl keeps them for its
+/// layout). Checked once in `row()`, so every impl rejects the same names.
+const RESERVED_FIELDS: &[&str] = &[
+    "PK", "SK", "_v", "_ttl", "GSI1PK", "GSI1SK", "GSI2PK", "GSI2SK",
+];
+
+pub(crate) fn is_reserved_field(name: &str) -> bool {
+    RESERVED_FIELDS.contains(&name)
 }
 
-pub(crate) fn now_unix() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0)
+/// Wire form of a query position, the same for every impl: the sort key in
+/// the queried key space (primary or index) plus the item's primary key.
+/// Impls rebuild their own start key from it; no layout leaks out.
+pub(crate) fn encode_cursor(sort: &str, key: &Key) -> Result<Cursor, Error> {
+    Ok(Cursor(serde_json::to_string(&(
+        sort,
+        &key.partition,
+        &key.sort,
+    ))?))
+}
+
+pub(crate) fn decode_cursor(cursor: &Cursor) -> Result<(String, Key), Error> {
+    serde_json::from_str::<(String, String, String)>(&cursor.0)
+        .map(|(s, p, ps)| (s, Key::new(p, ps)))
+        .map_err(|_| Error::Invalid("bad cursor".into()))
+}
+
+/// `now` (Unix seconds, from the `Db`'s injected clock) decides which items
+/// are expired, for every read and condition.
+#[async_trait]
+pub(crate) trait Backend: Send + Sync {
+    async fn get(&self, table: &'static str, key: &Key, now: i64) -> Result<Option<Stored>, Error>;
+    async fn query(&self, query: RawQuery, now: i64) -> Result<RawPage, Error>;
+    /// Returns the stored item after the write (`None` for a delete).
+    async fn write(&self, write: Write, now: i64) -> Result<Option<Stored>, Error>;
+    /// All-or-nothing. Callers guarantee 1..=100 writes on distinct items.
+    async fn transact(&self, writes: Vec<Write>, now: i64) -> Result<(), Error>;
 }

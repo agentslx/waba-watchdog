@@ -47,10 +47,51 @@ pub use select::{DEFAULT_TABLE, DbConfig};
 use std::marker::PhantomData;
 use std::sync::Arc;
 
+use infra_clock::{SharedClock, SystemClock};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use backend::{Backend, Row, Stored, Write};
+
+/// Runs each `async fn case(db: Db)` of a module's contract suite against
+/// the in-memory store and DynamoDB Local (a fresh table per case; skipped
+/// unless `DYNAMODB_ENDPOINT` is set, e.g. `make test-dynamodb`). For modules
+/// that own a table (flags, health, audit). Needs dev-dependencies
+/// `infra-db` with feature `dynamodb` and `tokio`.
+///
+/// ```ignore
+/// async fn lists_newest_first(db: Db) { .. }
+/// infra_db::contract_suite!(lists_newest_first, ...);
+/// ```
+#[cfg(feature = "dynamodb")]
+#[macro_export]
+macro_rules! contract_suite {
+    ($($case:ident),* $(,)?) => {
+        mod memory {
+            $(
+                #[tokio::test]
+                async fn $case() {
+                    super::$case($crate::Db::memory()).await;
+                }
+            )*
+        }
+
+        mod dynamodb {
+            $(
+                #[tokio::test]
+                async fn $case() {
+                    match $crate::dynamodb::fresh_local_table().await {
+                        Some(db) => super::$case(db).await,
+                        None => eprintln!(
+                            "SKIPPED dynamodb::{}: set DYNAMODB_ENDPOINT to run against DynamoDB Local",
+                            stringify!($case)
+                        ),
+                    }
+                }
+            )*
+        }
+    };
+}
 
 /// Most writes one [`Transaction`] may hold (DynamoDB's limit).
 pub const MAX_TRANSACTION_ITEMS: usize = 100;
@@ -242,18 +283,40 @@ pub enum Error {
 }
 
 /// Handle to the store. Cheap to clone; build once in the composition root.
+///
+/// A clock decides when items with [`Entity::expires_at`] are gone (wall
+/// clock by default). Tests with a fake clock pass the same clock through
+/// [`Db::with_clock`], so TTL follows the test's time, not the wall clock.
 #[derive(Clone)]
 pub struct Db {
     backend: Arc<dyn Backend>,
+    clock: SharedClock,
 }
 
 impl Db {
     /// Fresh, empty in-process store.
     #[cfg(feature = "memory")]
     pub fn memory() -> Self {
+        Db::new(Arc::new(memory::Memory::default()))
+    }
+
+    #[cfg_attr(not(any(feature = "memory", feature = "dynamodb")), allow(dead_code))]
+    fn new(backend: Arc<dyn Backend>) -> Self {
         Db {
-            backend: Arc::new(memory::Memory::default()),
+            backend,
+            clock: Arc::new(SystemClock),
         }
+    }
+
+    /// Same store, with expiry (TTL) judged by `clock`. Give it the clock
+    /// the rest of the app uses (`Infra.clock`).
+    pub fn with_clock(mut self, clock: SharedClock) -> Self {
+        self.clock = clock;
+        self
+    }
+
+    fn now(&self) -> i64 {
+        self.clock.now()
     }
 
     /// The logical table of `T`.
@@ -289,7 +352,7 @@ impl Db {
                 ));
             }
         }
-        self.backend.transact(writes).await
+        self.backend.transact(writes, self.now()).await
     }
 }
 
@@ -337,7 +400,7 @@ impl<T: Entity> Table<T> {
     pub async fn get_versioned(&self, key: &Key) -> Result<Option<Versioned<T>>, Error> {
         self.db
             .backend
-            .get(T::TABLE, key)
+            .get(T::TABLE, key, self.db.now())
             .await?
             .map(decode)
             .transpose()
@@ -348,15 +411,18 @@ impl<T: Entity> Table<T> {
         let page = self
             .db
             .backend
-            .query(backend::RawQuery {
-                table: T::TABLE,
-                index,
-                partition: query.partition,
-                range: query.range,
-                limit: query.limit,
-                after: query.after,
-                reverse: query.reverse,
-            })
+            .query(
+                backend::RawQuery {
+                    table: T::TABLE,
+                    index,
+                    partition: query.partition,
+                    range: query.range,
+                    limit: query.limit,
+                    after: query.after,
+                    reverse: query.reverse,
+                },
+                self.db.now(),
+            )
             .await?;
         Ok(Page {
             items: page
@@ -390,7 +456,7 @@ impl<T: Entity> Table<T> {
     /// `field = delta`. Other fields of an existing item are kept.
     pub async fn add(&self, seed: &T, field: &str, delta: i64) -> Result<T, Error> {
         let write = add_write(seed, field, delta)?;
-        let stored = self.db.backend.write(write).await?;
+        let stored = self.db.backend.write(write, self.db.now()).await?;
         let stored = stored.ok_or_else(|| Error::Backend("add returned no item".into()))?;
         Ok(decode::<T>(stored)?.item)
     }
@@ -398,10 +464,13 @@ impl<T: Entity> Table<T> {
     pub async fn delete(&self, key: &Key) -> Result<(), Error> {
         self.db
             .backend
-            .write(Write::Delete {
-                table: T::TABLE,
-                key: key.clone(),
-            })
+            .write(
+                Write::Delete {
+                    table: T::TABLE,
+                    key: key.clone(),
+                },
+                self.db.now(),
+            )
             .await
             .map(|_| ())
     }
@@ -409,7 +478,10 @@ impl<T: Entity> Table<T> {
     async fn put_when(&self, item: &T, condition: backend::Condition) -> Result<Version, Error> {
         let row = row(item)?;
         let version = row.version.clone();
-        self.db.backend.write(Write::Put { row, condition }).await?;
+        self.db
+            .backend
+            .write(Write::Put { row, condition }, self.db.now())
+            .await?;
         Ok(version)
     }
 }
@@ -488,6 +560,12 @@ fn row<T: Entity>(item: &T) -> Result<Row, Error> {
             T::TABLE
         )));
     };
+    if let Some(k) = map.keys().find(|k| backend::is_reserved_field(k)) {
+        return Err(Error::Invalid(format!(
+            "{}: field name {k:?} is reserved by the store",
+            T::TABLE
+        )));
+    }
     Ok(Row {
         table: T::TABLE,
         key: item.key(),

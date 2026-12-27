@@ -27,8 +27,11 @@ use aws_sdk_dynamodb::types::{
 };
 use serde_json::{Map, Number, Value};
 
-use crate::backend::{Backend, Condition, Item, RawPage, RawQuery, Row, Stored, Write, now_unix};
+use crate::backend::{
+    Backend, Condition, Item, RawPage, RawQuery, Row, Stored, Write, decode_cursor, encode_cursor,
+};
 use crate::{Cursor, Db, Error, Key, MAX_INDEXES, Range, Version};
+use aws_sdk_dynamodb::error::ProvideErrorMetadata;
 
 const PK: &str = "PK";
 const SK: &str = "SK";
@@ -46,28 +49,31 @@ fn gsi_sk(slot: usize) -> String {
 }
 
 fn is_reserved(attr: &str) -> bool {
-    attr == PK
+    let layout = attr == PK
         || attr == SK
         || attr == VERSION
         || attr == TTL
-        || (0..MAX_INDEXES).any(|i| attr == gsi_pk(i) || attr == gsi_sk(i))
+        || (0..MAX_INDEXES).any(|i| attr == gsi_pk(i) || attr == gsi_sk(i));
+    debug_assert!(
+        !layout || crate::backend::is_reserved_field(attr),
+        "{attr} must be in backend::RESERVED_FIELDS"
+    );
+    layout
 }
 
 /// Reads AWS config from the environment (region, credentials, and
 /// `AWS_ENDPOINT_URL_DYNAMODB` for DynamoDB Local) and uses `table_name`.
 pub async fn from_env(table_name: impl Into<String>) -> Db {
-    let config = aws_config::load_defaults(aws_config::BehaviorVersion::latest()).await;
+    let config = infra_aws::sdk_config().await;
     from_client(Client::new(&config), table_name)
 }
 
 /// Uses an existing client and physical table.
 pub fn from_client(client: Client, table_name: impl Into<String>) -> Db {
-    Db {
-        backend: std::sync::Arc::new(Dynamo {
-            client,
-            table: table_name.into(),
-        }),
-    }
+    Db::new(std::sync::Arc::new(Dynamo {
+        client,
+        table: table_name.into(),
+    }))
 }
 
 /// DynamoDB Local at `endpoint` (dummy credentials). Creates `table_name` if
@@ -80,10 +86,33 @@ pub async fn local(endpoint: &str, table_name: &str) -> Result<Db, Error> {
         .credentials_provider(aws_sdk_dynamodb::config::Credentials::new(
             "local", "local", None, None, "static",
         ))
+        .timeout_config(infra_aws::timeouts())
+        .retry_config(infra_aws::retries())
         .build();
     let client = Client::from_conf(config);
     create_table(&client, table_name).await?;
     Ok(from_client(client, table_name))
+}
+
+/// Contract suites only: a fresh, empty table in DynamoDB Local at
+/// `DYNAMODB_ENDPOINT`, or `None` when that is unset (see
+/// [`contract_suite!`](crate::contract_suite)).
+pub async fn fresh_local_table() -> Option<Db> {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static N: AtomicU32 = AtomicU32::new(0);
+    let endpoint = std::env::var("DYNAMODB_ENDPOINT")
+        .ok()
+        .filter(|e| !e.is_empty())?;
+    let table = format!(
+        "contract-{}-{}",
+        uuid::Uuid::new_v4().simple(),
+        N.fetch_add(1, Ordering::Relaxed)
+    );
+    Some(
+        local(&endpoint, &table)
+            .await
+            .expect("create table in DynamoDB Local"),
+    )
 }
 
 /// Creates the physical table (keys, GSIs, TTL) unless it exists. In AWS the
@@ -306,21 +335,21 @@ impl Expr {
     }
 }
 
-fn now_attr() -> AttributeValue {
-    AttributeValue::N(now_unix().to_string())
+fn now_attr(now: i64) -> AttributeValue {
+    AttributeValue::N(now.to_string())
 }
 
 /// Condition expression for a put, if any.
-fn put_condition(condition: &Condition, e: &mut Expr) -> Option<String> {
+fn put_condition(condition: &Condition, e: &mut Expr, now: i64) -> Option<String> {
     match condition {
         Condition::Always => None,
         Condition::IfAbsent => {
-            let (pk, ttl, now) = (e.name(PK), e.name(TTL), e.value(now_attr()));
+            let (pk, ttl, now) = (e.name(PK), e.name(TTL), e.value(now_attr(now)));
             Some(format!("attribute_not_exists({pk}) OR {ttl} <= {now}"))
         }
         Condition::IfVersion(v) => {
             let (ver, val) = (e.name(VERSION), e.value(s(v.0.clone())));
-            let (ttl, now) = (e.name(TTL), e.value(now_attr()));
+            let (ttl, now) = (e.name(TTL), e.value(now_attr(now)));
             Some(format!(
                 "{ver} = {val} AND (attribute_not_exists({ttl}) OR {ttl} > {now})"
             ))
@@ -337,7 +366,7 @@ struct AddUpdate {
     expr: Expr,
 }
 
-fn add_update(seed: &Row, attr: &str, delta: i64) -> Result<AddUpdate, Error> {
+fn add_update(seed: &Row, attr: &str, delta: i64, now: i64) -> Result<AddUpdate, Error> {
     let full = encode(seed)?;
     let mut e = Expr::default();
     let mut sets = Vec::new();
@@ -351,7 +380,7 @@ fn add_update(seed: &Row, attr: &str, delta: i64) -> Result<AddUpdate, Error> {
     let (ver, ver_val) = (e.name(VERSION), e.value(s(seed.version.0.clone())));
     sets.push(format!("{ver} = {ver_val}"));
     let (a, d) = (e.name(attr), e.value(AttributeValue::N(delta.to_string())));
-    let (ttl, now) = (e.name(TTL), e.value(now_attr()));
+    let (ttl, now) = (e.name(TTL), e.value(now_attr(now)));
     Ok(AddUpdate {
         key: primary_key(seed.table, &seed.key),
         update: format!("SET {} ADD {a} {d}", sets.join(", ")),
@@ -361,9 +390,9 @@ fn add_update(seed: &Row, attr: &str, delta: i64) -> Result<AddUpdate, Error> {
 }
 
 impl Dynamo {
-    async fn put(&self, row: &Row, condition: &Condition) -> Result<(), Error> {
+    async fn put(&self, row: &Row, condition: &Condition, now: i64) -> Result<(), Error> {
         let mut e = Expr::default();
-        let cond = put_condition(condition, &mut e);
+        let cond = put_condition(condition, &mut e, now);
         let res = self
             .client
             .put_item()
@@ -383,11 +412,11 @@ impl Dynamo {
         }
     }
 
-    async fn add(&self, seed: &Row, attr: &str, delta: i64) -> Result<Stored, Error> {
+    async fn add(&self, seed: &Row, attr: &str, delta: i64, now: i64) -> Result<Stored, Error> {
         // Usually one round trip. If an expired (not yet deleted) item is in
         // the way, replace it with the seed and try again.
         for _ in 0..3 {
-            let u = add_update(seed, attr, delta)?;
+            let u = add_update(seed, attr, delta, now)?;
             let res = self
                 .client
                 .update_item()
@@ -404,8 +433,8 @@ impl Dynamo {
                 Ok(out) => return decode(out.attributes().unwrap_or(&HashMap::new())),
                 Err(err) => match err.into_service_error() {
                     e if e.is_conditional_check_failed_exception() => {
-                        match self.put(seed, &Condition::IfAbsent).await {
-                            Ok(()) => return self.read(seed.table, &seed.key).await,
+                        match self.put(seed, &Condition::IfAbsent, now).await {
+                            Ok(()) => return self.read(seed.table, &seed.key, now).await,
                             Err(Error::ConditionFailed) => continue,
                             Err(e) => return Err(e),
                         }
@@ -417,17 +446,75 @@ impl Dynamo {
         Err(Error::Backend("add kept racing an expiring item".into()))
     }
 
-    async fn read(&self, table: &'static str, key: &Key) -> Result<Stored, Error> {
-        self.get(table, key)
+    /// Deletes the item only if it is expired at `now` (else leaves it).
+    async fn delete_expired(&self, table: &'static str, key: &Key, now: i64) -> Result<(), Error> {
+        let mut e = Expr::default();
+        let (ttl, now) = (e.name(TTL), e.value(now_attr(now)));
+        let res = self
+            .client
+            .delete_item()
+            .table_name(&self.table)
+            .set_key(Some(primary_key(table, key)))
+            .condition_expression(format!("{ttl} <= {now}"))
+            .set_expression_attribute_names(e.names())
+            .set_expression_attribute_values(e.values())
+            .send()
+            .await;
+        match res {
+            Ok(_) => Ok(()),
+            Err(err) => match err.into_service_error() {
+                e if e.is_conditional_check_failed_exception() => Ok(()),
+                e => Err(backend_err(e)),
+            },
+        }
+    }
+
+    /// Physical `ExclusiveStartKey` for a logical cursor `(sort, primary key)`.
+    fn start_key(
+        &self,
+        q: &RawQuery,
+        (sort, key): &(String, Key),
+    ) -> HashMap<String, AttributeValue> {
+        match q.index {
+            None => primary_key(q.table, &Key::new(&q.partition, sort)),
+            Some(slot) => {
+                let mut m = primary_key(q.table, key);
+                m.insert(gsi_pk(slot), s(index_pk(q.table, slot, &q.partition)));
+                m.insert(gsi_sk(slot), s(sk(q.table, sort)));
+                m
+            }
+        }
+    }
+
+    /// Logical cursor for a `LastEvaluatedKey`.
+    fn cursor(&self, q: &RawQuery, k: &HashMap<String, AttributeValue>) -> Result<Cursor, Error> {
+        let prefix = format!("{}#", q.table);
+        let attr = |name: &str| {
+            k.get(name)
+                .and_then(|v| v.as_s().ok())
+                .and_then(|v| v.strip_prefix(&prefix))
+                .map(str::to_owned)
+                .ok_or_else(|| Error::Backend(format!("unexpected last key attribute {name}")))
+        };
+        let key = Key::new(attr(PK)?, attr(SK)?);
+        let sort = match q.index {
+            None => key.sort.clone(),
+            Some(slot) => attr(&gsi_sk(slot))?,
+        };
+        encode_cursor(&sort, &key)
+    }
+
+    async fn read(&self, table: &'static str, key: &Key, now: i64) -> Result<Stored, Error> {
+        self.get(table, key, now)
             .await?
             .ok_or_else(|| Error::Backend("item vanished after write".into()))
     }
 
-    fn transact_item(&self, w: &Write) -> Result<TransactWriteItem, Error> {
+    fn transact_item(&self, w: &Write, now: i64) -> Result<TransactWriteItem, Error> {
         Ok(match w {
             Write::Put { row, condition } => {
                 let mut e = Expr::default();
-                let cond = put_condition(condition, &mut e);
+                let cond = put_condition(condition, &mut e, now);
                 TransactWriteItem::builder()
                     .put(
                         Put::builder()
@@ -442,7 +529,7 @@ impl Dynamo {
                     .build()
             }
             Write::Add { seed, attr, delta } => {
-                let u = add_update(seed, attr, *delta)?;
+                let u = add_update(seed, attr, *delta, now)?;
                 TransactWriteItem::builder()
                     .update(
                         Update::builder()
@@ -472,7 +559,7 @@ impl Dynamo {
 
 #[async_trait]
 impl Backend for Dynamo {
-    async fn get(&self, table: &'static str, key: &Key) -> Result<Option<Stored>, Error> {
+    async fn get(&self, table: &'static str, key: &Key, now: i64) -> Result<Option<Stored>, Error> {
         let out = self
             .client
             .get_item()
@@ -483,12 +570,12 @@ impl Backend for Dynamo {
             .await
             .map_err(backend_err)?;
         match out.item() {
-            Some(m) if !expired(m, now_unix()) => Ok(Some(decode(m)?)),
+            Some(m) if !expired(m, now) => Ok(Some(decode(m)?)),
             _ => Ok(None),
         }
     }
 
-    async fn query(&self, q: RawQuery) -> Result<RawPage, Error> {
+    async fn query(&self, q: RawQuery, now: i64) -> Result<RawPage, Error> {
         let mut e = Expr::default();
         let (pk_attr, sk_attr, partition) = match q.index {
             None => (PK.to_string(), SK.to_string(), pk(q.table, &q.partition)),
@@ -525,60 +612,68 @@ impl Backend for Dynamo {
                 cond.push_str(&format!(" AND {skn} <= {b}"));
             }
         }
-        let start = match &q.after {
+        // The cursor is logical (`backend::encode_cursor`); the physical start
+        // key is rebuilt here, always inside the queried partition.
+        let mut start = match &q.after {
             None => None,
-            Some(c) => {
-                let m: HashMap<String, String> =
-                    serde_json::from_str(&c.0).map_err(|_| Error::Invalid("bad cursor".into()))?;
-                Some(m.into_iter().map(|(k, v)| (k, s(v))).collect())
-            }
+            Some(c) => Some(self.start_key(&q, &decode_cursor(c)?)),
         };
-        let limit = q.limit.map(|l| i32::try_from(l.max(1)).unwrap_or(i32::MAX));
-        let out = self
-            .client
-            .query()
-            .table_name(&self.table)
-            .set_index_name(q.index.map(gsi_name))
-            .set_consistent_read(q.index.is_none().then_some(true))
-            .key_condition_expression(cond)
-            .set_expression_attribute_names(e.names())
-            .set_expression_attribute_values(e.values())
-            .scan_index_forward(!q.reverse)
-            .set_limit(limit)
-            .set_exclusive_start_key(start)
-            .send()
-            .await
-            .map_err(backend_err)?;
-        let now = now_unix();
-        let items = out
-            .items()
-            .iter()
-            .filter(|m| !expired(m, now))
-            .map(decode)
-            .collect::<Result<_, _>>()?;
-        let next = match out.last_evaluated_key() {
-            None => None,
-            Some(k) => {
-                let m: HashMap<&str, &str> = k
-                    .iter()
-                    .filter_map(|(k, v)| v.as_s().ok().map(|v| (k.as_str(), v.as_str())))
-                    .collect();
-                Some(Cursor(serde_json::to_string(&m)?))
+        // DynamoDB applies `Limit` before the expiry filter, so keep reading
+        // until the page is full (or the partition ends), like the memory impl.
+        let mut items: Vec<Stored> = Vec::new();
+        let next = loop {
+            let limit = q
+                .limit
+                .map(|l| i32::try_from(l.max(1) - items.len()).unwrap_or(i32::MAX));
+            let out = self
+                .client
+                .query()
+                .table_name(&self.table)
+                .set_index_name(q.index.map(gsi_name))
+                .set_consistent_read(q.index.is_none().then_some(true))
+                .key_condition_expression(cond.clone())
+                .set_expression_attribute_names(e.names())
+                .set_expression_attribute_values(e.values())
+                .scan_index_forward(!q.reverse)
+                .set_limit(limit)
+                .set_exclusive_start_key(start.take())
+                .send()
+                .await
+                .map_err(|err| {
+                    let validation = err
+                        .as_service_error()
+                        .and_then(|e| e.code())
+                        .is_some_and(|c| c == "ValidationException");
+                    if validation && q.after.is_some() {
+                        Error::Invalid("bad cursor".into())
+                    } else {
+                        backend_err(err)
+                    }
+                })?;
+            for m in out.items().iter().filter(|m| !expired(m, now)) {
+                items.push(decode(m)?);
+            }
+            match out.last_evaluated_key() {
+                None => break None,
+                Some(k) if q.limit.is_some_and(|l| items.len() < l.max(1)) => {
+                    start = Some(k.clone());
+                }
+                Some(k) => break Some(self.cursor(&q, k)?),
             }
         };
         Ok(RawPage { items, next })
     }
 
-    async fn write(&self, write: Write) -> Result<Option<Stored>, Error> {
+    async fn write(&self, write: Write, now: i64) -> Result<Option<Stored>, Error> {
         match &write {
             Write::Put { row, condition } => {
-                self.put(row, condition).await?;
+                self.put(row, condition, now).await?;
                 Ok(Some(Stored {
                     item: row.item.clone(),
                     version: row.version.clone(),
                 }))
             }
-            Write::Add { seed, attr, delta } => self.add(seed, attr, *delta).await.map(Some),
+            Write::Add { seed, attr, delta } => self.add(seed, attr, *delta, now).await.map(Some),
             Write::Delete { table, key } => {
                 self.client
                     .delete_item()
@@ -592,30 +687,62 @@ impl Backend for Dynamo {
         }
     }
 
-    async fn transact(&self, writes: Vec<Write>) -> Result<(), Error> {
-        let items = writes
-            .iter()
-            .map(|w| self.transact_item(w))
-            .collect::<Result<Vec<_>, _>>()?;
-        let res = self
-            .client
-            .transact_write_items()
-            .set_transact_items(Some(items))
-            .send()
-            .await;
-        match res {
-            Ok(_) => Ok(()),
-            Err(err) => match err.into_service_error() {
-                aws_sdk_dynamodb::operation::transact_write_items::TransactWriteItemsError::TransactionCanceledException(e)
-                    if e
-                        .cancellation_reasons()
-                        .iter()
-                        .any(|r| r.code() == Some("ConditionalCheckFailed")) =>
-                {
-                    Err(Error::ConditionFailed)
-                }
-                e => Err(backend_err(e)),
-            },
+    async fn transact(&self, writes: Vec<Write>, now: i64) -> Result<(), Error> {
+        // An add fails its condition only when an expired (not yet deleted)
+        // item is in the way. Then drop those items and try again, so a
+        // transaction add on an expired item starts from the seed, the same
+        // as `Table::add` and the memory impl.
+        for _ in 0..3 {
+            let items = writes
+                .iter()
+                .map(|w| self.transact_item(w, now))
+                .collect::<Result<Vec<_>, _>>()?;
+            let res = self
+                .client
+                .transact_write_items()
+                .set_transact_items(Some(items))
+                .send()
+                .await;
+            let reasons = match res {
+                Ok(_) => return Ok(()),
+                Err(err) => match err.into_service_error() {
+                    aws_sdk_dynamodb::operation::transact_write_items::TransactWriteItemsError::TransactionCanceledException(e)
+                        if e
+                            .cancellation_reasons()
+                            .iter()
+                            .any(|r| r.code() == Some("ConditionalCheckFailed")) =>
+                    {
+                        e.cancellation_reasons().to_vec()
+                    }
+                    e => return Err(backend_err(e)),
+                },
+            };
+            let failed = |i: usize| {
+                reasons
+                    .get(i)
+                    .is_some_and(|r| r.code() == Some("ConditionalCheckFailed"))
+            };
+            let expired_adds: Vec<&Row> = writes
+                .iter()
+                .enumerate()
+                .filter_map(|(i, w)| match w {
+                    Write::Add { seed, .. } if failed(i) => Some(seed),
+                    _ => None,
+                })
+                .collect();
+            let other_failed = writes
+                .iter()
+                .enumerate()
+                .any(|(i, w)| failed(i) && !matches!(w, Write::Add { .. }));
+            if expired_adds.is_empty() || other_failed {
+                return Err(Error::ConditionFailed);
+            }
+            for seed in expired_adds {
+                self.delete_expired(seed.table, &seed.key, now).await?;
+            }
         }
+        Err(Error::Backend(
+            "transaction kept racing an expiring item".into(),
+        ))
     }
 }

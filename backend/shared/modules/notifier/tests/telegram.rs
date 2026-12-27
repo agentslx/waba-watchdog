@@ -4,8 +4,7 @@
 use std::time::Duration;
 
 use infra_notifier::{
-    DEFAULT_TIMEOUT, DeliveryError, Destination, Link, Notification, Notifier, Secret, Severity,
-    TelegramBot, http_client,
+    DeliveryError, Destination, Link, Notification, Notifier, Secret, Severity, TelegramBot,
 };
 use serde_json::{Value, json};
 use wiremock::matchers::{method, path};
@@ -14,7 +13,11 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 const TOKEN: &str = "123456:FAKE-test-token";
 
 fn bot(server: &MockServer) -> TelegramBot {
-    TelegramBot::new(http_client(DEFAULT_TIMEOUT), Secret::new(TOKEN)).with_api_base(server.uri())
+    TelegramBot::new(
+        infra_http::client(infra_http::DEFAULT_TIMEOUT),
+        Secret::new(TOKEN),
+    )
+    .with_api_base(server.uri())
 }
 
 fn to() -> Destination {
@@ -109,8 +112,11 @@ async fn timeout_error_does_not_leak_the_token() {
         .mount(&server)
         .await;
 
-    let bot = TelegramBot::new(http_client(Duration::from_millis(50)), Secret::new(TOKEN))
-        .with_api_base(server.uri());
+    let bot = TelegramBot::new(
+        infra_http::client(Duration::from_millis(50)),
+        Secret::new(TOKEN),
+    )
+    .with_api_base(server.uri());
     let err = bot.send(&to(), &notification()).await.unwrap_err();
     assert!(err.is_retryable());
     assert!(!format!("{err} {err:?}").contains("FAKE-test-token"));

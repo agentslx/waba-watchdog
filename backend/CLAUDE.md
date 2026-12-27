@@ -36,7 +36,7 @@ Outbound HTTP (`infra-http`): one client config for everything, `infra_http::cli
 
 ## Layer rule
 
-`domain` must not name `infra_*`, `axum`, `lambda_*`, `tokio`, `tower*`, `hyper`, `reqwest`, `aws_*`, `std::{env,fs,net}`, or `crate::{Infra,app,data,presentation,config}` (also through `super::`). `tracing`, `serde`, `thiserror`, `async-trait` are fine. `shared/entities/Cargo.toml` must not list `infra-*`, web or AWS crates in any dependency table. `scripts/check-layers.sh` checks both (part of `make lint`; it reads each file whole, so multi-line `use` groups count, and `//` comments are ignored); it works because every infra crate has the `infra-` prefix, so never name an infra crate otherwise. `check-layers.sh --self-test` (also in `make lint`) runs it on `scripts/check-layers-fixtures/`: each `bad-*` fixture must be rejected, `good-*` must pass; add a fixture when you extend a rule. Keep tests out of `src/domain/` (put them in `tests/`), since test code would need tokio.
+`domain` (`src/domain/**` or `src/domain.rs`) must not name `infra_*`, `axum`, `lambda_*`, `tokio`, `tower*`, `hyper`, `reqwest`, `aws_*`, `std::{env,fs,net,io,process,thread}`, `SystemTime`/`Instant`/`UNIX_EPOCH`, another feature crate (any layer), or any `crate::` path other than `crate::domain` (allow-list; also through `super::`). `tracing`, `serde`, `thiserror`, `async-trait`, `shared_entities` are fine. `shared/entities/Cargo.toml` must not list `infra-*`, web or AWS crates in any dependency table (also not renamed with `package = "..."`). `scripts/check-layers.sh` checks both (part of `make lint`; it reads each file whole, so multi-line `use` groups count, and `//` comments are ignored); it works because every infra crate has the `infra-` prefix, so never name an infra crate otherwise. `check-layers.sh --self-test` (also in `make lint`) runs it on `scripts/check-layers-fixtures/`: each `bad-*` fixture must be rejected, `good-*` must pass; add a fixture when you extend a rule. Keep tests out of `src/domain/` (put them in `tests/`), since test code would need tokio.
 
 Repository traits: `#[async_trait] pub trait XRepository: Send + Sync`, held in state as `Arc<dyn XRepository>`.
 
@@ -76,8 +76,8 @@ templates.delete(&key).await?;
 db.transact(Transaction::new().put_if_absent(&a).add(&seed, "micros", 5)).await?; // <=100, all-or-nothing
 ```
 
-- Composition root: `infra_db::DbConfig::from_env()?` in `Config`, `.connect().await?` in `Infra::from_config` (features `memory` + `dynamodb`): `DYNAMODB_ENDPOINT` = DynamoDB Local (table `DYNAMODB_TABLE`, default `waba-watchdog`), else `DYNAMODB_TABLE` = AWS, else in-memory (refused with `APP_ENV=prod`). Tests: `Db::memory()`. Never read these env vars in a feature.
-- Expired items (TTL) are gone for every read and condition, in both impls.
+- Composition root: `infra_db::DbConfig::from_env()?` in `Config`, `.connect().await?` in `Infra::from_config` (features `memory` + `dynamodb`): `DYNAMODB_ENDPOINT` = DynamoDB Local (table `DYNAMODB_TABLE`, default `waba-watchdog`), else `DYNAMODB_TABLE` = AWS, else in-memory (refused with `APP_ENV=prod` and on Lambda: `infra_env::deployed`, the one guard for every local shortcut). Tests: `Db::memory()`. Never read these env vars in a feature.
+- Expired items (TTL) are gone for every read and condition, in both impls. "Now" comes from the `Db`'s clock (wall clock by default); a test with a `FakeClock` passes the same clock: `Db::memory().with_clock(clock.clone())`, so TTL follows the test's time.
 - Contract suite: `shared/modules/db/tests/contract.rs`. Add a case there for any new behavior. DynamoDB run: `make db test-dynamodb` (skipped unless `DYNAMODB_ENDPOINT` is set; CI runs it).
 
 ## Secrets and credential encryption (`infra-secrets`, `infra-cipher`)
@@ -85,7 +85,7 @@ db.transact(Transaction::new().put_if_absent(&a).add(&seed, "micros", 5)).await?
 Only in the composition root and `data/`. Domain code sees plain values.
 
 ```rust
-let secrets = infra_secrets::from_env().await;        // SSM if SSM_PREFIX is set (feature `ssm`), else env
+let secrets = infra_secrets::from_env().await;        // SSM if SSM_PREFIX is set (feature `ssm`), else env (refused when deployed)
 let keys = secrets.get(infra_secrets::names::CIPHER_MASTER_KEYS).await?; // env CIPHER_MASTER_KEYS / SSM <prefix>/cipher_master_keys
 let cipher: Arc<dyn Cipher> = Arc::new(Keyring::parse(&keys)?); // "2:<b64 32B>,1:<b64 32B>"; seals with highest version
 
@@ -133,7 +133,7 @@ async fn admin(AdminUser(user): AdminUser) -> Response { .. }                   
 ## Notifier and i18n
 
 - `infra-i18n`: build `Catalog::embedded()` once at cold start; `catalog.render(Locale::from_tag(tag), "key", &Args::new().str("name", v))`. Keys live in `shared/modules/i18n/locales/<tag>.ftl`; `en.ftl` is the source. A new key goes into all 6 files in the same change, else `make test` fails (`tests/catalog_parity.rs`). Never-translated terms stay as is.
-- `infra-notifier`: render text first (i18n), then `notifier.send(&Destination, &Notification)`. Hold one `Arc<dyn Notifier>` (a `Dispatcher` with one route per `ChannelKind`) in state; give every impl the shared `Infra.http` client (`infra_notifier::http_client` is the same `infra_http::client`). Notification fields are plain text, never markup. Retry only `DeliveryError::Retryable` (respect `retry_after`); `Permanent` marks the delivery failed.
+- `infra-notifier`: render text first (i18n), then `notifier.send(&Destination, &Notification)`. Hold one `Arc<dyn Notifier>` (a `Dispatcher` with one route per `ChannelKind`) in state; give every impl the shared `Infra.http` client (`infra_http::client`). Slack and Discord post only to their own webhook addresses (`infra_notifier::check_webhook_url`: https, `hooks.slack.com/services/`, `discord.com/api/webhooks/`; SSRF guard): call it before saving a Channel too; tests against wiremock use `.with_unchecked_urls()` (ignored when deployed). Notification fields are plain text, never markup. Retry only `DeliveryError::Retryable` (respect `retry_after`); `Permanent` marks the delivery failed.
 - Seam-1 tests use `RecordingNotifier` (feature `memory`) and assert on `sent()`.
 - `tools/*`: dev-only binaries (not Lambdas), e.g. `make notify-test CHANNEL=telegram LOCALE=vi`.
 

@@ -140,6 +140,21 @@ async fn signature_inside_the_tolerance_is_accepted_outside_rejected() {
 }
 
 #[tokio::test]
+async fn an_extreme_signature_timestamp_is_rejected_without_overflow() {
+    let (p, _s, _c) = paddle_with_server().await;
+    for ts in [i64::MIN, i64::MAX] {
+        let req = WebhookRequest {
+            signature: Some(signature_header(WEBHOOK_SECRET, ts, &body())),
+            body: body(),
+        };
+        assert!(matches!(
+            p.verify_webhook(&req),
+            Err(Error::InvalidSignature)
+        ));
+    }
+}
+
+#[tokio::test]
 async fn any_h1_may_match_during_secret_rotation() {
     let (p, _s, _c) = paddle_with_server().await;
     let good = signature_header(WEBHOOK_SECRET, T0, &body());
@@ -372,6 +387,33 @@ async fn find_queries_by_code_over_active_and_archived_and_skips_bad_codes() {
 }
 
 #[tokio::test]
+async fn rate_limits_and_key_problems_are_retryable_backend_errors_bad_input_is_invalid() {
+    for (status, backend) in [
+        (429, true),
+        (401, true),
+        (403, true),
+        (400, false),
+        (409, false),
+        (422, false),
+    ] {
+        let (p, server, _c) = paddle_with_server().await;
+        Mock::given(method("GET"))
+            .respond_with(
+                ResponseTemplate::new(status)
+                    .set_body_json(json!({"error": {"type": "request_error", "code": "x"}})),
+            )
+            .mount(&server)
+            .await;
+        let res = p.get_subscription(&SubscriptionId::new("sub_1")).await;
+        if backend {
+            assert!(matches!(res, Err(Error::Backend(_))), "{status}: {res:?}");
+        } else {
+            assert!(matches!(res, Err(Error::Invalid(_))), "{status}: {res:?}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn provider_errors_are_backend_errors() {
     let (p, server, _c) = paddle_with_server().await;
     Mock::given(method("GET"))
@@ -382,4 +424,20 @@ async fn provider_errors_are_backend_errors() {
         p.get_subscription(&SubscriptionId::new("sub_1")).await,
         Err(Error::Backend(_))
     ));
+}
+
+#[test]
+fn rfc3339_helpers_round_trip_and_refuse_impossible_dates() {
+    use infra_payments::paddle::{format_rfc3339, parse_rfc3339_ms};
+    assert_eq!(format_rfc3339(1_801_353_600), "2027-01-31T00:00:00Z");
+    assert_eq!(
+        parse_rfc3339_ms("2027-01-31T00:00:00.123456Z"),
+        Some(1_801_353_600_123)
+    );
+    assert_eq!(
+        parse_rfc3339_ms("2027-01-31T02:00:00+02:00"),
+        Some(1_801_353_600_000)
+    );
+    assert_eq!(parse_rfc3339_ms("2027-02-31T00:00:00Z"), None);
+    assert_eq!(parse_rfc3339_ms("not a date"), None);
 }

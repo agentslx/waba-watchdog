@@ -167,6 +167,7 @@ dependencies = [
  "infra-cipher",
  "infra-clock",
  "infra-db",
+ "infra-env",
  "infra-http",
  "infra-i18n",
  "infra-notifier",
@@ -804,6 +805,7 @@ dependencies = [
  "infra-auth",
  "infra-clock",
  "infra-db",
+ "infra-env",
  "infra-event-bus",
  "infra-health",
  "infra-http",
@@ -2229,6 +2231,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "infra-aws"
+version = "0.1.0"
+dependencies = [
+ "aws-config",
+ "tokio",
+]
+
+[[package]]
 name = "infra-cipher"
 version = "0.1.0"
 dependencies = [
@@ -2248,8 +2258,10 @@ name = "infra-db"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "aws-config",
  "aws-sdk-dynamodb",
+ "infra-aws",
+ "infra-clock",
+ "infra-env",
  "serde",
  "serde_json",
  "thiserror 2.0.24",
@@ -2259,12 +2271,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "infra-env"
+version = "0.1.0"
+
+[[package]]
 name = "infra-event-bus"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "aws-config",
  "aws-sdk-sns",
+ "infra-aws",
  "serde",
  "serde_json",
  "serde_urlencoded",
@@ -2290,6 +2306,7 @@ dependencies = [
 name = "infra-health"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "infra-clock",
  "infra-db",
  "serde",
@@ -2323,8 +2340,9 @@ name = "infra-notifier"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "aws-config",
  "aws-sdk-sesv2",
+ "infra-aws",
+ "infra-env",
  "infra-http",
  "reqwest",
  "serde_json",
@@ -2350,6 +2368,7 @@ name = "infra-payments"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "chrono",
  "hex",
  "hmac 0.12.1",
  "infra-clock",
@@ -2360,6 +2379,7 @@ dependencies = [
  "sha2 0.10.9",
  "thiserror 2.0.24",
  "tokio",
+ "tracing",
  "wiremock",
 ]
 
@@ -2370,6 +2390,7 @@ dependencies = [
  "async-trait",
  "axum",
  "http-body-util",
+ "infra-env",
  "infra-event-bus",
  "lambda_http",
  "serde",
@@ -2385,10 +2406,13 @@ name = "infra-secrets"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "aws-config",
  "aws-sdk-ssm",
+ "infra-aws",
+ "infra-env",
+ "serde_json",
  "thiserror 2.0.24",
  "tokio",
+ "wiremock",
 ]
 
 [[package]]
@@ -2900,6 +2924,7 @@ dependencies = [
 name = "notify-test"
 version = "0.1.0"
 dependencies = [
+ "infra-http",
  "infra-i18n",
  "infra-notifier",
  "tokio",

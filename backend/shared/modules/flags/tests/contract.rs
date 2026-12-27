@@ -12,16 +12,13 @@ fn ws(id: &str) -> Scope {
     Scope::Workspace(id.to_owned())
 }
 
-#[tokio::test]
-async fn unknown_flags_are_off() {
-    let flags = Flags::new(Db::memory());
+async fn unknown_flags_are_off(db: Db) {
+    let flags = Flags::new(db);
     assert!(!flags.enabled(NAME, None).await);
     assert!(!flags.enabled(NAME, Some("ws_a")).await);
 }
 
-#[tokio::test]
-async fn workspace_value_wins_over_global() {
-    let db = Db::memory();
+async fn workspace_value_wins_over_global(db: Db) {
     let store = FlagStore::new(db.clone());
     store
         .set(NAME, &Scope::Global, Some(true), 100, "user_op")
@@ -45,9 +42,8 @@ async fn workspace_value_wins_over_global() {
     assert!(!flags.enabled("beta_lint", None).await);
 }
 
-#[tokio::test]
-async fn set_returns_the_previous_value_and_none_clears() {
-    let store = FlagStore::new(Db::memory());
+async fn set_returns_the_previous_value_and_none_clears(db: Db) {
+    let store = FlagStore::new(db);
     assert_eq!(
         store
             .set(NAME, &Scope::Global, Some(true), 1, "u")
@@ -69,9 +65,8 @@ async fn set_returns_the_previous_value_and_none_clears() {
     assert!(store.list().await.unwrap().is_empty());
 }
 
-#[tokio::test]
-async fn lists_every_setting_by_name() {
-    let store = FlagStore::new(Db::memory());
+async fn lists_every_setting_by_name(db: Db) {
+    let store = FlagStore::new(db);
     store
         .set("zeta", &Scope::Global, Some(true), 1, "u")
         .await
@@ -103,9 +98,8 @@ async fn lists_every_setting_by_name() {
     assert_eq!(all[1].updated_by, "user_op");
 }
 
-#[tokio::test]
-async fn invalid_names_are_refused() {
-    let store = FlagStore::new(Db::memory());
+async fn invalid_names_are_refused(db: Db) {
+    let store = FlagStore::new(db);
     for bad in ["", "Has Space", "a#b", &"x".repeat(65)] {
         assert!(
             matches!(
@@ -117,9 +111,7 @@ async fn invalid_names_are_refused() {
     }
 }
 
-#[tokio::test]
-async fn readers_cache_until_the_ttl_passes() {
-    let db = Db::memory();
+async fn readers_cache_until_the_ttl_passes(db: Db) {
     let store = FlagStore::new(db.clone());
     let cached = Flags::new(db.clone()).with_ttl(Duration::from_secs(60));
     let fresh = Flags::new(db).with_ttl(Duration::ZERO);
@@ -133,3 +125,49 @@ async fn readers_cache_until_the_ttl_passes() {
     assert!(!cached.enabled(NAME, None).await, "still the cached value");
     assert!(fresh.enabled(NAME, None).await);
 }
+
+/// Same table and key as a flag row, but a shape the reader cannot decode:
+/// stands in for any read error at the Workspace scope.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct Unreadable {
+    name: String,
+    scope: String,
+    enabled: String,
+}
+
+impl infra_db::Entity for Unreadable {
+    const TABLE: &'static str = <infra_flags::FlagRow as infra_db::Entity>::TABLE;
+    const INDEXES: &'static [infra_db::Index] = <infra_flags::FlagRow as infra_db::Entity>::INDEXES;
+    fn key(&self) -> infra_db::Key {
+        infra_db::Key::new(&self.name, &self.scope)
+    }
+}
+
+async fn a_read_error_is_off_even_when_global_is_on(db: Db) {
+    let store = FlagStore::new(db.clone());
+    store
+        .set(NAME, &Scope::Global, Some(true), 1, "u")
+        .await
+        .unwrap();
+    db.table::<Unreadable>()
+        .put(&Unreadable {
+            name: NAME.to_owned(),
+            scope: "ws_b".to_owned(),
+            enabled: "garbage".to_owned(),
+        })
+        .await
+        .unwrap();
+    let flags = Flags::new(db).with_ttl(Duration::ZERO);
+    assert!(!flags.enabled(NAME, Some("ws_b")).await);
+    assert!(flags.enabled(NAME, Some("ws_a")).await);
+}
+
+infra_db::contract_suite!(
+    a_read_error_is_off_even_when_global_is_on,
+    unknown_flags_are_off,
+    workspace_value_wins_over_global,
+    set_returns_the_previous_value_and_none_clears,
+    lists_every_setting_by_name,
+    invalid_names_are_refused,
+    readers_cache_until_the_ttl_passes,
+);

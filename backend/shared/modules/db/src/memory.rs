@@ -6,8 +6,10 @@ use std::sync::Mutex;
 use async_trait::async_trait;
 use serde_json::Value;
 
-use crate::backend::{Backend, Condition, RawPage, RawQuery, Row, Stored, Write, now_unix};
-use crate::{Cursor, Error, Key, Range};
+use crate::backend::{
+    Backend, Condition, RawPage, RawQuery, Row, Stored, Write, decode_cursor, encode_cursor,
+};
+use crate::{Error, Key, Range};
 
 type Tables = HashMap<&'static str, BTreeMap<Key, Row>>;
 
@@ -99,8 +101,7 @@ fn store(tables: &mut Tables, write: &Write, new: Option<Row>) {
 
 #[async_trait]
 impl Backend for Memory {
-    async fn get(&self, table: &'static str, key: &Key) -> Result<Option<Stored>, Error> {
-        let now = now_unix();
+    async fn get(&self, table: &'static str, key: &Key, now: i64) -> Result<Option<Stored>, Error> {
         Ok(self
             .lock()
             .get(table)
@@ -109,8 +110,7 @@ impl Backend for Memory {
             .map(stored))
     }
 
-    async fn query(&self, q: RawQuery) -> Result<RawPage, Error> {
-        let now = now_unix();
+    async fn query(&self, q: RawQuery, now: i64) -> Result<RawPage, Error> {
         let tables = self.lock();
         let Some(rows) = tables.get(q.table) else {
             return Ok(RawPage {
@@ -137,18 +137,20 @@ impl Backend for Memory {
             hits.reverse();
         }
         if let Some(after) = &q.after {
-            let after: (String, Key) = serde_json::from_str::<(String, String, String)>(&after.0)
-                .map(|(s, p, ps)| (s, Key::new(p, ps)))
-                .map_err(|_| Error::Invalid("bad cursor".into()))?;
+            let (sort, mut key) = decode_cursor(after)?;
+            if q.index.is_none() {
+                // Primary query: the position is always inside the queried
+                // partition (as the DynamoDB impl rebuilds it).
+                key = crate::Key::new(&q.partition, &sort);
+            }
+            let after = (sort, key);
             hits.retain(|(k, _)| if q.reverse { *k < after } else { *k > after });
         }
         let limit = q.limit.unwrap_or(usize::MAX);
         let more = hits.len() > limit;
         hits.truncate(limit);
         let next = match hits.last() {
-            Some(((s, k), _)) if more => {
-                Some(Cursor(serde_json::to_string(&(s, &k.partition, &k.sort))?))
-            }
+            Some(((s, k), _)) if more => Some(encode_cursor(s, k)?),
             _ => None,
         };
         Ok(RawPage {
@@ -157,17 +159,16 @@ impl Backend for Memory {
         })
     }
 
-    async fn write(&self, write: Write) -> Result<Option<Stored>, Error> {
+    async fn write(&self, write: Write, now: i64) -> Result<Option<Stored>, Error> {
         let mut tables = self.lock();
-        let new = apply(&tables, &write, now_unix())?;
+        let new = apply(&tables, &write, now)?;
         let out = new.as_ref().map(stored);
         store(&mut tables, &write, new);
         Ok(out)
     }
 
-    async fn transact(&self, writes: Vec<Write>) -> Result<(), Error> {
+    async fn transact(&self, writes: Vec<Write>, now: i64) -> Result<(), Error> {
         let mut tables = self.lock();
-        let now = now_unix();
         let new = writes
             .iter()
             .map(|w| apply(&tables, w, now))

@@ -49,4 +49,11 @@ fn neither_is_memory_except_in_prod() {
     assert_eq!(config(&[("DYNAMODB_TABLE", "")]), Ok(DbConfig::Memory));
     assert!(config(&[("APP_ENV", "prod")]).is_err());
     assert!(config(&[("APP_ENV", "production")]).is_err());
+    assert!(config(&[("APP_ENV", " Prod ")]).is_err());
+}
+
+#[test]
+fn neither_is_refused_on_lambda() {
+    assert!(config(&[("AWS_EXECUTION_ENV", "AWS_Lambda_provided.al2023")]).is_err());
+    assert!(config(&[("AWS_LAMBDA_RUNTIME_API", "127.0.0.1:9001")]).is_err());
 }

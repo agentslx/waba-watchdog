@@ -4,8 +4,8 @@
 //! Read with decryption on first use, then cached for the process lifetime
 //! (one Lambda container). Rotation takes effect on the next cold start.
 //!
-//! Manual check (needs AWS credentials and the parameter):
-//! `aws ssm get-parameter --with-decryption --name <prefix>/<name>`.
+//! Tested against a fake Parameter Store (`tests/ssm.rs`). Manual check in
+//! AWS: `aws ssm get-parameter --with-decryption --name <prefix>/<name>`.
 
 use std::collections::HashMap;
 
@@ -24,7 +24,7 @@ pub struct SsmSecrets {
 impl SsmSecrets {
     /// Client from the default AWS config chain.
     pub async fn from_env(prefix: impl Into<String>) -> Self {
-        let config = aws_config::load_defaults(aws_config::BehaviorVersion::latest()).await;
+        let config = infra_aws::sdk_config().await;
         Self::from_client(Client::new(&config), prefix)
     }
 

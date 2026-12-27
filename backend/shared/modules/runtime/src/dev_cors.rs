@@ -75,8 +75,7 @@ pub fn from_vars(
     let Some(value) = var(DEV_CORS_ENV).filter(|v| !v.trim().is_empty()) else {
         return Ok(None);
     };
-    let prod = matches!(var("APP_ENV").as_deref(), Some("prod" | "production"));
-    if prod || on_lambda {
+    if on_lambda || infra_env::deployed_in(&var) {
         return Err(format!(
             "{DEV_CORS_ENV} is local dev only (refused with APP_ENV=prod and on Lambda; the edge owns CORS)"
         ));

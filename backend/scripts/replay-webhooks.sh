@@ -8,7 +8,7 @@
 #   fixtures        default: all of backend/features/ingest/tests/fixtures/meta_webhooks/*.json
 # Env: REPEAT=2 sends each fixture twice (duplicates must also get 200).
 #      BAD_SIGNATURE=1 signs with a wrong secret (expect 401).
-# Needs: openssl, curl.
+# Needs: perl (core Digest::SHA), curl.
 set -euo pipefail
 
 url="${1:?usage: replay-webhooks.sh <callback-url> [fixture.json ...]}"
@@ -23,7 +23,10 @@ fi
 
 status=0
 for file in "$@"; do
-  sig=$(openssl dgst -sha256 -hmac "$secret" -hex < "$file" | sed 's/^.*= *//')
+  # The secret goes in through the environment, never on a command line
+  # (visible in `ps`).
+  sig=$(REPLAY_SECRET="$secret" perl -MDigest::SHA=hmac_sha256_hex -0777 -ne \
+    'print hmac_sha256_hex($_, $ENV{REPLAY_SECRET})' < "$file")
   for _ in $(seq "$repeat"); do
     code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$url" \
       -H 'content-type: application/json' \

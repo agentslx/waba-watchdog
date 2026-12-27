@@ -26,7 +26,7 @@ impl SesEmail {
 
     /// Client from the default AWS config chain (env, profile, Lambda role).
     pub async fn from_env(from: impl Into<String>) -> Self {
-        let config = aws_config::load_defaults(aws_config::BehaviorVersion::latest()).await;
+        let config = infra_aws::sdk_config().await;
         Self::new(Client::new(&config), from)
     }
 }

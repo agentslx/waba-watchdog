@@ -245,12 +245,23 @@ impl Paddle {
             return Err(Error::NotFound);
         }
         let body: Value = res.json().await.unwrap_or(Value::Null);
-        if status.is_client_error() {
-            let code = body["error"]["code"].as_str().unwrap_or("unknown");
-            if code == "discount_code_conflict" {
+        let code = body["error"]["code"].as_str().unwrap_or("unknown");
+        match status.as_u16() {
+            // Rate limited: retry later.
+            429 => return Err(Error::Backend(format!("paddle {status}: {code}"))),
+            // Our API key is wrong, revoked or lacks a permission: an ops
+            // problem, not the user's input.
+            401 | 403 => {
+                tracing::error!(%status, code, "Paddle refused the API key");
+                return Err(Error::Backend(format!("paddle {status}: {code}")));
+            }
+            400..=499 if code == "discount_code_conflict" => {
                 return Err(Error::Conflict(code.to_owned()));
             }
-            return Err(Error::Invalid(format!("paddle {status}: {code}")));
+            _ if status.is_client_error() => {
+                return Err(Error::Invalid(format!("paddle {status}: {code}")));
+            }
+            _ => {}
         }
         if !status.is_success() {
             return Err(Error::Backend(format!("paddle {status}")));
@@ -402,7 +413,7 @@ fn verify_signature(secret: &str, header: &str, body: &str, now: i64, tolerance:
         }
     }
     let Some(ts) = ts else { return false };
-    if (now - ts).abs() > tolerance || secret.is_empty() {
+    if now.abs_diff(ts) > tolerance.max(0).unsigned_abs() || secret.is_empty() {
         return false;
     }
     h1s.into_iter().any(|h1| match hex::decode(h1) {
@@ -414,74 +425,18 @@ fn verify_signature(secret: &str, header: &str, body: &str, now: i64, tolerance:
 
 /// Unix seconds to RFC 3339 UTC (`2027-01-31T00:00:00Z`).
 pub fn format_rfc3339(secs: i64) -> String {
-    let days = secs.div_euclid(86_400);
-    let rem = secs.rem_euclid(86_400);
-    // Civil date from days since 1970-01-01 (H. Hinnant).
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = yoe + era * 400 + i64::from(m <= 2);
-    format!(
-        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
-        rem / 3600,
-        rem % 3600 / 60,
-        rem % 60
-    )
+    chrono::DateTime::from_timestamp(secs, 0)
+        .unwrap_or_default()
+        .format("%Y-%m-%dT%H:%M:%SZ")
+        .to_string()
 }
 
 /// RFC 3339 timestamp to Unix milliseconds (`2027-01-01T00:00:00.123456Z`,
 /// offsets allowed).
 pub fn parse_rfc3339_ms(s: &str) -> Option<i64> {
-    let b = s.as_bytes();
-    if b.len() < 20 || b[4] != b'-' || b[7] != b'-' || !matches!(b[10], b'T' | b't' | b' ') {
-        return None;
-    }
-    let num = |r: std::ops::Range<usize>| s.get(r)?.parse::<i64>().ok();
-    let (y, mo, d) = (num(0..4)?, num(5..7)?, num(8..10)?);
-    let (h, mi, sec) = (num(11..13)?, num(14..16)?, num(17..19)?);
-    if !(1..=12).contains(&mo) || !(1..=31).contains(&d) || h > 23 || mi > 59 || sec > 60 {
-        return None;
-    }
-    let mut rest = &s[19..];
-    let mut ms = 0;
-    if let Some(frac) = rest.strip_prefix('.') {
-        let digits = frac.bytes().take_while(u8::is_ascii_digit).count();
-        if digits == 0 {
-            return None;
-        }
-        let first3: String = frac[..digits]
-            .chars()
-            .chain("000".chars())
-            .take(3)
-            .collect();
-        ms = first3.parse::<i64>().ok()?;
-        rest = &frac[digits..];
-    }
-    let offset_secs = match rest {
-        "Z" | "z" => 0,
-        o if o.len() == 6 && (o.starts_with('+') || o.starts_with('-')) => {
-            let oh: i64 = o[1..3].parse().ok()?;
-            let om: i64 = o[4..6].parse().ok()?;
-            let sign = if o.starts_with('-') { -1 } else { 1 };
-            sign * (oh * 3600 + om * 60)
-        }
-        _ => return None,
-    };
-    // Days from civil (H. Hinnant).
-    let y = if mo <= 2 { y - 1 } else { y };
-    let era = y.div_euclid(400);
-    let yoe = y - era * 400;
-    let mp = (mo + 9) % 12;
-    let doy = (153 * mp + 2) / 5 + d - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    let days = era * 146_097 + doe - 719_468;
-    let secs = days * 86_400 + h * 3600 + mi * 60 + sec - offset_secs;
-    Some(secs * 1000 + ms)
+    chrono::DateTime::parse_from_rfc3339(s)
+        .ok()
+        .map(|t| t.timestamp_millis())
 }
 
 #[derive(Deserialize)]

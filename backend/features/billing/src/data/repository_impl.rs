@@ -136,16 +136,10 @@ fn audit_entry(r: AuditRecord) -> AuditEntry {
         Some(a) => Actor::new(a.id, a.email),
         None => Actor::system(),
     };
-    AuditEntry::new(
-        r.at,
-        actor,
-        r.action,
-        &r.target,
-        r.workspace_id.as_deref(),
-        r.before,
-        r.after,
-        r.reason,
-    )
+    AuditEntry::new(r.at, actor, r.action, &r.target)
+        .workspace(r.workspace_id.as_deref())
+        .change(r.before, r.after)
+        .reason(r.reason)
 }
 
 fn to_row(s: &PlanState) -> PlanStateRow {

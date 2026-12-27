@@ -9,14 +9,62 @@ use serde_json::Value;
 
 use crate::DeliveryError;
 
-/// Per-request timeout used in production.
-pub use infra_http::DEFAULT_TIMEOUT;
+use crate::ChannelKind;
 
-/// The HTTP client for all webhook/bot notifiers: the shared
-/// [`infra_http::client`] (no redirects). Build once per Lambda and clone it
-/// into each impl (clones share the connection pool).
-pub fn http_client(timeout: Duration) -> Client {
-    infra_http::client(timeout)
+/// Hosts and path prefixes a webhook URL may use, per Channel type.
+fn allowed(kind: ChannelKind) -> &'static [(&'static str, &'static str)] {
+    match kind {
+        ChannelKind::Slack => &[("hooks.slack.com", "/services/")],
+        ChannelKind::Discord => &[
+            ("discord.com", "/api/webhooks/"),
+            ("discordapp.com", "/api/webhooks/"),
+        ],
+        _ => &[],
+    }
+}
+
+/// Checks a customer-supplied webhook URL against the allow-list for its
+/// Channel type (SSRF guard): `https`, default port, no user info, an allowed
+/// host (so never an IP literal, `localhost` or an internal name) and path.
+/// Call it before saving a Channel; the webhook impls call it again before
+/// every send. The error is a plain reason, without the URL (it is a secret).
+pub fn check_webhook_url(kind: ChannelKind, url: &str) -> Result<(), String> {
+    let parsed =
+        reqwest::Url::parse(url).map_err(|_| "webhook URL is not a valid URL".to_owned())?;
+    if parsed.scheme() != "https" {
+        return Err("webhook URL must use https".to_owned());
+    }
+    if parsed.port().is_some() || !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err("webhook URL must not set a port or user info".to_owned());
+    }
+    // Exact host match: IP literals, `localhost` and internal names never pass.
+    let host = parsed.host_str().unwrap_or_default().to_ascii_lowercase();
+    let ok = allowed(kind)
+        .iter()
+        .any(|(h, p)| host == *h && parsed.path().starts_with(p));
+    if !ok {
+        return Err(format!("webhook URL is not a {kind:?} webhook address"));
+    }
+    Ok(())
+}
+
+/// Whether a webhook impl checks URLs before sending. `Unchecked` is for
+/// tests and local tools against a fake server; it is ignored (URLs are
+/// checked) with `APP_ENV=prod` and on Lambda.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum UrlPolicy {
+    #[default]
+    Checked,
+    Unchecked,
+}
+
+impl UrlPolicy {
+    pub(crate) fn check(self, kind: ChannelKind, url: &str) -> Result<(), DeliveryError> {
+        if self == UrlPolicy::Unchecked && !infra_env::deployed() {
+            return Ok(());
+        }
+        check_webhook_url(kind, url).map_err(DeliveryError::permanent)
+    }
 }
 
 /// A failed response: status, headers, body text (for the reason).

@@ -10,21 +10,23 @@ publish.workspace = true
 slack = ["http"]
 discord = ["http"]
 telegram = ["http"]
-ses = ["dep:aws-sdk-sesv2", "dep:aws-config"]
+ses = ["dep:aws-sdk-sesv2", "dep:infra-aws"]
 memory = []
-http = ["dep:reqwest", "dep:serde_json", "dep:infra-http"]
+http = ["dep:reqwest", "dep:serde_json", "dep:infra-http", "dep:infra-env"]
 
 [dependencies]
 async-trait.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
-aws-config = { workspace = true, optional = true }
+infra-aws = { workspace = true, optional = true }
 aws-sdk-sesv2 = { workspace = true, optional = true }
 reqwest = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 infra-http = { workspace = true, optional = true }
+infra-env = { workspace = true, optional = true }
 
 [dev-dependencies]
+infra-http.workspace = true
 aws-sdk-sesv2.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
