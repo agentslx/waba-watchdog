@@ -53,14 +53,14 @@ describe("worker entry (wrangler.jsonc bindings)", () => {
     expect(res.status).toBe(404);
   });
 
-  it("rate limits the email check per IP with the Rate Limiting binding", async () => {
-    vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response('{"allowed":true}'));
+  it("rate limits checkout per IP with the Rate Limiting binding", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("{}"));
     const send = () =>
       call(
-        new Request(`${API}/workspace/email-check`, {
+        new Request(`${API}/billing/checkout`, {
           method: "POST",
           headers: { "cf-connecting-ip": "192.0.2.10", "content-type": "application/json" },
-          body: '{"email":"a@example.com"}',
+          body: '{"plan":"pro","cycle":"monthly"}',
         }),
       );
     const statuses: number[] = [];
