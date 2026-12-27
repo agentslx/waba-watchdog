@@ -6,9 +6,10 @@ use crate::domain::entities::connection::{
     ConnectionView, DiscoveredWaba, MAX_WABAS_PER_CONNECTION, SystemUserToken, TokenScope,
     is_meta_id,
 };
+use crate::domain::entities::connection_health::{HealthScope, Signal};
 use crate::domain::repositories::{
-    ClaimError, ConnectionAdmin, CurrencySuggestions, GraphError, Memberships, MetaGraph,
-    RepositoryError,
+    ClaimError, ConnectionAdmin, CurrencySuggestions, GraphError, HealthRecorder, Memberships,
+    MetaGraph, RepositoryError,
 };
 
 pub struct Ports<'a> {
@@ -16,6 +17,19 @@ pub struct Ports<'a> {
     pub connections: &'a dyn ConnectionAdmin,
     pub graph: &'a dyn MetaGraph,
     pub suggestions: &'a dyn CurrencySuggestions,
+    pub health: &'a dyn HealthRecorder,
+}
+
+/// Records a health signal, best effort (a failure is logged only).
+pub async fn note(
+    health: &dyn HealthRecorder,
+    connection_id: &str,
+    scope: HealthScope,
+    signal: Signal,
+) {
+    if let Err(e) = health.record(connection_id, &scope, signal).await {
+        tracing::warn!(error = %e, "connection health not recorded");
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -44,6 +58,16 @@ pub enum ConnectionError {
     WabaAlreadyInWorkspace,
     #[error("connection not found")]
     NotFound,
+    /// Not a Meta app id (digits only).
+    #[error("app id invalid")]
+    AppIdInvalid,
+    /// Malformed, or Meta says it is not this app's secret.
+    #[error("app secret invalid")]
+    AppSecretInvalid,
+    /// The connection is not in Webhook mode.
+    #[error("webhook not enabled")]
+    WebhookNotEnabled,
+
     #[error("rate limited by Meta")]
     RateLimited { retry_after_secs: Option<u64> },
     #[error("Meta unavailable: {0}")]
@@ -80,7 +104,10 @@ pub struct ConnectRequest {
 }
 
 /// The Workspace the caller manages.
-async fn managed_workspace(ports: &Ports<'_>, user_id: &str) -> Result<String, ConnectionError> {
+pub(crate) async fn managed_workspace(
+    ports: &Ports<'_>,
+    user_id: &str,
+) -> Result<String, ConnectionError> {
     let m = ports
         .memberships
         .of_user(user_id)
@@ -167,6 +194,22 @@ pub async fn connect_polling(
             ClaimError::Repository(e) => ConnectionError::Repository(e),
         })?;
 
+    for waba in &connection.wabas {
+        note(
+            ports.health,
+            &connection.connection_id,
+            HealthScope::Waba(waba.waba_id.clone()),
+            Signal::Poll { at: now },
+        )
+        .await;
+    }
+    // Read back so the answer carries the recorded health.
+    let connection = ports
+        .connections
+        .find_in_workspace(&workspace_id, &connection.connection_id)
+        .await?
+        .unwrap_or(connection);
+
     // Best effort: `workspace` keeps a currency the user chose anyway, and
     // the onboarding wizard preselects this currency itself.
     if let Some(currency) = wabas.iter().find_map(|w| w.currency.as_deref())
@@ -210,6 +253,10 @@ pub async fn rotate_token(
     let (token, scope) = inspect(ports, raw_token).await?;
     for waba in &current.wabas {
         ports.graph.check_waba(&token, &waba.waba_id).await?;
+    }
+    for waba in &current.wabas {
+        let scope = HealthScope::Waba(waba.waba_id.clone());
+        note(ports.health, connection_id, scope, Signal::Poll { at: now }).await;
     }
     ports
         .connections

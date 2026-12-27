@@ -226,7 +226,10 @@
     "waba_already_in_workspace": "WABA này đã được kết nối trong không gian làm việc của bạn. Để dùng token mới, hãy thay token của kết nối đó.",
     "connection_not_found": "Kết nối ứng dụng Meta này không còn tồn tại. Vui lòng tải lại trang.",
     "meta_rate_limited": "Meta đang giới hạn số yêu cầu. Vui lòng thử lại sau vài phút.",
-    "meta_unavailable": "Không kết nối được với Meta. Vui lòng thử lại sau ít phút."
+    "meta_unavailable": "Không kết nối được với Meta. Vui lòng thử lại sau ít phút.",
+    "app_id_invalid": "Hãy nhập App ID (chỉ gồm chữ số) trong Cài đặt ứng dụng > Thông tin cơ bản.",
+    "app_secret_invalid": "Meta không chấp nhận App Secret này cho App ID đã nhập. Hãy sao chép lại cả hai trong Cài đặt ứng dụng > Thông tin cơ bản.",
+    "webhook_not_enabled": "Kết nối này chưa bật chế độ Webhook."
   },
   "onboarding": {
     "title": "Thiết lập không gian làm việc",
@@ -615,5 +618,89 @@
     "removed": "Đã gỡ bỏ kết nối ứng dụng Meta.",
     "loadFailed": "Không tải được các kết nối ứng dụng Meta của bạn.",
     "retry": "Thử lại"
+  },
+  "webhook": {
+    "setUp": "Thiết lập chế độ Webhook",
+    "introTitle": "Dữ liệu theo thời gian thực với chế độ Webhook",
+    "intro": "Meta gửi sự kiện từ ứng dụng Meta của bạn đến WABA Watchdog ngay khi chúng xảy ra. Polling vẫn chạy mỗi ngày một lần để dự phòng.",
+    "appStepsTitle": "Tìm App ID và App Secret",
+    "appStep1": "Mở Bảng điều khiển ứng dụng Meta và chọn ứng dụng bạn dùng để gửi tin nhắn WhatsApp.",
+    "appStep2": "Vào Cài đặt ứng dụng > Thông tin cơ bản và sao chép App ID.",
+    "appStep3": "Bên cạnh App Secret, bấm Hiển thị, xác nhận mật khẩu và sao chép. Chúng tôi lưu nó ở dạng mã hóa và không bao giờ hiển thị lại.",
+    "dashboardLink": "Mở Bảng điều khiển ứng dụng Meta",
+    "appIdLabel": "App ID",
+    "appIdHint": "Chỉ gồm chữ số, ví dụ 1234567890123456.",
+    "appSecretLabel": "App Secret",
+    "appSecretHint": "Chúng tôi kiểm tra với Meta trước khi lưu.",
+    "save": "Bật chế độ Webhook",
+    "saving": "Đang kiểm tra với Meta…",
+    "cancel": "Hủy",
+    "urlLabel": "URL gọi lại",
+    "verifyTokenLabel": "Mã xác minh",
+    "verifyTokenOnce": "Hãy sao chép mã xác minh ngay. Vì lý do bảo mật, mã chỉ hiển thị một lần.",
+    "verifyTokenHidden": "Mã xác minh chỉ hiển thị một lần. Hãy tạo mã mới nếu bạn cần dùng lại.",
+    "newVerifyToken": "Tạo mã xác minh mới",
+    "creatingToken": "Đang tạo…",
+    "copy": "Sao chép",
+    "copied": "Đã sao chép",
+    "metaStepsTitle": "Kết nối webhook trong Bảng điều khiển ứng dụng Meta",
+    "metaStep1": "Trong ứng dụng của bạn, mở WhatsApp > Cấu hình.",
+    "metaStep2": "Tại mục Webhook, bấm Chỉnh sửa, dán URL gọi lại và mã xác minh, rồi bấm Xác minh và lưu.",
+    "metaStep3": "Tại mục Trường webhook, bấm Quản lý và đăng ký các trường sau:",
+    "metaStep4": "Xong. Tình trạng kết nối bên dưới sẽ chuyển sang Hoạt động tốt ngay khi có sự kiện đầu tiên.",
+    "retrySubscription": "Thử lại",
+    "retrying": "Đang thử lại…",
+    "turnOff": "Quay lại Polling",
+    "turnOffConfirmTitle": "Quay lại Polling?",
+    "turnOffConfirmBody": "Chúng tôi sẽ ngừng nhận webhook cho kết nối này và xóa App Secret đã lưu. Polling vẫn tiếp tục chạy. Bạn cũng nên xóa URL gọi lại trong Bảng điều khiển ứng dụng Meta.",
+    "turnOffConfirm": "Chuyển sang Polling",
+    "turningOff": "Đang chuyển…",
+    "enabled": "Đã bật chế độ Webhook. Hãy hoàn tất thiết lập trong Bảng điều khiển ứng dụng Meta.",
+    "turnedOff": "Đã quay lại Polling. Webhook của kết nối này không còn được nhận.",
+    "subscription": {
+      "subscribed": {
+        "title": "Ứng dụng của bạn đã đăng ký nhận sự kiện của {waba}",
+        "body": "Chúng tôi đã đăng ký ứng dụng của bạn với webhook của WABA này. Từ giờ Meta sẽ gửi sự kiện đến URL gọi lại."
+      },
+      "not_permitted": {
+        "title": "Không thể đăng ký ứng dụng của bạn với {waba}",
+        "body": "Meta không cho phép token quản lý webhook của WABA này. Trong Cài đặt doanh nghiệp, hãy cấp cho người dùng hệ thống toàn quyền với WABA rồi thử lại. Bạn cũng có thể tự đăng ký ứng dụng bằng một yêu cầu POST đến /{wabaId}/subscribed_apps."
+      },
+      "token_from_other_app": {
+        "title": "Token thuộc về một ứng dụng Meta khác",
+        "body": "Token người dùng hệ thống của bạn được tạo trong một ứng dụng khác với App ID {appId}, nên chúng tôi không đăng ký với {waba}. Hãy thay bằng token được tạo trong ứng dụng đó rồi thử lại."
+      },
+      "token_rejected": {
+        "title": "Meta từ chối token cho {waba}",
+        "body": "Hãy thay token người dùng hệ thống rồi thử lại."
+      },
+      "failed": {
+        "title": "Meta không phản hồi cho {waba}",
+        "body": "Meta đang quá tải hoặc không kết nối được. Hãy thử lại sau vài phút."
+      }
+    }
+  },
+  "health": {
+    "title": "Tình trạng kết nối",
+    "state": {
+      "healthy": "Hoạt động tốt",
+      "awaiting_first_event": "Đang chờ sự kiện đầu tiên",
+      "stale": "Chưa có dữ liệu mới",
+      "failing": "Cần xử lý"
+    },
+    "lastEvent": "Sự kiện gần nhất: {at}",
+    "lastEventNever": "Sự kiện gần nhất: chưa có",
+    "lastPoll": "Lần đọc dữ liệu gần nhất: {at}",
+    "lastPollNever": "Lần đọc dữ liệu gần nhất: chưa có",
+    "lastError": "Lỗi gần nhất ({at}): {message}",
+    "issues": {
+      "webhook_signature_invalid": "Có webhook gửi đến với chữ ký không khớp App Secret. Hãy kiểm tra App Secret hoặc thiết lập lại chế độ Webhook.",
+      "webhook_processing_failed": "Chúng tôi chưa xử lý được một webhook. Meta sẽ tự động gửi lại.",
+      "token_rejected": "Meta đã từ chối token người dùng hệ thống. Hãy thay token.",
+      "waba_not_accessible": "Token không còn đọc được WABA này. Hãy kiểm tra tài sản của người dùng hệ thống trong Cài đặt doanh nghiệp.",
+      "meta_rate_limited": "Meta đã giới hạn số yêu cầu của chúng tôi. Chúng tôi sẽ thử lại ở lần chạy tiếp theo.",
+      "meta_unavailable": "Không kết nối được tới Meta. Chúng tôi sẽ thử lại ở lần chạy tiếp theo.",
+      "unknown": "Đã xảy ra lỗi khi đọc dữ liệu."
+    }
   }
 }

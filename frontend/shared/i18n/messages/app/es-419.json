@@ -226,7 +226,10 @@
     "waba_already_in_workspace": "Esta WABA ya está conectada en tu espacio de trabajo. Para usar un token nuevo, reemplaza el token de su conexión.",
     "connection_not_found": "Esta conexión de app de Meta ya no existe. Recarga la página.",
     "meta_rate_limited": "Meta está limitando las solicitudes en este momento. Inténtalo de nuevo en unos minutos.",
-    "meta_unavailable": "No pudimos comunicarnos con Meta. Inténtalo de nuevo en un momento."
+    "meta_unavailable": "No pudimos comunicarnos con Meta. Inténtalo de nuevo en un momento.",
+    "app_id_invalid": "Ingresa el App ID (solo dígitos) que aparece en Configuración de la app > Básica.",
+    "app_secret_invalid": "Meta no acepta este App Secret para este App ID. Copia ambos de nuevo desde Configuración de la app > Básica.",
+    "webhook_not_enabled": "El modo Webhook no está activado en esta conexión."
   },
   "onboarding": {
     "title": "Configura tu espacio de trabajo",
@@ -615,5 +618,89 @@
     "removed": "Se eliminó la conexión de app de Meta.",
     "loadFailed": "No pudimos cargar tus conexiones de apps de Meta.",
     "retry": "Intentar de nuevo"
+  },
+  "webhook": {
+    "setUp": "Configurar el modo Webhook",
+    "introTitle": "Datos en tiempo real con el modo Webhook",
+    "intro": "Meta envía los eventos de tu propia app de Meta a WABA Watchdog en cuanto ocurren. Polling sigue ejecutándose una vez al día como respaldo.",
+    "appStepsTitle": "Busca el App ID y el App Secret",
+    "appStep1": "Abre el panel de apps de Meta y selecciona la app con la que envías tus mensajes de WhatsApp.",
+    "appStep2": "Ve a Configuración de la app > Básica y copia el App ID.",
+    "appStep3": "Junto a App Secret, haz clic en Mostrar, confirma tu contraseña y cópialo. Lo guardamos cifrado y nunca lo volvemos a mostrar.",
+    "dashboardLink": "Abrir el panel de apps de Meta",
+    "appIdLabel": "App ID",
+    "appIdHint": "Solo dígitos, por ejemplo 1234567890123456.",
+    "appSecretLabel": "App Secret",
+    "appSecretHint": "Lo verificamos con Meta antes de guardarlo.",
+    "save": "Activar el modo Webhook",
+    "saving": "Verificando con Meta…",
+    "cancel": "Cancelar",
+    "urlLabel": "URL de devolución de llamada",
+    "verifyTokenLabel": "Token de verificación",
+    "verifyTokenOnce": "Copia el token de verificación ahora. Por tu seguridad, solo lo mostramos una vez.",
+    "verifyTokenHidden": "El token de verificación solo se muestra una vez. Crea uno nuevo si lo necesitas otra vez.",
+    "newVerifyToken": "Crear un nuevo token de verificación",
+    "creatingToken": "Creando…",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "metaStepsTitle": "Conecta el webhook en el panel de apps de Meta",
+    "metaStep1": "En tu app, abre WhatsApp > Configuración.",
+    "metaStep2": "En Webhook, haz clic en Editar, pega la URL de devolución de llamada y el token de verificación, y luego haz clic en Verificar y guardar.",
+    "metaStep3": "En Campos del webhook, haz clic en Administrar y suscríbete a estos campos:",
+    "metaStep4": "Listo. El estado de la conexión cambia a Correcto en cuanto llegue el primer evento.",
+    "retrySubscription": "Intentar de nuevo",
+    "retrying": "Intentando de nuevo…",
+    "turnOff": "Volver a Polling",
+    "turnOffConfirmTitle": "¿Volver a Polling?",
+    "turnOffConfirmBody": "Dejaremos de aceptar webhooks de esta conexión y eliminaremos el App Secret guardado. Polling sigue ejecutándose. Quita también la URL de devolución de llamada en el panel de apps de Meta.",
+    "turnOffConfirm": "Cambiar a Polling",
+    "turningOff": "Cambiando…",
+    "enabled": "El modo Webhook está activado. Termina la configuración en el panel de apps de Meta.",
+    "turnedOff": "Volviste a Polling. Ya no se aceptan webhooks de esta conexión.",
+    "subscription": {
+      "subscribed": {
+        "title": "Tu app está suscrita a {waba}",
+        "body": "Suscribimos tu app a los webhooks de esta WABA. Ahora Meta envía sus eventos a la URL de devolución de llamada."
+      },
+      "not_permitted": {
+        "title": "No pudimos suscribir tu app a {waba}",
+        "body": "Meta no permitió que el token administre los webhooks de esta WABA. En la Configuración del negocio, dale al usuario del sistema control total de la WABA e inténtalo de nuevo. También puedes suscribir la app tú mismo con una solicitud POST a /{wabaId}/subscribed_apps."
+      },
+      "token_from_other_app": {
+        "title": "El token pertenece a otra app de Meta",
+        "body": "Tu token de usuario del sistema se creó en una app distinta a la del App ID {appId}, así que no lo suscribimos a {waba}. Reemplázalo por un token generado en esa app e inténtalo de nuevo."
+      },
+      "token_rejected": {
+        "title": "Meta rechazó el token para {waba}",
+        "body": "Reemplaza el token de usuario del sistema e inténtalo de nuevo."
+      },
+      "failed": {
+        "title": "Meta no respondió para {waba}",
+        "body": "Meta estaba saturado o no disponible. Inténtalo de nuevo en unos minutos."
+      }
+    }
+  },
+  "health": {
+    "title": "Estado de la conexión",
+    "state": {
+      "healthy": "Correcto",
+      "awaiting_first_event": "Esperando el primer evento",
+      "stale": "Sin datos recientes",
+      "failing": "Requiere atención"
+    },
+    "lastEvent": "Último evento: {at}",
+    "lastEventNever": "Último evento: todavía ninguno",
+    "lastPoll": "Última consulta: {at}",
+    "lastPollNever": "Última consulta: todavía ninguna",
+    "lastError": "Último error ({at}): {message}",
+    "issues": {
+      "webhook_signature_invalid": "Llegó un webhook con una firma que no coincide con el App Secret. Revisa el App Secret o vuelve a configurar el modo Webhook.",
+      "webhook_processing_failed": "No pudimos procesar un webhook. Meta lo vuelve a enviar automáticamente.",
+      "token_rejected": "Meta rechazó el token de usuario del sistema. Reemplaza el token.",
+      "waba_not_accessible": "El token ya no puede leer esta WABA. Revisa los activos del usuario del sistema en la Configuración del negocio.",
+      "meta_rate_limited": "Meta limitó nuestras solicitudes. Lo intentaremos en la próxima ejecución.",
+      "meta_unavailable": "Meta no estaba disponible. Lo intentaremos en la próxima ejecución.",
+      "unknown": "Algo salió mal al leer los datos."
+    }
   }
 }

@@ -115,6 +115,42 @@ export interface PhoneNumberInfo {
   quality_rating: string | null;
 }
 
+/** `healthy` | `awaiting_first_event` | `stale` | `failing`. */
+export type HealthState = "healthy" | "awaiting_first_event" | "stale" | "failing";
+
+/** Codes of `health.last_error`. */
+export const HEALTH_ISSUE_CODES = [
+  "webhook_signature_invalid",
+  "webhook_processing_failed",
+  "token_rejected",
+  "waba_not_accessible",
+  "meta_rate_limited",
+  "meta_unavailable",
+] as const;
+export type HealthIssueCode = (typeof HEALTH_ISSUE_CODES)[number];
+
+/** Result of subscribing the user's app to the WABA (`subscribed_apps`). */
+export const WEBHOOK_SUBSCRIPTION_STATUSES = ["subscribed", "not_permitted", "token_from_other_app", "token_rejected", "failed"] as const;
+export type WebhookSubscriptionStatus = (typeof WEBHOOK_SUBSCRIPTION_STATUSES)[number];
+
+/** Connection health of one WABA. Times are Unix seconds. */
+export interface WabaHealth {
+  state: HealthState;
+  last_event_at: number | null;
+  last_poll_at: number | null;
+  last_error: { code: string; at: number } | null;
+  /** Webhook mode only. */
+  subscription: { status: string; at: number } | null;
+}
+
+/** Webhook Data Mode of a connection. */
+export interface WebhookInfo {
+  /** Callback path on the ingest API origin (see `webhookUrl`). */
+  path: string;
+  app_id: string | null;
+  configured_at: number | null;
+}
+
 export interface ConnectedWaba {
   /** Meta WABA id, a string. */
   id: string;
@@ -124,6 +160,7 @@ export interface ConnectedWaba {
   phone_numbers: PhoneNumberInfo[];
   template_count: number;
   discovered_at: number;
+  health: WabaHealth;
 }
 
 /** A Meta App Connection. The token never comes back, only its last 4 characters. */
@@ -133,7 +170,15 @@ export interface MetaConnection {
   token_last4: string | null;
   created_at: number;
   token_updated_at: number | null;
+  /** Set in Webhook mode. */
+  webhook: WebhookInfo | null;
   wabas: ConnectedWaba[];
+}
+
+/** `PUT /connections/{id}/webhook`, `POST .../webhook/verify-token`: the verify token comes back only here. */
+export interface WebhookEnabled {
+  connection: MetaConnection;
+  verify_token: string;
 }
 
 /** `POST /connections` and `PUT /connections/{id}/token`. */
@@ -195,6 +240,9 @@ export const API_ERROR_CODES = [
   "waba_already_connected",
   "waba_already_in_workspace",
   "connection_not_found",
+  "app_id_invalid",
+  "app_secret_invalid",
+  "webhook_not_enabled",
   "meta_rate_limited",
   "meta_unavailable",
   "network",
@@ -254,6 +302,7 @@ const connectionShape = check.shape({
       currency: check.nullable(check.string),
       phone_numbers: check.arrayOf(check.shape({ id: check.string })),
       template_count: check.number,
+      health: check.shape({ state: check.string }),
     }),
   ),
 });
@@ -262,6 +311,11 @@ const decodeConnections = decoder<{ connections: MetaConnection[] }>(
   check.shape({ connections: check.arrayOf(connectionShape) }),
 );
 const decodeConnected = decoder<Connected>("Connected", check.shape({ connection: connectionShape, read_only: check.boolean }));
+const decodeWebhookEnabled = decoder<WebhookEnabled>(
+  "WebhookEnabled",
+  check.shape({ connection: connectionShape, verify_token: check.string }),
+);
+const decodeConnectionOnly = decoder<{ connection: MetaConnection }>("Connection", check.shape({ connection: connectionShape }));
 const decodePortal = decoder<{ url: string }>("portal", check.shape({ url: check.string }));
 
 /** Provisions the Workspace on first call. */
@@ -315,3 +369,24 @@ export const rotateConnectionToken = (token: string, id: string, systemUserToken
 /** Removes the connection; its WABAs stop being monitored. */
 export const removeConnection = (token: string, id: string) =>
   request<null>("DELETE", `/connections/${encodeURIComponent(id)}`, token, undefined, config.ingestApiUrl);
+
+const webhookPath = (id: string) => `/connections/${encodeURIComponent(id)}/webhook`;
+
+/** The callback URL Meta posts to (same origin as the ingest API). */
+export const webhookUrl = (webhook: WebhookInfo) => `${config.ingestApiUrl}${webhook.path}`;
+
+/** Switches to Webhook mode (or re-keys it): Meta checks the App Secret first; we then subscribe the app to each WABA. */
+export const enableWebhook = (token: string, id: string, body: { app_id: string; app_secret: string }) =>
+  request("PUT", webhookPath(id), token, body, config.ingestApiUrl, decodeWebhookEnabled);
+
+/** Tries `subscribed_apps` again for every WABA of the connection. */
+export const retryWebhookSubscription = async (token: string, id: string) =>
+  (await request("POST", `${webhookPath(id)}/subscribe`, token, {}, config.ingestApiUrl, decodeConnectionOnly)).connection;
+
+/** A new verify token; the old one stops working. */
+export const newWebhookVerifyToken = (token: string, id: string) =>
+  request("POST", `${webhookPath(id)}/verify-token`, token, {}, config.ingestApiUrl, decodeWebhookEnabled);
+
+/** Back to Polling mode: webhooks for the connection are refused from now on. */
+export const disableWebhook = async (token: string, id: string) =>
+  (await request("DELETE", webhookPath(id), token, undefined, config.ingestApiUrl, decodeConnectionOnly)).connection;

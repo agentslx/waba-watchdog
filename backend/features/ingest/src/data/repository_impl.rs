@@ -25,7 +25,13 @@ use crate::domain::repositories::{
     PublishError, RepositoryError,
 };
 
-const APP_SECRET_FIELD: &str = "app_secret";
+pub(crate) const APP_SECRET_FIELD: &str = "app_secret";
+
+/// A fresh random verify token: two v4 UUIDs (244 bits from the OS RNG),
+/// 64 hex characters.
+pub(crate) fn new_verify_token() -> String {
+    format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple())
+}
 pub(crate) const SYSTEM_USER_TOKEN_FIELD: &str = "system_user_token";
 
 pub(crate) fn aad(workspace_id: &str, connection_id: &str, field: &str) -> Aad {
@@ -68,7 +74,7 @@ impl DbConnectionRepository {
     /// (two v4 UUIDs = 244 bits from the OS RNG).
     pub async fn create(&self, new: NewConnection) -> Result<CreatedConnection, RepositoryError> {
         let connection_id = Uuid::new_v4().to_string();
-        let verify_token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
+        let verify_token = new_verify_token();
         let seal = |field: &str, value: &str| {
             self.cipher
                 .seal(
@@ -89,6 +95,7 @@ impl DbConnectionRepository {
             verify_token_sha256: Some(hash_verify_token(&verify_token)),
             created_at: self.clock.now(),
             token_updated_at: None,
+            webhook_configured_at: None,
             connection_id: connection_id.clone(),
             workspace_id: new.workspace_id,
             app_id: Some(new.app_id),

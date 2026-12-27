@@ -2,8 +2,9 @@ use async_trait::async_trait;
 use shared_entities::observation::Observation;
 
 use crate::domain::entities::connection::{
-    ConnectionView, DiscoveredWaba, SystemUserToken, TokenScope,
+    AppSecret, ConnectionView, DiscoveredWaba, SystemUserToken, TokenScope,
 };
+use crate::domain::entities::connection_health::{HealthScope, Signal};
 use crate::domain::entities::meta_app_connection::MetaAppConnection;
 use crate::domain::entities::observation_scope::ObservationScope;
 use crate::domain::entities::raw_payload::RawPayload;
@@ -118,6 +119,27 @@ pub trait MetaGraph: Send + Sync {
 
     /// The token can read this WABA (one cheap call).
     async fn check_waba(&self, token: &SystemUserToken, waba_id: &str) -> Result<(), GraphError>;
+
+    /// The App Secret belongs to the App ID (`InvalidToken` when not).
+    async fn check_app_secret(&self, app_id: &str, secret: &AppSecret) -> Result<(), GraphError>;
+
+    /// Subscribes the app that owns the token to the WABA's webhooks
+    /// (`NoAccess` when Meta refuses the permission).
+    async fn subscribe_app(&self, token: &SystemUserToken, waba_id: &str)
+    -> Result<(), GraphError>;
+}
+
+/// Connection health signals (last event, last poll, last error,
+/// subscription). Callers treat a failure as best effort: it never fails
+/// the webhook or request that produced the signal.
+#[async_trait]
+pub trait HealthRecorder: Send + Sync {
+    async fn record(
+        &self,
+        connection_id: &str,
+        scope: &HealthScope,
+        signal: Signal,
+    ) -> Result<(), RepositoryError>;
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -162,6 +184,41 @@ pub trait ConnectionAdmin: Send + Sync {
         connection_id: &str,
         token: &SystemUserToken,
         now: i64,
+    ) -> Result<(), RepositoryError>;
+
+    /// The stored system user token of the Workspace's connection (opened).
+    async fn token(
+        &self,
+        workspace_id: &str,
+        connection_id: &str,
+    ) -> Result<Option<SystemUserToken>, RepositoryError>;
+
+    /// Switches the connection to Webhook mode (or re-keys it): stores the
+    /// App ID, the App Secret sealed and a fresh verify token hashed.
+    /// Returns the plain verify token (shown once).
+    async fn enable_webhook(
+        &self,
+        workspace_id: &str,
+        connection_id: &str,
+        app_id: &str,
+        secret: &AppSecret,
+        now: i64,
+    ) -> Result<String, RepositoryError>;
+
+    /// A fresh verify token for a Webhook mode connection (shown once).
+    async fn rotate_verify_token(
+        &self,
+        workspace_id: &str,
+        connection_id: &str,
+        now: i64,
+    ) -> Result<String, RepositoryError>;
+
+    /// Back to Polling: drops the App Secret and the verify token, so
+    /// webhooks to the connection URL are refused from now on.
+    async fn disable_webhook(
+        &self,
+        workspace_id: &str,
+        connection_id: &str,
     ) -> Result<(), RepositoryError>;
 
     /// Deletes the connection, its WABA claims and discovered assets.

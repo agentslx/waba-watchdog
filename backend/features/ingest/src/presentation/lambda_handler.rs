@@ -15,7 +15,8 @@ use infra_health::{HealthCounters, counters};
 use crate::domain::entities::raw_payload::StoreOutcome;
 use crate::domain::entities::recipient::PhoneHashKey;
 use crate::domain::repositories::{
-    ConnectionRepository, ObservationPublisher, ObservationRepository, PayloadRepository,
+    ConnectionRepository, HealthRecorder, ObservationPublisher, ObservationRepository,
+    PayloadRepository,
 };
 use crate::domain::usecases::receive_webhook::{
     Ports, ReceiveError, ReceivedWebhook, receive_webhook,
@@ -35,6 +36,8 @@ pub struct AppState {
     pub clock: SharedClock,
     /// `event_error` on the admin system health view.
     pub health: HealthCounters,
+    /// Connection health per WABA (last event, webhook errors).
+    pub health_signals: Arc<dyn HealthRecorder>,
 }
 
 const SIGNATURE_HEADER: &str = "x-hub-signature-256";
@@ -95,6 +98,7 @@ async fn receive(
         observations: state.observations.as_ref(),
         publisher: state.publisher.as_ref(),
         phone_hash_key: &state.phone_hash_key,
+        health: state.health_signals.as_ref(),
     };
     match receive_webhook(webhook, ports).await {
         Ok(StoreOutcome::Stored) => StatusCode::OK.into_response(),

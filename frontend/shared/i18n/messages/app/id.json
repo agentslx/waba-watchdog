@@ -226,7 +226,10 @@
     "waba_already_in_workspace": "WABA ini sudah terhubung di ruang kerja Anda. Untuk memakai token baru, ganti token pada koneksinya.",
     "connection_not_found": "Koneksi Aplikasi Meta ini sudah tidak ada. Muat ulang halaman.",
     "meta_rate_limited": "Meta sedang membatasi permintaan. Silakan coba lagi dalam beberapa menit.",
-    "meta_unavailable": "Kami tidak dapat terhubung ke Meta. Silakan coba lagi sebentar lagi."
+    "meta_unavailable": "Kami tidak dapat terhubung ke Meta. Silakan coba lagi sebentar lagi.",
+    "app_id_invalid": "Masukkan App ID (hanya angka) dari Pengaturan aplikasi > Dasar.",
+    "app_secret_invalid": "Meta tidak menerima App Secret ini untuk App ID tersebut. Salin keduanya lagi dari Pengaturan aplikasi > Dasar.",
+    "webhook_not_enabled": "Mode Webhook belum aktif untuk koneksi ini."
   },
   "onboarding": {
     "title": "Siapkan ruang kerja Anda",
@@ -615,5 +618,89 @@
     "removed": "Koneksi Aplikasi Meta telah dihapus.",
     "loadFailed": "Kami tidak dapat memuat Koneksi Aplikasi Meta Anda.",
     "retry": "Coba lagi"
+  },
+  "webhook": {
+    "setUp": "Siapkan mode Webhook",
+    "introTitle": "Data real-time dengan mode Webhook",
+    "intro": "Meta mengirim event dari aplikasi Meta Anda sendiri ke WABA Watchdog saat event terjadi. Polling tetap berjalan sekali sehari sebagai cadangan.",
+    "appStepsTitle": "Temukan App ID dan App Secret",
+    "appStep1": "Buka Dasbor Aplikasi Meta lalu pilih aplikasi yang Anda gunakan untuk mengirim pesan WhatsApp.",
+    "appStep2": "Buka Pengaturan aplikasi > Dasar, lalu salin App ID.",
+    "appStep3": "Di samping App Secret, klik Tampilkan, konfirmasi kata sandi Anda, lalu salin. Kami menyimpannya dalam bentuk terenkripsi dan tidak pernah menampilkannya lagi.",
+    "dashboardLink": "Buka Dasbor Aplikasi Meta",
+    "appIdLabel": "App ID",
+    "appIdHint": "Hanya angka, misalnya 1234567890123456.",
+    "appSecretLabel": "App Secret",
+    "appSecretHint": "Kami memeriksanya ke Meta sebelum menyimpan.",
+    "save": "Aktifkan mode Webhook",
+    "saving": "Memeriksa ke Meta…",
+    "cancel": "Batal",
+    "urlLabel": "URL callback",
+    "verifyTokenLabel": "Token verifikasi",
+    "verifyTokenOnce": "Salin token verifikasi sekarang. Demi keamanan, token hanya ditampilkan sekali.",
+    "verifyTokenHidden": "Token verifikasi hanya ditampilkan sekali. Buat token baru jika Anda membutuhkannya lagi.",
+    "newVerifyToken": "Buat token verifikasi baru",
+    "creatingToken": "Membuat…",
+    "copy": "Salin",
+    "copied": "Tersalin",
+    "metaStepsTitle": "Hubungkan webhook di Dasbor Aplikasi Meta",
+    "metaStep1": "Di aplikasi Anda, buka WhatsApp > Konfigurasi.",
+    "metaStep2": "Di bagian Webhook, klik Edit, tempel URL callback dan token verifikasi, lalu klik Verifikasi dan simpan.",
+    "metaStep3": "Di bagian Kolom webhook, klik Kelola lalu berlangganan kolom berikut:",
+    "metaStep4": "Selesai. Kesehatan koneksi di bawah berubah menjadi Sehat begitu event pertama masuk.",
+    "retrySubscription": "Coba lagi",
+    "retrying": "Mencoba lagi…",
+    "turnOff": "Kembali ke Polling",
+    "turnOffConfirmTitle": "Kembali ke Polling?",
+    "turnOffConfirmBody": "Kami akan berhenti menerima webhook untuk koneksi ini dan menghapus App Secret yang tersimpan. Polling tetap berjalan. Hapus juga URL callback di Dasbor Aplikasi Meta.",
+    "turnOffConfirm": "Beralih ke Polling",
+    "turningOff": "Beralih…",
+    "enabled": "Mode Webhook aktif. Selesaikan penyiapan di Dasbor Aplikasi Meta.",
+    "turnedOff": "Kembali ke Polling. Webhook untuk koneksi ini tidak lagi diterima.",
+    "subscription": {
+      "subscribed": {
+        "title": "Aplikasi Anda sudah berlangganan ke {waba}",
+        "body": "Kami telah melanggankan aplikasi Anda ke webhook WABA ini. Kini Meta mengirim event ke URL callback."
+      },
+      "not_permitted": {
+        "title": "Kami tidak dapat melanggankan aplikasi Anda ke {waba}",
+        "body": "Meta tidak mengizinkan token mengelola webhook WABA ini. Di Pengaturan Bisnis, berikan kontrol penuh atas WABA kepada pengguna sistem, lalu coba lagi. Anda juga dapat melanggankan aplikasi sendiri dengan permintaan POST ke /{wabaId}/subscribed_apps."
+      },
+      "token_from_other_app": {
+        "title": "Token milik aplikasi Meta lain",
+        "body": "Token pengguna sistem Anda dibuat di aplikasi yang berbeda dari App ID {appId}, jadi kami tidak melanggankannya ke {waba}. Ganti dengan token yang dibuat di aplikasi tersebut, lalu coba lagi."
+      },
+      "token_rejected": {
+        "title": "Meta menolak token untuk {waba}",
+        "body": "Ganti token pengguna sistem, lalu coba lagi."
+      },
+      "failed": {
+        "title": "Meta tidak merespons untuk {waba}",
+        "body": "Meta sedang sibuk atau tidak dapat dijangkau. Coba lagi dalam beberapa menit."
+      }
+    }
+  },
+  "health": {
+    "title": "Kesehatan koneksi",
+    "state": {
+      "healthy": "Sehat",
+      "awaiting_first_event": "Menunggu event pertama",
+      "stale": "Tidak ada data terbaru",
+      "failing": "Perlu ditindaklanjuti"
+    },
+    "lastEvent": "Event terakhir: {at}",
+    "lastEventNever": "Event terakhir: belum ada",
+    "lastPoll": "Polling terakhir: {at}",
+    "lastPollNever": "Polling terakhir: belum ada",
+    "lastError": "Error terakhir ({at}): {message}",
+    "issues": {
+      "webhook_signature_invalid": "Ada webhook masuk dengan tanda tangan yang tidak cocok dengan App Secret. Periksa App Secret atau siapkan ulang mode Webhook.",
+      "webhook_processing_failed": "Kami tidak dapat memproses sebuah webhook. Meta akan mengirimkannya lagi secara otomatis.",
+      "token_rejected": "Meta menolak token pengguna sistem. Ganti token.",
+      "waba_not_accessible": "Token tidak dapat lagi membaca WABA ini. Periksa aset pengguna sistem di Pengaturan Bisnis.",
+      "meta_rate_limited": "Meta membatasi permintaan kami. Kami akan mencoba lagi pada jadwal berikutnya.",
+      "meta_unavailable": "Meta tidak dapat dijangkau. Kami akan mencoba lagi pada jadwal berikutnya.",
+      "unknown": "Terjadi kesalahan saat membaca data."
+    }
   }
 }

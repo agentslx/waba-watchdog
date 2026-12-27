@@ -38,6 +38,9 @@ pub struct MetaAppConnectionRow {
     pub created_at: i64,
     #[serde(default)]
     pub token_updated_at: Option<i64>,
+    /// Last Webhook mode setup (App Secret or verify token change).
+    #[serde(default)]
+    pub webhook_configured_at: Option<i64>,
 }
 
 /// Key of one Meta App Connection (also for tests reading it back).
@@ -102,6 +105,33 @@ impl Entity for ConnectedWabaRow {
 
     fn key(&self) -> Key {
         Key::new(&self.connection_id, &self.waba_id)
+    }
+}
+
+/// Scope value of connection-wide health signals.
+pub const HEALTH_SCOPE_CONNECTION: &str = "connection";
+
+/// One health signal of a connection: the latest of its kind (`event`,
+/// `poll`, `issue`, `subscription`) per scope (a WABA id, or
+/// [`HEALTH_SCOPE_CONNECTION`]). Each writer owns its kind, so writers
+/// never race on one row. Kept until the connection is removed.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ConnectionHealthRow {
+    pub connection_id: String,
+    pub scope: String,
+    pub kind: String,
+    /// Unix seconds.
+    pub at: i64,
+    /// Issue code or subscription status.
+    #[serde(default)]
+    pub code: Option<String>,
+}
+
+impl Entity for ConnectionHealthRow {
+    const TABLE: &'static str = "connection_health";
+
+    fn key(&self) -> Key {
+        Key::new(&self.connection_id, format!("{}#{}", self.scope, self.kind))
     }
 }
 

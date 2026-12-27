@@ -1,7 +1,8 @@
 // Connect a WABA in Polling mode (onboarding wizard step, every locale) and manage
-// Meta App Connections in Workspace settings, against the MSW-mocked ingest API.
+// Meta App Connections in Workspace settings (Webhook mode, connection health),
+// against the MSW-mocked ingest API.
 import { APP_LOCALES, APP_MESSAGES } from "@waba/i18n";
-import { META_TOKENS } from "../test/mock-api";
+import { META_TOKENS, MOCK_APP } from "../test/mock-api";
 import { expect, test } from "./fixtures";
 
 for (const locale of APP_LOCALES) {
@@ -93,3 +94,29 @@ test("waba_connections off: settings has no connections section", async ({ page,
   await expect.poll(() => api.featureReads).toBeGreaterThan(0);
   await expect(page.getByRole("region", { name: m.connections.sectionTitle })).toHaveCount(0);
 });
+
+for (const locale of APP_LOCALES) {
+  const m = APP_MESSAGES[locale];
+
+  test(`settings: switch a connection to Webhook mode and see its health (${locale})`, async ({ page, signIn, api }) => {
+    const email = `webhook-${locale.toLowerCase()}@acme.example`;
+    await signIn(email);
+    api.seedConnection(email);
+    await page.goto(`/${locale}/settings/`);
+    const card = page.getByRole("region", { name: m.connections.sectionTitle }).getByRole("listitem", { name: m.connections.connectionTitle });
+    await expect(card.getByText(m.health.title, { exact: true })).toBeVisible();
+    await expect(card.getByText(m.health.state.healthy, { exact: true })).toBeVisible();
+
+    await card.getByRole("button", { name: m.webhook.setUp }).click();
+    await card.getByLabel(m.webhook.appIdLabel, { exact: true }).fill(MOCK_APP.id);
+    await card.getByLabel(m.webhook.appSecretLabel, { exact: true }).fill(MOCK_APP.secret);
+    await card.getByRole("button", { name: m.webhook.save }).click();
+
+    await expect(card.getByLabel(m.webhook.urlLabel, { exact: true })).toHaveValue(/\/webhooks\/meta\/conn-\d+$/);
+    await expect(card.getByLabel(m.webhook.verifyTokenLabel, { exact: true })).toHaveValue(/^fakeverifytoken\d{4}$/);
+    await expect(card.getByText("message_template_quality_update")).toBeVisible();
+    await expect(card.getByText(m.health.state.awaiting_first_event, { exact: true })).toBeVisible();
+    await expect(card.getByText(m.connections.dataMode.webhook, { exact: true })).toBeVisible();
+    await expect(page.getByText(MOCK_APP.secret)).toHaveCount(0);
+  });
+}

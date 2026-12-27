@@ -2,7 +2,8 @@
 
 import { Badge, type Tone } from "@waba/ui";
 import { useTranslations } from "next-intl";
-import type { ConnectedWaba } from "@/lib/api";
+import type { ConnectedWaba, DataMode } from "@/lib/api";
+import { WabaHealthPanel } from "./connection-health";
 
 const QUALITY_TONE: Record<string, Tone> = { GREEN: "success", YELLOW: "warning", RED: "danger" };
 const QUALITY_KEYS = ["GREEN", "YELLOW", "RED", "UNKNOWN"] as const;
@@ -11,8 +12,8 @@ type QualityKey = (typeof QUALITY_KEYS)[number];
 const qualityKey = (rating: string | null): QualityKey =>
   QUALITY_KEYS.find((k) => k === rating) ?? "UNKNOWN";
 
-/** One discovered WABA: name, id, Meta currency, Phone Numbers with Quality Rating, Template count. */
-export function WabaSummary({ waba }: { waba: ConnectedWaba }) {
+/** One discovered WABA: name, id, Meta currency, Phone Numbers with Quality Rating, Template count, connection health. */
+export function WabaSummary({ waba, dataMode = "polling" }: { waba: ConnectedWaba; dataMode?: DataMode }) {
   const t = useTranslations("connections");
   return (
     <li className="rounded-md border border-border p-4">
@@ -43,6 +44,7 @@ export function WabaSummary({ waba }: { waba: ConnectedWaba }) {
         </ul>
       ) : null}
       <p className="mt-3 text-sm text-foreground">{t("templates", { count: waba.template_count })}</p>
+      {waba.health ? <WabaHealthPanel health={waba.health} dataMode={dataMode} /> : null}
     </li>
   );
 }
