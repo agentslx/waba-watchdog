@@ -231,6 +231,7 @@
   "onboarding": {
     "title": "Thiết lập không gian làm việc",
     "description": "Kết nối WABA của bạn, sau đó chọn cách hiển thị ngày giờ và số tiền. Bạn có thể thay đổi mọi thứ sau trong phần Cài đặt không gian làm việc.",
+    "descriptionSettingsOnly": "Chọn cách hiển thị ngày giờ và số tiền. Bạn có thể thay đổi mọi thứ sau trong phần Cài đặt không gian làm việc.",
     "stepOf": "Bước {current}/{total}",
     "connectTitle": "Kết nối WABA của bạn",
     "connectDescription": "Chúng tôi tự động tìm các WABA, số điện thoại và mẫu tin nhắn của bạn. Bạn cũng có thể kết nối sau trong phần Cài đặt không gian làm việc.",

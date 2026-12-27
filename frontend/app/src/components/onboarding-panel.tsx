@@ -3,6 +3,7 @@
 import { Button } from "@waba/ui";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { FeaturesProvider, useFeature } from "@/lib/features";
 import { CenteredLayout } from "./centered-layout";
 import { ConnectWabaForm } from "./connect-waba";
 import { WorkspaceGate } from "./workspace-gate";
@@ -13,16 +14,33 @@ const TOTAL_STEPS = 2;
 /**
  * Onboarding wizard: 1. connect a WABA (Data Mode question, token guidance;
  * skippable), 2. time zone, Workspace Currency (preselected from the first
- * WABA's Meta currency) and language.
+ * WABA's Meta currency) and language. With the `waba_connections` flag off
+ * there is no connect step: only the settings.
  */
 export function OnboardingPanel() {
-  const t = useTranslations("onboarding");
   return (
     <WorkspaceGate mode="onboarding">
-      <CenteredLayout title={t("title")} description={t("description")} wide>
-        <OnboardingSteps />
-      </CenteredLayout>
+      <FeaturesProvider>
+        <OnboardingContent />
+      </FeaturesProvider>
     </WorkspaceGate>
+  );
+}
+
+function OnboardingContent() {
+  const t = useTranslations("onboarding");
+  const connectionsOff = useFeature("waba_connections") === false;
+  return (
+    <CenteredLayout title={t("title")} description={connectionsOff ? t("descriptionSettingsOnly") : t("description")} wide>
+      {connectionsOff ? (
+        <>
+          <h2 className="mb-5 text-base font-semibold text-foreground">{t("settingsTitle")}</h2>
+          <WorkspaceSettingsForm variant="onboarding" />
+        </>
+      ) : (
+        <OnboardingSteps />
+      )}
+    </CenteredLayout>
   );
 }
 

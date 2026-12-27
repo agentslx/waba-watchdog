@@ -231,6 +231,7 @@
   "onboarding": {
     "title": "Configura tu espacio de trabajo",
     "description": "Conecta tu WABA y luego elige cómo se muestran las fechas y los montos. Puedes cambiar todo más tarde en Configuración del espacio de trabajo.",
+    "descriptionSettingsOnly": "Elige cómo se muestran las fechas y los montos. Puedes cambiar todo más tarde en Configuración del espacio de trabajo.",
     "stepOf": "Paso {current} de {total}",
     "connectTitle": "Conecta tu WABA",
     "connectDescription": "Detectamos automáticamente tus WABA, números de teléfono y plantillas. También puedes conectarla más tarde en Configuración del espacio de trabajo.",

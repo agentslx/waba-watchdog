@@ -231,6 +231,7 @@
   "onboarding": {
     "title": "Siapkan ruang kerja Anda",
     "description": "Hubungkan WABA Anda, lalu tentukan cara tanggal dan nominal uang ditampilkan. Anda dapat mengubah semuanya nanti di Pengaturan ruang kerja.",
+    "descriptionSettingsOnly": "Tentukan cara tanggal dan nominal uang ditampilkan. Anda dapat mengubah semuanya nanti di Pengaturan ruang kerja.",
     "stepOf": "Langkah {current} dari {total}",
     "connectTitle": "Hubungkan WABA Anda",
     "connectDescription": "Kami menemukan WABA, nomor telepon, dan template Anda secara otomatis. Anda juga dapat menghubungkannya nanti di Pengaturan ruang kerja.",

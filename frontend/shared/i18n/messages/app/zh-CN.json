@@ -231,6 +231,7 @@
   "onboarding": {
     "title": "设置您的工作区",
     "description": "先连接您的 WABA，再选择日期和金额的显示方式。之后可以随时在“工作区设置”中修改。",
+    "descriptionSettingsOnly": "选择日期和金额的显示方式。之后可以随时在“工作区设置”中修改。",
     "stepOf": "第 {current} 步，共 {total} 步",
     "connectTitle": "连接您的 WABA",
     "connectDescription": "我们会自动发现您的 WABA、电话号码和模板。您也可以稍后在“工作区设置”中连接。",

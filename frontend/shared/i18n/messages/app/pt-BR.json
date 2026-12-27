@@ -231,6 +231,7 @@
   "onboarding": {
     "title": "Configure seu espaço de trabalho",
     "description": "Conecte sua WABA e depois escolha como datas e valores são exibidos. Você pode alterar tudo depois em Configurações do espaço de trabalho.",
+    "descriptionSettingsOnly": "Escolha como datas e valores são exibidos. Você pode alterar tudo depois em Configurações do espaço de trabalho.",
     "stepOf": "Etapa {current} de {total}",
     "connectTitle": "Conecte sua WABA",
     "connectDescription": "Encontramos automaticamente suas WABAs, números de telefone e modelos. Você também pode conectar depois em Configurações do espaço de trabalho.",

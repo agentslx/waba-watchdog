@@ -56,6 +56,7 @@ impl Harness {
                 infra_http::client(infra_http::DEFAULT_TIMEOUT),
                 "http://127.0.0.1:9",
             ),
+            flags: Arc::new(infra_flags::Flags::new(db.clone(), &[])),
         };
         let created = infra
             .connections()

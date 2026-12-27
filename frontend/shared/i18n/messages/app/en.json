@@ -231,6 +231,7 @@
   "onboarding": {
     "title": "Set up your Workspace",
     "description": "Connect your WABA, then choose how dates and money are shown. You can change everything later in Workspace settings.",
+    "descriptionSettingsOnly": "Choose how dates and money are shown. You can change everything later in Workspace settings.",
     "stepOf": "Step {current} of {total}",
     "connectTitle": "Connect your WABA",
     "connectDescription": "We find your WABAs, Phone Numbers and Templates automatically. You can also connect later in Workspace settings.",

@@ -7,7 +7,12 @@
 //! | `PUT /connections/{id}/token`      | rotate the system user token                  |
 //! | `DELETE /connections/{id}`         | remove connection, free its WABAs (204)       |
 //!
-//! Errors: 401 `unauthorized`; 403 `workspace_required` | `forbidden`;
+//! Feature flag `waba_connections` (`shared_entities::flag_catalog`): when
+//! off for the caller's Workspace, every route answers 403
+//! `feature_disabled` (checked after auth, before any other work).
+//!
+//! Errors: 401 `unauthorized`; 403 `workspace_required` | `forbidden` |
+//! `feature_disabled`;
 //! 400 `invalid_body`; 422 `token_invalid` | `token_missing_scope` |
 //! `waba_id_required` | `waba_not_accessible` | `too_many_wabas`;
 //! 409 `waba_already_connected` | `waba_already_in_workspace`;
@@ -26,7 +31,11 @@ use infra_auth::{AuthUser, SharedVerifier};
 use infra_clock::SharedClock;
 use infra_runtime::http::{error_response as error, json_body};
 
-use crate::domain::repositories::{ConnectionAdmin, CurrencySuggestions, Memberships, MetaGraph};
+use shared_entities::flag_catalog::WABA_CONNECTIONS;
+
+use crate::domain::repositories::{
+    ConnectionAdmin, CurrencySuggestions, FeatureFlags, Memberships, MetaGraph,
+};
 use crate::domain::usecases::manage_connections::{
     ConnectRequest, ConnectionError, Ports, connect_polling, list_connections, remove_connection,
     rotate_token,
@@ -41,6 +50,7 @@ pub struct ConnectionsState {
     pub connections: Arc<dyn ConnectionAdmin>,
     pub graph: Arc<dyn MetaGraph>,
     pub suggestions: Arc<dyn CurrencySuggestions>,
+    pub flags: Arc<dyn FeatureFlags>,
     pub verifier: SharedVerifier,
     pub clock: SharedClock,
 }
@@ -68,6 +78,18 @@ pub fn router(state: ConnectionsState) -> Router {
         .route("/connections/{id}", delete(remove))
         .route("/connections/{id}/token", put(rotate))
         .with_state(state)
+}
+
+/// 403 `feature_disabled` while `waba_connections` is off for the caller's
+/// Workspace. No Workspace yet: the use case answers `workspace_required`.
+async fn gate(state: &ConnectionsState, user_id: &str) -> Result<(), Response> {
+    match state.memberships.of_user(user_id).await {
+        Ok(Some(m)) if !state.flags.enabled(WABA_CONNECTIONS, &m.workspace_id).await => {
+            Err(error(StatusCode::FORBIDDEN, "feature_disabled"))
+        }
+        Ok(_) => Ok(()),
+        Err(e) => Err(failure(ConnectionError::Repository(e))),
+    }
 }
 
 fn failure(e: ConnectionError) -> Response {
@@ -106,6 +128,9 @@ fn failure(e: ConnectionError) -> Response {
 }
 
 async fn list(State(state): State<ConnectionsState>, AuthUser(user): AuthUser) -> Response {
+    if let Err(res) = gate(&state, user.id.as_str()).await {
+        return res;
+    }
     match list_connections(&state.ports(), user.id.as_str()).await {
         Ok(views) => Json(ConnectionsOut {
             connections: views.iter().map(ConnectionOut::from).collect(),
@@ -120,6 +145,9 @@ async fn connect(
     AuthUser(user): AuthUser,
     payload: Result<Json<ConnectBody>, JsonRejection>,
 ) -> Response {
+    if let Err(res) = gate(&state, user.id.as_str()).await {
+        return res;
+    }
     let body = match json_body(payload) {
         Ok(b) => b,
         Err(res) => return res,
@@ -140,6 +168,9 @@ async fn rotate(
     Path(id): Path<String>,
     payload: Result<Json<TokenBody>, JsonRejection>,
 ) -> Response {
+    if let Err(res) = gate(&state, user.id.as_str()).await {
+        return res;
+    }
     let body = match json_body(payload) {
         Ok(b) => b,
         Err(res) => return res,
@@ -164,6 +195,9 @@ async fn remove(
     AuthUser(user): AuthUser,
     Path(id): Path<String>,
 ) -> Response {
+    if let Err(res) = gate(&state, user.id.as_str()).await {
+        return res;
+    }
     match remove_connection(&state.ports(), user.id.as_str(), &id).await {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => failure(e),

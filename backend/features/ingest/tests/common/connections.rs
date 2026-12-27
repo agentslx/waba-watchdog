@@ -3,6 +3,7 @@
 //! provisioned through the real `workspace` router on the same db.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::Router;
 use axum::body::Body;
@@ -17,6 +18,7 @@ use infra_meta_graph::{GraphClient, RetryPolicy};
 use infra_runtime::testing::send;
 use ingest::Infra;
 use serde_json::{Value, json};
+use shared_entities::flag_catalog::CATALOG;
 
 use super::{TEST_KEYRING, phone_hash_key};
 
@@ -105,6 +107,8 @@ impl ConnectionsApp {
             clock: clock.clone(),
             verifier: verifier.clone(),
             graph: GraphClient::new(http, meta.base_url()).with_retry(RetryPolicy::fast()),
+            // The product catalog (`waba_connections` on), uncached.
+            flags: Arc::new(infra_flags::Flags::new(db.clone(), CATALOG).with_ttl(Duration::ZERO)),
         };
         let workspace = workspace::app(workspace::Infra {
             db: db.clone(),
@@ -182,6 +186,18 @@ impl ConnectionsApp {
             Some(json!({ "system_user_token": meta_token })),
         )
         .await
+    }
+
+    /// Sets (`Some`) or clears a feature flag value, as the admin portal does.
+    pub async fn set_flag(&self, name: &str, workspace_id: Option<&str>, enabled: Option<bool>) {
+        let scope = match workspace_id {
+            Some(ws) => infra_flags::Scope::Workspace(ws.to_owned()),
+            None => infra_flags::Scope::Global,
+        };
+        infra_flags::FlagStore::new(self.db.clone())
+            .set(name, &scope, enabled, T0, "op")
+            .await
+            .unwrap();
     }
 
     pub async fn list(&self, user: &str) -> Res {

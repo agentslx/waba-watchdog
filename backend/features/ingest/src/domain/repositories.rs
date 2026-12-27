@@ -77,6 +77,13 @@ pub struct Membership {
     pub can_manage: bool,
 }
 
+/// Feature flags (catalog `shared_entities::flag_catalog`), effective for a
+/// Workspace. Never fails: a read error gives the flag's safe fallback.
+#[async_trait]
+pub trait FeatureFlags: Send + Sync {
+    async fn enabled(&self, name: &str, workspace_id: &str) -> bool;
+}
+
 #[async_trait]
 pub trait Memberships: Send + Sync {
     /// The user's Workspace; `None` before the Profile was provisioned.

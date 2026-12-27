@@ -4,9 +4,9 @@
 // first poll, then `done` with `MOCK_AI_PHRASES` findings merged, or the failure set with
 // `setAiOutcome`); `setAiAvailable`, `setAiLimit` (default 20; null = not in the Plan).
 // Feature flags: GET /workspace/features answers `MOCK_FEATURES` (every flag the app
-// reads, on, so other tests need no setup) changed per test with `setFeature`; Lint
-// follows them like the backend (`lint_rules` off: 403 feature_disabled; `ai_lint` off:
-// `ai.state = "disabled"`, `ai.available: false`).
+// reads, on, so other tests need no setup) changed per test with `setFeature`; Lint and
+// /connections follow them like the backend (`lint_rules` / `waba_connections` off: 403
+// feature_disabled; `ai_lint` off: `ai.state = "disabled"`, `ai.available: false`).
 //
 // In-memory fake of the `auth`, `workspace` and `billing` APIs as MSW handlers,
 // shared by Vitest (msw/node) and Playwright (@msw/playwright). Mirrors the
@@ -480,11 +480,13 @@ export class MockApi {
       http.get("*/connections", ({ request }) => {
         const profile = this.authed(request);
         if (profile instanceof Response) return profile;
+        if (!this.features.waba_connections) return error(403, "feature_disabled");
         return HttpResponse.json({ connections: this.connections.get(profile.workspace.id) ?? [] });
       }),
       http.post("*/connections", async ({ request }) => {
         const profile = this.authed(request);
         if (profile instanceof Response) return profile;
+        if (!this.features.waba_connections) return error(403, "feature_disabled");
         const body = (await request.json()) as { system_user_token?: string; waba_id?: string };
         const token = body.system_user_token?.trim() ?? "";
         const known = Object.values(META_TOKENS) as string[];
@@ -505,6 +507,7 @@ export class MockApi {
       http.put("*/connections/:id/token", async ({ request, params }) => {
         const profile = this.authed(request);
         if (profile instanceof Response) return profile;
+        if (!this.features.waba_connections) return error(403, "feature_disabled");
         const connection = (this.connections.get(profile.workspace.id) ?? []).find((c) => c.id === params.id);
         if (!connection) return error(404, "connection_not_found");
         const { system_user_token: token = "" } = (await request.json()) as { system_user_token?: string };
@@ -518,6 +521,7 @@ export class MockApi {
       http.delete("*/connections/:id", ({ request, params }) => {
         const profile = this.authed(request);
         if (profile instanceof Response) return profile;
+        if (!this.features.waba_connections) return error(403, "feature_disabled");
         const list = this.connections.get(profile.workspace.id) ?? [];
         if (!list.some((c) => c.id === params.id)) return error(404, "connection_not_found");
         this.connections.set(

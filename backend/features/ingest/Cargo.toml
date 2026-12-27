@@ -24,6 +24,7 @@ infra-clock.workspace = true
 infra-db = { workspace = true, features = ["dynamodb"] }
 infra-event-bus = { workspace = true, features = ["sns"] }
 infra-env.workspace = true
+infra-flags.workspace = true
 infra-health.workspace = true
 infra-http.workspace = true
 infra-meta-graph.workspace = true
@@ -52,7 +53,6 @@ async-trait.workspace = true
 http-body-util.workspace = true
 infra-auth = { workspace = true, features = ["testing"] }
 infra-clock = { workspace = true, features = ["fake"] }
-infra-flags.workspace = true
 infra-meta-graph = { workspace = true, features = ["fake"] }
 infra-runtime = { workspace = true, features = ["testing"] }
 serde_json.workspace = true

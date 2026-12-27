@@ -8,6 +8,7 @@ import type { ReactElement } from "react";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import { AuthContext } from "@/lib/auth/context";
 import { devIdentity, devToken } from "@/lib/auth/dev-token";
+import { FeaturesProvider, UnlessFeatureOff } from "@/lib/features";
 import { ProfileProvider } from "@/lib/profile";
 import { META_TOKENS, MockApi } from "../../test/mock-api";
 import { renderIn } from "../../test/render";
@@ -144,6 +145,58 @@ it("onboarding can be finished without connecting", async () => {
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: m.onboarding.skip }));
   expect(screen.getByLabelText(m.workspaceSettings.currencyLabel)).toHaveValue("USD");
+});
+
+it("onboarding: with waba_connections off there is no connect step, only the settings (vi)", async () => {
+  const m = APP_MESSAGES.vi;
+  api.setFeature("waba_connections", false);
+  const token = devToken(devIdentity(EMAIL, false));
+  api.seed(EMAIL, { onboarded: false });
+  const auth = { status: "signedIn" as const, email: EMAIL, getToken: async () => token, signOut: async () => {}, signOutEverywhere: async () => {}, mfaPending: false, store: null };
+  renderIn("vi", <AuthContext.Provider value={auth}><OnboardingPanel /></AuthContext.Provider>);
+
+  expect(await screen.findByRole("heading", { name: m.onboarding.settingsTitle })).toBeVisible();
+  expect(screen.getByText(m.onboarding.descriptionSettingsOnly)).toBeVisible();
+  expect(screen.queryByText(m.onboarding.description)).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: m.onboarding.connectTitle })).not.toBeInTheDocument();
+  expect(screen.queryByLabelText(m.connections.setup.bsp)).not.toBeInTheDocument();
+  const stepOf = (current: number, total: number) =>
+    m.onboarding.stepOf.replace("{current}", String(current)).replace("{total}", String(total));
+  expect(screen.queryByText(stepOf(1, 2))).not.toBeInTheDocument();
+  expect(screen.queryByText(stepOf(1, 1))).not.toBeInTheDocument();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: m.workspaceSettings.submitOnboarding }));
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/", { locale: "vi" }));
+  expect(api.profile(EMAIL)!.workspace.onboarding_completed).toBe(true);
+});
+
+it("settings: the connections section shows by default and hides with waba_connections off", async () => {
+  const m = APP_MESSAGES.en.connections;
+  const settingsSection = (
+    <FeaturesProvider>
+      <UnlessFeatureOff name="waba_connections">
+        <MetaConnections />
+      </UnlessFeatureOff>
+    </FeaturesProvider>
+  );
+  renderWithAuth("en", settingsSection);
+  expect(await screen.findByRole("region", { name: m.sectionTitle })).toBeVisible();
+  expect(await screen.findByText(m.empty)).toBeVisible();
+});
+
+it("settings: no connections section while waba_connections is off", async () => {
+  const m = APP_MESSAGES.en.connections;
+  api.setFeature("waba_connections", false);
+  renderWithAuth(
+    "en",
+    <FeaturesProvider>
+      <UnlessFeatureOff name="waba_connections">
+        <MetaConnections />
+      </UnlessFeatureOff>
+    </FeaturesProvider>,
+  );
+  await waitFor(() => expect(api.featureReads).toBe(1));
+  await waitFor(() => expect(screen.queryByRole("region", { name: m.sectionTitle })).not.toBeInTheDocument());
 });
 
 it("settings: rotates a token (last 4 only) and removes the connection", async () => {

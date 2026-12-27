@@ -232,6 +232,8 @@ export const domains: DomainSpec[] = [
       user_profile: "read",
       workspace: "read",
       member: "read",
+      // Feature flag `waba_connections` gates `/connections`.
+      [FEATURE_FLAG]: "read",
     },
     env: authEnv,
     routes: [{ prefix: "/webhooks/meta/" }, { prefix: "/connections" }],

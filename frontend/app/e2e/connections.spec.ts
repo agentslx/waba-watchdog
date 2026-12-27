@@ -65,3 +65,31 @@ test("settings: add a connection, rotate its token, remove it", async ({ page, s
   await expect(section.getByText(c.empty)).toBeVisible();
   expect(api.connections.get(api.profile("settings@acme.example")!.workspace.id)).toEqual([]);
 });
+
+for (const locale of APP_LOCALES) {
+  const m = APP_MESSAGES[locale];
+
+  test(`waba_connections off: onboarding has no connect step (${locale})`, async ({ page, signIn, api }) => {
+    api.setFeature("waba_connections", false);
+    const email = `noconnect-${locale.toLowerCase()}@acme.example`;
+    await signIn(email, { onboarded: false });
+    await page.goto(`/${locale}/onboarding/`);
+    await expect(page.getByRole("heading", { level: 2, name: m.onboarding.settingsTitle })).toBeVisible();
+    await expect(page.getByText(m.onboarding.descriptionSettingsOnly)).toBeVisible();
+    await expect(page.getByRole("heading", { name: m.onboarding.connectTitle })).toHaveCount(0);
+    await expect(page.getByLabel(m.connections.setup.bsp)).toHaveCount(0);
+    await page.getByRole("button", { name: m.workspaceSettings.submitOnboarding }).click();
+    await expect(page).toHaveURL(`/${locale}/`);
+    expect(api.profile(email)!.workspace.onboarding_completed).toBe(true);
+  });
+}
+
+test("waba_connections off: settings has no connections section", async ({ page, signIn, api }) => {
+  const m = APP_MESSAGES.en;
+  api.setFeature("waba_connections", false);
+  await signIn("settings-off@acme.example");
+  await page.goto("/en/settings/");
+  await expect(page.getByRole("heading", { name: m.settings.workspaceTitle, exact: true })).toBeVisible();
+  await expect.poll(() => api.featureReads).toBeGreaterThan(0);
+  await expect(page.getByRole("region", { name: m.connections.sectionTitle })).toHaveCount(0);
+});

@@ -77,8 +77,13 @@ impl Infra {
             None => Arc::new(MemoryBus::new()),
         };
         let http = infra_http::client(infra_http::DEFAULT_TIMEOUT);
+        let db = config.db.connect().await?;
         Ok(Self {
-            db: config.db.connect().await?,
+            flags: Arc::new(infra_flags::Flags::new(
+                db.clone(),
+                shared_entities::flag_catalog::CATALOG,
+            )),
+            db,
             cipher: Arc::new(Keyring::parse(&keys)?),
             bus,
             phone_hash_key: Arc::new(phone_hash_key),

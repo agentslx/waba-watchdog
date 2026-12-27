@@ -26,6 +26,7 @@ use infra_health::HealthCounters;
 use infra_meta_graph::GraphClient;
 
 use crate::data::datasources::meta_graph_datasource::GraphMetaApi;
+use crate::data::feature_flags::SharedFeatureFlags;
 use crate::data::repository_impl::{
     BusObservationPublisher, DbConnectionRepository, DbObservationRepository, DbPayloadRepository,
 };
@@ -52,6 +53,8 @@ pub struct Infra {
     pub verifier: SharedVerifier,
     /// Graph API over the shared HTTP client.
     pub graph: GraphClient,
+    /// Feature flags (`waba_connections` gates `/connections`).
+    pub flags: Arc<infra_flags::Flags>,
 }
 
 impl Infra {
@@ -80,6 +83,7 @@ pub fn app(infra: Infra) -> Router {
         connections: Arc::new(infra.connections()),
         graph: Arc::new(GraphMetaApi::new(infra.graph.clone())),
         suggestions: Arc::new(BusCurrencySuggestions::new(infra.bus.clone())),
+        flags: Arc::new(SharedFeatureFlags::new(infra.flags.clone())),
         verifier: infra.verifier.clone(),
         clock: infra.clock.clone(),
     };
