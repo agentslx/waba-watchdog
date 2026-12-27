@@ -1,0 +1,45 @@
+// Lint page per locale over the MSW-mocked `templates` API (`MOCK_LINT_PHRASES`):
+// open it from the Templates page, paste a draft with a sample, see the highlighted
+// finding with its explanation and rewrite, and the refused case over the limit.
+import { APP_LOCALES, APP_MESSAGES } from "@waba/i18n";
+import { MOCK_LINT_PHRASES } from "../test/mock-api";
+import { expect, test } from "./fixtures";
+
+const EMAIL = "owner@acme.example";
+
+for (const locale of APP_LOCALES) {
+  test(`Lint a pasted draft (${locale})`, async ({ page, signIn, api }) => {
+    const m = APP_MESSAGES[locale];
+    const phrase = MOCK_LINT_PHRASES[locale]![0]!;
+    await signIn(EMAIL);
+    await page.goto(`/${locale}/templates/`);
+    await page.getByRole("link", { name: m.templates.lintLink }).click();
+    await expect(page).toHaveURL(`/${locale}/templates/lint/`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.lint.title);
+
+    await page.getByLabel(m.lint.bodyLabel, { exact: true }).fill(`{{1}} ${phrase.phrase}`);
+    await page.getByLabel(m.lint.sampleLabel.replace("{name}", "1"), { exact: true }).fill("Ana");
+    await page.getByRole("button", { name: m.lint.submit }).click();
+
+    await expect(page.getByText(m.lint.verdict.likely_marketing.title)).toBeVisible();
+    await expect(page.locator("mark", { hasText: phrase.phrase }).first()).toBeVisible();
+    await expect(page.getByText(m.lint.signals[phrase.signal].why)).toBeVisible();
+    await expect(page.getByText(`Rewrite for ${phrase.rule}`)).toBeVisible();
+    expect(api.lints[0]?.samples).toEqual({ "1": "Ana" });
+    await expect(page.getByText(m.lint.advisory)).toBeVisible();
+  });
+}
+
+test("over the monthly Lint Entitlement the Lint is refused with an upgrade link", async ({ page, signIn, api }) => {
+  const m = APP_MESSAGES.en;
+  await signIn(EMAIL);
+  api.setLintLimit(EMAIL, 0);
+  await page.goto("/en/templates/lint/");
+  await expect(page.getByText(m.lint.usage.remaining.replace("{remaining}", "0").replace("{limit}", "0"))).toBeVisible();
+  await page.getByLabel(m.lint.bodyLabel, { exact: true }).fill("Your order shipped.");
+  await page.getByRole("button", { name: m.lint.submit }).click();
+  const alert = page.getByRole("alert");
+  await expect(alert.getByText(m.lint.refused.lint_limit_reached.title)).toBeVisible();
+  await expect(alert.getByRole("link", { name: m.lint.refused.upgrade })).toHaveAttribute("href", /\/en\/plan\/pricing\/?$/);
+  expect(api.lints).toHaveLength(0);
+});

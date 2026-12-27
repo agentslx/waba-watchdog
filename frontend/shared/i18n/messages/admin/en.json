@@ -24,6 +24,7 @@
     "health": "System health",
     "discounts": "Discount Codes",
     "rate-cards": "Rate Card",
+    "lint-rules": "Lint rules",
     "profile": "Profile"
   },
   "languageSwitcher": {
@@ -181,7 +182,16 @@
     "mfa_enrollment_expired": "This setup has expired. Start again to get a new QR code.",
     "invalid_effective_date": "Enter a valid effective date (YYYY-MM-DD, 2020 or later).",
     "invalid_rate_card": "The CSV file could not be read. Check its format and try again.",
-    "version_exists": "A version with the same date was uploaded a moment ago. Wait a second and upload again."
+    "version_exists": "A version with the same date was uploaded a moment ago. Wait a second and upload again.",
+    "lint_language_unsupported": "Lint has no rules for this language.",
+    "lint_rule_invalid_id": "Use lowercase letters, digits and dashes for the rule ID, starting with a letter or digit (at most 48).",
+    "lint_rule_invalid_terms": "Add at least one term, one per line, each up to 200 characters.",
+    "lint_rule_invalid_pattern": "A pattern is not a valid regular expression, or it matches empty text.",
+    "lint_rule_invalid_rewrite": "Enter a Utility-safe rewrite of up to 500 characters.",
+    "lint_rule_invalid_note": "Keep the note and the reason under 500 characters each.",
+    "lint_rule_invalid_threshold": "Enter an emoji limit from 0 to 20.",
+    "lint_rule_not_found": "This rule no longer exists. Reload the list.",
+    "lint_rule_conflict": "Someone changed this rule in the meantime. Reload the list and try again."
   },
   "flags": {
     "title": "Feature flags",
@@ -248,7 +258,9 @@
       "discountUpdated": "Discount Code updated",
       "discountExpired": "Discount Code expired",
       "foundingSetUp": "Founding-member offer set up",
-      "rateCardUploaded": "Rate Card version uploaded"
+      "rateCardUploaded": "Rate Card version uploaded",
+      "lintRuleSet": "Lint rule saved",
+      "lintRuleDeleted": "Lint rule deleted"
     },
     "system": "Platform (automatic)",
     "allWorkspaces": "All Workspaces",
@@ -428,6 +440,86 @@
     "expireConfirmButton": "Yes, expire it",
     "cancel": "Cancel",
     "notActive": "This code can no longer be redeemed, so it cannot be edited."
+  },
+  "lintRules": {
+    "title": "Lint rules",
+    "description": "Rules that flag wording likely to be classified Marketing in Template drafts, per language, each with a Utility-safe rewrite. Changes apply to the next Lint without a deploy.",
+    "languageLabel": "Language",
+    "tableLabel": "Lint rules, {language}",
+    "columns": {
+      "id": "Rule",
+      "kind": "Type",
+      "signal": "Signal",
+      "severity": "Severity",
+      "state": "Status",
+      "terms": "Terms",
+      "updated": "Last change"
+    },
+    "kinds": {
+      "phrase": "Phrase list",
+      "pattern": "Pattern",
+      "emoji": "Emoji count",
+      "url": "Link check",
+      "variable_sample": "Variable samples"
+    },
+    "kindHints": {
+      "phrase": "Whole words, not case-sensitive. In Chinese, phrases also match inside running text.",
+      "pattern": "Regular expressions, one per line. Letter case is ignored for Latin letters only.",
+      "emoji": "Flags every emoji once a draft has more than the limit below.",
+      "url": "Flags a link that contains one of the terms, such as a link shortener or utm_.",
+      "variable_sample": "Flags each variable such as '{{1}}' that has no sample."
+    },
+    "signals": {
+      "promotion": "Promotion",
+      "discount": "Discount",
+      "call_to_action": "Call to action",
+      "urgency": "Urgency",
+      "emoji": "Emojis",
+      "url": "Tracking link",
+      "variable_sample": "Missing sample"
+    },
+    "severities": {
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low"
+    },
+    "enabled": "On",
+    "disabled": "Off",
+    "noTerms": "None",
+    "defaultRule": "Default",
+    "empty": "This language has no rules. Add one with New rule.",
+    "new": "New rule",
+    "newTitle": "New rule, {language}",
+    "editTitle": "Edit rule",
+    "openRule": "Edit rule {id}",
+    "idLabel": "Rule ID",
+    "idHint": "Lowercase letters, digits and dashes, e.g. free-shipping. Cannot be changed later.",
+    "idInvalid": "Use lowercase letters, digits and dashes, starting with a letter or digit (at most 48).",
+    "kindLabel": "Type",
+    "signalLabel": "Signal",
+    "severityLabel": "Severity",
+    "enabledLabel": "Rule is on",
+    "termsLabel": "Terms",
+    "termsHint": "One per line.",
+    "termsRequired": "Add at least one term.",
+    "thresholdLabel": "Emojis allowed",
+    "thresholdHint": "From 0 to 20.",
+    "thresholdInvalid": "Enter a whole number from 0 to 20.",
+    "rewriteLabel": "Utility-safe rewrite",
+    "rewriteHint": "Shown to the user with each finding. Write it in this rule's language.",
+    "rewriteRequired": "Enter a rewrite.",
+    "noteLabel": "Note (optional)",
+    "noteHint": "Extra explanation shown with the finding, in this rule's language.",
+    "reasonLabel": "Reason (optional)",
+    "reasonHint": "Saved in the audit log.",
+    "create": "Add rule",
+    "save": "Save rule",
+    "delete": "Delete rule",
+    "deleteConfirm": "Delete rule {id}? It stops flagging drafts right away and will not come back with the defaults.",
+    "deleteConfirmButton": "Delete",
+    "cancel": "Cancel",
+    "saved": "Rule {id} saved.",
+    "deleted": "Rule {id} deleted."
   },
   "founding": {
     "title": "Founding-member offer",

@@ -57,7 +57,10 @@
       "service": "Service"
     },
     "emptyTitle": "Aún no hay plantillas",
-    "emptyBody": "Las plantillas aparecerán aquí cuando conectes tu primera WABA."
+    "emptyBody": "Las plantillas aparecerán aquí cuando conectes tu primera WABA.",
+    "lintTitle": "Lint de un borrador de plantilla",
+    "lintBody": "Revisa si un texto nuevo tiene señales de Marketing antes de enviarlo a Meta.",
+    "lintLink": "Abrir Lint"
   },
   "settings": {
     "title": "Configuración del espacio de trabajo",
@@ -205,7 +208,12 @@
     "mfa_expired": "Este paso del inicio de sesión venció. Vuelve a iniciar sesión.",
     "mfa_already_enabled": "La verificación en dos pasos ya está activada.",
     "mfa_not_enabled": "La verificación en dos pasos no está activada.",
-    "mfa_enrollment_expired": "Esta configuración venció. Vuelve a empezar para obtener un nuevo código QR."
+    "mfa_enrollment_expired": "Esta configuración venció. Vuelve a empezar para obtener un nuevo código QR.",
+    "workspace_not_found": "No encontramos tu espacio de trabajo. Vuelve a cargar la página e inténtalo de nuevo.",
+    "lint_language_unsupported": "Lint todavía no admite este idioma.",
+    "lint_draft_invalid": "Revisa el borrador: el cuerpo es obligatorio y cada parte debe respetar los límites de Meta (encabezado y pie de página, 60 caracteres; cuerpo, 1.024; botones, 25).",
+    "lint_not_in_plan": "Tu plan actual no incluye Lint. Mejora tu plan para revisar tus borradores de plantillas.",
+    "lint_limit_reached": "Ya usaste todas las revisiones Lint de tu plan este mes. Mejora tu plan para tener más o espera al próximo mes."
   },
   "onboarding": {
     "title": "Configura tu espacio de trabajo",
@@ -379,5 +387,108 @@
     "foundingBadge": "Precio de miembro fundador",
     "foundingNote": "{percent} de descuento de por vida para nuestros primeros 100 clientes con plan anual.",
     "foundingBilledYearly": "{amount} facturados al año en lugar de {listAmount}"
+  },
+  "lint": {
+    "title": "Lint de un borrador de plantilla",
+    "description": "Detecta el texto que Meta podría clasificar como Marketing antes de enviar una plantilla y recibe sugerencias de redacción seguras para Utility.",
+    "formLabel": "Borrador de plantilla",
+    "draftTitle": "Borrador de plantilla",
+    "pickLater": "Pega tu borrador abajo. Podrás elegir una plantilla existente cuando se sincronicen las plantillas de tu WABA.",
+    "languageLabel": "Idioma de la plantilla",
+    "languageHint": "Lint aplica las reglas de este idioma.",
+    "headerLabel": "Encabezado (opcional)",
+    "bodyLabel": "Cuerpo",
+    "bodyHint": "Escribe las variables como marcadores numerados entre llaves dobles, igual que en WhatsApp Manager.",
+    "bodyRequired": "Ingresa el texto del cuerpo de la plantilla.",
+    "footerLabel": "Pie de página (opcional)",
+    "buttonsLabel": "Textos de los botones (opcional)",
+    "buttonsHint": "Un texto de botón por línea.",
+    "samplesTitle": "Ejemplos de variables",
+    "samplesEmpty": "Este borrador aún no tiene variables. Cuando las agregues al cuerpo, ingresa aquí un ejemplo para cada una.",
+    "sampleLabel": "Ejemplo de la variable {name}",
+    "submit": "Ejecutar Lint",
+    "running": "Ejecutando Lint…",
+    "emptyResults": "Los hallazgos aparecerán aquí después de ejecutar Lint.",
+    "resultsTitle": "Resultados de Lint",
+    "findingsTitle": "{count, plural, one {# hallazgo} other {# hallazgos}}",
+    "rewriteLabel": "Redacción sugerida:",
+    "advisory": "Lint solo sugiere cambios. WABA Watchdog nunca edita ni envía tus plantillas en Meta.",
+    "verdict": {
+      "looks_utility": {
+        "title": "No se encontraron señales de Marketing",
+        "body": "Las reglas no encontraron texto que suela llevar a la categoría Marketing. La decisión final sigue siendo de Meta."
+      },
+      "needs_review": {
+        "title": "Revisa antes de enviar",
+        "body": "{count, plural, one {# hallazgo podría} other {# hallazgos podrían}} hacer que Meta interprete esta plantilla como Marketing."
+      },
+      "likely_marketing": {
+        "title": "Probablemente se clasifique como Marketing",
+        "body": "{count, plural, one {# hallazgo apunta} other {# hallazgos apuntan}} claramente a Marketing. Corrígelos antes de enviar la plantilla."
+      }
+    },
+    "severity": {
+      "high": "Alta",
+      "medium": "Media",
+      "low": "Baja"
+    },
+    "where": {
+      "header": "Encabezado",
+      "body": "Cuerpo",
+      "footer": "Pie de página",
+      "button": "Botón {number}",
+      "sample": "Ejemplo de la variable {name}"
+    },
+    "parts": {
+      "header": "Encabezado",
+      "body": "Cuerpo",
+      "footer": "Pie de página",
+      "button": "Botón {number}",
+      "sample": "Ejemplo de la variable {name}"
+    },
+    "signals": {
+      "promotion": {
+        "label": "Lenguaje promocional",
+        "why": "Ofertas, rebajas y lanzamientos son justo lo que Meta busca en los mensajes de Marketing. Una plantilla Utility solo debe informar sobre algo que el cliente ya hizo o solicitó."
+      },
+      "discount": {
+        "label": "Descuento u oferta de precio",
+        "why": "Los descuentos, cupones y rebajas de precio son contenido promocional. Una plantilla que los incluye suele clasificarse como Marketing."
+      },
+      "call_to_action": {
+        "label": "Llamado a la acción de venta",
+        "why": "Invitar a comprar o registrarse impulsa una compra nueva. Las acciones Utility se refieren a un pedido, una cuenta o una reserva que ya existe."
+      },
+      "urgency": {
+        "label": "Urgencia o presión",
+        "why": "La presión de tiempo, como ofertas por tiempo limitado o avisos de última oportunidad, es un patrón típico de Marketing."
+      },
+      "emoji": {
+        "label": "Demasiados emojis",
+        "why": "Varios emojis hacen que un mensaje parezca una campaña. Los mensajes Utility suelen ser texto simple."
+      },
+      "url": {
+        "label": "Enlace de campaña o acortado",
+        "why": "Los acortadores de enlaces y los parámetros de seguimiento de campañas (utm_) apuntan a una promoción y no a la operación del cliente."
+      },
+      "variable_sample": {
+        "label": "Falta el ejemplo de una variable",
+        "why": "Meta revisa la plantilla junto con sus ejemplos. Sin un ejemplo realista, la revisión tiene que adivinar, y eso suele terminar en Marketing."
+      }
+    },
+    "usage": {
+      "unlimited": "Revisiones Lint este mes: {used}. Ilimitadas en tu plan.",
+      "remaining": "Te quedan {remaining} de {limit} revisiones Lint este mes",
+      "notIncluded": "Tu plan no incluye Lint."
+    },
+    "refused": {
+      "lint_not_in_plan": {
+        "title": "Lint no está incluido en tu plan"
+      },
+      "lint_limit_reached": {
+        "title": "Usaste todas las revisiones Lint del mes"
+      },
+      "upgrade": "Comparar planes"
+    }
   }
 }

@@ -57,7 +57,10 @@
       "service": "Service"
     },
     "emptyTitle": "暂无模板",
-    "emptyBody": "连接第一个 WABA 后，模板将显示在此处。"
+    "emptyBody": "连接第一个 WABA 后，模板将显示在此处。",
+    "lintTitle": "对模板草稿进行 Lint 检查",
+    "lintBody": "在提交给 Meta 之前，检查新文案中是否有 Marketing 信号。",
+    "lintLink": "打开 Lint"
   },
   "settings": {
     "title": "工作区设置",
@@ -205,7 +208,12 @@
     "mfa_expired": "此登录步骤已过期，请重新登录。",
     "mfa_already_enabled": "两步验证已开启。",
     "mfa_not_enabled": "两步验证尚未开启。",
-    "mfa_enrollment_expired": "此设置已过期，请重新开始以获取新的二维码。"
+    "mfa_enrollment_expired": "此设置已过期，请重新开始以获取新的二维码。",
+    "workspace_not_found": "找不到您的工作区。请刷新页面后重试。",
+    "lint_language_unsupported": "Lint 暂不支持该语言。",
+    "lint_draft_invalid": "请检查草稿：正文为必填项，且各部分须符合 Meta 的长度限制（页眉和页脚 60 个字符，正文 1,024 个字符，按钮 25 个字符）。",
+    "lint_not_in_plan": "您当前的方案不包含 Lint。升级方案后即可检查模板草稿。",
+    "lint_limit_reached": "本月方案内的 Lint 次数已用完。升级方案可获得更多次数，或等到下个月再使用。"
   },
   "onboarding": {
     "title": "设置您的工作区",
@@ -379,5 +387,108 @@
     "foundingBadge": "创始会员价",
     "foundingNote": "前 100 位年付客户终身享受 {percent} 优惠。",
     "foundingBilledYearly": "按年收取 {amount}，原价 {listAmount}"
+  },
+  "lint": {
+    "title": "对模板草稿进行 Lint 检查",
+    "description": "在提交模板之前，找出可能被 Meta 归类为 Marketing 的文案，并获取符合 Utility 要求的改写建议。",
+    "formLabel": "模板草稿",
+    "draftTitle": "模板草稿",
+    "pickLater": "请在下方粘贴草稿。您的 WABA 模板同步完成后，即可在此直接选择已有模板。",
+    "languageLabel": "模板语言",
+    "languageHint": "Lint 会使用该语言的规则。",
+    "headerLabel": "页眉（选填）",
+    "bodyLabel": "正文",
+    "bodyHint": "变量请使用双花括号包裹的编号占位符，写法与 WhatsApp Manager 相同。",
+    "bodyRequired": "请输入模板正文。",
+    "footerLabel": "页脚（选填）",
+    "buttonsLabel": "按钮文字（选填）",
+    "buttonsHint": "每行填写一个按钮的文字。",
+    "samplesTitle": "变量示例值",
+    "samplesEmpty": "此草稿还没有变量。在正文中添加变量后，请在这里为每个变量填写示例值。",
+    "sampleLabel": "变量 {name} 的示例值",
+    "submit": "运行 Lint",
+    "running": "正在运行 Lint…",
+    "emptyResults": "运行 Lint 后，检查结果将显示在这里。",
+    "resultsTitle": "Lint 结果",
+    "findingsTitle": "{count, plural, other {# 个问题}}",
+    "rewriteLabel": "改写建议：",
+    "advisory": "Lint 仅提供修改建议。WABA Watchdog 绝不会在 Meta 上编辑或提交您的模板。",
+    "verdict": {
+      "looks_utility": {
+        "title": "未发现 Marketing 信号",
+        "body": "规则未发现通常会导致 Marketing 类别的文案。最终结果仍由 Meta 决定。"
+      },
+      "needs_review": {
+        "title": "提交前请再检查一遍",
+        "body": "有 {count, plural, other {# 个问题}}可能让 Meta 将此模板视为 Marketing。"
+      },
+      "likely_marketing": {
+        "title": "很可能被归类为 Marketing",
+        "body": "有 {count, plural, other {# 个问题}}明显指向 Marketing。请在提交模板前改写这些内容。"
+      }
+    },
+    "severity": {
+      "high": "高",
+      "medium": "中",
+      "low": "低"
+    },
+    "where": {
+      "header": "页眉",
+      "body": "正文",
+      "footer": "页脚",
+      "button": "按钮 {number}",
+      "sample": "变量 {name} 的示例值"
+    },
+    "parts": {
+      "header": "页眉",
+      "body": "正文",
+      "footer": "页脚",
+      "button": "按钮 {number}",
+      "sample": "变量 {name} 的示例值"
+    },
+    "signals": {
+      "promotion": {
+        "label": "促销性文案",
+        "why": "优惠、促销和新品发布正是 Meta 判断 Marketing 消息的重点。Utility 模板只应告知客户已完成或已申请的事项。"
+      },
+      "discount": {
+        "label": "折扣或价格优惠",
+        "why": "折扣、优惠券和降价都属于促销内容。包含这些内容的模板通常会被归类为 Marketing。"
+      },
+      "call_to_action": {
+        "label": "引导购买的行动号召",
+        "why": "引导购买或注册会促成新的消费。Utility 中的操作应与已有的订单、账户或预订相关。"
+      },
+      "urgency": {
+        "label": "紧迫感或催促",
+        "why": "限时优惠、最后机会等制造时间压力的表述，是典型的 Marketing 写法。"
+      },
+      "emoji": {
+        "label": "表情符号过多",
+        "why": "大量表情符号会让消息看起来像营销活动。Utility 消息通常是纯文本。"
+      },
+      "url": {
+        "label": "营销链接或短链接",
+        "why": "短链接和营销追踪参数（utm_）指向的是促销活动，而不是客户的交易。"
+      },
+      "variable_sample": {
+        "label": "缺少变量示例值",
+        "why": "Meta 会结合示例值审核模板。没有真实的示例值，审核只能靠猜测，结果往往是 Marketing。"
+      }
+    },
+    "usage": {
+      "unlimited": "本月 Lint 次数：{used}。您的方案不限次数。",
+      "remaining": "本月剩余 {remaining} 次 Lint（共 {limit} 次）",
+      "notIncluded": "您的方案不包含 Lint。"
+    },
+    "refused": {
+      "lint_not_in_plan": {
+        "title": "您的方案不包含 Lint"
+      },
+      "lint_limit_reached": {
+        "title": "本月 Lint 次数已用完"
+      },
+      "upgrade": "比较方案"
+    }
   }
 }

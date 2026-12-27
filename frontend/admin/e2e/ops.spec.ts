@@ -129,11 +129,51 @@ for (const locale of ADMIN_LOCALES) {
       await expect(audit.getByText("Meta April card")).toBeVisible();
     });
 
+    test("edit a Lint rule per language, add one, delete one; changes show in the audit log", async ({ page, api }) => {
+      await page.goto("/workspaces");
+      await page.getByRole("navigation", { name: m.nav.label }).getByRole("link", { name: m.nav["lint-rules"] }).click();
+      await expect(page).toHaveURL("/lint-rules");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.lintRules.title);
+
+      await page.getByLabel(m.lintRules.languageLabel).selectOption("vi");
+      await expect(page).toHaveURL("/lint-rules?language=vi");
+      const table = page.getByRole("table", { name: m.lintRules.tableLabel.replace("{language}", "Tiếng Việt") });
+      await table.getByRole("button", { name: m.lintRules.openRule.replace("{id}", "promotion") }).click();
+      const drawer = page.getByRole("dialog", { name: m.lintRules.editTitle });
+      await expect(drawer.getByLabel(m.lintRules.termsLabel)).toHaveValue("khuyến mãi\nưu đãi đặc biệt");
+      await drawer.getByLabel(m.lintRules.termsLabel).fill("khuyến mãi\nưu đãi đặc biệt\nxả kho");
+      await drawer.getByLabel(m.lintRules.reasonLabel).fill("Thêm cụm từ mùa Tết");
+      await drawer.getByRole("button", { name: m.lintRules.save }).click();
+      await expect(page.getByText(m.lintRules.saved.replace("{id}", "promotion"))).toBeVisible();
+      expect(api.lintRules.get("vi")!.find((r) => r.id === "promotion")!.terms).toEqual(["khuyến mãi", "ưu đãi đặc biệt", "xả kho"]);
+
+      await page.getByRole("button", { name: m.lintRules.new }).click();
+      const create = page.getByRole("dialog", { name: m.lintRules.newTitle.replace("{language}", "Tiếng Việt") });
+      await create.getByLabel(m.lintRules.idLabel).fill("freeship");
+      await create.getByLabel(m.lintRules.signalLabel).selectOption("discount");
+      await create.getByLabel(m.lintRules.termsLabel).fill("freeship\nmiễn phí vận chuyển");
+      await create.getByLabel(m.lintRules.rewriteLabel).fill("Chỉ nêu phí vận chuyển của đơn hàng này.");
+      await create.getByRole("button", { name: m.lintRules.create }).click();
+      await expect(table.getByText("freeship")).toBeVisible();
+
+      await table.getByRole("button", { name: m.lintRules.openRule.replace("{id}", "emoji") }).click();
+      await drawer.getByRole("button", { name: m.lintRules.delete }).click();
+      await drawer.getByRole("button", { name: m.lintRules.deleteConfirmButton }).click();
+      await expect(page.getByText(m.lintRules.deleted.replace("{id}", "emoji"))).toBeVisible();
+      await expect(table.getByText("emoji", { exact: true })).toHaveCount(0);
+      await expectNoHorizontalScroll(page);
+
+      await page.getByRole("navigation", { name: m.nav.label }).getByRole("link", { name: m.nav.audit }).click();
+      const audit = page.getByRole("table", { name: m.audit.tableLabel });
+      await expect(audit.getByText(m.audit.actions.lintRuleSet).first()).toBeVisible();
+      await expect(audit.getByText(m.audit.actions.lintRuleDeleted)).toBeVisible();
+    });
+
     test("operator pages fit a 375px screen", async ({ page, api }) => {
       api.seedDiscount("WELCOME20", { usage_limit: 100, times_used: 12 });
       api.seedRateCard("2026-10-01");
       await page.setViewportSize({ width: 375, height: 800 });
-      for (const path of ["/flags", "/audit", "/health", "/discounts", "/rate-cards"]) {
+      for (const path of ["/flags", "/audit", "/health", "/discounts", "/rate-cards", "/lint-rules"]) {
         await page.goto(path);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         await expectNoHorizontalScroll(page);

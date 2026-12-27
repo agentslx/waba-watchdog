@@ -306,6 +306,34 @@ export const domains: DomainSpec[] = [
     smoke: { method: "GET", path: "/spend/admin/rate-cards", expectStatus: 401 },
   },
   {
+    // Lint (ticket 35): rule-based review of Template drafts, rules per
+    // language (seeded defaults, edited in admin), monthly Lint Entitlement
+    // from a local copy of billing's `entitlements.changed`. Template state,
+    // Reclassification and Appeal Pack join later (tickets 22, 37).
+    name: "templates",
+    secrets: ["auth_verification_keys"],
+    subscribes: ["entitlements.changed"],
+    tables: {
+      // The caller's Workspace (`workspace::directory`, Members by user).
+      user_profile: "read",
+      workspace: "read",
+      member: "read",
+      lint_rule: "readwrite",
+      lint_rule_seed: "readwrite",
+      lint_usage: "readwrite",
+      templates_entitlements: "readwrite",
+      // Lint rule edits are audited.
+      [AUDIT_ENTRY]: "readwrite",
+    },
+    env: authEnv,
+    routes: [
+      { prefix: "/templates" },
+      // Lint rule editor (`AdminUser`).
+      { prefix: "/templates/admin/", access: true },
+    ],
+    smoke: { method: "GET", path: "/templates/lint", expectStatus: 401 },
+  },
+  {
     // Own auth (ADR-0009): email code login, Google (OIDC), TOTP two-step
     // verification (ticket 46), access tokens, refresh cookies. Verification
     // keys check our own tokens on the TOTP settings routes; the cipher keys

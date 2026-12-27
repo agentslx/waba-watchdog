@@ -15,6 +15,8 @@ const ACTION_KEYS = {
   "billing.discount.expired": "discountExpired",
   "billing.founding.set_up": "foundingSetUp",
   "spend.rate_card.uploaded": "rateCardUploaded",
+  "lint_rule.set": "lintRuleSet",
+  "lint_rule.delete": "lintRuleDeleted",
 } as const;
 
 export function ActionName({ action }: { action: string }) {

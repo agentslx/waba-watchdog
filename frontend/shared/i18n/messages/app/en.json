@@ -57,7 +57,10 @@
       "service": "Service"
     },
     "emptyTitle": "No Templates yet",
-    "emptyBody": "Templates appear here after you connect your first WABA."
+    "emptyBody": "Templates appear here after you connect your first WABA.",
+    "lintTitle": "Lint a Template draft",
+    "lintBody": "Check new wording for Marketing signals before you submit it to Meta.",
+    "lintLink": "Open Lint"
   },
   "settings": {
     "title": "Workspace settings",
@@ -205,7 +208,12 @@
     "mfa_expired": "This sign-in step has expired. Sign in again.",
     "mfa_already_enabled": "Two-Step Verification is already on.",
     "mfa_not_enabled": "Two-Step Verification is not turned on.",
-    "mfa_enrollment_expired": "This setup has expired. Start again to get a new QR code."
+    "mfa_enrollment_expired": "This setup has expired. Start again to get a new QR code.",
+    "workspace_not_found": "Your Workspace couldn't be found. Reload the page and try again.",
+    "lint_language_unsupported": "Lint doesn't support this language yet.",
+    "lint_draft_invalid": "Check the draft: the body is required, and each part must stay within Meta's limits (header and footer 60 characters, body 1,024, buttons 25).",
+    "lint_not_in_plan": "Your current Plan doesn't include Lint. Upgrade to check your Template drafts.",
+    "lint_limit_reached": "You've used all Lints included in your Plan this month. Upgrade for more, or wait until next month."
   },
   "onboarding": {
     "title": "Set up your Workspace",
@@ -379,5 +387,108 @@
     "foundingBadge": "Founding member price",
     "foundingNote": "{percent} off for life for our first 100 annual customers.",
     "foundingBilledYearly": "{amount} billed yearly instead of {listAmount}"
+  },
+  "lint": {
+    "title": "Lint a Template draft",
+    "description": "Find wording that Meta may classify as Marketing before you submit a Template, and get Utility-safe rewrites.",
+    "formLabel": "Template draft",
+    "draftTitle": "Template draft",
+    "pickLater": "Paste your draft below. You can pick an existing Template here once the Templates of your WABA are synced.",
+    "languageLabel": "Template language",
+    "languageHint": "Lint applies the rules of this language.",
+    "headerLabel": "Header (optional)",
+    "bodyLabel": "Body",
+    "bodyHint": "Write variables as numbered placeholders in double curly braces, as in WhatsApp Manager.",
+    "bodyRequired": "Enter the body text of the Template.",
+    "footerLabel": "Footer (optional)",
+    "buttonsLabel": "Button texts (optional)",
+    "buttonsHint": "One button text per line.",
+    "samplesTitle": "Variable samples",
+    "samplesEmpty": "This draft has no variables yet. When you add them to the body, enter a sample for each one here.",
+    "sampleLabel": "Sample for variable {name}",
+    "submit": "Run Lint",
+    "running": "Running Lint…",
+    "emptyResults": "Findings appear here after you run a Lint.",
+    "resultsTitle": "Lint results",
+    "findingsTitle": "{count, plural, one {# finding} other {# findings}}",
+    "rewriteLabel": "Suggested rewrite:",
+    "advisory": "Lint only suggests changes. WABA Watchdog never edits or submits your Templates on Meta.",
+    "verdict": {
+      "looks_utility": {
+        "title": "No Marketing signals found",
+        "body": "The rules found no wording that usually leads to the Marketing Category. Meta still makes the final decision."
+      },
+      "needs_review": {
+        "title": "Review before you submit",
+        "body": "{count, plural, one {# finding} other {# findings}} could make Meta read this Template as Marketing."
+      },
+      "likely_marketing": {
+        "title": "Likely to be classified as Marketing",
+        "body": "{count, plural, one {# finding} other {# findings}} point strongly to Marketing. Rewrite them before you submit the Template."
+      }
+    },
+    "severity": {
+      "high": "High",
+      "medium": "Medium",
+      "low": "Low"
+    },
+    "where": {
+      "header": "Header",
+      "body": "Body",
+      "footer": "Footer",
+      "button": "Button {number}",
+      "sample": "Sample for variable {name}"
+    },
+    "parts": {
+      "header": "Header",
+      "body": "Body",
+      "footer": "Footer",
+      "button": "Button {number}",
+      "sample": "Sample for variable {name}"
+    },
+    "signals": {
+      "promotion": {
+        "label": "Promotional wording",
+        "why": "Offers, sales and product launches are what Meta looks for in Marketing messages. A Utility Template should only report on something the customer already did or asked for."
+      },
+      "discount": {
+        "label": "Discount or price offer",
+        "why": "Discounts, coupons and price cuts are promotional content. A Template that contains them is usually classified as Marketing."
+      },
+      "call_to_action": {
+        "label": "Sales call to action",
+        "why": "Calls to buy, shop or sign up push a new purchase. Utility actions relate to an existing order, account or booking."
+      },
+      "urgency": {
+        "label": "Urgency or pressure",
+        "why": "Time pressure such as limited-time offers or last-chance reminders is a typical Marketing pattern."
+      },
+      "emoji": {
+        "label": "Many emojis",
+        "why": "Several emojis make a message look like a campaign. Utility messages are usually plain text."
+      },
+      "url": {
+        "label": "Campaign or shortened link",
+        "why": "Link shorteners and campaign tracking tags (utm_) point to a promotion rather than to the customer's transaction."
+      },
+      "variable_sample": {
+        "label": "Missing variable sample",
+        "why": "Meta reviews a Template together with its samples. Without a realistic sample the review has to guess, which often ends in Marketing."
+      }
+    },
+    "usage": {
+      "unlimited": "Lints this month: {used}. Unlimited on your Plan.",
+      "remaining": "{remaining} of {limit} Lints left this month",
+      "notIncluded": "Lint is not included in your Plan."
+    },
+    "refused": {
+      "lint_not_in_plan": {
+        "title": "Lint is not in your Plan"
+      },
+      "lint_limit_reached": {
+        "title": "Monthly Lints used up"
+      },
+      "upgrade": "Compare Plans"
+    }
   }
 }

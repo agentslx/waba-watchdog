@@ -4658,6 +4658,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "templates"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "infra-audit",
+ "infra-auth",
+ "infra-clock",
+ "infra-db",
+ "infra-event-bus",
+ "infra-observability",
+ "infra-runtime",
+ "regex-lite",
+ "serde",
+ "serde_json",
+ "shared-entities",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+ "workspace",
+]
+
+[[package]]
 name = "thiserror"
 version = "1.0.69"
 source = "registry+https://github.com/rust-lang/crates.io-index"

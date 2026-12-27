@@ -6,8 +6,9 @@
 // refresh cookie as mock state); dev tokens work too (dev mode).
 // Also fakes the operator tools (flags, audit, health) and the `billing`
 // admin routes (Plan overrides, Discount Codes saved in a fake Paddle, the
-// founding-member offer) with the same rules as the backend, and the `spend`
-// admin routes (Rate Card versions: history, detail, CSV upload).
+// founding-member offer) with the same rules as the backend, the `spend`
+// admin routes (Rate Card versions: history, detail, CSV upload) and the
+// `templates` admin routes (Lint rules per language, a few seeded per language).
 import { MockAuthApi, type TokenClaims } from "@waba/auth/testing";
 import { http, HttpResponse } from "msw";
 import type {
@@ -19,6 +20,9 @@ import type {
   Flag,
   Health,
   LimitName,
+  LintLanguage,
+  LintRule,
+  LintRuleInput,
   Membership,
   Override,
   PlanId,
@@ -35,6 +39,30 @@ const DISCOUNT_CODE = /^[A-Za-z0-9]{1,32}$/;
 const DISCOUNT_PLANS = ["starter", "pro", "agency"];
 const CYCLES = ["monthly", "annual"];
 const LIMIT_NAMES = ["wabas", "phone_numbers", "monitored_spend_usd", "history_days", "llm_lints_per_month", "members"];
+const LINT_LANGUAGES = ["en", "es-419", "pt-BR", "id", "zh-CN", "vi"];
+const RULE_ID = /^[a-z0-9][a-z0-9-]{0,47}$/;
+const RULE_KINDS = ["phrase", "pattern", "emoji", "url", "variable_sample"];
+const KINDS_WITH_TERMS = ["phrase", "pattern", "url"];
+
+/** A few default rules per language, like the backend seed (subset). */
+const SEED_TERMS: Record<string, { promotion: string[]; urgency: string[] }> = {
+  en: { promotion: ["special offer", "flash sale"], urgency: ["limited time", "last chance"] },
+  "es-419": { promotion: ["oferta especial", "promoción"], urgency: ["por tiempo limitado", "solo hoy"] },
+  "pt-BR": { promotion: ["oferta especial", "promoção"], urgency: ["por tempo limitado", "só hoje"] },
+  id: { promotion: ["penawaran spesial", "promo"], urgency: ["waktu terbatas", "hanya hari ini"] },
+  "zh-CN": { promotion: ["特惠", "促销"], urgency: ["限时", "仅限今天"] },
+  vi: { promotion: ["khuyến mãi", "ưu đãi đặc biệt"], urgency: ["thời gian có hạn", "chỉ hôm nay"] },
+};
+
+function seedRules(language: string): LintRule[] {
+  const terms = SEED_TERMS[language]!;
+  const base = { language: language as LintLanguage, enabled: true, threshold: 0, note: null, updated_at: 0, updated_by: null };
+  return [
+    { ...base, id: "promotion", kind: "phrase", signal: "promotion", severity: "high", terms: terms.promotion, rewrite: "State only the order fact." },
+    { ...base, id: "urgency", kind: "phrase", signal: "urgency", severity: "high", terms: terms.urgency, rewrite: "Remove the time pressure." },
+    { ...base, id: "emoji", kind: "emoji", signal: "emoji", severity: "low", terms: [], threshold: 1, rewrite: "Use one emoji at most." },
+  ];
+}
 
 const error = (status: number, code: string) => HttpResponse.json({ code }, { status });
 
@@ -138,6 +166,18 @@ export class MockApi {
   readonly rateCards: RateCardDetail[] = [];
   /** Clock of the fake (Unix seconds), moves 60 s per change. */
   now = 1798800000;
+  /** Lint rules per language (`templates`), seeded on first read like the backend. */
+  readonly lintRules = new Map<string, LintRule[]>();
+
+  /** Rules of a language, seeded with a few defaults the first time. */
+  rulesOf(language: string): LintRule[] {
+    let rules = this.lintRules.get(language);
+    if (!rules) {
+      rules = seedRules(language);
+      this.lintRules.set(language, rules);
+    }
+    return rules;
+  }
 
   /** Adds a Discount Code as if created earlier (20% off, all Plans, active). */
   seedDiscount(code: string, overrides: Partial<Discount> = {}): Discount {
@@ -581,11 +621,90 @@ export class MockApi {
     ];
   }
 
+  // `templates` admin routes: Lint rules per language (same validation codes as the backend).
+  private lintRuleHandlers() {
+    const op = { id: "user_op", email: "op@watchdog.example" };
+    return [
+      http.get("*/templates/admin/lint-rules", ({ request }) => {
+        const denied = this.guard(request);
+        if (denied) return denied;
+        const language = new URL(request.url).searchParams.get("language") ?? "";
+        if (!LINT_LANGUAGES.includes(language)) return error(422, "lint_language_unsupported");
+        const items = [...this.rulesOf(language)].sort((a, b) => a.id.localeCompare(b.id));
+        return HttpResponse.json({ language, items });
+      }),
+      http.put("*/templates/admin/lint-rules/:language/:id", async ({ request, params }) => {
+        const denied = this.guard(request);
+        if (denied) return denied;
+        const language = String(params.language);
+        const id = String(params.id);
+        let body: LintRuleInput;
+        try {
+          body = (await request.json()) as LintRuleInput;
+        } catch {
+          return error(400, "invalid_body");
+        }
+        if (!LINT_LANGUAGES.includes(language)) return error(422, "lint_language_unsupported");
+        if (!RULE_ID.test(id)) return error(422, "lint_rule_invalid_id");
+        if (!RULE_KINDS.includes(body.kind)) return error(400, "invalid_body");
+        const terms = (body.terms ?? []).map((term) => term.trim());
+        if (terms.some((term) => !term) || (KINDS_WITH_TERMS.includes(body.kind) && terms.length === 0))
+          return error(422, "lint_rule_invalid_terms");
+        if (body.kind === "pattern") {
+          for (const term of terms) {
+            try {
+              if (new RegExp(term).test("")) return error(422, "lint_rule_invalid_pattern");
+            } catch {
+              return error(422, "lint_rule_invalid_pattern");
+            }
+          }
+        }
+        if (!body.rewrite?.trim() || body.rewrite.length > 500) return error(422, "lint_rule_invalid_rewrite");
+        if (!(body.threshold >= 0 && body.threshold <= 20)) return error(422, "lint_rule_invalid_threshold");
+        const rules = this.rulesOf(language);
+        const before = rules.find((r) => r.id === id) ?? null;
+        this.now += 60;
+        const rule: LintRule = {
+          id,
+          language: language as LintLanguage,
+          kind: body.kind,
+          signal: body.signal,
+          severity: body.severity,
+          enabled: body.enabled,
+          terms,
+          threshold: body.threshold,
+          rewrite: body.rewrite.trim(),
+          note: body.note?.trim() || null,
+          updated_at: this.now,
+          updated_by: op.email,
+        };
+        this.lintRules.set(language, [...rules.filter((r) => r.id !== id), rule]);
+        this.record({ actor: op, action: "lint_rule.set", target: `lint_rule.${language}.${id}`, workspace_id: null, before, after: rule, reason: body.reason?.trim() || null });
+        return HttpResponse.json(rule);
+      }),
+      http.delete("*/templates/admin/lint-rules/:language/:id", ({ request, params }) => {
+        const denied = this.guard(request);
+        if (denied) return denied;
+        const language = String(params.language);
+        const id = String(params.id);
+        if (!LINT_LANGUAGES.includes(language)) return error(422, "lint_language_unsupported");
+        const rules = this.rulesOf(language);
+        const before = rules.find((r) => r.id === id);
+        if (!before) return error(404, "lint_rule_not_found");
+        this.lintRules.set(language, rules.filter((r) => r.id !== id));
+        const reason = new URL(request.url).searchParams.get("reason")?.trim() || null;
+        this.record({ actor: op, action: "lint_rule.delete", target: `lint_rule.${language}.${id}`, workspace_id: null, before, after: null, reason });
+        return new HttpResponse(null, { status: 204 });
+      }),
+    ];
+  }
+
   handlers() {
     return [
       ...this.auth.handlers(),
       ...this.spendHandlers(),
       ...this.billingHandlers(),
+      ...this.lintRuleHandlers(),
       http.get("*/admin/me", ({ request }) => {
         const denied = this.guard(request);
         if (denied) return denied;

@@ -24,6 +24,7 @@
     "health": "Tình trạng hệ thống",
     "discounts": "Mã giảm giá",
     "rate-cards": "Bảng giá Meta",
+    "lint-rules": "Quy tắc Lint",
     "profile": "Hồ sơ"
   },
   "languageSwitcher": {
@@ -181,7 +182,16 @@
     "mfa_enrollment_expired": "Phiên thiết lập đã hết hạn. Hãy bắt đầu lại để nhận mã QR mới.",
     "invalid_effective_date": "Vui lòng nhập ngày hiệu lực hợp lệ (YYYY-MM-DD, từ năm 2020 trở đi).",
     "invalid_rate_card": "Không đọc được tệp CSV. Vui lòng kiểm tra định dạng rồi thử lại.",
-    "version_exists": "Một phiên bản cùng ngày vừa được tải lên. Vui lòng đợi một giây rồi tải lên lại."
+    "version_exists": "Một phiên bản cùng ngày vừa được tải lên. Vui lòng đợi một giây rồi tải lên lại.",
+    "lint_language_unsupported": "Lint chưa có quy tắc cho ngôn ngữ này.",
+    "lint_rule_invalid_id": "Mã quy tắc chỉ gồm chữ thường, chữ số và dấu gạch ngang, bắt đầu bằng chữ cái hoặc chữ số (tối đa 48 ký tự).",
+    "lint_rule_invalid_terms": "Thêm ít nhất một cụm từ, mỗi dòng một cụm, tối đa 200 ký tự mỗi cụm.",
+    "lint_rule_invalid_pattern": "Có biểu thức chính quy không hợp lệ hoặc khớp với chuỗi rỗng.",
+    "lint_rule_invalid_rewrite": "Nhập nội dung gợi ý viết lại an toàn cho Utility, tối đa 500 ký tự.",
+    "lint_rule_invalid_note": "Ghi chú và lý do mỗi mục tối đa 500 ký tự.",
+    "lint_rule_invalid_threshold": "Nhập giới hạn emoji từ 0 đến 20.",
+    "lint_rule_not_found": "Quy tắc này không còn tồn tại. Hãy tải lại danh sách.",
+    "lint_rule_conflict": "Quy tắc vừa được người khác thay đổi. Hãy tải lại danh sách rồi thử lại."
   },
   "flags": {
     "title": "Cờ tính năng",
@@ -248,7 +258,9 @@
       "discountUpdated": "Sửa mã giảm giá",
       "discountExpired": "Mã giảm giá hết hiệu lực",
       "foundingSetUp": "Thiết lập ưu đãi thành viên sáng lập",
-      "rateCardUploaded": "Tải lên phiên bản bảng giá"
+      "rateCardUploaded": "Tải lên phiên bản bảng giá",
+      "lintRuleSet": "Đã lưu quy tắc Lint",
+      "lintRuleDeleted": "Đã xóa quy tắc Lint"
     },
     "system": "Hệ thống (tự động)",
     "allWorkspaces": "Tất cả không gian làm việc",
@@ -428,6 +440,86 @@
     "expireConfirmButton": "Đồng ý",
     "cancel": "Hủy",
     "notActive": "Mã này không còn dùng được nên không thể chỉnh sửa."
+  },
+  "lintRules": {
+    "title": "Quy tắc Lint",
+    "description": "Các quy tắc theo từng ngôn ngữ, giúp phát hiện cách diễn đạt dễ bị xếp vào Marketing trong bản nháp mẫu tin nhắn, kèm gợi ý viết lại an toàn cho Utility. Thay đổi áp dụng ngay cho lần Lint tiếp theo, không cần triển khai lại.",
+    "languageLabel": "Ngôn ngữ",
+    "tableLabel": "Quy tắc Lint, {language}",
+    "columns": {
+      "id": "Quy tắc",
+      "kind": "Loại",
+      "signal": "Dấu hiệu",
+      "severity": "Mức độ",
+      "state": "Trạng thái",
+      "terms": "Cụm từ",
+      "updated": "Thay đổi gần nhất"
+    },
+    "kinds": {
+      "phrase": "Danh sách cụm từ",
+      "pattern": "Biểu thức",
+      "emoji": "Số lượng emoji",
+      "url": "Kiểm tra liên kết",
+      "variable_sample": "Giá trị mẫu của biến"
+    },
+    "kindHints": {
+      "phrase": "Khớp nguyên từ, không phân biệt hoa thường. Với tiếng Trung, cụm từ khớp cả khi nằm liền trong câu.",
+      "pattern": "Biểu thức chính quy, mỗi dòng một biểu thức. Chỉ bỏ qua hoa thường với chữ cái Latinh không dấu.",
+      "emoji": "Đánh dấu từng emoji khi bản nháp có nhiều hơn giới hạn bên dưới.",
+      "url": "Đánh dấu liên kết chứa một trong các cụm từ, ví dụ link rút gọn hoặc utm_.",
+      "variable_sample": "Đánh dấu từng biến như '{{1}}' chưa có giá trị mẫu."
+    },
+    "signals": {
+      "promotion": "Quảng bá",
+      "discount": "Giảm giá",
+      "call_to_action": "Kêu gọi hành động",
+      "urgency": "Thúc giục",
+      "emoji": "Emoji",
+      "url": "Liên kết theo dõi",
+      "variable_sample": "Thiếu giá trị mẫu"
+    },
+    "severities": {
+      "high": "Cao",
+      "medium": "Trung bình",
+      "low": "Thấp"
+    },
+    "enabled": "Bật",
+    "disabled": "Tắt",
+    "noTerms": "Không có",
+    "defaultRule": "Mặc định",
+    "empty": "Ngôn ngữ này chưa có quy tắc nào. Thêm quy tắc bằng nút Quy tắc mới.",
+    "new": "Quy tắc mới",
+    "newTitle": "Quy tắc mới, {language}",
+    "editTitle": "Sửa quy tắc",
+    "openRule": "Sửa quy tắc {id}",
+    "idLabel": "Mã quy tắc",
+    "idHint": "Chữ thường, chữ số và dấu gạch ngang, ví dụ free-shipping. Không thể đổi sau khi tạo.",
+    "idInvalid": "Chỉ dùng chữ thường, chữ số và dấu gạch ngang, bắt đầu bằng chữ cái hoặc chữ số (tối đa 48 ký tự).",
+    "kindLabel": "Loại",
+    "signalLabel": "Dấu hiệu",
+    "severityLabel": "Mức độ",
+    "enabledLabel": "Bật quy tắc",
+    "termsLabel": "Cụm từ",
+    "termsHint": "Mỗi dòng một mục.",
+    "termsRequired": "Thêm ít nhất một cụm từ.",
+    "thresholdLabel": "Số emoji cho phép",
+    "thresholdHint": "Từ 0 đến 20.",
+    "thresholdInvalid": "Nhập số nguyên từ 0 đến 20.",
+    "rewriteLabel": "Gợi ý viết lại an toàn cho Utility",
+    "rewriteHint": "Hiển thị cho người dùng kèm mỗi phát hiện. Viết bằng ngôn ngữ của quy tắc này.",
+    "rewriteRequired": "Nhập nội dung gợi ý viết lại.",
+    "noteLabel": "Ghi chú (không bắt buộc)",
+    "noteHint": "Giải thích thêm hiển thị kèm phát hiện, viết bằng ngôn ngữ của quy tắc này.",
+    "reasonLabel": "Lý do (không bắt buộc)",
+    "reasonHint": "Được lưu vào nhật ký thay đổi.",
+    "create": "Thêm quy tắc",
+    "save": "Lưu quy tắc",
+    "delete": "Xóa quy tắc",
+    "deleteConfirm": "Xóa quy tắc {id}? Quy tắc sẽ ngừng đánh dấu bản nháp ngay và không được khôi phục cùng bộ quy tắc mặc định.",
+    "deleteConfirmButton": "Xóa",
+    "cancel": "Hủy",
+    "saved": "Đã lưu quy tắc {id}.",
+    "deleted": "Đã xóa quy tắc {id}."
   },
   "founding": {
     "title": "Ưu đãi thành viên sáng lập",

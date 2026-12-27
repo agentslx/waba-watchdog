@@ -57,7 +57,10 @@
       "service": "Service"
     },
     "emptyTitle": "Belum ada template",
-    "emptyBody": "Template akan muncul di sini setelah Anda menghubungkan WABA pertama."
+    "emptyBody": "Template akan muncul di sini setelah Anda menghubungkan WABA pertama.",
+    "lintTitle": "Lint draf template",
+    "lintBody": "Periksa apakah teks baru mengandung sinyal Marketing sebelum Anda mengirimkannya ke Meta.",
+    "lintLink": "Buka Lint"
   },
   "settings": {
     "title": "Pengaturan ruang kerja",
@@ -205,7 +208,12 @@
     "mfa_expired": "Langkah masuk ini sudah kedaluwarsa. Silakan masuk lagi.",
     "mfa_already_enabled": "Verifikasi dua langkah sudah aktif.",
     "mfa_not_enabled": "Verifikasi dua langkah belum diaktifkan.",
-    "mfa_enrollment_expired": "Penyiapan ini sudah kedaluwarsa. Mulai lagi untuk mendapatkan kode QR baru."
+    "mfa_enrollment_expired": "Penyiapan ini sudah kedaluwarsa. Mulai lagi untuk mendapatkan kode QR baru.",
+    "workspace_not_found": "Ruang kerja Anda tidak ditemukan. Muat ulang halaman, lalu coba lagi.",
+    "lint_language_unsupported": "Lint belum mendukung bahasa ini.",
+    "lint_draft_invalid": "Periksa draf Anda: isi pesan wajib diisi, dan setiap bagian harus sesuai batas Meta (header dan footer 60 karakter, isi pesan 1.024, tombol 25).",
+    "lint_not_in_plan": "Paket Anda saat ini tidak mencakup Lint. Upgrade paket untuk memeriksa draf template Anda.",
+    "lint_limit_reached": "Kuota Lint di paket Anda untuk bulan ini sudah habis. Upgrade paket untuk menambah kuota, atau tunggu hingga bulan depan."
   },
   "onboarding": {
     "title": "Siapkan ruang kerja Anda",
@@ -379,5 +387,108 @@
     "foundingBadge": "Harga anggota pendiri",
     "foundingNote": "Diskon {percent} seumur hidup untuk 100 pelanggan tahunan pertama kami.",
     "foundingBilledYearly": "Ditagih {amount} per tahun, bukan {listAmount}"
+  },
+  "lint": {
+    "title": "Lint draf template",
+    "description": "Temukan kata-kata yang bisa diklasifikasikan Meta sebagai Marketing sebelum Anda mengirim template, lengkap dengan saran penulisan yang aman untuk Utility.",
+    "formLabel": "Draf template",
+    "draftTitle": "Draf template",
+    "pickLater": "Tempel draf Anda di bawah. Anda bisa memilih template yang sudah ada setelah template WABA Anda tersinkronisasi.",
+    "languageLabel": "Bahasa template",
+    "languageHint": "Lint menerapkan aturan untuk bahasa ini.",
+    "headerLabel": "Header (opsional)",
+    "bodyLabel": "Isi pesan",
+    "bodyHint": "Tulis variabel sebagai penanda bernomor di dalam kurung kurawal ganda, seperti di WhatsApp Manager.",
+    "bodyRequired": "Masukkan isi pesan template.",
+    "footerLabel": "Footer (opsional)",
+    "buttonsLabel": "Teks tombol (opsional)",
+    "buttonsHint": "Satu teks tombol per baris.",
+    "samplesTitle": "Contoh variabel",
+    "samplesEmpty": "Draf ini belum memiliki variabel. Setelah Anda menambahkannya ke isi pesan, masukkan contoh untuk setiap variabel di sini.",
+    "sampleLabel": "Contoh untuk variabel {name}",
+    "submit": "Jalankan Lint",
+    "running": "Menjalankan Lint…",
+    "emptyResults": "Temuan akan muncul di sini setelah Anda menjalankan Lint.",
+    "resultsTitle": "Hasil Lint",
+    "findingsTitle": "{count, plural, other {# temuan}}",
+    "rewriteLabel": "Saran penulisan:",
+    "advisory": "Lint hanya memberikan saran. WABA Watchdog tidak pernah mengubah atau mengirim template Anda di Meta.",
+    "verdict": {
+      "looks_utility": {
+        "title": "Tidak ditemukan sinyal Marketing",
+        "body": "Aturan tidak menemukan kata-kata yang biasanya membuat template masuk kategori Marketing. Keputusan akhir tetap ada di Meta."
+      },
+      "needs_review": {
+        "title": "Tinjau sebelum dikirim",
+        "body": "{count, plural, other {# temuan}} bisa membuat Meta menilai template ini sebagai Marketing."
+      },
+      "likely_marketing": {
+        "title": "Kemungkinan besar diklasifikasikan sebagai Marketing",
+        "body": "{count, plural, other {# temuan}} sangat mengarah ke Marketing. Perbaiki sebelum Anda mengirim template."
+      }
+    },
+    "severity": {
+      "high": "Tinggi",
+      "medium": "Sedang",
+      "low": "Rendah"
+    },
+    "where": {
+      "header": "Header",
+      "body": "Isi pesan",
+      "footer": "Footer",
+      "button": "Tombol {number}",
+      "sample": "Contoh untuk variabel {name}"
+    },
+    "parts": {
+      "header": "Header",
+      "body": "Isi pesan",
+      "footer": "Footer",
+      "button": "Tombol {number}",
+      "sample": "Contoh untuk variabel {name}"
+    },
+    "signals": {
+      "promotion": {
+        "label": "Bahasa promosi",
+        "why": "Penawaran, obral, dan peluncuran produk adalah hal yang dicari Meta pada pesan Marketing. Template Utility seharusnya hanya menginformasikan sesuatu yang sudah dilakukan atau diminta pelanggan."
+      },
+      "discount": {
+        "label": "Diskon atau penawaran harga",
+        "why": "Diskon, kupon, dan potongan harga termasuk konten promosi. Template yang memuatnya biasanya diklasifikasikan sebagai Marketing."
+      },
+      "call_to_action": {
+        "label": "Ajakan untuk membeli",
+        "why": "Ajakan untuk membeli atau mendaftar mendorong pembelian baru. Tindakan Utility berkaitan dengan pesanan, akun, atau reservasi yang sudah ada."
+      },
+      "urgency": {
+        "label": "Desakan waktu",
+        "why": "Desakan waktu, seperti penawaran terbatas atau pengingat kesempatan terakhir, adalah pola khas Marketing."
+      },
+      "emoji": {
+        "label": "Terlalu banyak emoji",
+        "why": "Banyak emoji membuat pesan terlihat seperti kampanye. Pesan Utility umumnya berupa teks biasa."
+      },
+      "url": {
+        "label": "Tautan kampanye atau tautan pendek",
+        "why": "Penyingkat tautan dan parameter pelacakan kampanye (utm_) mengarah ke promosi, bukan ke transaksi pelanggan."
+      },
+      "variable_sample": {
+        "label": "Contoh variabel belum diisi",
+        "why": "Meta meninjau template beserta contohnya. Tanpa contoh yang realistis, peninjau harus menebak, dan hasilnya sering berakhir sebagai Marketing."
+      }
+    },
+    "usage": {
+      "unlimited": "Lint bulan ini: {used}. Tanpa batas di paket Anda.",
+      "remaining": "Sisa {remaining} dari {limit} Lint bulan ini",
+      "notIncluded": "Paket Anda tidak mencakup Lint."
+    },
+    "refused": {
+      "lint_not_in_plan": {
+        "title": "Lint tidak termasuk dalam paket Anda"
+      },
+      "lint_limit_reached": {
+        "title": "Kuota Lint bulan ini sudah habis"
+      },
+      "upgrade": "Bandingkan paket"
+    }
   }
 }

@@ -12,6 +12,7 @@ import { AuditPage } from "./pages/audit-page";
 import { DiscountsPage } from "./pages/discounts-page";
 import { FlagsPage } from "./pages/flags-page";
 import { HealthPage } from "./pages/health-page";
+import { LintRulesPage } from "./pages/lint-rules-page";
 import { ProfilePage } from "./pages/profile-page";
 import { RateCardsPage } from "./pages/rate-cards-page";
 import { UsersPage } from "./pages/users-page";
@@ -22,6 +23,7 @@ const PAGES: Record<Section, () => ReactElement> = {
   users: UsersPage,
   discounts: DiscountsPage,
   "rate-cards": RateCardsPage,
+  "lint-rules": LintRulesPage,
   flags: FlagsPage,
   audit: AuditPage,
   health: HealthPage,
