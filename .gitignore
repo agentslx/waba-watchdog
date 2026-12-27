@@ -9,3 +9,4 @@ deployment/bin/
 edge/dist/
 edge/.wrangler/
 edge/.dev.vars
+.dev-logs/
