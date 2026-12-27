@@ -5,6 +5,9 @@
 //! Access tokens stay valid until they expire (15 min); revocation stops the
 //! next refresh.
 
+use shared_entities::User;
+
+use crate::domain::entities::mfa::AMR_OTP;
 use crate::domain::entities::session::{
     REFRESH_TTL_SECS, RefreshToken, SESSION_MAX_SECS, SessionFamily,
 };
@@ -36,10 +39,12 @@ pub enum SessionError {
     Storage(#[from] StorageError),
 }
 
-/// New session family for `user` (sign-in).
+/// New session family for `user` (sign-in), authenticated by `amr`
+/// (e.g. `["email"]`, `["google","otp"]`).
 pub async fn issue_session(
     ports: &Ports,
     user: &UserRecord,
+    amr: &[&str],
     now: i64,
 ) -> Result<Session, SessionError> {
     let family = SessionFamily {
@@ -48,11 +53,12 @@ pub async fn issue_session(
         created_at: now,
         expires_at: now + SESSION_MAX_SECS,
         revoked: false,
+        amr: amr.iter().map(|m| (*m).to_owned()).collect(),
     };
     ports.sessions.put_family(&family).await?;
     let (plain, token) = new_refresh_token(ports, &family, now);
     ports.sessions.put_token(&token).await?;
-    session(ports, user, Some((plain, &token)), now)
+    session(ports, &family, user, Some((plain, &token)), now).await
 }
 
 /// A fresh, unused refresh token of `family` (not stored yet).
@@ -72,17 +78,19 @@ fn new_refresh_token(ports: &Ports, family: &SessionFamily, now: i64) -> (String
     (plain, token)
 }
 
-/// Access token for `user`, plus the refresh token for the cookie if one
-/// was issued.
-fn session(
+/// Access token for `user` in `family` (keeps the session's `amr`), plus
+/// the refresh token for the cookie if one was issued.
+async fn session(
     ports: &Ports,
+    family: &SessionFamily,
     user: &UserRecord,
     refresh: Option<(String, &RefreshToken)>,
     now: i64,
 ) -> Result<Session, SessionError> {
+    let claims = access_user(ports, family, user).await?;
     let access_token = ports
         .tokens
-        .issue(&user.to_user(), now)
+        .issue(&claims, now)
         .map_err(SessionError::Signing)?;
     let (refresh_token, refresh_expires_in) = match refresh {
         Some((plain, token)) => (Some(plain), token.expires_at - now),
@@ -97,7 +105,28 @@ fn session(
     })
 }
 
-async fn revoke(ports: &Ports, mut family: SessionFamily) -> Result<(), StorageError> {
+/// Claims of the access token: the user, the session's `amr` and id, and
+/// whether TOTP is enabled. `otp` is dropped when TOTP was disabled since.
+async fn access_user(
+    ports: &Ports,
+    family: &SessionFamily,
+    user: &UserRecord,
+) -> Result<User, StorageError> {
+    let enrolled = ports.totp.is_enabled(&user.id).await?;
+    let mut claims = user
+        .to_user()
+        .with_mfa_enrolled(enrolled)
+        .with_session(&family.id);
+    claims.amr = family
+        .amr
+        .iter()
+        .filter(|m| enrolled || m.as_str() != AMR_OTP)
+        .cloned()
+        .collect();
+    Ok(claims)
+}
+
+pub(crate) async fn revoke(ports: &Ports, mut family: SessionFamily) -> Result<(), StorageError> {
     if !family.revoked {
         family.revoked = true;
         ports.sessions.put_family(&family).await?;
@@ -182,7 +211,7 @@ pub async fn refresh(
             }
             tracing::info!(user_id = %token.user_id, "refresh within grace window: access token only");
             let user = user_of(ports, &family).await?;
-            return session(ports, &user, None, now);
+            return session(ports, &family, &user, None, now).await;
         }
         // Successor first: if marking the old token loses a race, the
         // unknown successor row is never presented and just expires.
@@ -196,7 +225,7 @@ pub async fn refresh(
             continue;
         }
         let user = user_of(ports, &family).await?;
-        return session(ports, &user, Some((plain, &next)), now);
+        return session(ports, &family, &user, Some((plain, &next)), now).await;
     }
     Err(SessionError::Expired)
 }

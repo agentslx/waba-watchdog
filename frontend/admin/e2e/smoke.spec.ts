@@ -1,4 +1,4 @@
-import { MOCK_CODE } from "@waba/auth/testing";
+import { MOCK_CODE, MOCK_TOTP_CODE } from "@waba/auth/testing";
 import { ADMIN_LOCALES, ADMIN_MESSAGES } from "@waba/i18n";
 import type { Page } from "@playwright/test";
 import { LOCALE_STORAGE_KEY } from "../src/i18n";
@@ -77,10 +77,10 @@ test("a signed-in user without the admin role is refused", async ({ page, signIn
 });
 
 for (const locale of ADMIN_LOCALES) {
-  test(`a signed-out operator signs in with an emailed code (${locale})`, async ({ page, api, context }) => {
+  test(`a signed-out operator signs in with an emailed code and two-step verification (${locale})`, async ({ page, api, context }) => {
     const m = ADMIN_MESSAGES[locale];
     api.seed("ann@acme.example");
-    api.auth.seedUser("op@watchdog.example", ["admin"]);
+    api.auth.seedUser("op@watchdog.example", ["admin"], { totp: true });
     await context.addInitScript(([key, lang]) => window.localStorage.setItem(key, lang), [LOCALE_STORAGE_KEY, locale] as const);
     await page.goto("/users");
     await expect(page.getByRole("heading", { name: m.auth.signInTitle })).toBeVisible();
@@ -90,6 +90,8 @@ for (const locale of ADMIN_LOCALES) {
     await code.fill("000000");
     await expect(page.getByRole("alert").filter({ hasText: m.errors.invalid_code })).toBeVisible();
     await code.fill(MOCK_CODE);
+    await expect(page.getByRole("heading", { name: m.mfa.challengeTitle })).toBeVisible();
+    await page.getByLabel(m.mfa.codeLabel, { exact: true }).fill(MOCK_TOTP_CODE);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.users.title);
     expect(api.auth.sent).toEqual([{ email: "op@watchdog.example", locale }]);
 
@@ -114,7 +116,7 @@ for (const locale of ADMIN_LOCALES) {
   test(`an operator signs in with Google, or sees why not (${locale})`, async ({ page, api, context }) => {
     const m = ADMIN_MESSAGES[locale];
     api.seed("ann@acme.example");
-    api.auth.seedUser("op@watchdog.example", ["admin"]);
+    api.auth.seedUser("op@watchdog.example", ["admin"], { totp: true });
     await context.addInitScript(([key, lang]) => window.localStorage.setItem(key, lang), [LOCALE_STORAGE_KEY, locale] as const);
     api.auth.googleOutcome = { error: "oidc_cancelled" };
     await page.goto("/users");
@@ -123,7 +125,10 @@ for (const locale of ADMIN_LOCALES) {
 
     api.auth.googleOutcome = { email: "op@watchdog.example" };
     await page.getByRole("link", { name: m.auth.continueWithGoogle }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.users.title);
+    // Back with `auth_mfa=required`: step 2, then the page asked for.
+    await expect(page.getByRole("heading", { name: m.mfa.challengeTitle })).toBeVisible();
     await expect(page).toHaveURL(/\/users$/);
+    await page.getByLabel(m.mfa.codeLabel, { exact: true }).fill(MOCK_TOTP_CODE);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.users.title);
   });
 }

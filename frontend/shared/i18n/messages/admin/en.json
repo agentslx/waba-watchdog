@@ -22,7 +22,8 @@
     "flags": "Feature flags",
     "audit": "Audit log",
     "health": "System health",
-    "discounts": "Discount Codes"
+    "discounts": "Discount Codes",
+    "security": "Security"
   },
   "languageSwitcher": {
     "label": "Language"
@@ -169,7 +170,13 @@
     "invalid_plans": "Choose Plans and billing periods from the list.",
     "invalid_usage_limit": "Enter a usage limit of 1 or more, or leave it empty.",
     "code_exists": "A Discount Code with this code already exists in Paddle.",
-    "payments_unavailable": "Paddle is not responding. Try again in a few minutes."
+    "payments_unavailable": "Paddle is not responding. Try again in a few minutes.",
+    "mfa_enrollment_required": "Set up two-step verification to use the admin portal.",
+    "mfa_required": "Sign in again with two-step verification.",
+    "mfa_expired": "This sign-in step has expired. Sign in again.",
+    "mfa_already_enabled": "Two-step verification is already on.",
+    "mfa_not_enabled": "Two-step verification is not turned on.",
+    "mfa_enrollment_expired": "This setup has expired. Start again to get a new QR code."
   },
   "flags": {
     "title": "Feature flags",
@@ -426,5 +433,61 @@
     "setUp": "Set up in Paddle",
     "setUpDone": "The founding-member discount was created in Paddle.",
     "discountId": "Paddle discount ID"
+  },
+  "mfa": {
+    "challengeTitle": "Two-step verification",
+    "challengeDescription": "Enter the 6-digit code from your authenticator app to finish signing in.",
+    "codeLabel": "Verification code",
+    "codeHint": "Open your authenticator app and enter the current 6-digit code.",
+    "verify": "Verify",
+    "verifying": "Verifying…",
+    "useRecoveryCode": "Use a recovery code",
+    "useAuthenticator": "Use the authenticator app",
+    "recoveryLabel": "Recovery code",
+    "recoveryHint": "Enter one of the recovery codes you saved when you set up two-step verification. Each code works once.",
+    "startOver": "Start over",
+    "invalidCode": "That code is not correct. Check your authenticator app and try again.",
+    "enrollTitle": "Set up two-step verification",
+    "enrollDescription": "The admin portal asks for a second step at every sign-in. Use an authenticator app such as Google Authenticator, Microsoft Authenticator, 1Password or Authy.",
+    "enrollStart": "Set up authenticator app",
+    "starting": "Preparing…",
+    "scanStep": "Scan this QR code with your authenticator app.",
+    "qrLabel": "QR code to add WABA Watchdog to your authenticator app",
+    "manualKeyLabel": "Can't scan the code? Enter this key in the app instead",
+    "copyKey": "Copy key",
+    "confirmStep": "Enter the 6-digit code the app now shows.",
+    "confirm": "Turn on two-step verification",
+    "confirming": "Turning on…",
+    "expiresNote": "For your security, this setup expires in {minutes, plural, one {# minute} other {# minutes}}.",
+    "recoveryTitle": "Save your recovery codes",
+    "recoveryDescription": "If you lose access to your authenticator app, each of these codes lets you sign in once. They are shown only now, so store them somewhere safe, such as your password manager.",
+    "recoveryListLabel": "Recovery codes",
+    "copyCodes": "Copy codes",
+    "downloadCodes": "Download as text file",
+    "recoveryFileHeader": "WABA Watchdog recovery codes for {email}. Each code works once.",
+    "savedConfirm": "I have saved my recovery codes",
+    "continue": "Continue",
+    "requiredTitle": "Verify with your authenticator app",
+    "requiredBody": "This session started without two-step verification. Sign in again and enter a code from your authenticator app.",
+    "signInAgain": "Sign in again"
+  },
+  "security": {
+    "title": "Security",
+    "description": "Two-step verification for your admin account.",
+    "statusOn": "Two-step verification is on",
+    "statusOff": "Two-step verification is off",
+    "recoveryLeft": "{count, plural, one {# recovery code left} other {# recovery codes left}}",
+    "recoveryLow": "You are running out of recovery codes. Create new ones.",
+    "codeLabel": "Code from your authenticator app, or a recovery code",
+    "regenerateTitle": "New recovery codes",
+    "regenerateBody": "Creates 10 new recovery codes. Your current codes stop working.",
+    "regenerate": "Create new codes",
+    "regenerating": "Creating…",
+    "disableTitle": "Turn off two-step verification",
+    "disableBody": "The admin portal requires two-step verification, so you will be asked to set it up again right away.",
+    "disable": "Turn off",
+    "disabling": "Turning off…",
+    "devMode": "Two-step verification is not used with the development sign-in.",
+    "done": "Done"
   }
 }

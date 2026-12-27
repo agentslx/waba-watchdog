@@ -17,6 +17,7 @@ path = "src/bin/make-admin.rs"
 [dependencies]
 shared-entities.workspace = true
 infra-auth = { workspace = true, features = ["jwt"] }
+infra-cipher.workspace = true
 infra-clock.workspace = true
 infra-http.workspace = true
 infra-db = { workspace = true, features = ["dynamodb"] }
@@ -39,6 +40,7 @@ serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
+totp-rs.workspace = true
 tracing.workspace = true
 uuid.workspace = true
 

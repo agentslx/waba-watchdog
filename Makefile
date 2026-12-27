@@ -82,12 +82,13 @@ notify-test:
 dev-auth:
 	cd backend && cargo run -p auth --bin auth
 
-## Grant the platform admin role: make make-admin EMAIL=ops@example.com [REMOVE=1].
-## DynamoDB Local by default (`make db`); AWS: DYNAMODB_TABLE=<table> with AWS credentials.
+## Grant the platform admin role: make make-admin EMAIL=ops@example.com [REMOVE=1 | RESET_MFA=1].
+## The admin enrolls TOTP at the first admin portal sign-in. RESET_MFA=1 removes a lost TOTP factor.
+## DynamoDB Local by default (`make db`); AWS: DYNAMODB_TABLE=<table> + SSM_PREFIX (cipher keys) with AWS credentials.
 make-admin:
-	@test -n "$(EMAIL)" || (echo "usage: make make-admin EMAIL=you@example.com [REMOVE=1]" && exit 2)
+	@test -n "$(EMAIL)" || (echo "usage: make make-admin EMAIL=you@example.com [REMOVE=1 | RESET_MFA=1]" && exit 2)
 	cd backend && if [ -z "$$DYNAMODB_TABLE" ]; then export DYNAMODB_ENDPOINT=$${DYNAMODB_ENDPOINT:-$(DYNAMODB_LOCAL)}; fi; \
-	  cargo run -q -p auth --bin make-admin -- "$(EMAIL)" $(if $(REMOVE),--remove)
+	  cargo run -q -p auth --bin make-admin -- "$(EMAIL)" $(if $(REMOVE),--remove) $(if $(RESET_MFA),--reset-mfa)
 
 ## Print a new access token key pair + code key (KID defaults to today). Needs openssl 3.
 KID ?= $(shell date +%Y%m%d)

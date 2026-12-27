@@ -5,6 +5,8 @@
 //! `{"sub":"dev_you_example_com","email":"you@example.com","email_verified":true,"role":"admin"}`
 //! (`role` optional). The app's dev auth mode builds the same token.
 //! [`crate::from_env`] refuses this mode when `APP_ENV=prod` or on AWS Lambda.
+//! A dev token without `amr` counts as two-factor (`["dev","otp"]`), so the
+//! admin guard lets it through: local dev skips TOTP.
 
 use async_trait::async_trait;
 use base64::Engine;
@@ -41,6 +43,12 @@ impl TokenVerifier for DevTokenVerifier {
             .map_err(|_| AuthError::Invalid("dev token is not base64url".to_owned()))?;
         let claims: UserClaims = serde_json::from_slice(&json)
             .map_err(|_| AuthError::Invalid("dev token is not valid JSON claims".to_owned()))?;
-        claims.into_user()
+        let mut user = claims.into_user()?;
+        // Dev mode bypasses the second factor (local only): a dev token
+        // without `amr` counts as a session that passed it.
+        if user.amr.is_empty() {
+            user.amr = vec!["dev".to_owned(), shared_entities::user::AMR_OTP.to_owned()];
+        }
+        Ok(user)
     }
 }

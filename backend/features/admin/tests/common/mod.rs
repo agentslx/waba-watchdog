@@ -18,6 +18,10 @@ use serde_json::{Value, json};
 
 /// Platform admin (role `admin`).
 pub const ADMIN: &str = "token-admin";
+/// Admin who has not set up TOTP yet.
+pub const ADMIN_WITHOUT_2FA: &str = "token-admin-no-2fa";
+/// Admin with TOTP whose session skipped the second factor.
+pub const ADMIN_NOT_VERIFIED: &str = "token-admin-not-verified";
 /// Signed-in customer without the admin role.
 pub const CUSTOMER: &str = "token-customer";
 
@@ -36,7 +40,31 @@ pub fn app() -> TestApp {
                 "op@watchdog.example",
                 true,
                 vec!["admin".to_owned()],
-            ),
+            )
+            // Admin routes need a two-step verified session.
+            .with_amr(&["email", "otp"])
+            .with_mfa_enrolled(true),
+        )
+        .with(
+            ADMIN_WITHOUT_2FA,
+            User::new(
+                UserId::new("8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0f02"),
+                "new-op@watchdog.example",
+                true,
+                vec!["admin".to_owned()],
+            )
+            .with_amr(&["email"]),
+        )
+        .with(
+            ADMIN_NOT_VERIFIED,
+            User::new(
+                UserId::new("8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0f03"),
+                "op3@watchdog.example",
+                true,
+                vec!["admin".to_owned()],
+            )
+            .with_amr(&["google"])
+            .with_mfa_enrolled(true),
         )
         .with(
             CUSTOMER,

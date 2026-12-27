@@ -1,11 +1,16 @@
 // Session state of the email-code login, framework free. The access token lives
 // in memory only (never in storage); a page load restores it through the refresh
 // cookie. `getToken()` refreshes shortly before expiry, one request at a time.
-import { AuthError, type AuthClient, type Session, type SessionUser } from "./client.ts";
+import { AuthError, type AuthClient, isMfaRequired, type Session, type SessionUser, type SignInResult } from "./client.ts";
 
 export interface SessionState {
   status: "loading" | "signedOut" | "signedIn";
   user: SessionUser | null;
+  /**
+   * Signed out, but the first factor passed and the server waits for the
+   * second (TOTP or recovery code): show the step-2 form ({@link SessionStore.verifyMfa}).
+   */
+  mfaPending?: boolean;
 }
 
 /** Refresh when the access token has less than this left (ms). */
@@ -71,11 +76,46 @@ export class SessionStore {
     return this.client.requestCode(email, locale);
   }
 
-  /** Verifies the emailed code; on success the user is signed in. */
-  async verifyCode(email: string, code: string): Promise<Session> {
-    const session = await this.client.verifyCode(email, code);
-    this.accept(session);
-    return session;
+  /**
+   * Verifies the emailed code; on success the user is signed in, or (TOTP on)
+   * the state becomes `mfaPending` and {@link verifyMfa} finishes the sign-in.
+   */
+  async verifyCode(email: string, code: string): Promise<SignInResult> {
+    const result = await this.client.verifyCode(email, code);
+    if (isMfaRequired(result)) this.markMfaPending();
+    else this.accept(result);
+    return result;
+  }
+
+  /** The server holds a step-2 challenge (e.g. back from Google with `?auth_mfa=required`). */
+  markMfaPending(): void {
+    if (this.state.status === "signedIn") return;
+    this.set({ status: "signedOut", user: null, mfaPending: true });
+  }
+
+  /** Back to the first step (the challenge expired or the user starts over). */
+  cancelMfa(): void {
+    if (this.state.mfaPending) this.set(SIGNED_OUT);
+  }
+
+  /** Step 2: a TOTP or recovery code. Signs in; an expired challenge goes back to step 1. */
+  async verifyMfa(code: string): Promise<Session> {
+    try {
+      const session = await this.client.verifyMfa(code);
+      this.accept(session);
+      return session;
+    } catch (e) {
+      if (e instanceof AuthError && (e.code === "mfa_expired" || e.code === "too_many_attempts")) this.cancelMfa();
+      throw e;
+    }
+  }
+
+  /**
+   * Fresh access token right now (e.g. after enabling TOTP, so the token carries
+   * the second factor). Null when signed out.
+   */
+  async reload(): Promise<string | null> {
+    return this.getToken({ forceRefresh: true });
   }
 
   /**

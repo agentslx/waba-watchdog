@@ -3,7 +3,7 @@
 // and Back works. The static host serves index.html for every path (SPA).
 import { createContext, type MouseEvent, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-export const SECTIONS = ["workspaces", "users", "discounts", "flags", "audit", "health"] as const;
+export const SECTIONS = ["workspaces", "users", "discounts", "flags", "audit", "health", "security"] as const;
 export type Section = (typeof SECTIONS)[number];
 
 export interface Route {

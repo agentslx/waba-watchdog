@@ -1,12 +1,14 @@
 //! Step 2: check the code. On the first success for an email, create the
-//! user and its email Login Identity; then start a session.
+//! user and its email Login Identity; then start a session (or, with TOTP
+//! enabled, the step-2 challenge of `mfa.rs`).
 
 use shared_entities::email_policy::{EmailVerdict, check_email, normalize_email};
 
 use crate::domain::entities::login_code::MAX_ATTEMPTS;
 use crate::domain::entities::user::{LoginIdentity, METHOD_EMAIL, UserRecord};
 use crate::domain::repositories::{CreateOutcome, Ports, RateLimit, StorageError};
-use crate::domain::usecases::sessions::{Session, SessionError, issue_session};
+use crate::domain::usecases::mfa::{SignedIn, sign_in};
+use crate::domain::usecases::sessions::SessionError;
 
 /// Code entries per client IP (on top of the per-code attempt limit).
 pub const PER_IP: RateLimit = RateLimit {
@@ -48,7 +50,8 @@ impl From<SessionError> for VerifyError {
 }
 
 pub struct Verified {
-    pub session: Session,
+    /// A session, or the step-2 challenge when the user has TOTP.
+    pub outcome: SignedIn,
     pub new_user: bool,
 }
 
@@ -96,8 +99,8 @@ pub async fn verify_code(
             });
         }
         let (user, new_user) = find_or_create_user(ports, &email, now).await?;
-        let session = issue_session(ports, &user, now).await?;
-        return Ok(Verified { session, new_user });
+        let outcome = sign_in(ports, &user, METHOD_EMAIL, now).await?;
+        return Ok(Verified { outcome, new_user });
     }
     Err(VerifyError::CodeExpired)
 }

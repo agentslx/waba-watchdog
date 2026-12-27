@@ -22,6 +22,14 @@ _Avoid_: Account, me
 One way a user proves who they are (email code, Google, later others), linked to exactly one user; a user can have several.
 _Avoid_: Account, provider account, auth method
 
+**Two-Step Verification**:
+A second proof at sign-in, after the Login Identity: a code from the user's authenticator app, or a Recovery Code. Optional for users, required for operators of the admin portal.
+_Avoid_: 2FA, two-factor, MFA (in UI text; `mfa` is fine in code and API error codes)
+
+**Recovery Code**:
+One of ten one-time codes shown once when Two-Step Verification is turned on; each replaces the authenticator app for one sign-in.
+_Avoid_: Backup code
+
 **Meta App Connection**:
 The credentials a Workspace gives us to read one Meta App's data: app id, app secret, system user token, and the webhook verify token.
 _Avoid_: Integration, credential, link

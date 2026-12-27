@@ -352,6 +352,8 @@ describe("domain list", () => {
     };
     const auth = domains.find((d) => d.name === "auth")!;
     expect(auth.secrets).toContain("oidc_google_client_secret");
+    // TOTP: own access tokens on the settings routes, sealed TOTP secrets.
+    expect(auth.secrets).toEqual(expect.arrayContaining(["auth_verification_keys", "cipher_master_keys"]));
     expect(secrets.oidc_google_client_secret.required).toBe(false);
     // Edge: /auth/ covers GET /auth/oidc/google/{start,callback}.
     expect(auth.routes).toEqual([{ prefix: "/auth/", rateLimit: true }]);

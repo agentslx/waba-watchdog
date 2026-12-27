@@ -1,5 +1,5 @@
 import { cn } from "@waba/ui";
-import { Activity, Building2, Flag, History, LogOut, Menu, ShieldCheck, TicketPercent, Users, X } from "lucide-react";
+import { Activity, Building2, Flag, History, KeyRound, LogOut, Menu, ShieldCheck, TicketPercent, Users, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "@/lib/auth/context";
@@ -15,6 +15,7 @@ const NAV_ITEMS: ReadonlyArray<{ section: Section; icon: typeof Users }> = [
   { section: "flags", icon: Flag },
   { section: "audit", icon: History },
   { section: "health", icon: Activity },
+  { section: "security", icon: KeyRound },
 ];
 
 function NavLink({ section, icon: Icon, onNavigate }: { section: Section; icon: typeof Users; onNavigate(): void }) {

@@ -1,9 +1,12 @@
 // React side of the email-code login: `useSessionState` (subscribes to a
-// SessionStore) and `EmailCodeForm` (email -> 6-digit code). No UI text inside:
+// SessionStore), `EmailCodeForm` (email -> 6-digit code), and two-factor parts:
+// `MfaCodeForm` (sign-in step 2: TOTP or recovery code), `TotpQrCode` (QR of the
+// `otpauth://` URI, drawn as SVG), `RecoveryCodeList`. No UI text inside:
 // callers pass translated labels and an error translator.
 import { Button, Field, Input, describedBy } from "@waba/ui";
-import { type FormEvent, type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
-import { AuthError, type AuthErrorCode, type Session } from "./client.ts";
+import { type FormEvent, type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { encode } from "uqr";
+import { AuthError, type AuthErrorCode, isMfaRequired, type Session } from "./client.ts";
 import type { SessionState, SessionStore } from "./session.ts";
 
 export function useSessionState(store: SessionStore): SessionState {
@@ -114,8 +117,10 @@ export function EmailCodeForm({
     setError(null);
     setResent(false);
     try {
-      const session = await store.verifyCode(step.email, value);
-      onSignedIn(session);
+      const result = await store.verifyCode(step.email, value);
+      // TOTP on: the store is now `mfaPending`; the caller shows `MfaCodeForm`.
+      if (!isMfaRequired(result)) onSignedIn(result);
+      else setBusy(false);
     } catch (e) {
       const failure = toCode(e);
       setError(failure);
@@ -260,5 +265,177 @@ export function OrDivider({ label }: { label: string }) {
       <span>{label}</span>
       <span aria-hidden="true" className="h-px flex-1 bg-border" />
     </div>
+  );
+}
+
+/** Keeps what a second-factor field accepts: digits, letters, dashes (recovery codes), max 16. */
+export const normalizeSecondFactorInput = (value: string) => value.replace(/[^0-9A-Za-z-]/g, "").slice(0, 16);
+
+/** A 6-digit TOTP code. */
+export const isTotpCode = (value: string) => /^\d{6}$/.test(value);
+
+export interface MfaCodeLabels {
+  codeLabel: string;
+  /** Hint under the field: "Enter the 6-digit code from your authenticator app". */
+  codeHint: string;
+  verify: string;
+  verifying: string;
+  /** Switch to recovery code entry / back. */
+  useRecoveryCode: string;
+  useAuthenticator: string;
+  recoveryLabel: string;
+  recoveryHint: string;
+  startOver: string;
+}
+
+/**
+ * Sign-in step 2 (`store.mfaPending`): a TOTP code (submits at 6 digits) or a
+ * recovery code. On success the store is signed in.
+ */
+export function MfaCodeForm({
+  store,
+  labels,
+  errorMessage,
+  onSignedIn,
+}: {
+  store: SessionStore;
+  labels: MfaCodeLabels;
+  errorMessage(code: AuthErrorCode): string;
+  onSignedIn?(session: Session): void;
+}) {
+  const [recovery, setRecovery] = useState(false);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<AuthErrorCode | null>(null);
+  const id = recovery ? "mfa-recovery" : "mfa-code";
+
+  useEffect(() => {
+    if (!busy) document.getElementById(id)?.focus();
+  }, [id, busy]);
+
+  async function verify(value: string) {
+    if (busy) return;
+    if (!recovery && !isTotpCode(value)) {
+      setError("invalid_code");
+      return;
+    }
+    if (recovery && value.replace(/-/g, "").length < 8) {
+      setError("invalid_code");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const session = await store.verifyMfa(value);
+      onSignedIn?.(session);
+    } catch (e) {
+      setError(toCode(e));
+      setCode("");
+      setBusy(false);
+    }
+  }
+
+  const message = error ? errorMessage(error) : undefined;
+  const hint = recovery ? labels.recoveryHint : labels.codeHint;
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void verify(code);
+      }}
+      noValidate
+      className="space-y-5"
+    >
+      <Field id={id} label={recovery ? labels.recoveryLabel : labels.codeLabel} hint={hint} error={message}>
+        <Input
+          id={id}
+          name={id}
+          type="text"
+          inputMode={recovery ? "text" : "numeric"}
+          autoComplete="one-time-code"
+          autoCapitalize="off"
+          spellCheck={false}
+          maxLength={recovery ? 16 : CODE_LENGTH}
+          required
+          value={code}
+          onChange={(e) => {
+            if (recovery) {
+              setCode(normalizeSecondFactorInput(e.target.value));
+              return;
+            }
+            const digits = e.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH);
+            setCode(digits);
+            if (digits.length === CODE_LENGTH) void verify(digits);
+          }}
+          className={recovery ? "font-mono" : "text-center font-mono text-lg tracking-[0.5em]"}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy(id, hint, message)}
+        />
+      </Field>
+      <Button type="submit" disabled={busy} className="w-full">
+        {busy ? labels.verifying : labels.verify}
+      </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Button
+          variant="ghost"
+          disabled={busy}
+          onClick={() => {
+            setRecovery((r) => !r);
+            setCode("");
+            setError(null);
+          }}
+        >
+          {recovery ? labels.useAuthenticator : labels.useRecoveryCode}
+        </Button>
+        <Button variant="ghost" disabled={busy} onClick={() => store.cancelMfa()}>
+          {labels.startOver}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * QR code of an `otpauth://` URI for authenticator apps, as an SVG drawn here
+ * (the secret never goes to a third-party service). Dark modules on a white
+ * quiet zone, whatever the theme, so every camera reads it.
+ */
+export function TotpQrCode({ uri, label, size = 192 }: { uri: string; label: string; size?: number }) {
+  const path = useMemo(() => {
+    const { data } = encode(uri, { ecc: "M", border: 2 });
+    let d = "";
+    data.forEach((row, y) =>
+      row.forEach((dark, x) => {
+        if (dark) d += `M${x} ${y}h1v1h-1z`;
+      }),
+    );
+    return { d, n: data.length };
+  }, [uri]);
+  return (
+    <svg
+      role="img"
+      aria-label={label}
+      viewBox={`0 0 ${path.n} ${path.n}`}
+      width={size}
+      height={size}
+      shapeRendering="crispEdges"
+      className="rounded-md border border-border"
+    >
+      <rect width={path.n} height={path.n} fill="#ffffff" />
+      <path d={path.d} fill="#000000" />
+    </svg>
+  );
+}
+
+/** The recovery codes, one per line in a monospace grid (shown once). */
+export function RecoveryCodeList({ codes, label }: { codes: string[]; label: string }) {
+  return (
+    <ul aria-label={label} className="grid grid-cols-2 gap-x-6 gap-y-1 rounded-md border border-border bg-surface-muted p-4 font-mono text-sm">
+      {codes.map((c) => (
+        <li key={c} translate="no">
+          {c}
+        </li>
+      ))}
+    </ul>
   );
 }

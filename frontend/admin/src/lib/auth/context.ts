@@ -5,6 +5,8 @@ import { createContext, useContext } from "react";
 export interface Auth {
   status: "loading" | "signedOut" | "signedIn";
   email: string | null;
+  /** Signed out, waiting for the second factor (sign-in step 2). */
+  mfaPending: boolean;
   /**
    * Access token for `Authorization: Bearer`; null when signed out. Refreshed
    * shortly before expiry, or now with `forceRefresh` (after a 401).

@@ -4,7 +4,9 @@
 //! Token: header `{"alg":"EdDSA","typ":"JWT","kid":"<key id>"}`, claims
 //! `iss`, `aud`, `sub` (internal user id), `email` (lowercased),
 //! `email_verified` (always true: the email code proved it), `role`
-//! (array, e.g. `["admin"]`), `iat`, `exp`.
+//! (array, e.g. `["admin"]`), `amr` (RFC 8176, e.g. `["email","otp"]`;
+//! `otp` = a second factor passed), `mfa_enrolled` (true when TOTP is set
+//! up), `sid` (session id), `iat`, `exp`.
 //!
 //! Keys (infra-secrets, ADR-0009):
 //! - `auth_signing_key` = `<kid>:<base64 PKCS#8 DER Ed25519 private key>`.
@@ -119,6 +121,12 @@ struct AccessClaims<'a> {
     email: &'a str,
     email_verified: bool,
     role: &'a [String],
+    #[serde(skip_serializing_if = "<[String]>::is_empty")]
+    amr: &'a [String],
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    mfa_enrolled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sid: Option<&'a str>,
     iat: i64,
     exp: i64,
 }
@@ -157,6 +165,9 @@ impl AccessTokenSigner {
             email: &user.email,
             email_verified: user.email_verified,
             role: &user.roles,
+            amr: &user.amr,
+            mfa_enrolled: user.mfa_enrolled,
+            sid: user.session_id.as_deref(),
             iat: now,
             exp: now + self.ttl_secs,
         };

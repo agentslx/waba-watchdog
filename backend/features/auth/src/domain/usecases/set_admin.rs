@@ -4,7 +4,7 @@
 
 use shared_entities::email_policy::{EmailVerdict, check_email, normalize_email};
 
-use crate::domain::entities::user::UserRecord;
+use crate::domain::entities::user::{METHOD_EMAIL, UserRecord};
 use crate::domain::repositories::{Ports, StorageError};
 use crate::domain::usecases::verify_code::find_or_create_user;
 
@@ -14,6 +14,20 @@ pub enum SetAdminError {
     InvalidEmail,
     #[error(transparent)]
     Storage(#[from] StorageError),
+}
+
+/// Ops: removes the TOTP factor of `email` (lost authenticator and recovery
+/// codes). The user enrolls again at the next admin sign-in. `false` = the
+/// user or factor did not exist.
+pub async fn reset_mfa(ports: &Ports, email: &str) -> Result<bool, SetAdminError> {
+    let email = normalize_email(email);
+    let Some(user) = ports.users.by_identity(METHOD_EMAIL, &email).await? else {
+        return Ok(false);
+    };
+    let had = ports.totp.get(&user.id).await?.is_some();
+    ports.totp.delete(&user.id).await?;
+    tracing::warn!(user_id = %user.id, "two-factor authentication reset by ops");
+    Ok(had)
 }
 
 pub async fn set_admin(

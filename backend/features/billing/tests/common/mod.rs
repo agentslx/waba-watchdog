@@ -115,7 +115,10 @@ async fn build(
                 "op@watchdog.example",
                 true,
                 vec!["admin".to_owned()],
-            ),
+            )
+            // Admin routes need a two-step verified session.
+            .with_amr(&["email", "otp"])
+            .with_mfa_enrolled(true),
         );
     let db = Db::memory();
     let bus = MemoryBus::new();

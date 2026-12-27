@@ -70,6 +70,42 @@ impl SessionResponse {
     }
 }
 
+/// `verify-code` when the user has TOTP: step 2 needed. The challenge
+/// token is only in the HttpOnly cookie `waba_mfa`.
+#[derive(Serialize)]
+pub struct MfaRequired {
+    pub mfa_required: bool,
+    /// Seconds left for step 2.
+    pub expires_in: i64,
+}
+
+/// A TOTP code (6 digits) or a recovery code.
+#[derive(Deserialize)]
+pub struct MfaCode {
+    pub code: String,
+}
+
+#[derive(Serialize)]
+pub struct MfaStatusBody {
+    pub enabled: bool,
+    pub recovery_codes_left: usize,
+}
+
+/// Enrollment: shown once, never again after confirm.
+#[derive(Serialize)]
+pub struct EnrollmentBody {
+    /// `otpauth://totp/...` (QR content).
+    pub otpauth_uri: String,
+    /// Base32 secret for manual entry.
+    pub manual_key: String,
+    pub expires_in: i64,
+}
+
+#[derive(Serialize)]
+pub struct RecoveryCodesBody {
+    pub recovery_codes: Vec<String>,
+}
+
 #[derive(Serialize)]
 pub struct ErrorBody {
     pub code: &'static str,

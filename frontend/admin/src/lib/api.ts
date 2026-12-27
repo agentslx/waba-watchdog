@@ -77,6 +77,13 @@ export const API_ERROR_CODES = [
   "rate_limited",
   "session_expired",
   "csrf_rejected",
+  // Two-factor authentication (admin guard + `auth` TOTP routes).
+  "mfa_enrollment_required",
+  "mfa_required",
+  "mfa_expired",
+  "mfa_already_enabled",
+  "mfa_not_enabled",
+  "mfa_enrollment_expired",
   "invalid_flag",
   "invalid_override",
   "reason_required",

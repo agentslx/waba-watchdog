@@ -15,6 +15,14 @@ pub(crate) struct UserClaims {
     /// `"admin"`, `["admin", ..]` or absent.
     #[serde(default)]
     pub role: Option<Value>,
+    /// Authentication methods (RFC 8176), e.g. `["email","otp"]`.
+    #[serde(default)]
+    pub amr: Option<Vec<String>>,
+    #[serde(default)]
+    pub mfa_enrolled: Option<bool>,
+    /// Session id (refresh family).
+    #[serde(default)]
+    pub sid: Option<String>,
 }
 
 impl UserClaims {
@@ -41,11 +49,10 @@ impl UserClaims {
                 .collect(),
             _ => vec![],
         };
-        Ok(User::new(
-            UserId::new(self.sub),
-            &email,
-            email_verified,
-            roles,
-        ))
+        let mut user = User::new(UserId::new(self.sub), &email, email_verified, roles);
+        user.amr = self.amr.unwrap_or_default();
+        user.mfa_enrolled = self.mfa_enrolled.unwrap_or(false);
+        user.session_id = self.sid.filter(|s| !s.is_empty());
+        Ok(user)
     }
 }

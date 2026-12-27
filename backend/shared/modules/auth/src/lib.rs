@@ -11,7 +11,9 @@
 //!   request without a valid `Authorization: Bearer <token>` gets 401
 //!   `{"code":"unauthorized"}` before the handler runs.
 //! - [`AdminUser`]: same, plus 403 `{"code":"forbidden"}` unless the user has
-//!   the `admin` platform role.
+//!   the `admin` platform role, and 403 `mfa_enrollment_required` (no TOTP
+//!   set up) / `mfa_required` (this session did not pass it) unless the
+//!   token's `amr` has `otp` (a second factor). Dev tokens bypass it.
 //! - [`from_env`]: picks the impl from `AUTH_MODE` (`jwt` default, `dev`).
 
 mod claims;
@@ -58,7 +60,8 @@ pub type SharedVerifier = Arc<dyn TokenVerifier>;
 #[derive(Debug, Clone)]
 pub struct AuthUser(pub User);
 
-/// Authenticated user with the `admin` platform role.
+/// Authenticated user with the `admin` platform role and a second factor
+/// passed in this session.
 #[derive(Debug, Clone)]
 pub struct AdminUser(pub User);
 
@@ -68,6 +71,10 @@ pub struct AdminUser(pub User);
 pub enum AuthRejection {
     Unauthorized,
     Forbidden,
+    /// Admin without a second factor enrolled.
+    MfaEnrollmentRequired,
+    /// Admin with a second factor, but this session did not pass it.
+    MfaRequired,
     Unavailable,
 }
 
@@ -76,6 +83,10 @@ impl IntoResponse for AuthRejection {
         let (status, code) = match self {
             AuthRejection::Unauthorized => (StatusCode::UNAUTHORIZED, "unauthorized"),
             AuthRejection::Forbidden => (StatusCode::FORBIDDEN, "forbidden"),
+            AuthRejection::MfaEnrollmentRequired => {
+                (StatusCode::FORBIDDEN, "mfa_enrollment_required")
+            }
+            AuthRejection::MfaRequired => (StatusCode::FORBIDDEN, "mfa_required"),
             AuthRejection::Unavailable => (StatusCode::SERVICE_UNAVAILABLE, "auth_unavailable"),
         };
         let body = Json(serde_json::json!({ "code": code }));
@@ -141,10 +152,14 @@ where
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let AuthUser(user) = AuthUser::from_request_parts(parts, state).await?;
-        if user.is_admin() {
-            Ok(AdminUser(user))
-        } else {
+        if !user.is_admin() {
             Err(AuthRejection::Forbidden)
+        } else if user.has_mfa() {
+            Ok(AdminUser(user))
+        } else if user.mfa_enrolled {
+            Err(AuthRejection::MfaRequired)
+        } else {
+            Err(AuthRejection::MfaEnrollmentRequired)
         }
     }
 }

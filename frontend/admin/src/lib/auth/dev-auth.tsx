@@ -47,6 +47,8 @@ export function DevAuthProvider({ children }: { children: ReactNode }) {
     () => ({
       status: !loaded ? "loading" : identity ? "signedIn" : "signedOut",
       email: identity?.email ?? null,
+      // Dev mode has no second factor (the backend's dev tokens bypass it).
+      mfaPending: false,
       getToken: async () => (identity ? devToken(identity) : null),
       signOut: async () => {
         window.localStorage.removeItem(DEV_AUTH_STORAGE_KEY);

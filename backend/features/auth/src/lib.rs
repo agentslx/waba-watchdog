@@ -1,5 +1,6 @@
 //! `auth` Lambda: our own login (ADR-0009). Email code sign-up / sign-in,
-//! access tokens (EdDSA JWT, 15 min) and rotating refresh cookies.
+//! Google (OIDC), TOTP two-factor authentication, access tokens (EdDSA JWT,
+//! 15 min) and rotating refresh cookies.
 //! Routes: `presentation/lambda_handler.rs`.
 //!
 //! Layers: `presentation` (HTTP) -> `domain` (use cases, ports) <- `data`
@@ -13,6 +14,8 @@ pub mod presentation;
 use std::sync::Arc;
 
 use axum::Router;
+use infra_auth::SharedVerifier;
+use infra_cipher::Cipher;
 use infra_clock::SharedClock;
 use infra_db::Db;
 use infra_i18n::Catalog;
@@ -22,7 +25,10 @@ use crate::config::OidcProviderConfig;
 use crate::data::crypto::RealCrypto;
 use crate::data::mailer::{EmailCodeMailer, SignedAccessTokens};
 use crate::data::oidc::{OidcHttp, OidcProvider};
-use crate::data::repository_impl::{DbCodes, DbPendingLogins, DbRateLimiter, DbSessions, DbUsers};
+use crate::data::repository_impl::{
+    DbChallenges, DbCodes, DbPendingLogins, DbRateLimiter, DbSessions, DbTotp, DbUsers,
+};
+use crate::data::totp::RealOtp;
 use crate::domain::repositories::{CodeMailer, IdentityProvider, Ports, Providers};
 use crate::presentation::lambda_handler::{self, AppState};
 
@@ -37,6 +43,10 @@ pub struct Infra {
     /// Email notifier (SES in AWS).
     pub notifier: Arc<dyn Notifier>,
     pub signer: infra_auth::jwt::AccessTokenSigner,
+    /// Checks our own access tokens (two-factor settings routes).
+    pub verifier: SharedVerifier,
+    /// Seals TOTP secrets at rest.
+    pub cipher: Arc<dyn Cipher>,
     /// HMAC key for login codes.
     pub code_key: Vec<u8>,
     /// Exact origins allowed to call (CSRF check, OIDC `return_to`).
@@ -49,11 +59,12 @@ pub struct Infra {
     pub public_url: String,
 }
 
-/// Ports over `db` with the real crypto and token signer.
+/// Ports over `db` with the real crypto, cipher (TOTP secrets) and token signer.
 pub fn ports(
     db: Db,
     signer: infra_auth::jwt::AccessTokenSigner,
     code_key: Vec<u8>,
+    cipher: Arc<dyn Cipher>,
     mailer: Arc<dyn CodeMailer>,
     providers: Providers,
 ) -> Ports {
@@ -62,7 +73,10 @@ pub fn ports(
         codes: Arc::new(DbCodes::new(db.clone())),
         sessions: Arc::new(DbSessions::new(db.clone())),
         limiter: Arc::new(DbRateLimiter::new(db.clone())),
-        pending_logins: Arc::new(DbPendingLogins::new(db)),
+        pending_logins: Arc::new(DbPendingLogins::new(db.clone())),
+        totp: Arc::new(DbTotp::new(db.clone(), cipher)),
+        challenges: Arc::new(DbChallenges::new(db)),
+        otp: Arc::new(RealOtp::new(config::TOTP_ISSUER)),
         providers,
         crypto: Arc::new(RealCrypto::new(code_key).expect("auth_code_key too short")),
         tokens: Arc::new(SignedAccessTokens(signer)),
@@ -88,7 +102,15 @@ pub fn app(infra: Infra) -> Router {
             .collect(),
     );
     let state = AppState {
-        ports: ports(infra.db, infra.signer, infra.code_key, mailer, providers),
+        ports: ports(
+            infra.db,
+            infra.signer,
+            infra.code_key,
+            infra.cipher,
+            mailer,
+            providers,
+        ),
+        verifier: infra.verifier,
         clock: infra.clock,
         allowed_origins: Arc::new(infra.allowed_origins),
         cookie_same_site: Arc::from(infra.cookie_same_site.as_str()),

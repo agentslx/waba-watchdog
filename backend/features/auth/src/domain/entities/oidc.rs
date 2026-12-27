@@ -59,12 +59,18 @@ pub fn is_allowed_return_url(url: &str, allowed_origins: &[String]) -> bool {
 
 /// `url` with `auth_error=<code>` added to the query (before any fragment).
 pub fn with_error(url: &str, code: &str) -> String {
+    with_param(url, "auth_error", code)
+}
+
+/// `url` with `<name>=<value>` added to the query (before any fragment).
+/// `name` and `value` are fixed ASCII codes (no escaping needed).
+pub fn with_param(url: &str, name: &str, value: &str) -> String {
     let (base, fragment) = match url.split_once('#') {
         Some((b, f)) => (b, Some(f)),
         None => (url, None),
     };
     let sep = if base.contains('?') { '&' } else { '?' };
-    let mut out = format!("{base}{sep}auth_error={code}");
+    let mut out = format!("{base}{sep}{name}={value}");
     if let Some(f) = fragment {
         out.push('#');
         out.push_str(f);
