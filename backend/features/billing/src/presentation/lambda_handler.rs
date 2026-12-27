@@ -39,8 +39,7 @@ use crate::domain::usecases::customer_portal::{PortalError, customer_portal};
 use crate::domain::usecases::handle_payment_event::handle_payment_event;
 use crate::domain::usecases::start_trial::{Announce, start_trial};
 use crate::presentation::schemas::{
-    ChangePlanBody, CheckoutBody, CheckoutResponse, ErrorBody, PlanResponse, PortalResponse,
-    WebhookAck,
+    ChangePlanBody, CheckoutBody, CheckoutResponse, PlanResponse, PortalResponse, WebhookAck,
 };
 
 /// Paddle webhook signature header.
@@ -83,9 +82,7 @@ pub fn router(state: AppState) -> Router {
         .with_state(state)
 }
 
-fn error(status: StatusCode, code: &str) -> Response {
-    (status, Json(ErrorBody { code })).into_response()
-}
+use infra_runtime::http::error_response as error;
 
 fn internal_error(e: StorageError) -> Response {
     tracing::error!(error = %e, "billing storage failed");

@@ -30,7 +30,7 @@ use crate::domain::usecases::update_settings::{
     SettingsChange, UpdateError, update_language, update_workspace_settings,
 };
 use crate::presentation::schemas::{
-    EmailAllowed, EmailCheck, ErrorBody, MePatch, ProfileResponse, WorkspacePatch,
+    EmailAllowed, EmailCheck, MePatch, ProfileResponse, WorkspacePatch,
 };
 
 #[derive(Clone)]
@@ -55,9 +55,7 @@ pub fn router(state: AppState) -> Router {
         .with_state(state)
 }
 
-fn error(status: StatusCode, code: &'static str) -> Response {
-    (status, Json(ErrorBody { code })).into_response()
-}
+use infra_runtime::http::error_response as error;
 
 fn ok(profile: &Profile, user: &User) -> Response {
     Json(ProfileResponse::new(profile, user.is_admin())).into_response()
@@ -94,11 +92,7 @@ fn update_error(e: UpdateError) -> Response {
     }
 }
 
-fn body<T>(payload: Result<Json<T>, JsonRejection>) -> Result<T, Response> {
-    payload
-        .map(|Json(t)| t)
-        .map_err(|_| error(StatusCode::BAD_REQUEST, "invalid_body"))
-}
+use infra_runtime::http::json_body as body;
 
 async fn get_workspace(State(state): State<AppState>, AuthUser(user): AuthUser) -> Response {
     match provisioned(&state, &user).await {

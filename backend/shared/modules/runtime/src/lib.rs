@@ -20,6 +20,7 @@
 //! schedule; tests use `testing::invoke_lambda(&app, schedule_event(..))`.
 
 pub mod dev_cors;
+pub mod http;
 mod lambda;
 #[cfg(feature = "testing")]
 pub mod testing;

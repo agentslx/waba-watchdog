@@ -27,7 +27,7 @@ use crate::domain::entities::plan_state::PlanState;
 use crate::domain::usecases::current_plan::current_plan;
 use crate::domain::usecases::set_override::{OverrideError, OverrideRequest, set_override};
 use crate::presentation::lambda_handler::AppState;
-use crate::presentation::schemas::{AdminPlanResponse, ErrorBody, OverrideInput};
+use crate::presentation::schemas::{AdminPlanResponse, OverrideInput};
 
 pub fn router(state: AppState) -> Router {
     Router::new()
@@ -39,9 +39,7 @@ pub fn router(state: AppState) -> Router {
         .with_state(state)
 }
 
-fn error(status: StatusCode, code: &str) -> Response {
-    (status, Json(ErrorBody { code })).into_response()
-}
+use infra_runtime::http::error_response as error;
 
 fn internal(e: impl std::fmt::Display) -> Response {
     tracing::error!(error = %e, "billing admin storage failed");

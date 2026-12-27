@@ -17,11 +17,6 @@ pub struct ListQuery {
 }
 
 #[derive(Debug, Serialize)]
-pub struct ErrorBody {
-    pub code: &'static str,
-}
-
-#[derive(Debug, Serialize)]
 pub struct MeResponse {
     pub id: String,
     pub email: String,

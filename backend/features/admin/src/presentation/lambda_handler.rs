@@ -29,7 +29,7 @@ use crate::domain::usecases::details::{user_detail, workspace_detail};
 use crate::domain::usecases::search_users::search_users;
 use crate::domain::usecases::search_workspaces::search_workspaces;
 use crate::presentation::schemas::{
-    ErrorBody, ListQuery, ListResponse, MeResponse, UserDetailJson, UserJson, WorkspaceDetailJson,
+    ListQuery, ListResponse, MeResponse, UserDetailJson, UserJson, WorkspaceDetailJson,
     WorkspaceJson,
 };
 
@@ -55,9 +55,7 @@ pub fn router(state: AppState) -> Router {
         .with_state(state)
 }
 
-fn error(status: StatusCode, code: &'static str) -> Response {
-    (status, Json(ErrorBody { code })).into_response()
-}
+use infra_runtime::http::error_response as error;
 
 fn directory_error(e: DirectoryError) -> Response {
     match e {
