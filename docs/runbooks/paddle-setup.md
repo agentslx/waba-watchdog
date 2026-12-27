@@ -6,7 +6,7 @@ Local work does not need Paddle: without `PAYMENTS_PROVIDER=paddle` the `billing
 
 ## How it fits together
 
-1. The pricing page (`/<locale>/plan/pricing/`) calls `POST /billing/checkout`. The backend checks the Plan, picks the Paddle price ids from `PADDLE_PRICE_IDS`, and returns the Paddle.js arguments: items, `customData` (`workspace_id` + `workspace_token`, section 6a), customer email (or the existing Paddle customer id), checkout locale, success URL.
+1. The pricing page (`/<locale>/plan/pricing/`) calls `POST /billing/checkout`. The backend checks the Plan, picks the Paddle price ids of the Workspace's Regional Band from `PADDLE_PRICE_IDS` (section 2a), and returns the Paddle.js arguments: items, `customData` (`workspace_id` + `workspace_token`, section 6a), customer email (or the existing Paddle customer id), checkout locale, success URL.
 2. The app opens the Paddle.js overlay with those arguments (client-side token).
 3. Paddle sends webhooks to `POST /billing/webhooks/paddle`. The backend checks `Paddle-Signature`, drops redeliveries by event id (marked only after the event was applied and announced, so a crash or bus outage means Paddle's retry applies it), checks the checkout binding (section 6a), keeps the newest Subscription snapshot by `occurred_at`, sets the Plan and Entitlements, and publishes `entitlements.changed`.
 4. Plan changes of a live Subscription go through `POST /billing/subscription` (Paddle API `PATCH /subscriptions/{id}`, prorated immediately). Cancel, payment method and invoices are in the Paddle customer portal (`POST /billing/portal`).
@@ -39,15 +39,44 @@ Create three products: **WABA Watchdog Starter**, **WABA Watchdog Pro**, **WABA 
 
 Paddle has no tiered prices, so the Agency tiers are two per-WABA prices sold as quantities. For `N` WABAs the backend sends: base x1, extra x`min(N, 50) - 10`, bulk x`N - 50` (lines with 0 left out). Annual = 10 months (2 months free). These numbers come from `frontend/shared/plans/src/catalog.ts` (`extraWaba`) and `billing::domain::entities::plan` (`AGENCY_INCLUDED_WABAS`, `AGENCY_BULK_FROM`, `AGENCY_MAX_WABAS`); `tests/catalog.rs` fails if the two disagree. **When a price changes, change the catalog and Paddle together.** Existing subscribers keep their old price until you migrate them.
 
-Regional prices (ticket 34) are added later as price overrides per country.
-
 Copy each price id (`pri_...`) into one line:
 
 ```
 PADDLE_PRICE_IDS=starter_monthly=pri_...,starter_annual=pri_...,pro_monthly=pri_...,pro_annual=pri_...,agency_monthly=pri_...,agency_annual=pri_...,agency_extra_waba_monthly=pri_...,agency_extra_waba_annual=pri_...,agency_bulk_waba_monthly=pri_...,agency_bulk_waba_annual=pri_...
 ```
 
-All ten keys are required; the Lambda refuses to start otherwise.
+All ten list keys are required; the Lambda refuses to start otherwise. Regional keys: section 2a.
+
+### 2a. Regional prices (Regional Bands B and C, ticket 34)
+
+Workspaces whose monitored Phone Numbers are all in discounted countries pay band B (-30%) or C (-50%). The band is decided by the backend from the countries `ingest` reports (`regional_band.countries`), never from the buyer's IP, billing address or the browser. These are **separate Paddle prices** on the same three products (not Paddle's per-country price overrides, which follow the buyer's location). Amounts: monthly = list monthly less the band's percent, rounded to whole dollars (half up); annual = 10 regional months. No Plan is sold monthly under $15, so Starter has **no monthly price** in B and C (annual only). Same settings as above (USD, tax mode account setting, no trial, same quantity limits).
+
+| Key in `PADDLE_PRICE_IDS` | Product | Band B amount | Band C amount | Billing cycle |
+|---|---|---|---|---|
+| `starter_annual_b` / `_c` | Starter | 130.00 | 100.00 | every 1 year |
+| `pro_monthly_b` / `_c` | Pro | 34.00 | 25.00 | every 1 month |
+| `pro_annual_b` / `_c` | Pro | 340.00 | 250.00 | every 1 year |
+| `agency_monthly_b` / `_c` | Agency (base, 10 WABAs) | 104.00 | 75.00 | every 1 month |
+| `agency_annual_b` / `_c` | Agency (base, 10 WABAs) | 1040.00 | 750.00 | every 1 year |
+| `agency_extra_waba_monthly_b` / `_c` | Agency, extra WABA (11th to 50th) | 6.00 | 5.00 | every 1 month |
+| `agency_extra_waba_annual_b` / `_c` | Agency, extra WABA (11th to 50th) | 60.00 | 50.00 | every 1 year |
+| `agency_bulk_waba_monthly_b` / `_c` | Agency, extra WABA (51st on) | 4.00 | 3.00 | every 1 month |
+| `agency_bulk_waba_annual_b` / `_c` | Agency, extra WABA (51st on) | 40.00 | 30.00 | every 1 year |
+
+That is 9 prices per band, 18 in total. Name them so they are easy to tell apart in the dashboard (for example "Pro monthly, band C"). The numbers come from `@waba/plans` (`REGIONAL_BANDS`, `regionalUsd`) and `billing::domain::entities::regional_band`; `tests/catalog.rs` fails if they disagree, and `frontend/shared/plans/catalog.json` (`prices`) lists the full table.
+
+Append the ids to the same `PADDLE_PRICE_IDS` line, key = list key + `_b` or `_c`:
+
+```
+PADDLE_PRICE_IDS=<the ten list prices>,starter_annual_b=pri_...,pro_monthly_b=pri_...,...,agency_bulk_waba_annual_c=pri_...
+```
+
+- Regional keys are optional. A band is sold only when **all 9** of its prices are set; otherwise the Lambda logs a warning at cold start ("regional band has no complete prices") and that band's Workspaces see and pay list prices. So you can add band C first and band B later.
+- Never add `starter_monthly_b` / `starter_monthly_c`: they would be ignored (Starter is annual-only in those bands).
+- Country table: `REGIONAL_BANDS` in `frontend/shared/plans/src/catalog.ts` (band B and C countries; every other country is band A). Changing it: edit the catalog and `regional_band.rs` together.
+- Band rule: the band with the **smallest** discount among all monitored Phone Numbers. A number whose country is unknown, a country not in the table, or no monitored number at all means band A. So one cheap-country number never lowers the price of a Workspace that also monitors a US number.
+- Existing Subscriptions: a band change (numbers added or removed) does **not** re-price a Subscription; renewals keep the price that was bought. The next Plan change (other Plan, cycle or WABA count, `POST /billing/subscription`) or a new checkout after a cancel uses the band at that moment. To move a customer by hand, change the Subscription's items in the Paddle dashboard.
+- Founding-member offer and Discount Codes restricted to a Plan cover that Plan's prices in every band. The founding discount's restriction is written once when it is set up (section 7a). **Create the regional prices before** "Set up in Paddle"; if the offer already exists in this account, add the 10 regional annual price ids (`starter_annual_b/c`, `pro_annual_b/c`, `agency_annual_b/c`, `agency_extra_waba_annual_b/c`, `agency_bulk_waba_annual_b/c`) to the founding discount's "Products/prices" restriction in the dashboard (the one allowed edit to that discount).
 
 ## 3. API key
 
@@ -105,7 +134,7 @@ App (build time): `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN` (section 4), `NEXT_PUBLIC_PA
 ## 7a. Discount Codes and the founding-member offer
 
 - Discount Codes are made in the admin portal (`/discounts`), never in the Paddle dashboard: the portal writes them to Paddle (source of truth) and keeps a copy for its list. A code made in the dashboard still works at checkout but does not show in the portal list.
-- Paddle cannot restrict a discount by country. The "regions" field is an internal note only (kept in the discount's custom data); regional prices are ticket 34.
+- Paddle cannot restrict a discount by country. The "regions" field is an internal note only (kept in the discount's custom data); regional prices are separate prices (section 2a).
 - Founding-member offer: in the admin portal, `/discounts` -> **Set up in Paddle** (once per Paddle account, so once in sandbox and once in live). It creates one discount: 40% off, every renewal, annual prices of Starter, Pro and Agency, usage limit 100, no typed code. Checkout applies it by id to annual purchases while fewer than 100 Workspaces hold a seat; the portal shows claimed and remaining seats.
 - Do not edit or archive the founding discount in the dashboard.
 - Seat counter: a webhook Subscription with the discount claims a seat in one conditional transaction (member row `put_if_absent` + counter `put_if_version`, only while `claimed < 100`). Two webhooks racing for the last seat: one wins, the other retries, sees 100 and gets no seat. The counter never goes above 100.
@@ -120,7 +149,7 @@ App (build time): `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN` (section 4), `NEXT_PUBLIC_PA
 ## 8. Going live
 
 1. Live account verified, domain approved, default payment link set (section 1).
-2. Recreate the products and prices in the live account (ids differ from sandbox), new API key, client-side token and notification destination.
+2. Recreate the products and prices (list and regional, sections 2 and 2a) in the live account (ids differ from sandbox), new API key, client-side token and notification destination.
 3. In the live admin portal, set up the founding-member offer again (section 7a): sandbox discounts do not exist in live.
 4. Put the live values into the `prod` stack: `PADDLE_ENV=production`, live `PADDLE_PRICE_IDS`, SSM `paddle_api_key` and `paddle_webhook_secret`; build the app with the `live_...` token and `NEXT_PUBLIC_PADDLE_ENV=production`.
 5. Make one real purchase with your own card on Starter monthly, check the webhook delivered (Notifications log) and the Plan changed, then refund it in the Paddle dashboard.

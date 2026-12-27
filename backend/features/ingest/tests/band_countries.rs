@@ -27,7 +27,8 @@ fn with_indian_and_brazilian_numbers(app: &ConnectionsApp) {
             .phone("2092", "+55 11 98765-4321", "Acme BR", "GREEN")
             .phone("2093", "+91 98765 43211", "Acme IN 2", "GREEN"),
     );
-    app.meta.add_token(TOKEN_IN, FakeToken::read_only(&[WABA_IN]));
+    app.meta
+        .add_token(TOKEN_IN, FakeToken::read_only(&[WABA_IN]));
 }
 
 #[tokio::test]

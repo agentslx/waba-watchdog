@@ -11,8 +11,8 @@ use infra_payments::{
 };
 use shared_entities::entitlements::PlanId;
 
-use crate::domain::entities::regional_band::Band;
 use crate::domain::entities::discount::{Discount, DiscountTerms, DiscountValue, PlanCycle};
+use crate::domain::entities::regional_band::Band;
 use crate::domain::entities::subscription::{Cycle, PaidSubscription, SubscriptionStatus};
 use crate::domain::repositories::{
     CheckoutLine, CheckoutOrder, CheckoutSession, Payer, PaymentError, PaymentEvent,

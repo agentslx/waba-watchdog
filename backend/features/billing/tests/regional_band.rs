@@ -1,7 +1,9 @@
 //! Regional Band rules (Seam 2): which band a Workspace's monitored Phone
 //! Numbers give, what each band sells, and which bands are sold at all.
 
-use billing::domain::entities::regional_band::{Band, band_for, band_of_country, band_price, offered};
+use billing::domain::entities::regional_band::{
+    Band, band_for, band_of_country, band_price, offered,
+};
 use billing::domain::entities::subscription::Cycle;
 use billing::domain::usecases::price_band::sold_bands;
 use shared_entities::entitlements::PlanId;

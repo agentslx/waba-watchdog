@@ -26,6 +26,9 @@
 // expired, `USEDUP` used up, `ANNUALONLY` valid on annual only; anything else is
 // `discount_code_invalid`. The founding-member offer is off unless a test calls
 // `setFoundingOffer`; then annual checkouts without a code get `FOUNDING_DISCOUNT_ID`.
+// Regional Band: `A` unless a test calls `setPriceBand`; checkout then prices with
+// `pri_<plan>_<cycle>_<band>` ids and refuses a cycle the band does not sell (422
+// `cycle_not_offered`, e.g. monthly Starter in B/C).
 //
 // Meta App Connections (the `ingest` API, /connections): fake system user tokens in
 // `META_TOKENS` (anything else is `token_invalid`); each connects WABA 1001 (EUR) unless
@@ -43,7 +46,7 @@ function knownZone(zone: string): boolean {
     return false;
   }
 }
-import { type BillingCycle, getPlan, type PlanId, TRIAL_DAYS, TRIAL_PLAN } from "@waba/plans";
+import { type BillingCycle, cycleOffered, getPlan, type PlanId, type RegionalBandId, TRIAL_DAYS, TRIAL_PLAN } from "@waba/plans";
 import { http, HttpResponse } from "msw";
 import type {
   Billing,
@@ -222,6 +225,7 @@ export function trialBilling(workspaceId: string, daysLeft = TRIAL_DAYS): Billin
     any_over_limit: false,
     subscription: null,
     founding_offer: NO_FOUNDING,
+    price_band: "A",
   };
 }
 
@@ -267,13 +271,14 @@ export function subscribedBilling(
   };
 }
 
-function priceItems({ plan, cycle, wabas = 1 }: PlanOrder): CheckoutSession["items"] {
-  const items = [{ price_id: `pri_${plan}_${cycle}`, quantity: 1 }];
+function priceItems({ plan, cycle, wabas = 1 }: PlanOrder, band: RegionalBandId = "A"): CheckoutSession["items"] {
+  const suffix = band === "A" ? "" : `_${band.toLowerCase()}`;
+  const items = [{ price_id: `pri_${plan}_${cycle}${suffix}`, quantity: 1 }];
   if (plan === "agency") {
     const extra = Math.max(0, Math.min(wabas, 50) - 10);
     const bulk = Math.max(0, wabas - 50);
-    if (extra) items.push({ price_id: `pri_extra_${cycle}`, quantity: extra });
-    if (bulk) items.push({ price_id: `pri_bulk_${cycle}`, quantity: bulk });
+    if (extra) items.push({ price_id: `pri_extra_${cycle}${suffix}`, quantity: extra });
+    if (bulk) items.push({ price_id: `pri_bulk_${cycle}${suffix}`, quantity: bulk });
   }
   return items;
 }
@@ -302,6 +307,7 @@ export class MockApi {
   /** Orders sent to POST /billing/checkout and POST /billing/subscription, in order. */
   readonly checkouts: CheckoutOrder[] = [];
   private foundingOffer: FoundingOffer = NO_FOUNDING;
+  private priceBand: RegionalBandId = "A";
   readonly planChanges: PlanOrder[] = [];
   /** Bodies sent to POST /templates/lint, in order. */
   readonly lints: LintRequest[] = [];
@@ -394,6 +400,11 @@ export class MockApi {
   /** Sets the founding-member offer every GET /billing reports (default: not available). */
   setFoundingOffer(offer: Partial<FoundingOffer>): void {
     this.foundingOffer = { ...NO_FOUNDING, ...offer };
+  }
+
+  /** Sets the Regional Band every GET /billing reports and checkout charges (default `A`). */
+  setPriceBand(band: RegionalBandId): void {
+    this.priceBand = band;
   }
 
   /** Makes every GET /billing fail (e.g. 500 `generic`, 0 = network error); `null` heals it. */
@@ -539,7 +550,7 @@ export class MockApi {
         }
         const id = profile.workspace.id;
         const billing = this.billings.get(id) ?? trialBilling(id);
-        return HttpResponse.json({ ...billing, founding_offer: this.foundingOffer });
+        return HttpResponse.json({ ...billing, founding_offer: this.foundingOffer, price_band: this.priceBand });
       }),
       http.post("*/billing/checkout", async ({ request }) => {
         const profile = this.authed(request);
@@ -547,6 +558,7 @@ export class MockApi {
         const order = (await request.json()) as CheckoutOrder;
         if (!PAID.includes(order.plan)) return error(422, "invalid_plan");
         if (order.plan === "agency" && (order.wabas ?? 10) < 10) return error(422, "invalid_quantity");
+        if (!cycleOffered(order.plan, order.cycle, this.priceBand)) return error(422, "cycle_not_offered");
         const id = profile.workspace.id;
         const sub = this.billings.get(id)?.subscription;
         if (sub && sub.status !== "canceled" && sub.status !== "paused") return error(409, "subscription_exists");
@@ -559,7 +571,7 @@ export class MockApi {
         this.checkouts.push(order);
         const founding = code === null && order.cycle === "annual" && this.foundingOffer.available;
         const session: CheckoutSession = {
-          items: priceItems(order),
+          items: priceItems(order, this.priceBand),
           custom_data: { workspace_id: id, workspace_token: `v1.fake-${id}` },
           customer: { email: profile.user.email },
           discount_code: code,
@@ -577,10 +589,11 @@ export class MockApi {
         const current = this.billings.get(id);
         const sub = current?.subscription;
         if (!current || !sub || sub.status === "canceled") return error(409, "no_subscription");
+        if (!cycleOffered(order.plan, order.cycle, this.priceBand)) return error(422, "cycle_not_offered");
         this.planChanges.push(order);
         const next = subscribedBilling(order.plan, order.cycle, { ...sub, plan: order.plan, cycle: order.cycle, wabas: order.wabas ?? 1 })(id);
         this.billings.set(id, next);
-        return HttpResponse.json(next);
+        return HttpResponse.json({ ...next, price_band: this.priceBand });
       }),
       http.get(LINT_API, ({ request }) => {
         const profile = this.authed(request);

@@ -34,8 +34,8 @@ use crate::data::datasources::workspace_api_datasource::WorkspaceApi;
 use crate::data::event_publisher::BusEntitlementsPublisher;
 use crate::data::payment_gateway::ProviderGateway;
 use crate::data::repository_impl::{
-    DbBandCountriesRepository, DbDiscountRepository, DbFoundingRepository, DbPlanStateRepository, DbProcessedEvents,
-    DbUsageRepository,
+    DbBandCountriesRepository, DbDiscountRepository, DbFoundingRepository, DbPlanStateRepository,
+    DbProcessedEvents, DbUsageRepository,
 };
 use crate::domain::entities::regional_band::Band;
 use crate::domain::repositories::PaymentGateway;

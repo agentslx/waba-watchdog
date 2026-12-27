@@ -148,7 +148,7 @@
     "contactTitle": "Scale y Enterprise",
     "contactBody": "Límites de gasto más altos, reglas personalizadas, SSO, un SLA y un DPA. Cuéntanos cómo trabajas y te preparamos una cotización.",
     "regionalTitle": "Precios regionales",
-    "regionalBody": "Los precios están en USD. Si la mayoría de tus números de teléfono monitoreados están en Latinoamérica, el sur o el sudeste de Asia, África o parte de Medio Oriente, pagas hasta un {discount} menos. El descuento se aplica automáticamente al pagar, según el código de país de tus números.",
+    "regionalBody": "Los precios están en USD. Si todos tus números de teléfono monitoreados están en Latinoamérica, el sur o el sudeste de Asia, África o parte de Medio Oriente, pagas hasta un {discount} menos. El descuento se aplica automáticamente al pagar, según el código de país de tus números.",
     "taxNote": "Pueden aplicarse impuestos al pagar. Los pagos los procesa Paddle."
   },
   "roi": {

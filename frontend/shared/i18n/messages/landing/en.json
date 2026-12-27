@@ -148,7 +148,7 @@
     "contactTitle": "Scale and Enterprise",
     "contactBody": "Higher spend limits, custom rules, SSO, an SLA and a DPA. Tell us about your setup and we will prepare a quote.",
     "regionalTitle": "Regional pricing",
-    "regionalBody": "Prices are in USD. If most of your monitored Phone Numbers are in Latin America, South or Southeast Asia, Africa or parts of the Middle East, you pay up to {discount} less. The discount is applied automatically at checkout, based on your numbers' country codes.",
+    "regionalBody": "Prices are in USD. If all of your monitored Phone Numbers are in Latin America, South or Southeast Asia, Africa or parts of the Middle East, you pay up to {discount} less. The discount is applied automatically at checkout, based on your numbers' country codes.",
     "taxNote": "Taxes may apply at checkout. Payments are handled by Paddle."
   },
   "roi": {

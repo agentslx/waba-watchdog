@@ -189,3 +189,27 @@ test("back from Paddle the Plan page confirms the payment", async ({ page, signI
   await expect(page.getByText(p("subscription.billedMonthly"))).toBeVisible();
   await expect(page.getByText(p("checkoutSuccessTitle"))).toHaveCount(0);
 });
+
+for (const locale of APP_LOCALES) {
+  test(`a Regional Band shows its prices and checks out its price ids (${locale})`, async ({ page, signIn, api }) => {
+    const t = pricingT(locale);
+    const p = planT(locale);
+    await stubPaddle(page);
+    await signIn(EMAIL);
+    api.setPriceBand("C");
+    await page.goto(`/${locale}/plan/pricing/`);
+
+    const note = page.getByTestId("regional-band");
+    await expect(note).toContainText(t("regionalTitle"));
+    const pro = page.getByRole("listitem", { name: p("names.pro"), exact: true });
+    await expect(pro.getByTestId("price-pro")).toContainText("25");
+    const starter = page.getByRole("listitem", { name: p("names.starter"), exact: true });
+    await expect(starter.getByTestId("annual-only-starter")).toHaveText(t("annualOnly"));
+    await starter.getByRole("button", { name: t("choose", { plan: p("names.starter") }) }).click();
+
+    await expect.poll(async () => (await paddleState(page)).opened.length).toBe(1);
+    expect((await paddleState(page)).opened[0]).toMatchObject({
+      items: [{ priceId: "pri_starter_annual_c", quantity: 1 }],
+    });
+  });
+}

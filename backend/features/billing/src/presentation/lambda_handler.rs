@@ -30,9 +30,9 @@ use crate::domain::entities::discount::RedeemError;
 use crate::domain::entities::plan_state::PlanState;
 use crate::domain::entities::regional_band::Band;
 use crate::domain::repositories::{
-    BandCountriesRepository, CheckoutBinding, DirectoryError, DiscountRepository, EntitlementsPublisher, FoundingRepository,
-    PaymentError, PaymentGateway, PlanStateRepository, ProcessedEvents, StorageError,
-    UsageRepository, WorkspaceDirectory,
+    BandCountriesRepository, CheckoutBinding, DirectoryError, DiscountRepository,
+    EntitlementsPublisher, FoundingRepository, PaymentError, PaymentGateway, PlanStateRepository,
+    ProcessedEvents, StorageError, UsageRepository, WorkspaceDirectory,
 };
 use crate::domain::usecases::change_plan::{ChangeError, PlanChange, change_plan};
 use crate::domain::usecases::checkout::{CheckoutInput, OrderError, start_checkout};

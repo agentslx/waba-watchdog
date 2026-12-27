@@ -159,3 +159,7 @@ _Avoid_: Quota, permission
 **Discount Code**:
 A code created by an admin that reduces a Plan's price; private, never listed publicly.
 _Avoid_: Coupon, promo code, voucher
+
+**Regional Band**:
+The price level a Workspace pays (A list, B -30%, C -50%), set by the countries of its monitored Phone Numbers: the band with the smallest discount among them; unknown or unlisted country, or no number, means A. Changes apply to new purchases and Plan changes, never re-price a running Subscription on their own.
+_Avoid_: PPP tier, price zone, region (alone; Market is the Rate Card term)

@@ -336,3 +336,57 @@ describe("Paddle.js options", () => {
     });
   });
 });
+
+describe("Regional Bands", () => {
+  it("band A shows list prices and no regional note", async () => {
+    renderSignedIn("en", <PricingPlans />);
+    const pro = await screen.findByRole("listitem", { name: "Pro" });
+    expect(within(pro).getByTestId("price-pro")).toHaveTextContent("$49");
+    expect(screen.queryByTestId("regional-band")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("annual-only-starter")).not.toBeInTheDocument();
+  });
+
+  it("band C shows 50% off, Starter annual-only, and checks out the band's prices", async () => {
+    const user = userEvent.setup();
+    api.setPriceBand("C");
+    renderSignedIn("en", <PricingPlans />);
+    const note = await screen.findByTestId("regional-band");
+    expect(note).toHaveTextContent("Regional prices for your Workspace");
+    expect(note).toHaveTextContent("50% off");
+    const pro = card("Pro");
+    await waitFor(() => expect(within(pro).getByTestId("price-pro")).toHaveTextContent("$25"));
+    // 750 + 1 x 50 per year for 11 WABAs; monthly: 75 base, 5 per extra WABA.
+    expect(within(card("Agency")).getByTestId("price-agency")).toHaveTextContent("$75");
+    expect(within(card("Agency")).getByText(/Each extra WABA costs \$5 per month, or \$3/)).toBeInTheDocument();
+
+    // Monthly toggle: Starter still shows and sells its annual price ($100 / 12).
+    const starter = card("Starter");
+    expect(within(starter).getByTestId("annual-only-starter")).toHaveTextContent("Annual billing only in your region");
+    expect(within(starter).getByTestId("billing-starter")).toHaveTextContent("$100 billed yearly");
+    await user.click(within(starter).getByRole("button", { name: "Choose Starter" }));
+    await waitFor(() => expect(paddle.sessions).toHaveLength(1));
+    expect(api.checkouts).toEqual([{ plan: "starter", cycle: "annual", locale: "en" }]);
+    expect(paddle.sessions[0]!.items).toEqual([{ price_id: "pri_starter_annual_c", quantity: 1 }]);
+
+    await user.click(within(pro).getByRole("button", { name: "Choose Pro" }));
+    await waitFor(() => expect(paddle.sessions).toHaveLength(2));
+    expect(paddle.sessions[1]!.items).toEqual([{ price_id: "pri_pro_monthly_c", quantity: 1 }]);
+  });
+
+  it("band B is translated and switches a Subscription at the band's prices", async () => {
+    const user = userEvent.setup();
+    api.seed(EMAIL);
+    api.setBilling(EMAIL, subscribedBilling("pro", "annual"));
+    api.setPriceBand("B");
+    renderSignedIn("vi", <PricingPlans />);
+    const m = APP_MESSAGES.vi.pricing;
+    const note = await screen.findByTestId("regional-band");
+    expect(note).toHaveTextContent(m.regionalTitle);
+    expect(note).toHaveTextContent("30%");
+    // Annual Pro in band B: $340 a year.
+    await waitFor(() => expect(within(card("Pro")).getByTestId("billing-pro")).toHaveTextContent("340"));
+    await user.click(within(card("Starter")).getByRole("button", { name: /Starter/ }));
+    await user.click(screen.getByRole("button", { name: m.confirm }));
+    await waitFor(() => expect(api.planChanges).toEqual([{ plan: "starter", cycle: "annual" }]));
+  });
+});

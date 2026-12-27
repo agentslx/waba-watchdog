@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use infra_event_bus::{Envelope, EventBus};
-use shared_entities::regional_band::{BandCountries, VERSION, event_types};
 use sha2::{Digest, Sha256};
+use shared_entities::regional_band::{BandCountries, VERSION, event_types};
 
 use crate::domain::repositories::{BandCountryReports, PublishError};
 
@@ -24,9 +24,8 @@ impl BusBandCountryReports {
 impl BandCountryReports for BusBandCountryReports {
     async fn report(&self, countries: &BandCountries) -> Result<(), PublishError> {
         // Stable per snapshot: a retry of the same report is one event.
-        let digest = Sha256::digest(
-            serde_json::to_vec(countries).map_err(|e| PublishError(e.to_string()))?,
-        );
+        let digest =
+            Sha256::digest(serde_json::to_vec(countries).map_err(|e| PublishError(e.to_string()))?);
         let envelope = Envelope::new(
             event_types::BAND_COUNTRIES,
             VERSION,

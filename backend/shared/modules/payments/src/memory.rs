@@ -15,9 +15,10 @@ use async_trait::async_trait;
 use infra_clock::{SharedClock, SystemClock};
 
 use crate::{
-    BillingCycle, Checkout, CheckoutCustomer, CheckoutItem, CheckoutRequest, CustomerId, Discount, DiscountDraft,
-    DiscountId, DiscountStatus, Error, PaymentProvider, PortalSession, SELF_SERVE_PLANS,
-    Subscription, SubscriptionChange, SubscriptionId, WebhookEvent, WebhookRequest,
+    BillingCycle, Checkout, CheckoutCustomer, CheckoutItem, CheckoutRequest, CustomerId, Discount,
+    DiscountDraft, DiscountId, DiscountStatus, Error, PaymentProvider, PortalSession,
+    SELF_SERVE_PLANS, Subscription, SubscriptionChange, SubscriptionId, WebhookEvent,
+    WebhookRequest,
 };
 
 const FAKE_SECRET: &str = "fake-webhook-secret";
@@ -158,11 +159,7 @@ impl PaymentProvider for MemoryPayments {
             .unwrap_or_default();
         Ok(Checkout {
             items: vec![CheckoutItem {
-                price_id: format!(
-                    "pri_fake_{}_{}{band}",
-                    request.plan,
-                    request.cycle.as_str()
-                ),
+                price_id: format!("pri_fake_{}_{}{band}", request.plan, request.cycle.as_str()),
                 quantity: request.quantity,
             }],
             workspace_id: request.workspace_id.clone(),
