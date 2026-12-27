@@ -15,8 +15,10 @@ import {
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth/context";
 import { READ_ONLY_SCOPE } from "@/lib/data-mode";
+import { useFeature } from "@/lib/features";
 import { ConnectWabaForm } from "./connect-waba";
 import { WabaSummary } from "./waba-summary";
+import { WebhookDetails, WebhookSetupForm } from "./webhook-setup";
 
 const codeOf = (e: unknown): ApiErrorCode => (e instanceof ApiError ? e.code : "generic");
 
@@ -79,6 +81,10 @@ export function MetaConnections() {
                 replace(next);
                 setNotice(t("rotated"));
               }}
+              onChanged={(next, message) => {
+                replace(next);
+                setNotice(message);
+              }}
               onRemoved={() => {
                 setConnections((list) => (list ?? []).filter((x) => x.id !== c.id));
                 setNotice(t("removed"));
@@ -124,13 +130,21 @@ export function MetaConnections() {
 function ConnectionCard({
   connection,
   onRotated,
+  onChanged,
   onRemoved,
 }: {
   connection: MetaConnection;
   onRotated: (next: MetaConnection) => void;
+  /** Webhook mode changed; `message` is a notice to show (or null). */
+  onChanged: (next: MetaConnection, message: string | null) => void;
   onRemoved: () => void;
 }) {
   const t = useTranslations("connections");
+  const tw = useTranslations("webhook");
+  const webhookFeature = useFeature("webhook_mode");
+  const [settingUpWebhook, setSettingUpWebhook] = useState(false);
+  const [verifyToken, setVerifyToken] = useState<string | null>(null);
+  const setUpLabel = tw("setUp");
   const te = useTranslations("errors");
   const auth = useAuth();
   const [mode, setMode] = useState<"idle" | "rotate" | "remove">("idle");
@@ -203,9 +217,30 @@ function ConnectionCard({
       {connection.wabas.length ? (
         <ul className="space-y-3">
           {connection.wabas.map((w) => (
-            <WabaSummary key={w.id} waba={w} />
+            <WabaSummary key={w.id} waba={w} dataMode={connection.data_mode} />
           ))}
         </ul>
+      ) : null}
+
+      {connection.webhook && webhookFeature !== false ? (
+        <WebhookDetails
+          connection={connection}
+          verifyToken={verifyToken}
+          onChanged={(next, token) => {
+            setVerifyToken(token ?? null);
+            onChanged(next, next.webhook ? null : tw("turnedOff"));
+          }}
+        />
+      ) : settingUpWebhook ? (
+        <WebhookSetupForm
+          connection={connection}
+          onCancel={() => setSettingUpWebhook(false)}
+          onEnabled={(next, token) => {
+            setSettingUpWebhook(false);
+            setVerifyToken(token);
+            onChanged(next, tw("enabled"));
+          }}
+        />
       ) : null}
 
       {mode === "rotate" ? (
@@ -252,6 +287,11 @@ function ConnectionCard({
         </div>
       ) : (
         <div className="flex flex-wrap justify-end gap-2">
+          {!connection.webhook && !settingUpWebhook && webhookFeature !== false ? (
+            <Button variant="secondary" onClick={() => setSettingUpWebhook(true)}>
+              {setUpLabel}
+            </Button>
+          ) : null}
           <Button variant="secondary" onClick={() => open("rotate")}>
             {t("rotate")}
           </Button>

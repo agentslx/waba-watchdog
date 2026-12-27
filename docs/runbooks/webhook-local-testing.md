@@ -63,6 +63,10 @@ curl '<callback URL>?hub.mode=subscribe&hub.verify_token=<verify token>&hub.chal
 
 To receive real events for a WABA, that WABA must also subscribe to the app (`POST /{WABA_ID}/subscribed_apps` with a token that can manage the WABA). The "Test" button does not need this.
 
+### Through the app (ticket 21) instead of the seed
+
+Connect the WABA in Polling mode first (Settings > Meta App Connections, a system user token created in the same Meta app), then "Set up Webhook mode" and enter App ID + App Secret. The backend checks the secret with Meta (`GET /{app_id}` with `app_id|app_secret`), returns the callback URL and the verify token once, and calls `subscribed_apps` for every WABA. The card shows the result per WABA (`subscribed`, `not_permitted`, `token_from_other_app`, `token_rejected`, `failed`) and the connection health (last event, last poll, last error). Locally the callback URL is `NEXT_PUBLIC_INGEST_API_URL` + `/webhooks/meta/<id>`: replace the origin with the tunnel URL in the Meta dashboard. A `401` from a wrong App Secret shows up as `webhook_signature_invalid` on the card.
+
 ## 4. Use the dashboard "Test" button
 
 In the App Dashboard, go to Webhooks (or WhatsApp > Configuration > Webhook fields). For a field (e.g. `template_category_update`), click "Test". Meta POSTs a sample payload that is signed with the App Secret.

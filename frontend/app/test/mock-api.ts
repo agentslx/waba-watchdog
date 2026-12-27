@@ -30,6 +30,9 @@
 // Meta App Connections (the `ingest` API, /connections): fake system user tokens in
 // `META_TOKENS` (anything else is `token_invalid`); each connects WABA 1001 (EUR) unless
 // noted. Rotation accepts any known token that reads the connection's WABAs.
+// Webhook mode (`PUT /connections/:id/webhook`): App ID `MOCK_APP.id` with `MOCK_APP.secret`
+// is valid (subscribed unless `setSubscriptionOutcome` says otherwise); `MOCK_APP.otherId`
+// with the same secret is valid but the token belongs to another app.
 import { isDisposable, MockAuthApi, type TokenClaims } from "@waba/auth/testing";
 import { APP_LOCALES } from "@waba/i18n";
 
@@ -53,6 +56,7 @@ import type {
   FoundingOffer,
   MetaConnection,
   PlanOrder,
+  WebhookSubscriptionStatus,
   Profile,
   Subscription,
 } from "../src/lib/api";
@@ -69,6 +73,7 @@ export const MOCK_WABA: ConnectedWaba = {
   ],
   template_count: 3,
   discovered_at: 1798300000,
+  health: { state: "healthy", last_event_at: null, last_poll_at: 1798300000, last_error: null, subscription: null },
 };
 
 /** WABA 1002, only reachable by naming it (`META_TOKENS.noTargets`). */
@@ -79,7 +84,11 @@ export const MOCK_WABA_2: ConnectedWaba = {
   phone_numbers: [{ id: "2003", display_phone_number: "+55 11 5555-0100", verified_name: "Acme BR", quality_rating: "GREEN" }],
   template_count: 0,
   discovered_at: 1798300000,
+  health: { state: "healthy", last_event_at: null, last_poll_at: 1798300000, last_error: null, subscription: null },
 };
+
+/** The user's own Meta app (Webhook mode). Fake values. */
+export const MOCK_APP = { id: "4000", secret: "fake-meta-app-secret-0001", otherId: "4777" } as const;
 
 /** Fake system user tokens (test only). */
 export const META_TOKENS = {
@@ -170,7 +179,7 @@ const NO_FOUNDING: FoundingOffer = { available: false, percent_off: 40, member: 
 const LINT_API = /^https?:\/\/[^/]+\/templates\/lint$/;
 
 /** The fake's feature flags (the backend defaults AI Lint off; the fake turns it on). */
-export const MOCK_FEATURES = { lint_rules: true, ai_lint: true, waba_connections: true, tech_provider: false } as const;
+export const MOCK_FEATURES = { lint_rules: true, ai_lint: true, waba_connections: true, webhook_mode: true, tech_provider: false } as const;
 const REVIEW_API = /^https?:\/\/[^/]+\/templates\/lint\/reviews\/[^/]+$/;
 
 const verdictOf = (findings: Finding[]): LintResult["verdict"] =>
@@ -362,6 +371,39 @@ export class MockApi {
   /** Meta App Connections per Workspace id. */
   readonly connections = new Map<string, MetaConnection[]>();
   private connectionSeq = 0;
+  private verifyTokenSeq = 0;
+  /** What `subscribed_apps` answers for the next subscription attempt (then `subscribed`). */
+  private subscriptionOutcome: WebhookSubscriptionStatus = "subscribed";
+
+  /** The next webhook subscription attempt gets `status` (e.g. `not_permitted`). */
+  setSubscriptionOutcome(status: WebhookSubscriptionStatus): void {
+    this.subscriptionOutcome = status;
+  }
+
+  private subscribe(connection: MetaConnection, otherApp: boolean): void {
+    const status = otherApp ? "token_from_other_app" : this.subscriptionOutcome;
+    this.subscriptionOutcome = "subscribed";
+    for (const waba of connection.wabas) {
+      waba.health.subscription = { status, at: 1798400000 };
+      waba.health.state = waba.health.last_event_at ? "healthy" : "awaiting_first_event";
+    }
+  }
+
+  private newVerifyToken(): string {
+    this.verifyTokenSeq += 1;
+    return `fakeverifytoken${String(this.verifyTokenSeq).padStart(4, "0")}`;
+  }
+
+  /** The Workspace's connection, or an error response. */
+  private ownConnection(request: Request, id: unknown, needsWebhook: boolean): MetaConnection | Response {
+    const profile = this.authed(request);
+    if (profile instanceof Response) return profile;
+    if (!this.features.waba_connections || !this.features.webhook_mode) return error(403, "feature_disabled");
+    const connection = (this.connections.get(profile.workspace.id) ?? []).find((c) => c.id === id);
+    if (!connection) return error(404, "connection_not_found");
+    if (needsWebhook && !connection.webhook) return error(409, "webhook_not_enabled");
+    return connection;
+  }
 
   /** Pre-connects WABA 1001 for `email`'s Workspace (token ending `0001`). */
   seedConnection(email: string): MetaConnection {
@@ -378,6 +420,7 @@ export class MockApi {
       token_last4: token.slice(-4),
       created_at: 1798300000,
       token_updated_at: null,
+      webhook: null,
       wabas: structuredClone(wabas),
     };
     this.connections.set(workspaceId, [...(this.connections.get(workspaceId) ?? []), connection]);
@@ -529,6 +572,41 @@ export class MockApi {
           list.filter((c) => c.id !== params.id),
         );
         return new HttpResponse(null, { status: 204 });
+      }),
+      http.put("*/connections/:id/webhook", async ({ request, params }) => {
+        const connection = this.ownConnection(request, params.id, false);
+        if (connection instanceof Response) return connection;
+        const body = (await request.json()) as { app_id?: string; app_secret?: string };
+        const appId = body.app_id?.trim() ?? "";
+        if (!/^\d{1,32}$/.test(appId)) return error(422, "app_id_invalid");
+        const known = appId === MOCK_APP.id || appId === MOCK_APP.otherId;
+        if (!known || body.app_secret?.trim() !== MOCK_APP.secret) return error(422, "app_secret_invalid");
+        connection.data_mode = "webhook";
+        connection.webhook = { path: `/webhooks/meta/${connection.id}`, app_id: appId, configured_at: 1798400000 };
+        this.subscribe(connection, appId === MOCK_APP.otherId);
+        return HttpResponse.json({ connection, verify_token: this.newVerifyToken() });
+      }),
+      http.post("*/connections/:id/webhook/subscribe", ({ request, params }) => {
+        const connection = this.ownConnection(request, params.id, true);
+        if (connection instanceof Response) return connection;
+        this.subscribe(connection, connection.webhook?.app_id === MOCK_APP.otherId);
+        return HttpResponse.json({ connection });
+      }),
+      http.post("*/connections/:id/webhook/verify-token", ({ request, params }) => {
+        const connection = this.ownConnection(request, params.id, true);
+        if (connection instanceof Response) return connection;
+        return HttpResponse.json({ connection, verify_token: this.newVerifyToken() });
+      }),
+      http.delete("*/connections/:id/webhook", ({ request, params }) => {
+        const connection = this.ownConnection(request, params.id, true);
+        if (connection instanceof Response) return connection;
+        connection.data_mode = "polling";
+        connection.webhook = null;
+        for (const waba of connection.wabas) {
+          waba.health.subscription = null;
+          waba.health.state = "healthy";
+        }
+        return HttpResponse.json({ connection });
       }),
       http.get("*/billing", ({ request }) => {
         const profile = this.authed(request);

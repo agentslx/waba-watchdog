@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use infra_meta_graph::{Error, GraphClient, SCOPE_MANAGEMENT, SCOPE_MESSAGING};
 
 use crate::domain::entities::connection::{
-    DiscoveredWaba, PhoneNumber, SystemUserToken, Template, TokenScope,
+    AppSecret, DiscoveredWaba, PhoneNumber, SystemUserToken, Template, TokenScope,
 };
 use crate::domain::repositories::{GraphError, MetaGraph};
 
@@ -47,6 +47,7 @@ impl MetaGraph for GraphMetaApi {
             waba_ids: info.waba_ids(),
             can_read: info.has_scope(SCOPE_MANAGEMENT),
             can_send: info.has_scope(SCOPE_MESSAGING),
+            app_id: info.app_id,
         })
     }
 
@@ -99,6 +100,24 @@ impl MetaGraph for GraphMetaApi {
             .waba(token.expose(), waba_id)
             .await
             .map(|_| ())
+            .map_err(graph_error)
+    }
+
+    async fn check_app_secret(&self, app_id: &str, secret: &AppSecret) -> Result<(), GraphError> {
+        self.graph
+            .check_app_secret(app_id, secret.expose())
+            .await
+            .map_err(graph_error)
+    }
+
+    async fn subscribe_app(
+        &self,
+        token: &SystemUserToken,
+        waba_id: &str,
+    ) -> Result<(), GraphError> {
+        self.graph
+            .subscribe_app(token.expose(), waba_id)
+            .await
             .map_err(graph_error)
     }
 }

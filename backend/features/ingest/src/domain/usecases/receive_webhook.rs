@@ -12,12 +12,16 @@
 use hmac::{Hmac, Mac};
 use sha2::{Digest, Sha256};
 
+use crate::domain::entities::connection_health::{
+    HealthIssue, HealthScope, IssueCode, Signal, waba_ids_in_payload,
+};
 use crate::domain::entities::raw_payload::{RawPayload, StoreOutcome};
 use crate::domain::entities::recipient::PhoneHashKey;
 use crate::domain::repositories::{
-    ConnectionRepository, ObservationPublisher, ObservationRepository, PayloadRepository,
-    RepositoryError,
+    ConnectionRepository, HealthRecorder, ObservationPublisher, ObservationRepository,
+    PayloadRepository, RepositoryError,
 };
+use crate::domain::usecases::manage_connections::note;
 use crate::domain::usecases::record_observations::{RecordError, record_observations};
 use crate::domain::usecases::sanitize_webhook::{Pseudonymize, sanitize};
 
@@ -55,18 +59,61 @@ pub struct Ports<'a> {
     pub publisher: &'a dyn ObservationPublisher,
     /// Keys the Recipient Hash (secret `phone_hash_key`).
     pub phone_hash_key: &'a PhoneHashKey,
+    /// Last event per WABA and webhook errors (connection health).
+    pub health: &'a dyn HealthRecorder,
 }
 
+/// Receives one webhook and records its health signals: the last event of
+/// each WABA in the body once it is accepted, or a connection-wide issue
+/// when the signature is wrong or processing fails.
 pub async fn receive_webhook(
     webhook: ReceivedWebhook,
     ports: Ports<'_>,
 ) -> Result<StoreOutcome, ReceiveError> {
+    let health = ports.health;
+    let connection_id = webhook.connection_id.clone();
+    let at = webhook.received_at;
+    let issue = |code| Signal::Issue(HealthIssue { code, at });
+    match process(webhook, ports).await {
+        Ok((outcome, waba_ids)) => {
+            for waba_id in waba_ids {
+                note(
+                    health,
+                    &connection_id,
+                    HealthScope::Waba(waba_id),
+                    Signal::Event { at },
+                )
+                .await;
+            }
+            Ok(outcome)
+        }
+        Err(e) => {
+            let code = match &e {
+                ReceiveError::BadSignature => Some(IssueCode::WebhookSignatureInvalid),
+                ReceiveError::Repository(_) | ReceiveError::Processing(_) => {
+                    Some(IssueCode::WebhookProcessingFailed)
+                }
+                ReceiveError::UnknownConnection | ReceiveError::NotUtf8 => None,
+            };
+            if let Some(code) = code {
+                note(health, &connection_id, HealthScope::Connection, issue(code)).await;
+            }
+            Err(e)
+        }
+    }
+}
+
+async fn process(
+    webhook: ReceivedWebhook,
+    ports: Ports<'_>,
+) -> Result<(StoreOutcome, Vec<String>), ReceiveError> {
     let Ports {
         connections,
         payloads,
         observations,
         publisher,
         phone_hash_key,
+        health: _,
     } = ports;
     let connection = connections
         .find(&webhook.connection_id)
@@ -80,6 +127,7 @@ pub async fn receive_webhook(
 
     let sha256 = hex::encode(Sha256::digest(&webhook.body));
     let body = std::str::from_utf8(&webhook.body).map_err(|_| ReceiveError::NotUtf8)?;
+    let waba_ids = waba_ids_in_payload(body);
     let body = sanitize(
         body,
         &Pseudonymize {
@@ -98,13 +146,13 @@ pub async fn receive_webhook(
         .is_processed(&payload.connection_id, &payload.sha256)
         .await?
     {
-        return Ok(StoreOutcome::Duplicate);
+        return Ok((StoreOutcome::Duplicate, waba_ids));
     }
     // Publish first, mark after: on any failure (or crash) before the mark,
     // Meta gets no 2xx and its retry is processed again.
     record_observations(&payload, observations, publisher).await?;
     payloads.mark_processed(payload).await?;
-    Ok(StoreOutcome::Stored)
+    Ok((StoreOutcome::Stored, waba_ids))
 }
 
 /// Constant-time HMAC check (`Mac::verify_slice`).
