@@ -1,5 +1,7 @@
 //! What an operator sees about Workspaces and users.
 
+use shared_entities::entitlements::PlanId;
+
 /// Whether the Workspace finished the onboarding steps of the app.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Onboarding {
@@ -31,6 +33,21 @@ pub struct WorkspaceSummary {
     pub timezone: String,
     pub currency: String,
     pub created_at: i64,
+    /// Effective Plan from the local copy of billing's
+    /// `entitlements.changed` (Free until the first one arrives).
+    pub plan: PlanId,
+    /// Unix seconds; set while a trial runs.
+    pub trial_ends_at: Option<i64>,
+}
+
+/// Local copy of one Workspace's Plan (billing owns the truth).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlanCopy {
+    pub workspace_id: String,
+    pub plan: PlanId,
+    pub trial_ends_at: Option<i64>,
+    /// Unix seconds; only a newer copy replaces a stored one.
+    pub changed_at: i64,
 }
 
 #[derive(Debug, Clone, PartialEq)]

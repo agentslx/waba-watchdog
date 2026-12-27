@@ -17,6 +17,10 @@ export interface WorkspaceRow {
   timezone: string;
   currency: string;
   created_at: number;
+  /** Effective Plan (admin's copy of billing's `entitlements.changed`; `free` until the first). */
+  plan: PlanId;
+  /** Unix seconds; set while a trial runs. */
+  trial_ends_at: number | null;
 }
 
 export interface UserRow {
@@ -205,6 +209,8 @@ export const listAudit = (token: string | null, params: { workspace_id?: string;
 export interface Health {
   days: Array<{ day: string; counters: Record<string, number> }>;
   counters: string[];
+  /** Known counters nothing feeds yet: shown as "not measured", not 0. */
+  not_connected: string[];
   aws_free_tier: { status: "not_connected" | "connected"; services: unknown[] };
 }
 

@@ -107,6 +107,10 @@ impl Observation {
 pub struct MessageStatus {
     pub waba_id: String,
     pub phone_number_id: Option<String>,
+    /// Pseudonym of Meta's message id, not the raw `wamid` (which often
+    /// embeds the recipient's number): `"<key version>:<hex>"`, stable
+    /// within one Workspace and one key version, so it still keys dedupe
+    /// and per-message billing. Compare for equality only.
     pub wamid: String,
     pub status: MessageStatusKind,
     /// Unix seconds (Meta's status timestamp).

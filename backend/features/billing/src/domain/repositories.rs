@@ -11,6 +11,16 @@ use crate::domain::entities::usage::Usage;
 #[error("storage error: {0}")]
 pub struct StorageError(pub String);
 
+/// Reading one page of a list.
+#[derive(Debug, thiserror::Error)]
+pub enum PageError {
+    /// The cursor is not one this list handed out.
+    #[error("invalid cursor")]
+    InvalidCursor,
+    #[error(transparent)]
+    Storage(#[from] StorageError),
+}
+
 /// One read-modify-write step: returns `true` when it changed the state.
 pub type Change<'a> = &'a (dyn Fn(&mut PlanState) -> bool + Send + Sync);
 
@@ -223,14 +233,14 @@ pub trait PaymentGateway: Send + Sync {
     fn checkout(&self, order: &CheckoutOrder) -> Result<CheckoutSession, PaymentError>;
 
     /// Moves a live Subscription to `plan`/`cycle`/`wabas`, prorated now.
-    /// The result's `event_at_ms` is `now_ms`.
+    /// The result.s `event_at_ms` is `stamp_ms` (ordering against webhooks).
     async fn change(
         &self,
         subscription_id: &str,
         plan: PlanId,
         cycle: Cycle,
         wabas: u32,
-        now_ms: i64,
+        stamp_ms: i64,
     ) -> Result<PaidSubscription, PaymentError>;
 
     /// URL of the provider's customer portal for `customer_id`.
@@ -274,7 +284,7 @@ pub struct DiscountPage {
 #[async_trait]
 pub trait DiscountRepository: Send + Sync {
     /// Newest first.
-    async fn list(&self, limit: usize, cursor: Option<&str>) -> Result<DiscountPage, StorageError>;
+    async fn list(&self, limit: usize, cursor: Option<&str>) -> Result<DiscountPage, PageError>;
 
     async fn get(&self, id: &str) -> Result<Option<DiscountRecord>, StorageError>;
 

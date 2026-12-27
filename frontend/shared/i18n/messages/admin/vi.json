@@ -74,6 +74,7 @@
     "columns": {
       "workspace": "Không gian làm việc",
       "owner": "Chủ sở hữu",
+      "plan": "Gói dịch vụ",
       "onboarding": "Thiết lập ban đầu",
       "currency": "Tiền tệ",
       "timezone": "Múi giờ",
@@ -269,6 +270,7 @@
       "poll_error": "Lỗi truy vấn định kỳ",
       "event_error": "Lỗi xử lý sự kiện"
     },
+    "notMeasured": "Chưa đo lường",
     "allClear": "Không có lỗi nào được báo cáo trong khoảng thời gian này.",
     "issues": "{count, plural, other {# lỗi được báo cáo trong khoảng thời gian này}}",
     "freeTierTitle": "Mức sử dụng gói miễn phí AWS",

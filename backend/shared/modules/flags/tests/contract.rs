@@ -111,6 +111,89 @@ async fn invalid_names_are_refused(db: Db) {
     }
 }
 
+/// A staged change is written only together with the rest of its
+/// transaction (e.g. the audit entry), and reports the value before.
+async fn staged_set_is_all_or_nothing_with_its_transaction(db: Db) {
+    use infra_db::Transaction;
+
+    let store = FlagStore::new(db.clone());
+    store
+        .set(NAME, &Scope::Global, Some(true), 1, "u")
+        .await
+        .unwrap();
+
+    // Another write of the transaction fails: the flag keeps its value.
+    let existing = infra_flags::FlagRow {
+        name: NAME.to_owned(),
+        scope: "global".to_owned(),
+        enabled: true,
+        updated_at: 1,
+        updated_by: "u".to_owned(),
+    };
+    let staged = store
+        .stage_set(Transaction::new(), NAME, &ws("ws_a"), Some(false), 2, "u")
+        .await
+        .unwrap();
+    assert_eq!(staged.before, None);
+    assert!(
+        db.transact(staged.tx.put_if_absent(&existing))
+            .await
+            .is_err()
+    );
+    assert_eq!(store.get(NAME, &ws("ws_a")).await.unwrap(), None);
+
+    // Committed: the change is there; clearing reports the value before.
+    let staged = store
+        .stage_set(
+            Transaction::new(),
+            NAME,
+            &Scope::Global,
+            Some(false),
+            3,
+            "u",
+        )
+        .await
+        .unwrap();
+    assert_eq!(staged.before, Some(true));
+    db.transact(staged.tx).await.unwrap();
+    assert_eq!(store.get(NAME, &Scope::Global).await.unwrap(), Some(false));
+    let staged = store
+        .stage_set(Transaction::new(), NAME, &Scope::Global, None, 4, "u")
+        .await
+        .unwrap();
+    assert_eq!(staged.before, Some(false));
+    db.transact(staged.tx).await.unwrap();
+    assert_eq!(store.get(NAME, &Scope::Global).await.unwrap(), None);
+
+    // A write between staging and commit fails the commit, so `before`
+    // is never stale.
+    let staged = store
+        .stage_set(Transaction::new(), NAME, &Scope::Global, Some(true), 5, "u")
+        .await
+        .unwrap();
+    store
+        .set(NAME, &Scope::Global, Some(false), 6, "other")
+        .await
+        .unwrap();
+    assert!(matches!(
+        db.transact(staged.tx).await,
+        Err(infra_db::Error::ConditionFailed)
+    ));
+    assert!(matches!(
+        store
+            .stage_set(
+                Transaction::new(),
+                "Bad Name",
+                &Scope::Global,
+                Some(true),
+                7,
+                "u"
+            )
+            .await,
+        Err(infra_flags::Error::InvalidName(_))
+    ));
+}
+
 async fn readers_cache_until_the_ttl_passes(db: Db) {
     let store = FlagStore::new(db.clone());
     let cached = Flags::new(db.clone()).with_ttl(Duration::from_secs(60));
@@ -170,4 +253,5 @@ infra_db::contract_suite!(
     lists_every_setting_by_name,
     invalid_names_are_refused,
     readers_cache_until_the_ttl_passes,
+    staged_set_is_all_or_nothing_with_its_transaction,
 );

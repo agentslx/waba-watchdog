@@ -10,7 +10,7 @@ use shared_entities::observation::{self, Observation};
 use uuid::Uuid;
 
 use crate::data::datasources::db_datasource::{
-    MetaAppConnectionRow, ObservationDedupeRow, WebhookDedupeRow, WebhookPayloadRow,
+    MetaAppConnectionRow, ObservationDedupeRow, WebhookDedupeRow, WebhookPayloadRow, connection_key,
 };
 use crate::domain::entities::meta_app_connection::{MetaAppConnection, hash_verify_token};
 use crate::domain::entities::observation_scope::{
@@ -109,7 +109,7 @@ impl ConnectionRepository for DbConnectionRepository {
         let Some(row) = self
             .db
             .table::<MetaAppConnectionRow>()
-            .get(&Key::single(connection_id))
+            .get(&connection_key(connection_id))
             .await
             .map_err(repo_err)?
         else {

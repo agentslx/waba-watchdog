@@ -30,7 +30,7 @@ use async_trait::async_trait;
 use axum::Json;
 use axum::extract::{FromRef, FromRequestParts};
 use axum::http::request::Parts;
-use axum::http::{StatusCode, header};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 
 pub use shared_entities::{User, UserId};
@@ -103,13 +103,18 @@ impl IntoResponse for AuthRejection {
 /// drops a client-sent copy, and Function URLs only accept signed calls.
 pub const CLIENT_AUTHORIZATION: &str = "x-client-authorization";
 
-/// Bearer token from `X-Client-Authorization` (behind the edge) or else
-/// `Authorization` (direct, local), if well formed.
 fn bearer(parts: &Parts) -> Option<&str> {
-    let value = parts
-        .headers
+    bearer_token(&parts.headers)
+}
+
+/// Bearer token from `X-Client-Authorization` (behind the edge) or else
+/// `Authorization` (direct, local), if well formed (scheme
+/// case-insensitive). The same rule the extractors use, for a feature that
+/// forwards the caller's token.
+pub fn bearer_token(headers: &HeaderMap) -> Option<&str> {
+    let value = headers
         .get(CLIENT_AUTHORIZATION)
-        .or_else(|| parts.headers.get(header::AUTHORIZATION))?
+        .or_else(|| headers.get(header::AUTHORIZATION))?
         .to_str()
         .ok()?;
     let (scheme, token) = value.split_once(' ')?;

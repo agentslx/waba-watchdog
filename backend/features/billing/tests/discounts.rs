@@ -447,7 +447,19 @@ async fn the_list_pages_newest_first() {
         )
         .await;
     assert_eq!(codes(&p2), vec!["FIRST"]);
-    for bad in ["?limit=0", "?limit=101", "?cursor=zz", "?other=1"] {
+    // Bad cursors: not base64url, not UTF-8 inside, or well formed but not
+    // one this list handed out. All are 400, never 500.
+    for bad in [
+        "?limit=0",
+        "?limit=101",
+        "?cursor=zz",
+        "?cursor=%25%25",
+        "?cursor=_w8",
+        "?cursor=eyJ4IjoxfQ",
+        "?cursor=ff",
+        "?cursor=7b2278223a317d",
+        "?other=1",
+    ] {
         let res = app
             .get(&format!("/billing/admin/discounts{bad}"), &auth)
             .await;

@@ -24,6 +24,19 @@ pub enum DiscountValue {
     Flat { cents: u64, currency: String },
 }
 
+impl DiscountValue {
+    /// Kind names on the wire, in storage and in the audit log.
+    pub const PERCENTAGE: &'static str = "percentage";
+    pub const FLAT: &'static str = "flat";
+
+    pub fn kind(&self) -> &'static str {
+        match self {
+            DiscountValue::Percent(_) => Self::PERCENTAGE,
+            DiscountValue::Flat { .. } => Self::FLAT,
+        }
+    }
+}
+
 /// A Plan and billing cycle a discount applies to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PlanCycle {

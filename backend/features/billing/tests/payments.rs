@@ -287,12 +287,34 @@ async fn updates_of_a_bound_subscription_need_no_token() {
 }
 
 #[tokio::test]
-async fn a_signed_but_unreadable_webhook_is_a_bad_request() {
+async fn a_signed_but_unreadable_webhook_is_acknowledged_and_counted() {
+    // A signed event we cannot read (e.g. a price id missing from
+    // PADDLE_PRICE_IDS) would fail every Paddle retry the same way: answer
+    // 2xx so retries stop, count it on the health view, and leave the plan
+    // alone. The operator fixes the config and replays it from Paddle.
     let app = signed_in().await;
     let res = app.paddle_body("{\"event_id\":1}".to_owned()).await;
     assert_eq!(
-        (res.status, res.body["code"].clone()),
-        (400, json!("invalid_body"))
+        (res.status, res.body["status"].clone()),
+        (200, json!("unreadable"))
+    );
+
+    let mut unknown_price: Value =
+        serde_json::from_str(&TestApp::fixture("subscription_created_pro_monthly")).unwrap();
+    unknown_price["data"]["items"][0]["price"]["id"] = json!("pri_not_in_the_price_book");
+    let res = app.paddle_body(unknown_price.to_string()).await;
+    assert_eq!(
+        (res.status, res.body["status"].clone()),
+        (200, json!("unreadable"))
+    );
+    assert_ne!(app.billing(ANN).await.body["base_plan"], "pro");
+
+    let health =
+        infra_health::HealthCounters::new(app.db.clone(), std::sync::Arc::new(app.clock.clone()));
+    let today = &health.days(1).await.unwrap()[0];
+    assert_eq!(
+        today.counts.get(infra_health::counters::EVENT_ERROR),
+        Some(&2)
     );
 }
 
@@ -460,6 +482,47 @@ async fn changing_plan_updates_paddle_and_the_entitlements_right_away() {
     assert_eq!(res.body["plan"], "agency");
     assert_eq!(res.body["entitlements"]["limits"]["wabas"], 12);
     assert_eq!(changes(&app).pop().unwrap().plan, PlanId::Agency);
+}
+
+/// Our clock may run ahead of Paddle's: an event Paddle sends right after
+/// our plan change can carry an `occurred_at` a few seconds before our own
+/// clock. The local snapshot must not hide it as "stale".
+#[tokio::test]
+async fn a_paddle_event_right_after_a_plan_change_wins_despite_clock_skew() {
+    let app = signed_in().await;
+    deliver(&app, "subscription_created_pro_monthly").await;
+    let mut upgraded: Value = serde_json::from_str(&TestApp::fixture(
+        "subscription_updated_upgrade_agency_annual",
+    ))
+    .unwrap();
+    Mock::given(method("PATCH"))
+        .and(path(format!("/subscriptions/{SUB}")))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(json!({"data": upgraded["data"].clone()})),
+        )
+        .mount(&app.paddle_api)
+        .await;
+    let ms = |t: &str| infra_payments::paddle::parse_rfc3339_ms(t).unwrap();
+    app.clock.set(ms("2027-01-05T10:00:10Z") / 1000);
+    let res = app
+        .post(
+            "/billing/subscription",
+            ANN,
+            json!({"plan": "agency", "cycle": "annual", "wabas": 12}),
+        )
+        .await;
+    assert_eq!(res.status, 200, "{}", res.body);
+
+    // Paddle (5 s behind us) reports the proration charge failed.
+    upgraded["event_id"] = json!("evt_01jfakepastdueafterchange00");
+    upgraded["occurred_at"] = json!("2027-01-05T10:00:05.000000Z");
+    upgraded["data"]["status"] = json!("past_due");
+    let res = app.paddle_body(upgraded.to_string()).await;
+    assert_eq!(res.status, 200, "{}", res.body);
+
+    let b = app.billing(ANN).await.body;
+    assert_eq!(b["plan"], "agency");
+    assert_eq!(b["subscription"]["status"], "past_due");
 }
 
 #[tokio::test]

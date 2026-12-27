@@ -202,6 +202,8 @@ export const domains: DomainSpec[] = [
       webhook_dedupe: "readwrite",
       webhook_payload: "readwrite",
       observation_dedupe: "readwrite",
+      // Webhook health counters (`infra-health`), read by admin.
+      [HEALTH_COUNTER]: "readwrite",
     },
     routes: [{ prefix: "/webhooks/meta/" }],
     // Unknown connection: 404 from the Lambda (cold start read SSM keys).
@@ -214,14 +216,9 @@ export const domains: DomainSpec[] = [
     secrets: ["auth_verification_keys"],
     tables: { user_profile: "readwrite", workspace: "readwrite", member: "readwrite" },
     env: authEnv,
-    routes: [{ prefix: "/workspace" }, { prefix: "/workspace/email-check", rateLimit: true }],
-    // Public route, no access token needed.
-    smoke: {
-      method: "POST",
-      path: "/workspace/email-check",
-      body: { email: "smoke-test@example.com" },
-      expectStatus: 200,
-    },
+    routes: [{ prefix: "/workspace" }],
+    // No token: 401 from the Lambda (cold start read the verification keys).
+    smoke: { method: "GET", path: "/workspace", expectStatus: 401 },
   },
   {
     // Plans, trial, Entitlements (ticket 09), Paddle payments (ticket 10),
@@ -273,10 +270,13 @@ export const domains: DomainSpec[] = [
   },
   {
     // Operator portal API (ticket 08): reads `workspace` tables; writes
-    // feature flags and the audit log (ticket 12).
+    // feature flags and the audit log (ticket 12). Keeps a local Plan copy
+    // per Workspace from billing's `entitlements.changed` (Workspace list).
     name: "admin",
     secrets: ["auth_verification_keys"],
-    // Workspace read model (`workspace::directory`), flags, audit log, health.
+    subscribes: ["entitlements.changed"],
+    // Workspace read model (`workspace::directory`), flags, audit log, health,
+    // own Plan copy.
     tables: {
       user_profile: "read",
       workspace: "read",
@@ -284,6 +284,7 @@ export const domains: DomainSpec[] = [
       [FEATURE_FLAG]: "readwrite",
       [AUDIT_ENTRY]: "readwrite",
       [HEALTH_COUNTER]: "read",
+      admin_workspace_plan: "readwrite",
     },
     env: authEnv,
     routes: [{ prefix: "/admin", access: true }],

@@ -18,12 +18,14 @@ infra-audit.workspace = true
 infra-auth = { workspace = true, features = ["jwt", "dev"] }
 infra-clock.workspace = true
 infra-db = { workspace = true, features = ["dynamodb"] }
+infra-event-bus.workspace = true
 infra-flags.workspace = true
 infra-health.workspace = true
 infra-observability.workspace = true
 infra-runtime.workspace = true
 async-trait.workspace = true
 axum.workspace = true
+futures.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

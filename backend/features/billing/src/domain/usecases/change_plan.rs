@@ -13,6 +13,10 @@ use crate::domain::repositories::{
 use crate::domain::usecases::checkout::{OrderError, units};
 use crate::domain::usecases::handle_payment_event::apply_subscription;
 
+/// How far back the local snapshot of a plan change is stamped (clock
+/// skew allowance against Paddle's `occurred_at`).
+pub const LOCAL_SNAPSHOT_MARGIN_MS: i64 = 60_000;
+
 #[derive(Debug, thiserror::Error)]
 pub enum ChangeError {
     #[error("no live subscription")]
@@ -48,8 +52,12 @@ pub async fn change_plan(
     if live.plan == change.plan && live.cycle == change.cycle && live.wabas == wabas {
         return Err(ChangeError::AlreadyOnPlan);
     }
+    // Our snapshot has no provider event time, and our clock may run ahead
+    // of Paddle's: stamp it a margin back (still after the stored one), so
+    // any real event Paddle sends for this Subscription from now on wins.
+    let stamp_ms = (now * 1000 - LOCAL_SNAPSHOT_MARGIN_MS).max(live.event_at_ms + 1);
     let updated = gateway
-        .change(&live.id, change.plan, change.cycle, wabas, now * 1000)
+        .change(&live.id, change.plan, change.cycle, wabas, stamp_ms)
         .await?;
     apply_subscription(&state.workspace_id, &updated, now, plans, publisher).await?;
     Ok(())

@@ -1,5 +1,6 @@
 //! Seam 2: the allow-list that strips message content and recipient
-//! phone numbers from accepted webhook bodies. End-to-end proof is in
+//! phone numbers from accepted webhook bodies, and pseudonymizes message
+//! ids (`wamid`, which often embed the recipient's number). End-to-end proof is in
 //! `webhook_privacy.rs`.
 
 use ingest::domain::entities::recipient::PhoneHashKey;
@@ -25,8 +26,14 @@ fn sanitize(body: &str) -> String {
     )
 }
 
+/// Pseudonymized message id, as the sanitizer writes it.
+fn wamid(raw: &str) -> Value {
+    json!(key().message_id_hash(WORKSPACE_ID, raw))
+}
+
 /// `body` as the sanitizer must keep it: every `statuses[].recipient_id`
-/// replaced by its country and Recipient Hash.
+/// replaced by its country and Recipient Hash, every `statuses[].id`
+/// pseudonymized.
 fn pseudonymized(mut body: Value) -> Value {
     let key = key();
     for entry in body["entry"].as_array_mut().unwrap() {
@@ -37,6 +44,8 @@ fn pseudonymized(mut body: Value) -> Value {
             };
             for status in statuses {
                 let status = status.as_object_mut().unwrap();
+                let id = status["id"].as_str().unwrap().to_owned();
+                status.insert("id".into(), wamid(&id));
                 let number = status.remove("recipient_id").unwrap();
                 let number = number.as_str().unwrap();
                 let country = ingest::domain::entities::recipient::recipient_country(number);
@@ -111,6 +120,7 @@ fn recipient_number_becomes_country_and_hash() {
     );
     assert_eq!(statuses[0]["recipient_hash"], statuses[2]["recipient_hash"]);
     assert_ne!(statuses[0]["recipient_hash"], statuses[1]["recipient_hash"]);
+    assert_eq!(statuses[0]["id"], wamid("wamid.1"));
     let text = out.to_string();
     assert!(!text.contains("recipient_id"), "{text}");
     assert!(
@@ -158,8 +168,41 @@ fn inbound_sender_and_contact_numbers_are_dropped() {
         out["entry"][0]["changes"][0]["value"],
         json!({
             "metadata": { "display_phone_number": "15550783881", "phone_number_id": "106540352242922" },
-            "messages": [{ "id": "wamid.IN", "timestamp": "1", "type": "text" }] })
+            "messages": [{ "id": wamid("wamid.IN"), "timestamp": "1", "type": "text" }] })
     );
+}
+
+/// A wamid is base64 that often holds the recipient's number: it is never
+/// kept, only a stable keyed pseudonym (same id -> same value, so dedupe
+/// and per-message billing still work).
+#[test]
+fn message_ids_are_replaced_by_a_stable_keyed_pseudonym() {
+    let raw = "wamid.HBgLMTY1MDU1NTEyMzQVAgARGBI5QTNDQTVCM0Q0Q0Q2RTY3RTcA";
+    let value = json!({
+        "statuses": [
+            { "id": raw, "status": "sent", "timestamp": "1" },
+            { "id": raw, "status": "delivered", "timestamp": "2" },
+            { "id": "wamid.OTHER", "status": "sent", "timestamp": "1" },
+            { "id": 12345, "status": "sent", "timestamp": "1" },
+        ],
+        "messages": [{ "id": raw, "timestamp": "1", "type": "text" }] });
+
+    let out = sanitized(&waba_change("messages", value));
+
+    let v = &out["entry"][0]["changes"][0]["value"];
+    let hashed = v["statuses"][0]["id"].as_str().unwrap();
+    assert!(hashed.starts_with("1:"), "{hashed}");
+    assert_eq!(v["statuses"][1]["id"], hashed);
+    assert_eq!(v["messages"][0]["id"], hashed);
+    assert_ne!(v["statuses"][2]["id"], hashed);
+    assert_eq!(v["statuses"][3]["id"], wamid("12345"));
+    let text = out.to_string();
+    assert!(!text.contains("wamid.") && !text.contains("HBgL"), "{text}");
+
+    // Keyed per Workspace, and never equal to a Recipient Hash of the same
+    // text (domain separation).
+    assert_ne!(json!(key().message_id_hash("ws-other", raw)), wamid(raw));
+    assert_ne!(json!(key().recipient_hash(WORKSPACE_ID, raw)), wamid(raw));
 }
 
 #[test]
@@ -207,7 +250,7 @@ fn unknown_keys_are_dropped_at_every_level() {
 
     assert!(!out.contains("SECRET"), "{out}");
     assert!(
-        out.contains("wamid.1") && out.contains("marketing"),
+        out.contains(wamid("wamid.1").as_str().unwrap()) && out.contains("marketing"),
         "{out}"
     );
 }
@@ -220,7 +263,7 @@ fn allowed_scalar_key_holding_an_object_is_dropped() {
     let out = sanitize(&waba_change("messages", value).to_string());
 
     assert!(!out.contains("SECRET"), "{out}");
-    assert!(out.contains("wamid.1"), "{out}");
+    assert!(out.contains(wamid("wamid.1").as_str().unwrap()), "{out}");
 }
 
 #[test]

@@ -147,9 +147,10 @@ fn discount_body(r: DiscountRecord, now: i64) -> DiscountBody {
     let status = r.discount.status(now).as_str();
     let d = r.discount;
     let t = d.terms;
-    let (kind, percent, amount_cents, currency) = match t.value {
-        DiscountValue::Percent(p) => ("percentage", Some(p), None, None),
-        DiscountValue::Flat { cents, currency } => ("flat", None, Some(cents), Some(currency)),
+    let kind = t.value.kind();
+    let (percent, amount_cents, currency) = match t.value {
+        DiscountValue::Percent(p) => (Some(p), None, None),
+        DiscountValue::Flat { cents, currency } => (None, Some(cents), Some(currency)),
     };
     DiscountBody {
         id: d.id,
@@ -233,6 +234,7 @@ fn discount_error(e: DiscountError) -> Response {
         DiscountError::ReasonTooLong => bad("reason_too_long"),
         DiscountError::CodeExists => error(StatusCode::CONFLICT, "code_exists"),
         DiscountError::NotFound => error(StatusCode::NOT_FOUND, "not_found"),
+        DiscountError::InvalidCursor => bad("invalid_query"),
         DiscountError::Payment(e) => payment_error(e),
         DiscountError::Storage(e) => {
             tracing::error!(error = %e, "billing discount storage failed");
@@ -246,12 +248,12 @@ fn parse_input(body: &Bytes) -> Result<(DiscountInput, Option<String>), Response
     let b: DiscountInputBody = serde_json::from_slice(body)
         .map_err(|_| error(StatusCode::BAD_REQUEST, "invalid_discount"))?;
     let value = match (b.kind.as_str(), b.percent, b.amount_cents) {
-        ("percentage", Some(p), None) => DiscountValue::Percent(p),
-        ("flat", None, Some(cents)) => DiscountValue::Flat {
+        (DiscountValue::PERCENTAGE, Some(p), None) => DiscountValue::Percent(p),
+        (DiscountValue::FLAT, None, Some(cents)) => DiscountValue::Flat {
             cents,
             currency: "USD".to_owned(),
         },
-        ("percentage" | "flat", _, _) => {
+        (DiscountValue::PERCENTAGE | DiscountValue::FLAT, _, _) => {
             return Err(error(StatusCode::BAD_REQUEST, "invalid_amount"));
         }
         _ => return Err(error(StatusCode::BAD_REQUEST, "invalid_discount")),
@@ -315,12 +317,6 @@ async fn list(
         return bad();
     }
     let cursor = q.cursor.filter(|c| !c.is_empty());
-    if cursor
-        .as_deref()
-        .is_some_and(|c| c.len() % 2 != 0 || !c.bytes().all(|b| b.is_ascii_hexdigit()))
-    {
-        return bad();
-    }
     match list_discounts(limit, cursor.as_deref(), state.discounts.as_ref()).await {
         Ok(page) => {
             let now = state.clock.now();
@@ -334,7 +330,7 @@ async fn list(
             })
             .into_response()
         }
-        Err(e) => discount_error(e.into()),
+        Err(e) => discount_error(e),
     }
 }
 

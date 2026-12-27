@@ -23,6 +23,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "axum",
+ "futures",
  "infra-audit",
  "infra-auth",
  "infra-clock",
@@ -799,6 +800,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "axum",
+ "base64 0.22.1",
  "hex",
  "hmac 0.12.1",
  "infra-audit",
@@ -2429,6 +2431,7 @@ dependencies = [
  "infra-clock",
  "infra-db",
  "infra-event-bus",
+ "infra-health",
  "infra-observability",
  "infra-runtime",
  "infra-secrets",
@@ -5412,6 +5415,7 @@ dependencies = [
  "axum",
  "base64 0.22.1",
  "chrono-tz",
+ "futures",
  "infra-auth",
  "infra-clock",
  "infra-db",

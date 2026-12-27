@@ -79,6 +79,8 @@ pub struct HealthReport {
     pub days: Vec<HealthDay>,
     /// Well-known counters first, then any other counter seen, by name.
     pub counters: Vec<String>,
+    /// Well-known counters no source feeds yet (shown as such, not as 0).
+    pub not_connected: Vec<String>,
 }
 
 /// Most days the health view shows.

@@ -151,6 +151,74 @@ async fn a_workspace_is_found_by_its_id() {
     assert_eq!(ids(&res.body), Vec::<String>::new());
 }
 
+/// The list shows each Workspace's Plan from the local copy of billing's
+/// `entitlements.changed` (latest `changed_at` wins; no copy yet = Free).
+#[tokio::test]
+async fn workspaces_show_their_plan_from_entitlements_changed() {
+    use shared_entities::entitlements::PlanId;
+
+    let app = app();
+    seed(&app.db, 1, "ann@acme.example", false).await;
+    seed(&app.db, 2, "ben@acme.example", false).await;
+    seed(&app.db, 3, "cat@acme.example", false).await;
+    app.plan_changed("ws_001", PlanId::Pro, Some(1_799_000_000), 100)
+        .await;
+    app.plan_changed("ws_002", PlanId::Agency, None, 200).await;
+    // An older event arriving late does not undo the newer one.
+    app.plan_changed("ws_002", PlanId::Starter, None, 150).await;
+
+    let res = app.get("/admin/workspaces", Some(ADMIN)).await;
+    assert_eq!(res.status, 200, "{}", res.body);
+    let plans: Vec<(String, Value, Value)> = res.body["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|w| {
+            (
+                w["id"].as_str().unwrap().to_owned(),
+                w["plan"].clone(),
+                w["trial_ends_at"].clone(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        plans,
+        vec![
+            ("ws_003".to_owned(), "free".into(), Value::Null),
+            ("ws_002".to_owned(), "agency".into(), Value::Null),
+            ("ws_001".to_owned(), "pro".into(), 1_799_000_000.into()),
+        ]
+    );
+    let res = app.get("/admin/workspaces?q=ws_002", Some(ADMIN)).await;
+    assert_eq!(res.body["items"][0]["plan"], "agency");
+}
+
+/// Admin assumes no Workspace id format: any exact id is found.
+#[tokio::test]
+async fn a_workspace_is_found_by_an_id_of_any_shape() {
+    let app = app();
+    let (user_id, _) = seed(&app.db, 1, "ann@acme.example", false).await;
+    app.db
+        .table::<WorkspaceRow>()
+        .put(&WorkspaceRow {
+            workspace_id: "team-42".to_owned(),
+            timezone: "UTC".to_owned(),
+            currency: "USD".to_owned(),
+            currency_source: "default".to_owned(),
+            onboarding_completed: false,
+            created_by: user_id,
+            created_at: 1_798_000_100,
+        })
+        .await
+        .unwrap();
+
+    let res = app.get("/admin/workspaces?q=team-42", Some(ADMIN)).await;
+    assert_eq!(ids(&res.body), vec!["team-42"]);
+    // No match as an id: falls back to the owner email prefix.
+    let res = app.get("/admin/workspaces?q=ann", Some(ADMIN)).await;
+    assert_eq!(ids(&res.body), vec!["ws_001"]);
+}
+
 #[tokio::test]
 async fn workspace_detail_lists_its_members() {
     let app = app();

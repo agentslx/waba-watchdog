@@ -11,7 +11,8 @@ use crate::domain::entities::discount::{
 };
 use crate::domain::entities::overrides::Admin;
 use crate::domain::repositories::{
-    AuditRecord, DiscountPage, DiscountRepository, PaymentError, PaymentGateway, StorageError,
+    AuditRecord, DiscountPage, DiscountRepository, PageError, PaymentError, PaymentGateway,
+    StorageError,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -24,6 +25,9 @@ pub enum DiscountError {
     CodeExists,
     #[error("discount not found")]
     NotFound,
+    /// A list cursor this list did not hand out.
+    #[error("invalid cursor")]
+    InvalidCursor,
     #[error(transparent)]
     Payment(PaymentError),
     #[error(transparent)]
@@ -86,11 +90,10 @@ impl AdminAction {
 
 /// Audit view of terms (also the shape the admin reads).
 pub fn terms_json(t: &DiscountTerms) -> Value {
-    let (kind, percent, amount_cents, currency) = match &t.value {
-        DiscountValue::Percent(p) => ("percentage", json!(p), Value::Null, Value::Null),
-        DiscountValue::Flat { cents, currency } => {
-            ("flat", Value::Null, json!(cents), json!(currency))
-        }
+    let kind = t.value.kind();
+    let (percent, amount_cents, currency) = match &t.value {
+        DiscountValue::Percent(p) => (json!(p), Value::Null, Value::Null),
+        DiscountValue::Flat { cents, currency } => (Value::Null, json!(cents), json!(currency)),
     };
     json!({
         "code": t.code,
@@ -238,6 +241,9 @@ pub async fn list_discounts(
     limit: usize,
     cursor: Option<&str>,
     repo: &dyn DiscountRepository,
-) -> Result<DiscountPage, StorageError> {
-    repo.list(limit, cursor).await
+) -> Result<DiscountPage, DiscountError> {
+    repo.list(limit, cursor).await.map_err(|e| match e {
+        PageError::InvalidCursor => DiscountError::InvalidCursor,
+        PageError::Storage(e) => DiscountError::Storage(e),
+    })
 }

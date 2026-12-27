@@ -9,6 +9,7 @@
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use futures::{StreamExt, TryStreamExt, stream};
 use infra_db::{Cursor, Db, Error as DbError, Page, Query};
 
 use crate::data::datasources::db_datasource::{
@@ -101,6 +102,9 @@ fn user_entry(p: UserProfileRow) -> UserEntry {
     }
 }
 
+/// Owner / Member email lookups run this many gets at a time (order kept).
+const LOOKUP_CONCURRENCY: usize = 10;
+
 #[derive(Clone)]
 pub struct Directory {
     db: Db,
@@ -128,12 +132,13 @@ impl Directory {
             .query(q)
             .await
             .map_err(storage)?;
-        let mut out = Vec::with_capacity(items.len());
-        for row in items {
-            out.push(self.with_owner(row).await?);
-        }
+        let items = stream::iter(items)
+            .map(|row| self.with_owner(row))
+            .buffered(LOOKUP_CONCURRENCY)
+            .try_collect()
+            .await?;
         Ok(DirectoryPage {
-            items: out,
+            items,
             next: next.map(encode),
         })
     }
@@ -213,18 +218,20 @@ impl Directory {
         &self,
         rows: Vec<MemberRow>,
     ) -> Result<Vec<MemberEntry>, DirectoryError> {
-        let mut out = Vec::with_capacity(rows.len());
-        for m in rows {
-            let email = self.user(&m.user_id).await?.map(|u| u.email);
-            out.push(MemberEntry {
-                workspace_id: m.workspace_id,
-                user_id: m.user_id,
-                email,
-                role: m.role,
-                joined_at: m.joined_at,
-            });
-        }
-        Ok(out)
+        stream::iter(rows)
+            .map(|m| async move {
+                let email = self.user(&m.user_id).await?.map(|u| u.email);
+                Ok::<_, DirectoryError>(MemberEntry {
+                    workspace_id: m.workspace_id,
+                    user_id: m.user_id,
+                    email,
+                    role: m.role,
+                    joined_at: m.joined_at,
+                })
+            })
+            .buffered(LOOKUP_CONCURRENCY)
+            .try_collect()
+            .await
     }
 
     async fn with_owner(&self, row: WorkspaceRow) -> Result<WorkspaceEntry, DirectoryError> {

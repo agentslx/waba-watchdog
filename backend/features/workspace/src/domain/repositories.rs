@@ -3,7 +3,7 @@ use shared_entities::workspace::WorkspaceCreated;
 use shared_entities::{User, UserId};
 
 use crate::domain::entities::profile::{Language, Profile};
-use crate::domain::entities::workspace::{WorkspaceId, WorkspaceSettings};
+use crate::domain::entities::workspace::{SettingsPatch, WorkspaceId, WorkspaceSettings};
 
 #[derive(Debug, thiserror::Error)]
 #[error("storage error: {0}")]
@@ -30,11 +30,14 @@ pub trait ProfileRepository: Send + Sync {
         now: i64,
     ) -> Result<CreateOutcome, StorageError>;
 
-    async fn save_settings(
+    /// Applies `patch` to the stored settings (read-modify-write with a
+    /// version check, so parallel patches of other fields are kept) and
+    /// returns the settings as written.
+    async fn update_settings(
         &self,
         workspace_id: &WorkspaceId,
-        settings: &WorkspaceSettings,
-    ) -> Result<(), StorageError>;
+        patch: &SettingsPatch,
+    ) -> Result<WorkspaceSettings, StorageError>;
 
     async fn save_language(&self, user_id: &UserId, language: Language)
     -> Result<(), StorageError>;

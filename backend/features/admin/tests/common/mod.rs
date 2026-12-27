@@ -29,6 +29,8 @@ pub struct TestApp {
     pub db: Db,
     pub clock: FakeClock,
     admin: Router,
+    /// SNS entry point (`entitlements.changed` from billing).
+    events: Arc<dyn infra_event_bus::EventHandler>,
 }
 
 pub fn app() -> TestApp {
@@ -77,12 +79,19 @@ pub fn app() -> TestApp {
         );
     let clock = FakeClock::at(T0);
     let db = Db::memory().with_clock(Arc::new(clock.clone()));
-    let admin = admin::app(admin::Infra {
+    let infra = admin::Infra {
         db: db.clone(),
         verifier: Arc::new(verifier),
         clock: Arc::new(clock.clone()),
-    });
-    TestApp { db, clock, admin }
+    };
+    let events = admin::events(&infra);
+    let admin = admin::app(infra);
+    TestApp {
+        db,
+        clock,
+        admin,
+        events,
+    }
 }
 
 /// 2027-01-01T10:00:00Z
@@ -119,6 +128,47 @@ async fn call(
 }
 
 impl TestApp {
+    /// Delivers billing's `entitlements.changed` for `workspace_id`.
+    pub async fn plan_changed(
+        &self,
+        workspace_id: &str,
+        plan: shared_entities::entitlements::PlanId,
+        trial_ends_at: Option<i64>,
+        changed_at: i64,
+    ) {
+        use shared_entities::entitlements::{
+            self as e, ChangeReason, Entitlements, EntitlementsChanged, Limit, Limits,
+        };
+        let change = EntitlementsChanged {
+            workspace_id: workspace_id.to_owned(),
+            plan,
+            base_plan: plan,
+            trial_ends_at,
+            reason: ChangeReason::PlanChanged,
+            entitlements: Entitlements {
+                limits: Limits {
+                    wabas: Limit::Unlimited,
+                    phone_numbers: Limit::Unlimited,
+                    monitored_spend_usd: Limit::Unlimited,
+                    history_days: Limit::Unlimited,
+                    llm_lints_per_month: Limit::Unlimited,
+                    members: Limit::Unlimited,
+                },
+                features: vec![],
+            },
+            changed_at,
+        };
+        let envelope = infra_event_bus::Envelope::new(
+            e::event_types::ENTITLEMENTS_CHANGED,
+            e::VERSION,
+            changed_at,
+            &change,
+        )
+        .unwrap()
+        .workspace(workspace_id);
+        self.events.handle(envelope).await.unwrap();
+    }
+
     pub async fn get(&self, path: &str, token: Option<&str>) -> Res {
         call(&self.admin, "GET", path, token, None).await
     }

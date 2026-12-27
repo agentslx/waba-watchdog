@@ -22,6 +22,12 @@ pub fn phone_hash_key() -> PhoneHashKey {
     PhoneHashKey::parse(TEST_PHONE_HASH_KEY).unwrap()
 }
 
+/// The pseudonym ingest stores and publishes for Meta's message id `raw`
+/// in the test Workspace.
+pub fn wamid(raw: &str) -> String {
+    phone_hash_key().message_id_hash(WORKSPACE_ID, raw)
+}
+
 pub struct Harness {
     pub db: Db,
     /// Records every published Observation (`infra.bus` points to it).

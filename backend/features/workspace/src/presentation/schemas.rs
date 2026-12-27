@@ -19,17 +19,6 @@ pub struct MePatch {
     pub language: String,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct EmailCheck {
-    pub email: String,
-}
-
-#[derive(Debug, Serialize)]
-pub struct EmailAllowed {
-    pub allowed: bool,
-}
-
 /// `GET /workspace` and every successful PATCH.
 #[derive(Debug, Serialize)]
 pub struct ProfileResponse {

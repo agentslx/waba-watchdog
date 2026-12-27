@@ -8,10 +8,10 @@ use axum::body::Body;
 use axum::http::Request;
 use common::{APP_SECRET, Harness, WORKSPACE_ID};
 use hmac::{Hmac, Mac};
-use infra_db::{Key, Query};
+use infra_db::Query;
 use infra_runtime::testing::{TestResponse, send};
 use ingest::data::datasources::db_datasource::{
-    MetaAppConnectionRow, WebhookDedupeRow, WebhookPayloadRow,
+    MetaAppConnectionRow, WebhookDedupeRow, WebhookPayloadRow, connection_key,
 };
 use sha2::Sha256;
 
@@ -261,7 +261,7 @@ async fn connection_secrets_are_stored_encrypted_and_token_hashed() {
 
     let row =
         h.db.table::<MetaAppConnectionRow>()
-            .get(&Key::single(&other_id))
+            .get(&connection_key(&other_id))
             .await
             .unwrap()
             .unwrap();

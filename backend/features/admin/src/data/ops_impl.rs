@@ -4,22 +4,30 @@
 use async_trait::async_trait;
 use infra_audit::{Actor, AuditEntry, AuditLog, AuditQuery};
 use infra_clock::SharedClock;
-use infra_db::Db;
+use infra_db::{Db, Error as DbError, Transaction};
 use infra_flags::{FlagStore, Scope};
 use infra_health::HealthCounters;
 
 use crate::domain::entities::directory::{Page, PageRequest};
 use crate::domain::entities::ops::{AuditItem, FlagSetting, HealthDay, Operator};
-use crate::domain::repositories::{AuditRepository, FlagRepository, HealthRepository, OpsError};
+use crate::domain::repositories::{
+    AuditRepository, FlagChange, FlagRepository, HealthRepository, OpsError,
+};
 
+/// Flag store plus the audit log, so a change and its entry are one
+/// transaction.
 pub struct SharedFlags {
+    db: Db,
     store: FlagStore,
+    log: AuditLog,
 }
 
 impl SharedFlags {
     pub fn new(db: Db) -> Self {
         Self {
-            store: FlagStore::new(db),
+            store: FlagStore::new(db.clone()),
+            log: AuditLog::new(db.clone()),
+            db,
         }
     }
 }
@@ -55,23 +63,56 @@ impl FlagRepository for SharedFlags {
             .collect())
     }
 
-    async fn set(
+    async fn set_audited(
         &self,
-        name: &str,
-        workspace_id: Option<&str>,
-        enabled: Option<bool>,
-        now: i64,
-        by: &str,
+        change: &FlagChange<'_>,
+        audit: &(dyn Fn(Option<bool>) -> Option<AuditItem> + Send + Sync),
     ) -> Result<Option<bool>, OpsError> {
-        let scope = match workspace_id {
+        let scope = match change.workspace_id {
             None => Scope::Global,
             Some(ws) => Scope::Workspace(ws.to_owned()),
         };
-        self.store
-            .set(name, &scope, enabled, now, by)
-            .await
-            .map_err(flag_err)
+        for _ in 0..VERSION_RETRIES {
+            let staged = self
+                .store
+                .stage_set(
+                    Transaction::new(),
+                    change.name,
+                    &scope,
+                    change.enabled,
+                    change.now,
+                    change.by,
+                )
+                .await
+                .map_err(flag_err)?;
+            let Some(item) = audit(staged.before) else {
+                // Nothing to audit means nothing changed (clear of an unset value).
+                return Ok(staged.before);
+            };
+            let tx = self.log.stage(staged.tx, &entry(item));
+            match self.db.transact(tx).await {
+                Ok(()) => return Ok(staged.before),
+                Err(DbError::ConditionFailed) => continue,
+                Err(e) => return Err(OpsError::Storage(e.to_string())),
+            }
+        }
+        Err(OpsError::Storage("flag update kept conflicting".to_owned()))
     }
+}
+
+/// Retries of a flag change when a parallel write won the race.
+const VERSION_RETRIES: usize = 3;
+
+fn entry(i: AuditItem) -> AuditEntry {
+    AuditEntry::new(
+        i.at,
+        Actor::new(i.actor.id, i.actor.email),
+        &i.action,
+        &i.target,
+    )
+    .workspace(i.workspace_id.as_deref())
+    .change(i.before, i.after)
+    .reason(i.reason)
 }
 
 pub struct SharedAudit {
@@ -95,19 +136,6 @@ fn audit_err(e: infra_audit::Error) -> OpsError {
 
 #[async_trait]
 impl AuditRepository for SharedAudit {
-    async fn record(&self, i: AuditItem) -> Result<(), OpsError> {
-        let entry = AuditEntry::new(
-            i.at,
-            Actor::new(i.actor.id, i.actor.email),
-            &i.action,
-            &i.target,
-        )
-        .workspace(i.workspace_id.as_deref())
-        .change(i.before, i.after)
-        .reason(i.reason);
-        self.log.record(&entry).await.map_err(audit_err)
-    }
-
     async fn list(
         &self,
         workspace_id: Option<&str>,
@@ -171,6 +199,13 @@ impl HealthRepository for SharedHealth {
                 counts: d.counts,
             })
             .collect())
+    }
+
+    /// `dead_letter`: the SQS dead-letter queues exist, but their depth is
+    /// not read yet (CloudWatch `ApproximateNumberOfMessagesVisible`).
+    /// Remove a counter here once something feeds it.
+    fn not_connected(&self) -> Vec<String> {
+        vec![infra_health::counters::DEAD_LETTER.to_owned()]
     }
 
     fn known_counters(&self) -> Vec<String> {

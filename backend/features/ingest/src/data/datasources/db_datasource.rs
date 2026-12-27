@@ -24,12 +24,17 @@ pub struct MetaAppConnectionRow {
     pub created_at: i64,
 }
 
+/// Key of one Meta App Connection (also for tests reading it back).
+pub fn connection_key(connection_id: &str) -> Key {
+    Key::single(connection_id)
+}
+
 impl Entity for MetaAppConnectionRow {
     const TABLE: &'static str = "meta_app_connection";
     const INDEXES: &'static [Index] = &[CONNECTIONS_BY_WORKSPACE];
 
     fn key(&self) -> Key {
-        Key::single(&self.connection_id)
+        connection_key(&self.connection_id)
     }
 
     fn index_key(&self, index: &Index) -> Option<Key> {
@@ -59,13 +64,15 @@ impl Entity for WebhookDedupeRow {
     }
 }
 
-/// Accepted raw payload, 30 days. Sorted by arrival under the connection.
+/// Accepted payload (sanitized), 30 days; `sha256` is of the signed bytes
+/// (dedupe). Sorted by arrival under the connection.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WebhookPayloadRow {
     pub connection_id: String,
     pub workspace_id: String,
     pub sha256: String,
-    /// Raw body exactly as signed (UTF-8 JSON).
+    /// Sanitized body (metadata only, no message content or end-user phone
+    /// numbers), re-serialized JSON. Not the signed bytes.
     pub body: String,
     pub received_at: i64,
     pub expires_at: i64,

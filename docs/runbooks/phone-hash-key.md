@@ -4,6 +4,7 @@
 
 - `messages[].from` and `contacts[].wa_id` (and profile names, Meta's business-scoped user ids) are dropped.
 - `statuses[].recipient_id` becomes `recipient_country` (ISO 3166 alpha-2 from the `phonenumber` crate; left out when not certain) and `recipient_hash` (the Recipient Hash).
+- `statuses[].id` and `messages[].id` (Meta's `wamid`, base64 that often embeds the recipient's number) become `"<key version>:<hex of the first 16 bytes of HMAC-SHA256(key, "wamid" 0x00 workspace_id 0x00 wamid)>"`. Stable per Workspace and key, so dedupe and per-message billing still match. A key rotation also changes these: a status that arrives after the switch for a message sent before it counts as a new message (at most one extra record per message in flight).
 
 Recipient Hash = `"<key version>:<hex of the first 16 bytes of HMAC-SHA256(key, workspace_id 0x00 number)>"` (`features/ingest/src/domain/entities/recipient.rs`). Same recipient + same Workspace + same key = same hash; other Workspaces get other hashes. Consumers compare hashes for equality only.
 

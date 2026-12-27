@@ -8,7 +8,7 @@ use crate::data::datasources::db_datasource::{
 use crate::domain::entities::member::{Member, MemberRole};
 use crate::domain::entities::profile::{Language, Profile, UserProfile};
 use crate::domain::entities::workspace::{
-    Currency, CurrencySource, Timezone, Workspace, WorkspaceId, WorkspaceSettings,
+    Currency, CurrencySource, SettingsPatch, Timezone, Workspace, WorkspaceId, WorkspaceSettings,
 };
 use crate::domain::repositories::{CreateOutcome, ProfileRepository, StorageError};
 
@@ -24,12 +24,13 @@ impl DbProfileRepository {
         Self { db }
     }
 
-    /// Read-modify-write of one item with optimistic concurrency.
+    /// Read-modify-write of one item with optimistic concurrency. `change`
+    /// runs on the fresh item on every try. Returns the item as written.
     async fn update<T: Entity + Clone>(
         &self,
         key: &Key,
-        change: impl Fn(&mut T),
-    ) -> Result<(), StorageError> {
+        change: impl Fn(&mut T) -> Result<(), StorageError>,
+    ) -> Result<T, StorageError> {
         let table = self.db.table::<T>();
         for _ in 0..VERSION_RETRIES {
             let current = table
@@ -38,9 +39,9 @@ impl DbProfileRepository {
                 .map_err(storage)?
                 .ok_or_else(|| StorageError(format!("{} item missing", T::TABLE)))?;
             let mut item = current.item.clone();
-            change(&mut item);
+            change(&mut item)?;
             match table.put_if_version(&item, &current.version).await {
-                Ok(_) => return Ok(()),
+                Ok(_) => return Ok(item),
                 Err(DbError::ConditionFailed) => continue,
                 Err(e) => return Err(storage(e)),
             }
@@ -67,26 +68,42 @@ fn source_str(s: CurrencySource) -> &'static str {
     }
 }
 
+fn parse_source(s: &str) -> Option<CurrencySource> {
+    match s {
+        "default" => Some(CurrencySource::Default),
+        "user" => Some(CurrencySource::User),
+        _ => None,
+    }
+}
+
+fn to_settings(row: &WorkspaceRow) -> Result<WorkspaceSettings, StorageError> {
+    Ok(WorkspaceSettings {
+        timezone: Timezone::parse(&row.timezone).ok_or_else(|| corrupt("timezone"))?,
+        currency: Currency::parse(&row.currency).ok_or_else(|| corrupt("currency"))?,
+        currency_source: parse_source(&row.currency_source)
+            .ok_or_else(|| corrupt("currency source"))?,
+        onboarding_completed: row.onboarding_completed,
+    })
+}
+
+fn write_settings(row: &mut WorkspaceRow, settings: &WorkspaceSettings) {
+    row.timezone = settings.timezone.as_str().to_owned();
+    row.currency = settings.currency.as_str().to_owned();
+    row.currency_source = source_str(settings.currency_source).to_owned();
+    row.onboarding_completed = settings.onboarding_completed;
+}
+
 fn to_profile(
     profile: UserProfileRow,
     workspace: WorkspaceRow,
     member: MemberRow,
 ) -> Result<Profile, StorageError> {
-    let workspace_id = WorkspaceId::new(workspace.workspace_id);
+    let workspace_id = WorkspaceId::new(workspace.workspace_id.clone());
     let language = match profile.language.as_deref() {
         Some(tag) => Some(Language::from_tag(tag).ok_or_else(|| corrupt("language"))?),
         None => None,
     };
-    let settings = WorkspaceSettings {
-        timezone: Timezone::parse(&workspace.timezone).ok_or_else(|| corrupt("timezone"))?,
-        currency: Currency::parse(&workspace.currency).ok_or_else(|| corrupt("currency"))?,
-        currency_source: if workspace.currency_source == "user" {
-            CurrencySource::User
-        } else {
-            CurrencySource::Default
-        },
-        onboarding_completed: workspace.onboarding_completed,
-    };
+    let settings = to_settings(&workspace)?;
     Ok(Profile {
         user: UserProfile {
             user_id: UserId::new(profile.user_id.clone()),
@@ -182,18 +199,20 @@ impl ProfileRepository for DbProfileRepository {
         }
     }
 
-    async fn save_settings(
+    async fn update_settings(
         &self,
         workspace_id: &WorkspaceId,
-        settings: &WorkspaceSettings,
-    ) -> Result<(), StorageError> {
-        self.update::<WorkspaceRow>(&workspace_key(workspace_id.as_str()), |row| {
-            row.timezone = settings.timezone.as_str().to_owned();
-            row.currency = settings.currency.as_str().to_owned();
-            row.currency_source = source_str(settings.currency_source).to_owned();
-            row.onboarding_completed = settings.onboarding_completed;
-        })
-        .await
+        patch: &SettingsPatch,
+    ) -> Result<WorkspaceSettings, StorageError> {
+        let row = self
+            .update::<WorkspaceRow>(&workspace_key(workspace_id.as_str()), |row| {
+                let mut settings = to_settings(row)?;
+                patch.apply(&mut settings);
+                write_settings(row, &settings);
+                Ok(())
+            })
+            .await?;
+        to_settings(&row)
     }
 
     async fn save_language(
@@ -203,7 +222,9 @@ impl ProfileRepository for DbProfileRepository {
     ) -> Result<(), StorageError> {
         self.update::<UserProfileRow>(&user_key(user_id.as_str()), |row| {
             row.language = Some(language.tag().to_owned());
+            Ok(())
         })
         .await
+        .map(|_| ())
     }
 }

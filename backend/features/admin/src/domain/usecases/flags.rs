@@ -1,9 +1,9 @@
 //! Feature flags: list, and set/clear a value with an audit entry.
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::domain::entities::ops::{AuditItem, FlagView, Operator, group_flags};
-use crate::domain::repositories::{AuditRepository, FlagRepository, OpsError};
+use crate::domain::repositories::{FlagChange, FlagRepository, OpsError};
 
 pub async fn list_flags(flags: &dyn FlagRepository) -> Result<Vec<FlagView>, OpsError> {
     Ok(group_flags(flags.list().await?))
@@ -30,47 +30,50 @@ pub struct SetFlag<'a> {
     pub reason: Option<String>,
 }
 
-/// Sets the value, then audits it (`flag.set` / `flag.cleared`). Clearing
-/// a value that is not set changes nothing and is not audited.
+/// Sets the value and audits it (`flag.set` / `flag.cleared`) in one
+/// all-or-nothing write. Clearing a value that is not set changes nothing
+/// and is not audited.
 pub async fn set_flag(
     flags: &dyn FlagRepository,
-    audit: &dyn AuditRepository,
     input: SetFlag<'_>,
     operator: &Operator,
     now: i64,
 ) -> Result<FlagView, OpsError> {
-    let before = flags
-        .set(
-            input.name,
-            input.workspace_id,
-            input.enabled,
-            now,
-            &operator.id,
-        )
-        .await?;
-    if before.is_some() || input.enabled.is_some() {
-        let as_json = |v: Option<bool>| v.map(Value::Bool).unwrap_or(Value::Null);
-        audit
-            .record(AuditItem {
-                id: String::new(), // assigned by the log
-                at: now,
-                actor: operator.clone(),
-                action: if input.enabled.is_some() {
-                    "flag.set"
-                } else {
-                    "flag.cleared"
-                }
-                .to_owned(),
-                target: format!("flag.{}", input.name),
-                workspace_id: input.workspace_id.map(str::to_owned),
-                before: as_json(before),
-                after: input.enabled.map(|b| json!(b)).unwrap_or(Value::Null),
-                reason: input
-                    .reason
-                    .map(|r| r.trim().to_owned())
-                    .filter(|r| !r.is_empty()),
-            })
-            .await?;
-    }
+    let change = FlagChange {
+        name: input.name,
+        workspace_id: input.workspace_id,
+        enabled: input.enabled,
+        now,
+        by: &operator.id,
+    };
+    let reason = input
+        .reason
+        .as_deref()
+        .map(str::trim)
+        .filter(|r| !r.is_empty())
+        .map(str::to_owned);
+    let as_json = |v: Option<bool>| v.map(Value::Bool).unwrap_or(Value::Null);
+    let audit = |before: Option<bool>| {
+        if before.is_none() && input.enabled.is_none() {
+            return None;
+        }
+        Some(AuditItem {
+            id: String::new(), // assigned by the log
+            at: now,
+            actor: operator.clone(),
+            action: if input.enabled.is_some() {
+                "flag.set"
+            } else {
+                "flag.cleared"
+            }
+            .to_owned(),
+            target: format!("flag.{}", input.name),
+            workspace_id: input.workspace_id.map(str::to_owned),
+            before: as_json(before),
+            after: as_json(input.enabled),
+            reason: reason.clone(),
+        })
+    };
+    flags.set_audited(&change, &audit).await?;
     flag_view(flags, input.name).await
 }

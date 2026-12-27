@@ -17,12 +17,13 @@ use std::sync::Arc;
 
 use axum::body::Bytes;
 use axum::extract::{FromRef, State};
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use infra_auth::{AuthUser, SharedVerifier};
 use infra_clock::SharedClock;
+use infra_health::{HealthCounters, counters};
 use serde::de::DeserializeOwned;
 
 use crate::domain::entities::discount::RedeemError;
@@ -36,7 +37,7 @@ use crate::domain::usecases::change_plan::{ChangeError, PlanChange, change_plan}
 use crate::domain::usecases::checkout::{CheckoutInput, OrderError, start_checkout};
 use crate::domain::usecases::current_plan::current_plan;
 use crate::domain::usecases::customer_portal::{PortalError, customer_portal};
-use crate::domain::usecases::handle_payment_event::handle_payment_event;
+use crate::domain::usecases::handle_payment_event::{PaymentPorts, handle_payment_event};
 use crate::domain::usecases::start_trial::{Announce, start_trial};
 use crate::presentation::schemas::{
     ChangePlanBody, CheckoutBody, CheckoutResponse, PlanResponse, PortalResponse, WebhookAck,
@@ -64,6 +65,8 @@ pub struct AppState {
     pub binding: Arc<dyn CheckoutBinding>,
     /// App origin for the checkout success URL.
     pub app_url: Arc<str>,
+    /// System health counters (admin `/health`).
+    pub health: HealthCounters,
 }
 
 impl FromRef<AppState> for SharedVerifier {
@@ -129,18 +132,6 @@ fn order_error(e: OrderError) -> Response {
     }
 }
 
-/// The caller's token, forwarded to the workspace API. Behind the edge it
-/// arrives in `X-Client-Authorization` (SigV4 takes `Authorization`).
-fn bearer(headers: &HeaderMap) -> Option<&str> {
-    headers
-        .get(infra_auth::CLIENT_AUTHORIZATION)
-        .or_else(|| headers.get(header::AUTHORIZATION))?
-        .to_str()
-        .ok()?
-        .strip_prefix("Bearer ")
-        .map(str::trim)
-}
-
 fn json_body<T: DeserializeOwned>(body: &Bytes) -> Result<T, Response> {
     serde_json::from_slice(body).map_err(|_| error(StatusCode::BAD_REQUEST, "invalid_body"))
 }
@@ -161,7 +152,10 @@ async fn summary(state: &AppState, plan: &PlanState) -> Response {
 
 /// The caller's Plan state (starting the trial on first sight).
 async fn caller_plan(state: &AppState, headers: &HeaderMap) -> Result<PlanState, Response> {
-    let token = bearer(headers).ok_or_else(|| error(StatusCode::UNAUTHORIZED, "unauthorized"))?;
+    // The caller.s token, forwarded to the workspace API (same rule as
+    // `AuthUser`: `X-Client-Authorization` behind the edge).
+    let token = infra_auth::bearer_token(headers)
+        .ok_or_else(|| error(StatusCode::UNAUTHORIZED, "unauthorized"))?;
     let caller = match state.directory.caller_workspace(token).await {
         Ok(c) => c,
         Err(DirectoryError::Refused { status, code }) => {
@@ -323,22 +317,33 @@ async fn post_paddle_webhook(
             return error(StatusCode::UNAUTHORIZED, "invalid_signature");
         }
         Err(PaymentError::Malformed(m)) => {
-            tracing::error!(error = %m, "signed paddle webhook unreadable");
-            return error(StatusCode::BAD_REQUEST, "invalid_body");
+            // Signed, so it is Paddle's: every retry would fail the same way
+            // (e.g. a price id missing from PADDLE_PRICE_IDS). Stop the
+            // retries, count it, alert; the operator fixes the config and
+            // replays the event from Paddle's notification log.
+            let head: serde_json::Value = serde_json::from_str(body).unwrap_or_default();
+            tracing::error!(
+                error = %m,
+                event_id = head["event_id"].as_str().unwrap_or("?"),
+                event_type = head["event_type"].as_str().unwrap_or("?"),
+                "signed paddle webhook unreadable: fix config, replay from Paddle"
+            );
+            state.health.incr(counters::EVENT_ERROR, 1).await;
+            return Json(WebhookAck {
+                status: "unreadable",
+            })
+            .into_response();
         }
         Err(e) => return payment_error(e),
     };
-    match handle_payment_event(
-        &event,
-        state.clock.now(),
-        state.plans.as_ref(),
-        state.processed.as_ref(),
-        state.publisher.as_ref(),
-        state.founding.as_ref(),
-        state.binding.as_ref(),
-    )
-    .await
-    {
+    let ports = PaymentPorts {
+        plans: state.plans.as_ref(),
+        processed: state.processed.as_ref(),
+        publisher: state.publisher.as_ref(),
+        founding: state.founding.as_ref(),
+        binding: state.binding.as_ref(),
+    };
+    match handle_payment_event(&event, state.clock.now(), ports).await {
         Ok(outcome) => Json(WebhookAck {
             status: outcome.as_str(),
         })

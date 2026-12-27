@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 
 use crate::domain::entities::directory::{
-    Membership, Page, PageRequest, UserSummary, WorkspaceSummary,
+    Membership, Page, PageRequest, PlanCopy, UserSummary, WorkspaceSummary,
 };
 use crate::domain::entities::ops::{AuditItem, FlagSetting, HealthDay};
 
@@ -21,21 +21,30 @@ pub enum OpsError {
 pub trait FlagRepository: Send + Sync {
     /// Every setting, by name, global first.
     async fn list(&self) -> Result<Vec<FlagSetting>, OpsError>;
-    /// Sets (`Some`) or clears (`None`) a value; returns the value before.
-    async fn set(
+    /// Sets (`Some`) or clears (`None`) a value and writes the audit entry
+    /// `audit(before)` returns (`None`: no entry), all-or-nothing. Returns
+    /// the value before.
+    async fn set_audited(
         &self,
-        name: &str,
-        workspace_id: Option<&str>,
-        enabled: Option<bool>,
-        now: i64,
-        by: &str,
+        change: &FlagChange<'_>,
+        audit: &(dyn Fn(Option<bool>) -> Option<AuditItem> + Send + Sync),
     ) -> Result<Option<bool>, OpsError>;
+}
+
+/// One flag value to set (`Some`) or clear (`None`).
+#[derive(Debug, Clone, Copy)]
+pub struct FlagChange<'a> {
+    pub name: &'a str,
+    pub workspace_id: Option<&'a str>,
+    pub enabled: Option<bool>,
+    pub now: i64,
+    /// User id of the operator.
+    pub by: &'a str,
 }
 
 /// Shared audit log (also written by other domains, e.g. billing).
 #[async_trait]
 pub trait AuditRepository: Send + Sync {
-    async fn record(&self, item: AuditItem) -> Result<(), OpsError>;
     /// Newest first; one Workspace or all.
     async fn list(
         &self,
@@ -51,6 +60,8 @@ pub trait HealthRepository: Send + Sync {
     async fn days(&self, days: usize) -> Result<Vec<HealthDay>, OpsError>;
     /// Counters every domain knows (always shown).
     fn known_counters(&self) -> Vec<String>;
+    /// Known counters nothing feeds yet.
+    fn not_connected(&self) -> Vec<String>;
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -60,6 +71,13 @@ pub enum DirectoryError {
     InvalidCursor,
     #[error("storage error: {0}")]
     Storage(String),
+}
+
+/// Local copy of each Workspace's Plan, fed by `entitlements.changed`.
+#[async_trait]
+pub trait PlanCopyRepository: Send + Sync {
+    /// Stores `copy` unless a copy with a later `changed_at` is stored.
+    async fn record(&self, copy: &PlanCopy) -> Result<(), DirectoryError>;
 }
 
 /// Read access to users, Workspaces and Members (owned by `workspace`).

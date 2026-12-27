@@ -17,9 +17,12 @@ use axum::Router;
 use infra_auth::SharedVerifier;
 use infra_clock::SharedClock;
 use infra_db::Db;
+use infra_event_bus::EventHandler;
 
 use crate::data::ops_impl::{SharedAudit, SharedFlags, SharedHealth};
+use crate::data::plan_copy::DbPlanCopies;
 use crate::data::repository_impl::WorkspaceDirectory;
+use crate::presentation::event_handlers::OnEntitlementsChanged;
 use crate::presentation::lambda_handler::{self, AppState};
 use crate::presentation::ops_handler::{self, OpsState};
 
@@ -48,4 +51,12 @@ pub fn app(infra: Infra) -> Router {
         verifier: infra.verifier,
     };
     lambda_handler::router(state).merge(ops_handler::router(ops))
+}
+
+/// SNS handler: billing's `entitlements.changed` -> the Plan copy shown in
+/// the Workspace list. Used by `main.rs` and by Seam-1 tests.
+pub fn events(infra: &Infra) -> Arc<dyn EventHandler> {
+    Arc::new(OnEntitlementsChanged {
+        plans: Arc::new(DbPlanCopies::new(infra.db.clone())),
+    })
 }

@@ -6,7 +6,8 @@
 //! - `DYNAMODB_ENDPOINT` / `DYNAMODB_TABLE`: see `infra_db::DbConfig`.
 //! - `EVENT_BUS_TOPIC_ARN`: the shared SNS topic (ADR-0003); unset:
 //!   in-process bus (published events stay in memory).
-//! - Secret `cipher_master_keys` (env locally, SSM when `SSM_PREFIX` is set).
+//! - Secrets `cipher_master_keys` and `phone_hash_key` (env locally, SSM
+//!   when `SSM_PREFIX` is set; `docs/runbooks/phone-hash-key.md`).
 
 use std::sync::Arc;
 

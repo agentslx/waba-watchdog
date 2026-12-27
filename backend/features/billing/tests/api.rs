@@ -194,3 +194,18 @@ async fn behind_the_edge_the_client_token_comes_in_x_client_authorization() {
     assert_eq!(res.status, 200, "{}", res.body);
     assert_eq!(res.body["workspace_id"], WS);
 }
+
+#[tokio::test]
+async fn the_bearer_scheme_is_case_insensitive() {
+    let app = app().await;
+    app.workspace_of(ANN, WS, T0).await;
+
+    for scheme in ["bearer", "BEARER"] {
+        let res = app
+            .get("/billing", &[("authorization", &format!("{scheme} {ANN}"))])
+            .await;
+
+        assert_eq!(res.status, 200, "{scheme}: {}", res.body);
+        assert_eq!(res.body["workspace_id"], WS);
+    }
+}

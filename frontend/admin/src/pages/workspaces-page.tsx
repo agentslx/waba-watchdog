@@ -1,4 +1,4 @@
-import { PageHeader, Spinner } from "@waba/ui";
+import { Badge, PageHeader, Spinner } from "@waba/ui";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { DateTime, Mono, OnboardingBadge, RoleName } from "@/components/format";
@@ -101,6 +101,7 @@ export function WorkspacesPage() {
           <tr>
             <Th>{t("workspaces.columns.workspace")}</Th>
             <Th>{t("workspaces.columns.owner")}</Th>
+            <Th>{t("workspaces.columns.plan")}</Th>
             <Th>{t("workspaces.columns.onboarding")}</Th>
             <Th className="hidden md:table-cell">{t("workspaces.columns.currency")}</Th>
             <Th className="hidden lg:table-cell">{t("workspaces.columns.timezone")}</Th>
@@ -117,6 +118,14 @@ export function WorkspacesPage() {
             </Td>
             <Td className="max-w-64 truncate">
               {ws.owner.email ? <bdi>{ws.owner.email}</bdi> : <span className="text-muted-foreground">{t("workspaces.ownerUnknown")}</span>}
+            </Td>
+            <Td className="whitespace-nowrap">
+              {t(`plan.names.${ws.plan}`)}
+              {ws.trial_ends_at !== null ? (
+                <Badge tone="neutral" className="ms-2">
+                  {t("plan.trial")}
+                </Badge>
+              ) : null}
             </Td>
             <Td>
               <OnboardingBadge state={ws.onboarding} />

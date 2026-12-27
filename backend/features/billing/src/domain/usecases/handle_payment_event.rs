@@ -44,15 +44,28 @@ impl Outcome {
     }
 }
 
+/// What a payment event touches (borrowed from the app state).
+#[derive(Clone, Copy)]
+pub struct PaymentPorts<'a> {
+    pub plans: &'a dyn PlanStateRepository,
+    pub processed: &'a dyn ProcessedEvents,
+    pub publisher: &'a dyn EntitlementsPublisher,
+    pub founding: &'a dyn FoundingRepository,
+    pub binding: &'a dyn CheckoutBinding,
+}
+
 pub async fn handle_payment_event(
     event: &PaymentEvent,
     now: i64,
-    plans: &dyn PlanStateRepository,
-    processed: &dyn ProcessedEvents,
-    publisher: &dyn EntitlementsPublisher,
-    founding: &dyn FoundingRepository,
-    binding: &dyn CheckoutBinding,
+    ports: PaymentPorts<'_>,
 ) -> Result<Outcome, StorageError> {
+    let PaymentPorts {
+        plans,
+        processed,
+        publisher,
+        founding,
+        binding,
+    } = ports;
     if processed.is_processed(&event.id).await? {
         tracing::info!(event_id = %event.id, "payment event redelivered: dropped");
         return Ok(Outcome::Duplicate);

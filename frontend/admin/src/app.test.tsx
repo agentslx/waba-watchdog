@@ -62,8 +62,8 @@ describe("access", () => {
 describe("Workspaces", () => {
   it("lists Workspaces with owner, onboarding state and created time", async () => {
     const api = start({ as: OP });
-    api.seed("ann@acme.example", { onboarded: false });
-    api.seed("ben@agency.example");
+    api.seed("ann@acme.example", { onboarded: false, plan: "pro", trialEndsAt: 1799000000 });
+    api.seed("ben@agency.example", { plan: "agency" });
     render(<App />);
     const table = await screen.findByRole("table", { name: en.workspaces.tableLabel });
     await within(table).findByText("ann@acme.example");
@@ -73,6 +73,11 @@ describe("Workspaces", () => {
     expect(within(rows[0]!).getByText(en.workspaces.onboarding.completed)).toBeInTheDocument();
     expect(within(rows[1]!).getByText(en.workspaces.onboarding.pending)).toBeInTheDocument();
     expect(within(rows[1]!).getByText("ws_001")).toBeInTheDocument();
+    // Plan per row; a running trial is marked.
+    expect(within(rows[0]!).getByText(en.plan.names.agency)).toBeInTheDocument();
+    expect(within(rows[0]!).queryByText(en.plan.trial)).not.toBeInTheDocument();
+    expect(within(rows[1]!).getByText(en.plan.names.pro)).toBeInTheDocument();
+    expect(within(rows[1]!).getByText(en.plan.trial)).toBeInTheDocument();
     expect(screen.getByText("2 Workspaces shown")).toBeInTheDocument();
   });
 

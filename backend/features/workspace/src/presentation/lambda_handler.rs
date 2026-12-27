@@ -6,7 +6,6 @@
 //! | `GET /workspace`               | user   | provision on first call, return profile    |
 //! | `PATCH /workspace`             | owner  | timezone, currency, onboarding_completed   |
 //! | `PATCH /workspace/me`          | user   | UI language of the caller                  |
-//! | `POST /workspace/email-check`  | public | disposable-email check before sign-up      |
 //!
 //! Every authenticated route provisions first, so call order does not matter.
 
@@ -16,22 +15,19 @@ use axum::extract::rejection::JsonRejection;
 use axum::extract::{FromRef, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, patch, post};
+use axum::routing::{get, patch};
 use axum::{Json, Router};
 use infra_auth::{AuthUser, SharedVerifier};
 use infra_clock::SharedClock;
 use shared_entities::User;
 
-use crate::domain::entities::email_policy::{EmailVerdict, check_email};
 use crate::domain::entities::profile::Profile;
 use crate::domain::repositories::{ProfileRepository, WorkspaceEvents};
 use crate::domain::usecases::provision_profile::{ProvisionError, provision_profile};
 use crate::domain::usecases::update_settings::{
     SettingsChange, UpdateError, update_language, update_workspace_settings,
 };
-use crate::presentation::schemas::{
-    EmailAllowed, EmailCheck, MePatch, ProfileResponse, WorkspacePatch,
-};
+use crate::presentation::schemas::{MePatch, ProfileResponse, WorkspacePatch};
 
 #[derive(Clone)]
 pub struct AppState {
@@ -51,7 +47,6 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/workspace", get(get_workspace).patch(patch_workspace))
         .route("/workspace/me", patch(patch_me))
-        .route("/workspace/email-check", post(email_check))
         .with_state(state)
 }
 
@@ -141,17 +136,5 @@ async fn patch_me(
     match update_language(profile, &patch.language, state.profiles.as_ref()).await {
         Ok(profile) => ok(&profile, &user),
         Err(e) => update_error(e),
-    }
-}
-
-async fn email_check(payload: Result<Json<EmailCheck>, JsonRejection>) -> Response {
-    let check = match body(payload) {
-        Ok(c) => c,
-        Err(res) => return res,
-    };
-    match check_email(&check.email) {
-        EmailVerdict::Allowed => Json(EmailAllowed { allowed: true }).into_response(),
-        EmailVerdict::Disposable => error(StatusCode::FORBIDDEN, "disposable_email"),
-        EmailVerdict::Malformed => error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_email"),
     }
 }

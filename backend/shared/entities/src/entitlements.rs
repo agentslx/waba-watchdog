@@ -163,6 +163,31 @@ pub enum ChangeReason {
     OverrideExpired,
 }
 
+impl ChangeReason {
+    pub const ALL: [ChangeReason; 5] = [
+        ChangeReason::TrialStarted,
+        ChangeReason::TrialEnded,
+        ChangeReason::PlanChanged,
+        ChangeReason::OverrideChanged,
+        ChangeReason::OverrideExpired,
+    ];
+
+    /// Wire and storage form (same as serde).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ChangeReason::TrialStarted => "trial_started",
+            ChangeReason::TrialEnded => "trial_ended",
+            ChangeReason::PlanChanged => "plan_changed",
+            ChangeReason::OverrideChanged => "override_changed",
+            ChangeReason::OverrideExpired => "override_expired",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|r| r.as_str() == s)
+    }
+}
+
 /// Payload of `entitlements.changed`: the Workspace's full current state.
 /// Consumers keep the latest by `changed_at`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

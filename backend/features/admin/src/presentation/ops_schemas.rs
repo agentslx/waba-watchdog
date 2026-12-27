@@ -142,6 +142,8 @@ pub struct FreeTierJson {
 pub struct HealthResponse {
     pub days: Vec<HealthDayJson>,
     pub counters: Vec<String>,
+    /// Counters nothing feeds yet: show "not measured", not 0.
+    pub not_connected: Vec<String>,
     pub aws_free_tier: FreeTierJson,
 }
 
@@ -157,6 +159,7 @@ impl From<HealthReport> for HealthResponse {
                 })
                 .collect(),
             counters: r.counters,
+            not_connected: r.not_connected,
             aws_free_tier: FreeTierJson {
                 status: "not_connected",
                 services: Vec::new(),

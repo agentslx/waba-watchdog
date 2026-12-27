@@ -66,7 +66,7 @@ All ten keys are required; the Lambda refuses to start otherwise.
 - Events: `subscription.created`, `subscription.updated`, `subscription.activated`, `subscription.canceled`, `subscription.past_due`, `subscription.paused`, `subscription.resumed`, `subscription.trialing`, `transaction.completed`, `transaction.payment_failed`. Every `subscription.*` event carries the full Subscription; transaction events are only acknowledged.
 - Save, then copy the **secret key** (`pdl_ntfset_...`) into secret `paddle_webhook_secret`.
 
-The endpoint answers 200 for processed, duplicate and ignored events, 401 for a bad or stale signature, 400 for a signed body it cannot read (for example a price that is not in `PADDLE_PRICE_IDS`: add it, then replay the event from the dashboard), 5xx on storage errors (Paddle retries).
+The endpoint answers 200 for processed, duplicate and ignored events, 401 for a bad or stale signature, 200 `{"status":"unreadable"}` for a signed body it cannot read (for example a price that is not in `PADDLE_PRICE_IDS`; retries would fail the same way, so they are stopped): it logs an error with the event id (Sentry) and counts `event_error` on the admin health view; add the price, then replay the event from the dashboard notification log, 5xx on storage errors (Paddle retries).
 
 ## 6. Configuration
 
