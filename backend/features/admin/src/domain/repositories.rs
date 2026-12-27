@@ -21,21 +21,30 @@ pub enum OpsError {
 pub trait FlagRepository: Send + Sync {
     /// Every setting, by name, global first.
     async fn list(&self) -> Result<Vec<FlagSetting>, OpsError>;
-    /// Sets (`Some`) or clears (`None`) a value; returns the value before.
-    async fn set(
+    /// Sets (`Some`) or clears (`None`) a value and writes the audit entry
+    /// `audit(before)` returns (`None`: no entry), all-or-nothing. Returns
+    /// the value before.
+    async fn set_audited(
         &self,
-        name: &str,
-        workspace_id: Option<&str>,
-        enabled: Option<bool>,
-        now: i64,
-        by: &str,
+        change: &FlagChange<'_>,
+        audit: &(dyn Fn(Option<bool>) -> Option<AuditItem> + Send + Sync),
     ) -> Result<Option<bool>, OpsError>;
+}
+
+/// One flag value to set (`Some`) or clear (`None`).
+#[derive(Debug, Clone, Copy)]
+pub struct FlagChange<'a> {
+    pub name: &'a str,
+    pub workspace_id: Option<&'a str>,
+    pub enabled: Option<bool>,
+    pub now: i64,
+    /// User id of the operator.
+    pub by: &'a str,
 }
 
 /// Shared audit log (also written by other domains, e.g. billing).
 #[async_trait]
 pub trait AuditRepository: Send + Sync {
-    async fn record(&self, item: AuditItem) -> Result<(), OpsError>;
     /// Newest first; one Workspace or all.
     async fn list(
         &self,

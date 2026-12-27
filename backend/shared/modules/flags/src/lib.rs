@@ -20,7 +20,7 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use infra_db::{Db, Entity, Index, Key, Query};
+use infra_db::{Db, Entity, Index, Key, Query, Transaction};
 use serde::{Deserialize, Serialize};
 
 /// How long a reader trusts a cached value.
@@ -115,6 +115,26 @@ fn setting(r: FlagRow) -> FlagSetting {
     }
 }
 
+fn check(name: &str, scope: &Scope) -> Result<(), Error> {
+    if !valid_name(name) {
+        return Err(Error::InvalidName(name.to_owned()));
+    }
+    if let Scope::Workspace(ws) = scope
+        && (ws.is_empty() || ws == GLOBAL || ws.contains('#'))
+    {
+        return Err(Error::InvalidScope);
+    }
+    Ok(())
+}
+
+/// A flag write added to a transaction ([`FlagStore::stage_set`]).
+pub struct StagedSet {
+    /// Commit with `Db::transact`.
+    pub tx: Transaction,
+    /// The value before the change.
+    pub before: Option<bool>,
+}
+
 #[derive(Clone)]
 pub struct FlagStore {
     db: Db,
@@ -144,14 +164,7 @@ impl FlagStore {
         now: i64,
         by: &str,
     ) -> Result<Option<bool>, Error> {
-        if !valid_name(name) {
-            return Err(Error::InvalidName(name.to_owned()));
-        }
-        if let Scope::Workspace(ws) = scope
-            && (ws.is_empty() || ws == GLOBAL || ws.contains('#'))
-        {
-            return Err(Error::InvalidScope);
-        }
+        check(name, scope)?;
         let before = self.get(name, scope).await?;
         let table = self.db.table::<FlagRow>();
         match enabled {
@@ -169,6 +182,44 @@ impl FlagStore {
             None => table.delete(&Key::new(name, scope.as_key())).await?,
         }
         Ok(before)
+    }
+
+    /// Like [`FlagStore::set`], but adds the write to `tx` (e.g. next to an
+    /// audit entry, `AuditLog::stage`), so it happens only if the whole
+    /// transaction does. A set is conditional on the value read here, so a
+    /// parallel write fails the commit (`ConditionFailed`) instead of
+    /// leaving a stale `before`. Clearing an unset value stages nothing.
+    pub async fn stage_set(
+        &self,
+        tx: Transaction,
+        name: &str,
+        scope: &Scope,
+        enabled: Option<bool>,
+        now: i64,
+        by: &str,
+    ) -> Result<StagedSet, Error> {
+        check(name, scope)?;
+        let key = Key::new(name, scope.as_key());
+        let current = self.db.table::<FlagRow>().get_versioned(&key).await?;
+        let before = current.as_ref().map(|c| c.item.enabled);
+        let tx = match (enabled, current) {
+            (Some(enabled), current) => {
+                let row = FlagRow {
+                    name: name.to_owned(),
+                    scope: scope.as_key().to_owned(),
+                    enabled,
+                    updated_at: now,
+                    updated_by: by.to_owned(),
+                };
+                match current {
+                    Some(c) => tx.put_if_version(&row, &c.version),
+                    None => tx.put_if_absent(&row),
+                }
+            }
+            (None, Some(_)) => tx.delete::<FlagRow>(&key),
+            (None, None) => tx,
+        };
+        Ok(StagedSet { tx, before })
     }
 
     /// Every setting, by name then scope (global first).

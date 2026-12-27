@@ -97,7 +97,6 @@ async fn put_flag(
     };
     let result = set_flag(
         state.flags.as_ref(),
-        state.audit.as_ref(),
         SetFlag {
             name: &name,
             workspace_id: input.workspace_id.as_deref(),
