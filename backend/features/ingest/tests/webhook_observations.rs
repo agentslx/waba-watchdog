@@ -87,9 +87,10 @@ async fn signed_status_payload_publishes_a_message_status_observation() {
     assert_eq!(e.connection_id.as_deref(), Some(h.connection_id.as_str()));
     assert_eq!(e.occurred_at, 1_782_460_800);
     let s: MessageStatus = e.decode().unwrap();
+    // Pseudonymized: the raw wamid often embeds the recipient's number.
     assert_eq!(
         s.wamid,
-        "wamid.HBgLMTY1MDU1NTEyMzQVAgARGBI5QTNDQTVCM0Q0Q0Q2RTY3RTcA"
+        common::wamid("wamid.HBgLMTY1MDU1NTEyMzQVAgARGBI5QTNDQTVCM0Q0Q0Q2RTY3RTcA")
     );
     assert_eq!(s.status, MessageStatusKind::Sent);
     assert_eq!(s.pricing.unwrap().category.as_deref(), Some("marketing"));
@@ -192,8 +193,8 @@ async fn same_status_in_a_different_payload_is_not_published_again() {
     assert_eq!(
         status_events(&h.bus),
         [
-            ("wamid.A".to_owned(), MessageStatusKind::Sent),
-            ("wamid.A".to_owned(), MessageStatusKind::Delivered),
+            (common::wamid("wamid.A"), MessageStatusKind::Sent),
+            (common::wamid("wamid.A"), MessageStatusKind::Delivered),
         ]
     );
 }
@@ -302,8 +303,8 @@ async fn bus_failure_returns_500_and_meta_retry_publishes_the_rest_once() {
     assert_eq!(
         status_events(&inner),
         [
-            ("wamid.C".to_owned(), MessageStatusKind::Sent),
-            ("wamid.C".to_owned(), MessageStatusKind::Delivered),
+            (common::wamid("wamid.C"), MessageStatusKind::Sent),
+            (common::wamid("wamid.C"), MessageStatusKind::Delivered),
         ]
     );
 }
@@ -339,8 +340,8 @@ async fn crash_before_publish_finishes_does_not_drop_the_meta_retry() {
     assert_eq!(
         status_events(&inner),
         [
-            ("wamid.E".to_owned(), MessageStatusKind::Sent),
-            ("wamid.E".to_owned(), MessageStatusKind::Delivered),
+            (common::wamid("wamid.E"), MessageStatusKind::Sent),
+            (common::wamid("wamid.E"), MessageStatusKind::Delivered),
         ]
     );
 

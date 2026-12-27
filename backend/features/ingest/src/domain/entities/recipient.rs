@@ -13,10 +13,15 @@
 //!   Keyed by Workspace, so the same person is not linkable across
 //!   Workspaces. Without the key, phone numbers (low entropy) cannot be
 //!   brute-forced from the hash.
+//! - [`PhoneHashKey::message_id_hash`]: same scheme for Meta's message id
+//!   (`wamid`), which often carries the number in base64.
 //!
 //! Rotation: one key at a time, no keyring. A new key (higher version)
 //! changes every hash from then on, so per-recipient counts restart; they
-//! only span short windows (15 min to a month). The version prefix makes
+//! only span short windows (15 min to a month). Message ids change too: a
+//! status that arrives after the rotation for a message sent before it
+//! looks like a new message (one extra status/billing record at most per
+//! message in flight). The version prefix makes
 //! hashes of different keys never equal. Runbook:
 //! `docs/runbooks/phone-hash-key.md`.
 
@@ -65,7 +70,26 @@ impl PhoneHashKey {
         let digest = mac.finalize().into_bytes();
         format!("{}:{}", self.version, hex::encode(&digest[..HASH_BYTES]))
     }
+
+    /// Pseudonym of Meta's message id (`wamid`) within one Workspace. A
+    /// wamid is base64 that often embeds the recipient's number, so it is
+    /// never stored or published; this stable value replaces it (dedupe by
+    /// `(wamid, status)` and per-message billing still match). Same shape
+    /// as a Recipient Hash; the `wamid` 0x00 label separates the two
+    /// domains, so a message id and a number never hash alike.
+    pub fn message_id_hash(&self, workspace_id: &str, wamid: &str) -> String {
+        let mut mac = Hmac::<Sha256>::new_from_slice(&self.key).expect("HMAC takes any key size");
+        mac.update(MESSAGE_ID_LABEL);
+        mac.update(workspace_id.as_bytes());
+        mac.update(&[0]);
+        mac.update(wamid.as_bytes());
+        let digest = mac.finalize().into_bytes();
+        format!("{}:{}", self.version, hex::encode(&digest[..HASH_BYTES]))
+    }
 }
+
+/// Domain-separation prefix of [`PhoneHashKey::message_id_hash`].
+const MESSAGE_ID_LABEL: &[u8] = b"wamid\0";
 
 /// Never prints the key.
 impl std::fmt::Debug for PhoneHashKey {

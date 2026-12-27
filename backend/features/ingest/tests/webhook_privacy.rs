@@ -157,6 +157,7 @@ async fn inbound_message_content_is_never_stored_or_published() {
         assert_eq!(stored_payloads(&h).await.len(), 1, "{kind}");
         let kept = everything_kept(&h).await;
         assert!(!kept.contains("SECRET"), "{kind}: {kept}");
+        assert!(!kept.contains("wamid."), "{kind}: wamid in {kept}");
         for content in UNMARKED_CONTENT.iter().chain(END_USER_NUMBERS) {
             assert!(!kept.contains(content), "{kind}: {content} in {kept}");
         }
@@ -174,6 +175,8 @@ async fn recipient_numbers_are_never_stored_or_published() {
         assert!(!h.bus.published().is_empty(), "{kind}");
         let kept = everything_kept(&h).await;
         assert!(!kept.contains("recipient_id"), "{kind}: {kept}");
+        // Meta message ids often embed the number in base64: only a pseudonym.
+        assert!(!kept.contains("wamid."), "{kind}: wamid in {kept}");
         for number in END_USER_NUMBERS {
             assert!(!kept.contains(number), "{kind}: {number} in {kept}");
         }
@@ -252,7 +255,7 @@ async fn stored_inbound_message_keeps_only_its_metadata() {
                 "messaging_product": "whatsapp",
                 "metadata": { "display_phone_number": "15550783881",
                               "phone_number_id": "106540352242922" },
-                "messages": [{ "id": "wamid.INBOUND_TEXT_0001",
+                "messages": [{ "id": common::wamid("wamid.INBOUND_TEXT_0001"),
                                "timestamp": "1782460900", "type": "text" }] } }] }] })
     );
 }
@@ -266,7 +269,7 @@ async fn status_next_to_inbound_messages_is_still_published() {
     let events = h.bus.published_of(event_types::MESSAGE_STATUS);
     assert_eq!(events.len(), 1);
     let status: MessageStatus = events[0].decode().unwrap();
-    assert_eq!(status.wamid, "wamid.INTERACTIVE_STATUS_0001");
+    assert_eq!(status.wamid, common::wamid("wamid.INTERACTIVE_STATUS_0001"));
     assert_eq!(
         status.pricing.and_then(|p| p.category).as_deref(),
         Some("utility")

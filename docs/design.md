@@ -91,6 +91,7 @@ Idempotency and avoiding redundant fetches:
 - **Safety Poll** always runs daily, even with healthy webhooks.
 - Billing per `wamid`: keep `pricing` from any status; bill once on first `delivered`/`read`; never bill `sent → failed`. Handle new `pricing.type`/`subtype` values (post 2026-10-01); `billable` is being deprecated.
 - IDs (`message_template_id`, `wamid`, phone ids) stored and sent to JS as strings.
+- `wamid` is pseudonymized in `ingest` before anything is stored or published (it is base64 that often embeds the recipient's number): `statuses[].id` and `messages[].id` become a keyed HMAC per Workspace under `phone_hash_key` (domain-separated from the Recipient Hash). Stable, so `(wamid, status)` dedupe and per-`wamid` billing work on the pseudonym; `context` ids are dropped.
 - `template_category_update` variants: impending (`correct_category`) and applied (`previous_category`, sometimes missing → diff against stored state).
 
 Retention (DynamoDB TTL): raw payloads 30d; dedupe keys 7d; per-`wamid` billing state 35d; category history, template snapshots, alerts, daily spend counters kept.

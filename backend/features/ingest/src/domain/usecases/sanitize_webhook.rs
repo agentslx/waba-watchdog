@@ -18,6 +18,13 @@
 //! Incoming keys with those two names are dropped like any unknown key.
 //! The business's own `display_phone_number` is kept.
 //!
+//! Meta's message ids (`statuses[].id`, `messages[].id`; a `wamid` is
+//! base64 that often embeds the recipient's number) are replaced by a
+//! stable keyed pseudonym (`PhoneHashKey::message_id_hash`, per
+//! Workspace), so dedupe by `(wamid, status)` and per-message billing
+//! still work. Other places that carry one (`context`, reactions) are not
+//! on the list.
+//!
 //! Applied after the signature check and before the payload is stored or
 //! normalized; the dedupe hash is taken on the original body.
 
@@ -34,9 +41,11 @@ enum Keep {
     /// A recipient phone number: replaced by `recipient_country` and
     /// `recipient_hash`, never copied.
     Recipient,
+    /// A Meta message id: replaced by its pseudonym under the same key.
+    MessageId,
 }
 
-use Keep::{Each, Object, Recipient, Value as Leaf};
+use Keep::{Each, MessageId, Object, Recipient, Value as Leaf};
 
 /// Who the payload belongs to: the Recipient Hash is keyed per Workspace.
 pub struct Pseudonymize<'a> {
@@ -53,7 +62,7 @@ const ERROR: &[(&str, Keep)] = &[
 ];
 
 const STATUS: &[(&str, Keep)] = &[
-    ("id", Leaf),
+    ("id", MessageId),
     ("status", Leaf),
     ("timestamp", Leaf),
     ("recipient_id", Recipient),
@@ -91,7 +100,7 @@ const MESSAGES: &[(&str, Keep)] = &[
     ("statuses", Each(STATUS)),
     (
         "messages",
-        Each(&[("id", Leaf), ("timestamp", Leaf), ("type", Leaf)]),
+        Each(&[("id", MessageId), ("timestamp", Leaf), ("type", Leaf)]),
     ),
     ("errors", Each(ERROR)),
 ];
@@ -224,6 +233,9 @@ fn keep(value: &Value, rule: &Keep, p: &Pseudonymize<'_>) -> Option<Value> {
     match rule {
         Keep::Value => is_scalar(value).then(|| value.clone()),
         Keep::Recipient => None,
+        Keep::MessageId => {
+            id_text(value).map(|id| Value::String(p.key.message_id_hash(p.workspace_id, &id)))
+        }
         Keep::Object(keys) => value.as_object().map(|v| Value::Object(object(v, keys, p))),
         Keep::Each(keys) => value.as_array().map(|items| {
             Value::Array(
@@ -252,6 +264,15 @@ fn object(
         }
     }
     out
+}
+
+/// A non-empty string, or an integer as text.
+fn id_text(v: &Value) -> Option<String> {
+    match v {
+        Value::String(s) if !s.trim().is_empty() => Some(s.clone()),
+        Value::Number(n) if n.is_u64() || n.is_i64() => Some(n.to_string()),
+        _ => None,
+    }
 }
 
 /// `recipient_id` -> `recipient_country` (if known) + `recipient_hash`.
