@@ -37,7 +37,7 @@ use crate::domain::usecases::change_plan::{ChangeError, PlanChange, change_plan}
 use crate::domain::usecases::checkout::{CheckoutInput, OrderError, start_checkout};
 use crate::domain::usecases::current_plan::current_plan;
 use crate::domain::usecases::customer_portal::{PortalError, customer_portal};
-use crate::domain::usecases::handle_payment_event::handle_payment_event;
+use crate::domain::usecases::handle_payment_event::{PaymentPorts, handle_payment_event};
 use crate::domain::usecases::start_trial::{Announce, start_trial};
 use crate::presentation::schemas::{
     ChangePlanBody, CheckoutBody, CheckoutResponse, ErrorBody, PlanResponse, PortalResponse,
@@ -339,17 +339,14 @@ async fn post_paddle_webhook(
         }
         Err(e) => return payment_error(e),
     };
-    match handle_payment_event(
-        &event,
-        state.clock.now(),
-        state.plans.as_ref(),
-        state.processed.as_ref(),
-        state.publisher.as_ref(),
-        state.founding.as_ref(),
-        state.binding.as_ref(),
-    )
-    .await
-    {
+    let ports = PaymentPorts {
+        plans: state.plans.as_ref(),
+        processed: state.processed.as_ref(),
+        publisher: state.publisher.as_ref(),
+        founding: state.founding.as_ref(),
+        binding: state.binding.as_ref(),
+    };
+    match handle_payment_event(&event, state.clock.now(), ports).await {
         Ok(outcome) => Json(WebhookAck {
             status: outcome.as_str(),
         })
