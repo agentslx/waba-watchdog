@@ -1,0 +1,405 @@
+//! Fake Meta Graph server for tests (feature `fake`): a wiremock server that
+//! answers like Graph API for the calls [`crate::GraphClient`] makes, from
+//! in-memory tokens and WABAs. Fake values only.
+//!
+//! ```ignore
+//! let meta = FakeMeta::start().await;
+//! meta.add_waba(FakeWaba::new("1001", "Acme", "EUR").phone("2001", "+1 555 0100", "Acme", "GREEN"));
+//! meta.add_token("fake-token", FakeToken::read_only(&["1001"]));
+//! meta.throttle_next(1, 80008, Some(1));                  // next answer: throttled
+//! let graph = GraphClient::new(http, meta.base_url()).with_retry(RetryPolicy::fast());
+//! ```
+
+use std::collections::{HashMap, VecDeque};
+use std::sync::{Arc, Mutex};
+
+use serde_json::{Value, json};
+use wiremock::matchers::any;
+use wiremock::{Mock, MockServer, Request, Respond, ResponseTemplate};
+
+use crate::{GRAPH_API_VERSION, SCOPE_MANAGEMENT, SCOPE_MESSAGING};
+
+/// A system user token known to the fake.
+#[derive(Debug, Clone)]
+pub struct FakeToken {
+    pub valid: bool,
+    pub scopes: Vec<String>,
+    /// WABA ids listed in `granular_scopes`; `None` = not listed (token reaches
+    /// every WABA of the fake).
+    pub waba_ids: Option<Vec<String>>,
+}
+
+impl FakeToken {
+    /// Only `whatsapp_business_management`, on these WABAs.
+    pub fn read_only(waba_ids: &[&str]) -> Self {
+        FakeToken {
+            valid: true,
+            scopes: vec![SCOPE_MANAGEMENT.to_owned()],
+            waba_ids: Some(waba_ids.iter().map(|s| (*s).to_owned()).collect()),
+        }
+    }
+
+    /// Management + messaging (can send messages: not read-only).
+    pub fn with_messaging(mut self) -> Self {
+        self.scopes.push(SCOPE_MESSAGING.to_owned());
+        self
+    }
+
+    /// Meta lists no target ids for the scope.
+    pub fn without_targets(mut self) -> Self {
+        self.waba_ids = None;
+        self
+    }
+
+    /// Valid token without any WhatsApp scope.
+    pub fn no_whatsapp_scope() -> Self {
+        FakeToken {
+            valid: true,
+            scopes: vec!["business_management".to_owned()],
+            waba_ids: Some(vec![]),
+        }
+    }
+
+    /// Expired or revoked.
+    pub fn expired() -> Self {
+        FakeToken {
+            valid: false,
+            scopes: vec![],
+            waba_ids: Some(vec![]),
+        }
+    }
+
+    fn reaches(&self, waba_id: &str) -> bool {
+        self.valid
+            && self.scopes.iter().any(|s| s == SCOPE_MANAGEMENT)
+            && self
+                .waba_ids
+                .as_ref()
+                .is_none_or(|ids| ids.iter().any(|id| id == waba_id))
+    }
+}
+
+/// A WABA with its Phone Numbers and Templates.
+#[derive(Debug, Clone)]
+pub struct FakeWaba {
+    pub id: String,
+    pub name: String,
+    pub currency: String,
+    pub timezone_id: String,
+    pub phone_numbers: Vec<Value>,
+    pub templates: Vec<Value>,
+}
+
+impl FakeWaba {
+    pub fn new(id: &str, name: &str, currency: &str) -> Self {
+        FakeWaba {
+            id: id.to_owned(),
+            name: name.to_owned(),
+            currency: currency.to_owned(),
+            timezone_id: "1".to_owned(),
+            phone_numbers: vec![],
+            templates: vec![],
+        }
+    }
+
+    pub fn phone(mut self, id: &str, display: &str, verified_name: &str, quality: &str) -> Self {
+        self.phone_numbers.push(json!({
+            "id": id,
+            "display_phone_number": display,
+            "verified_name": verified_name,
+            "quality_rating": quality,
+        }));
+        self
+    }
+
+    pub fn template(
+        mut self,
+        id: &str,
+        name: &str,
+        language: &str,
+        status: &str,
+        category: &str,
+    ) -> Self {
+        self.templates.push(json!({
+            "id": id,
+            "name": name,
+            "language": language,
+            "status": status,
+            "category": category,
+        }));
+        self
+    }
+
+    /// `n` approved Utility Templates with generated ids (paging tests).
+    pub fn many_templates(mut self, n: usize) -> Self {
+        for i in 0..n {
+            let id = format!("{}{:04}", self.id, i);
+            self = self.template(
+                &id,
+                &format!("template_{i}"),
+                "en_US",
+                "APPROVED",
+                "UTILITY",
+            );
+        }
+        self
+    }
+}
+
+#[derive(Debug, Clone)]
+enum Fault {
+    Throttle {
+        code: i64,
+        regain_minutes: Option<u64>,
+        retry_after_secs: Option<u64>,
+    },
+    Status(u16),
+}
+
+#[derive(Default)]
+struct State {
+    tokens: HashMap<String, FakeToken>,
+    wabas: HashMap<String, FakeWaba>,
+    faults: VecDeque<Fault>,
+    page_size: Option<usize>,
+    /// Paths (without version and query) of every request, in order.
+    requests: Vec<String>,
+}
+
+/// The fake server. Keep it alive for the whole test.
+pub struct FakeMeta {
+    server: MockServer,
+    state: Arc<Mutex<State>>,
+}
+
+impl FakeMeta {
+    pub async fn start() -> Self {
+        let server = MockServer::start().await;
+        let state = Arc::new(Mutex::new(State::default()));
+        Mock::given(any())
+            .respond_with(Responder {
+                state: state.clone(),
+            })
+            .mount(&server)
+            .await;
+        FakeMeta { server, state }
+    }
+
+    /// Base URL for `GraphClient::new` (version included).
+    pub fn base_url(&self) -> String {
+        format!("{}/{GRAPH_API_VERSION}", self.server.uri())
+    }
+
+    fn state(&self) -> std::sync::MutexGuard<'_, State> {
+        self.state.lock().expect("fake meta state")
+    }
+
+    pub fn add_token(&self, token: &str, info: FakeToken) {
+        self.state().tokens.insert(token.to_owned(), info);
+    }
+
+    /// Meta revokes the token (it answers code 190 from now on).
+    pub fn revoke_token(&self, token: &str) {
+        if let Some(t) = self.state().tokens.get_mut(token) {
+            t.valid = false;
+        }
+    }
+
+    pub fn add_waba(&self, waba: FakeWaba) {
+        self.state().wabas.insert(waba.id.clone(), waba);
+    }
+
+    /// The next `n` answers are throttled with Graph error `code` (e.g.
+    /// 80008), with `X-Business-Use-Case-Usage` regain minutes when given.
+    pub fn throttle_next(&self, n: usize, code: i64, regain_minutes: Option<u64>) {
+        let mut state = self.state();
+        for _ in 0..n {
+            state.faults.push_back(Fault::Throttle {
+                code,
+                regain_minutes,
+                retry_after_secs: None,
+            });
+        }
+    }
+
+    /// The next `n` answers are HTTP 429 with `Retry-After: secs`.
+    pub fn too_many_requests_next(&self, n: usize, retry_after_secs: u64) {
+        let mut state = self.state();
+        for _ in 0..n {
+            state.faults.push_back(Fault::Throttle {
+                code: 4,
+                regain_minutes: None,
+                retry_after_secs: Some(retry_after_secs),
+            });
+        }
+    }
+
+    /// The next `n` answers are plain HTTP `status` (e.g. 500).
+    pub fn fail_next(&self, n: usize, status: u16) {
+        let mut state = self.state();
+        for _ in 0..n {
+            state.faults.push_back(Fault::Status(status));
+        }
+    }
+
+    /// Page size for list calls (default: the request's `limit`).
+    pub fn page_size(&self, n: usize) {
+        self.state().page_size = Some(n);
+    }
+
+    /// Paths requested so far (`debug_token`, `1001`, `1001/phone_numbers`, ...).
+    pub fn requests(&self) -> Vec<String> {
+        self.state().requests.clone()
+    }
+}
+
+struct Responder {
+    state: Arc<Mutex<State>>,
+}
+
+fn graph_error(status: u16, code: i64, subcode: Option<i64>, message: &str) -> ResponseTemplate {
+    let mut error = json!({
+        "message": message,
+        "type": "OAuthException",
+        "code": code,
+        "fbtrace_id": "FakeTrace",
+    });
+    if let Some(sub) = subcode {
+        error["error_subcode"] = json!(sub);
+    }
+    ResponseTemplate::new(status).set_body_json(json!({ "error": error }))
+}
+
+fn query(request: &Request, name: &str) -> Option<String> {
+    request
+        .url
+        .query_pairs()
+        .find(|(k, _)| k == name)
+        .map(|(_, v)| v.into_owned())
+}
+
+fn paged(request: &Request, items: &[Value], page_size: Option<usize>) -> ResponseTemplate {
+    let limit = query(request, "limit")
+        .and_then(|l| l.parse::<usize>().ok())
+        .unwrap_or(25);
+    let size = page_size.unwrap_or(limit).clamp(1, limit.max(1));
+    let start = query(request, "after")
+        .and_then(|a| a.strip_prefix("cursor-")?.parse::<usize>().ok())
+        .unwrap_or(0)
+        .min(items.len());
+    let end = (start + size).min(items.len());
+    let mut paging = json!({ "cursors": { "before": format!("cursor-{start}"), "after": format!("cursor-{end}") } });
+    if end < items.len() {
+        paging["next"] = json!(format!("{}?after=cursor-{end}", request.url.path()));
+    }
+    ResponseTemplate::new(200).set_body_json(json!({ "data": items[start..end], "paging": paging }))
+}
+
+impl Respond for Responder {
+    fn respond(&self, request: &Request) -> ResponseTemplate {
+        let mut state = self.state.lock().expect("fake meta state");
+        let prefix = format!("/{GRAPH_API_VERSION}/");
+        let path = request
+            .url
+            .path()
+            .strip_prefix(&prefix)
+            .unwrap_or(request.url.path())
+            .trim_end_matches('/')
+            .to_owned();
+        state.requests.push(path.clone());
+
+        if let Some(fault) = state.faults.pop_front() {
+            return match fault {
+                Fault::Throttle {
+                    code,
+                    regain_minutes,
+                    retry_after_secs,
+                } => {
+                    let status = if retry_after_secs.is_some() { 429 } else { 400 };
+                    let mut response = graph_error(status, code, None, "Rate limit hit (fake)");
+                    if let Some(m) = regain_minutes {
+                        let usage = json!({ "fake-business": [{
+                            "type": "whatsapp_business_management",
+                            "call_count": 100, "total_cputime": 10, "total_time": 10,
+                            "estimated_time_to_regain_access": m,
+                        }]});
+                        response =
+                            response.insert_header("x-business-use-case-usage", usage.to_string());
+                    }
+                    if let Some(s) = retry_after_secs {
+                        response = response.insert_header("retry-after", s.to_string());
+                    }
+                    response
+                }
+                Fault::Status(status) => {
+                    ResponseTemplate::new(status).set_body_string("fake failure")
+                }
+            };
+        }
+
+        let bearer = request
+            .headers
+            .get("authorization")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.strip_prefix("Bearer "))
+            .map(str::to_owned);
+        let Some(token) = bearer.and_then(|b| state.tokens.get(&b).cloned()) else {
+            return graph_error(400, 190, None, "Invalid OAuth access token (fake)");
+        };
+        if !token.valid {
+            return graph_error(400, 190, Some(463), "Session has expired (fake)");
+        }
+
+        if path == "debug_token" {
+            let input = query(request, "input_token").unwrap_or_default();
+            let Some(info) = state.tokens.get(&input) else {
+                return ResponseTemplate::new(200)
+                    .set_body_json(json!({ "data": { "is_valid": false } }));
+            };
+            let granular: Vec<Value> = info
+                .scopes
+                .iter()
+                .filter(|s| s.starts_with("whatsapp_"))
+                .map(|s| match &info.waba_ids {
+                    Some(ids) => json!({ "scope": s, "target_ids": ids }),
+                    None => json!({ "scope": s }),
+                })
+                .collect();
+            return ResponseTemplate::new(200).set_body_json(json!({ "data": {
+                "app_id": "fake-app",
+                "type": "SYSTEM_USER",
+                "application": "Fake App",
+                "is_valid": info.valid,
+                "expires_at": 0,
+                "scopes": info.scopes,
+                "granular_scopes": granular,
+                "user_id": "fake-system-user",
+            }}));
+        }
+
+        let mut parts = path.splitn(2, '/');
+        let waba_id = parts.next().unwrap_or_default().to_owned();
+        let edge = parts.next();
+        let Some(waba) = state
+            .wabas
+            .get(&waba_id)
+            .cloned()
+            .filter(|_| token.reaches(&waba_id))
+        else {
+            return graph_error(
+                400,
+                100,
+                Some(33),
+                "Unsupported get request. Object does not exist or cannot be loaded due to missing permissions (fake)",
+            );
+        };
+        match edge {
+            None => ResponseTemplate::new(200).set_body_json(json!({
+                "id": waba.id, "name": waba.name, "currency": waba.currency, "timezone_id": waba.timezone_id,
+            })),
+            Some("phone_numbers") => paged(request, &waba.phone_numbers, state.page_size),
+            Some("message_templates") => paged(request, &waba.templates, state.page_size),
+            Some(_) => graph_error(400, 100, None, "Unknown edge (fake)"),
+        }
+    }
+}

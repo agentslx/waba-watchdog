@@ -2,7 +2,7 @@
 //! validated as a whole: one bad field rejects the update.
 
 use crate::domain::entities::profile::{Language, Profile};
-use crate::domain::entities::workspace::{Currency, SettingsPatch, Timezone};
+use crate::domain::entities::workspace::{Currency, SettingsPatch, Timezone, WorkspaceId};
 use crate::domain::repositories::{ProfileRepository, StorageError};
 
 /// Raw fields from the request; `None` = unchanged.
@@ -48,6 +48,7 @@ pub async fn update_workspace_settings(
         timezone,
         currency,
         onboarding_completed: change.onboarding_completed,
+        suggested_currency: None,
     };
     profile.workspace.settings = profiles
         .update_settings(&profile.workspace.id, &patch)
@@ -66,4 +67,24 @@ pub async fn update_language(
         .await?;
     profile.user.language = Some(language);
     Ok(profile)
+}
+
+/// A currency suggested by another domain (`workspace.currency_suggested`):
+/// becomes the Workspace Currency only while the initial default is still
+/// in place. An unknown code is ignored. Idempotent.
+pub async fn apply_suggested_currency(
+    workspace_id: &WorkspaceId,
+    currency: &str,
+    profiles: &dyn ProfileRepository,
+) -> Result<(), StorageError> {
+    let Some(currency) = Currency::parse(currency) else {
+        tracing::warn!("suggested currency is not a known ISO 4217 code, ignored");
+        return Ok(());
+    };
+    let patch = SettingsPatch {
+        suggested_currency: Some(currency),
+        ..SettingsPatch::default()
+    };
+    profiles.update_settings(workspace_id, &patch).await?;
+    Ok(())
 }

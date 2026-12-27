@@ -30,6 +30,22 @@ CORS: only the edge Worker sets CORS headers (`edge/src/cors.ts`); Lambdas never
 
 Outbound HTTP (`infra-http`): one client config for everything, `infra_http::client(DEFAULT_TIMEOUT)` (rustls, our user agent, redirects off against SSRF). Build it once in `Infra::from_config` and clone it into datasources and module impls (Paddle, OIDC, notifiers, workspace API). A shorter limit for one call: `RequestBuilder::timeout`.
 
+## Meta Graph API (`infra-meta-graph`, product only)
+
+Only in the composition root and `data/`. Domain code calls its own port (`ingest`: `MetaGraph`).
+
+```rust
+let graph = GraphClient::new(http.clone(), &config.meta_graph_url); // Infra::from_config; META_GRAPH_URL, default DEFAULT_BASE_URL
+let info = graph.debug_token(token).await?;          // is_valid, scopes, waba_ids() (granular_scopes target_ids)
+graph.waba(token, waba_id).await?;                    // id, name, currency, timezone_id
+graph.phone_numbers(token, waba_id).await?;           // every page; also message_templates
+```
+
+- Token in `Authorization: Bearer` (debug_token also needs it as `input_token`); errors never carry URLs. Never log tokens.
+- Rate limits: throttled (codes 4, 17, 32, 613, 80004, 80008, 130429, HTTP 429) and transient (1, 2, `is_transient`, 5xx) answers are retried with backoff (`RetryPolicy`, default 3 tries, max 5 s sleep), honoring `Retry-After` and `X-Business-Use-Case-Usage` `estimated_time_to_regain_access`. A longer wait returns `Error::RateLimited { retry_after }` at once (HTTP routes answer 503 `meta_rate_limited` + `Retry-After`; pollers retry next run).
+- Tests: `infra_meta_graph::fake::FakeMeta` (feature `fake`, wiremock): `add_token(FakeToken::read_only(&[waba]))`, `add_waba(FakeWaba::new(..).phone(..).template(..))`, `throttle_next`, `too_many_requests_next`, `fail_next`, `page_size`, `requests()`. Use `RetryPolicy::fast()`. Contract: `shared/modules/meta-graph/tests/client.rs`.
+- Meta App Connections live in `ingest` (product, all Data Modes; `workspace` stays generic for the template): `/connections` routes, global `waba_claim` (one Workspace per WABA, put-if-absent in the connect transaction), WABAs/Phone Numbers/Templates under their parent. The first WABA's currency goes to `workspace` as `workspace.currency_suggested` (applied only while the currency is the initial default).
+
 ## Observability (`infra-observability`)
 
 `let _observability = infra_observability::init();` first in `main` (keep the guard). JSON logs to stdout; with `SENTRY_DSN` set (Pulumi), `tracing::error!` and panics go to Sentry, `warn!`/`info!` become breadcrumbs. Errors only (no tracing, sessions, logs). Every event passes `scrub` (emails, tokens, phone numbers, query strings, cookies, bodies removed; user = id only), but still never log PII on purpose. Tags: `SENTRY_ENVIRONMENT` (default `APP_ENV`), `SENTRY_RELEASE`.

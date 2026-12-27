@@ -1,0 +1,31 @@
+//! `META_GRAPH_URL`: production default, https only when deployed.
+
+use ingest::config::meta_graph_url_in;
+
+fn vars(url: Option<&'static str>) -> impl Fn(&str) -> Option<String> {
+    move |k| {
+        (k == "META_GRAPH_URL")
+            .then(|| url.map(str::to_owned))
+            .flatten()
+    }
+}
+
+#[test]
+fn defaults_to_the_graph_api() {
+    assert_eq!(
+        meta_graph_url_in(vars(None), true).unwrap(),
+        infra_meta_graph::DEFAULT_BASE_URL
+    );
+    assert_eq!(
+        meta_graph_url_in(vars(Some("https://graph.example/v24.0/")), true).unwrap(),
+        "https://graph.example/v24.0"
+    );
+}
+
+#[test]
+fn plain_http_only_for_a_local_fake_and_never_when_deployed() {
+    assert!(meta_graph_url_in(vars(Some("http://localhost:9090/v24.0")), false).is_ok());
+    assert!(meta_graph_url_in(vars(Some("http://localhost:9090/v24.0")), true).is_err());
+    assert!(meta_graph_url_in(vars(Some("http://graph.example")), false).is_err());
+    assert!(meta_graph_url_in(vars(Some("ftp://x")), false).is_err());
+}

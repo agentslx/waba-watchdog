@@ -26,6 +26,8 @@ pub struct TestApp {
     pub db: Db,
     pub bus: MemoryBus,
     router: axum::Router,
+    /// SNS entry point (`workspace::events`).
+    pub events: Arc<dyn infra_event_bus::EventHandler>,
 }
 
 pub fn app() -> TestApp {
@@ -67,13 +69,20 @@ pub fn app() -> TestApp {
     let clock: infra_clock::SharedClock = Arc::new(infra_clock::FakeClock::at(T0));
     let db = Db::memory().with_clock(clock.clone());
     let bus = MemoryBus::new();
-    let router = workspace::app(Infra {
+    let infra = Infra {
         db: db.clone(),
         verifier: Arc::new(verifier),
         bus: Arc::new(bus.clone()),
         clock,
-    });
-    TestApp { db, bus, router }
+    };
+    let events = workspace::events(&infra);
+    let router = workspace::app(infra);
+    TestApp {
+        db,
+        bus,
+        router,
+        events,
+    }
 }
 
 pub struct Res {

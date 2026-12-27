@@ -5,23 +5,39 @@ use infra_cipher::Sealed;
 use infra_db::{Entity, Index, Key};
 use serde::{Deserialize, Serialize};
 
-/// Connections of one Workspace (for the future `workspace` feature).
+/// Connections of one Workspace (`GET /connections`).
 pub const CONNECTIONS_BY_WORKSPACE: Index = Index::new("by_workspace");
+
+fn webhook_mode() -> String {
+    "webhook".to_owned()
+}
 
 /// One Meta App Connection. Key: `connection_id` alone (direct lookup on
 /// every webhook). Secrets are sealed with AAD
-/// `[workspace_id, connection_id, <field name>]`.
+/// `[workspace_id, connection_id, <field name>]`. Webhook mode has the App
+/// Secret and verify token; Polling mode only the system user token.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MetaAppConnectionRow {
     pub connection_id: String,
     pub workspace_id: String,
-    pub app_id: String,
-    pub app_secret: Sealed,
+    /// `polling`, `webhook`, `tech_provider` (rows before ticket 20: webhook).
+    #[serde(default = "webhook_mode")]
+    pub data_mode: String,
+    #[serde(default)]
+    pub app_id: Option<String>,
+    #[serde(default)]
+    pub app_secret: Option<Sealed>,
     pub system_user_token: Option<Sealed>,
+    /// Last 4 characters of the system user token (shown to the user).
+    #[serde(default)]
+    pub token_hint: Option<String>,
     /// Hex SHA-256 of the verify token; the plain token is shown once.
-    pub verify_token_sha256: String,
+    #[serde(default)]
+    pub verify_token_sha256: Option<String>,
     /// Unix seconds.
     pub created_at: i64,
+    #[serde(default)]
+    pub token_updated_at: Option<i64>,
 }
 
 /// Key of one Meta App Connection (also for tests reading it back).
@@ -40,6 +56,92 @@ impl Entity for MetaAppConnectionRow {
     fn index_key(&self, index: &Index) -> Option<Key> {
         (*index == CONNECTIONS_BY_WORKSPACE)
             .then(|| Key::new(&self.workspace_id, &self.connection_id))
+    }
+}
+
+/// Global WABA claim: a WABA belongs to at most one Workspace. Written
+/// with put-if-absent in the same transaction as its connection.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WabaClaimRow {
+    pub waba_id: String,
+    pub workspace_id: String,
+    pub connection_id: String,
+    pub claimed_at: i64,
+}
+
+impl WabaClaimRow {
+    pub fn key_of(waba_id: &str) -> Key {
+        Key::single(waba_id)
+    }
+}
+
+impl Entity for WabaClaimRow {
+    const TABLE: &'static str = "waba_claim";
+
+    fn key(&self) -> Key {
+        Self::key_of(&self.waba_id)
+    }
+}
+
+/// A WABA under its connection (discovered with the connection's token).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ConnectedWabaRow {
+    pub connection_id: String,
+    pub waba_id: String,
+    pub workspace_id: String,
+    pub name: Option<String>,
+    /// Meta's currency of the WABA (ISO 4217).
+    pub currency: Option<String>,
+    pub timezone_id: Option<String>,
+    pub template_count: u32,
+    pub discovered_at: i64,
+}
+
+impl Entity for ConnectedWabaRow {
+    const TABLE: &'static str = "connected_waba";
+
+    fn key(&self) -> Key {
+        Key::new(&self.connection_id, &self.waba_id)
+    }
+}
+
+/// A Phone Number under its WABA.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WabaPhoneNumberRow {
+    pub waba_id: String,
+    pub phone_number_id: String,
+    pub display_phone_number: Option<String>,
+    pub verified_name: Option<String>,
+    pub quality_rating: Option<String>,
+    pub discovered_at: i64,
+}
+
+impl Entity for WabaPhoneNumberRow {
+    const TABLE: &'static str = "waba_phone_number";
+
+    fn key(&self) -> Key {
+        Key::new(&self.waba_id, &self.phone_number_id)
+    }
+}
+
+/// A Template under its WABA, as discovered (snapshots come with the
+/// templates feature).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct WabaTemplateRow {
+    pub waba_id: String,
+    pub template_id: String,
+    pub name: String,
+    pub language: Option<String>,
+    pub status: Option<String>,
+    pub category: Option<String>,
+    pub discovered_at: i64,
+}
+
+impl Entity for WabaTemplateRow {
+    const TABLE: &'static str = "waba_template";
+
+    fn key(&self) -> Key {
+        Key::new(&self.waba_id, &self.template_id)
     }
 }
 

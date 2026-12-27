@@ -15,16 +15,24 @@ name = "seed-connection"
 path = "src/bin/seed_connection.rs"
 
 [dependencies]
+# Read model of the Workspace/Member tables (`workspace::directory`): the
+# caller's Workspace on `/connections`.
+workspace.workspace = true
+infra-auth = { workspace = true, features = ["jwt", "dev"] }
 infra-cipher.workspace = true
 infra-clock.workspace = true
 infra-db = { workspace = true, features = ["dynamodb"] }
 infra-event-bus = { workspace = true, features = ["sns"] }
+infra-env.workspace = true
 infra-health.workspace = true
+infra-http.workspace = true
+infra-meta-graph.workspace = true
 infra-observability.workspace = true
 infra-runtime.workspace = true
 infra-secrets = { workspace = true, features = ["ssm"] }
 async-trait.workspace = true
 axum.workspace = true
+futures.workspace = true
 base64.workspace = true
 hex.workspace = true
 hmac.workspace = true
@@ -41,5 +49,10 @@ uuid.workspace = true
 
 [dev-dependencies]
 async-trait.workspace = true
+http-body-util.workspace = true
+infra-auth = { workspace = true, features = ["testing"] }
+infra-clock = { workspace = true, features = ["fake"] }
+infra-meta-graph = { workspace = true, features = ["fake"] }
 infra-runtime = { workspace = true, features = ["testing"] }
 serde_json.workspace = true
+tower.workspace = true

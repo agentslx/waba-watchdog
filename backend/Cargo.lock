@@ -2339,6 +2339,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "infra-meta-graph"
+version = "0.1.0"
+dependencies = [
+ "infra-http",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+ "wiremock",
+]
+
+[[package]]
 name = "infra-notifier"
 version = "0.1.0"
 dependencies = [
@@ -2425,13 +2439,19 @@ dependencies = [
  "async-trait",
  "axum",
  "base64 0.22.1",
+ "futures",
  "hex",
  "hmac 0.12.1",
+ "http-body-util",
+ "infra-auth",
  "infra-cipher",
  "infra-clock",
  "infra-db",
+ "infra-env",
  "infra-event-bus",
  "infra-health",
+ "infra-http",
+ "infra-meta-graph",
  "infra-observability",
  "infra-runtime",
  "infra-secrets",
@@ -2443,8 +2463,10 @@ dependencies = [
  "subtle",
  "thiserror 2.0.24",
  "tokio",
+ "tower",
  "tracing",
  "uuid",
+ "workspace",
 ]
 
 [[package]]

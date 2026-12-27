@@ -44,7 +44,7 @@ backend/                          # one Cargo workspace; every module/feature is
     modules/                      # each = trait + impls in one crate, impls behind cargo features
       db/  event-bus/  secrets/  cipher/  auth/  notifier/  payments/
       i18n/ (Fluent)  runtime/  observability/  http/  clock/
-      flags/  health/  audit/  meta-graph/ (planned)
+      flags/  health/  audit/  meta-graph/
   features/<domain>/              # one crate + one binary = one Lambda
     presentation/  lambda_handler.rs  schemas.rs
     domain/        usecases/<usecase>.rs  entities/<private_entity>.rs  (+ repository traits)
@@ -67,9 +67,9 @@ Dependency rule: `domain` depends on no infra crate. Enforced in CI.
 
 | Lambda | Owns |
 |---|---|
-| `ingest` | Meta webhook GET verify / POST. No user auth. Verify HMAC on raw body, dedupe, store raw, publish to bus. |
+| `ingest` | Data acquisition for every Data Mode. Meta webhook GET verify / POST (no user auth; verify HMAC on raw body, dedupe, store raw, publish to bus). Meta App Connections (encrypted credentials, Data Mode), WABA claims, discovered WABAs / Phone Numbers / Templates, `/connections` (owner auth). Product part, so `workspace` stays generic (ADR-0008). |
 | `auth` | Users (internal ids), Login Identities, login codes, sessions and refresh tokens, Google OIDC, Two-Step Verification (TOTP, Recovery Codes), access token signing (ADR-0009) |
-| `workspace` | Profiles (user record: email, language), Workspaces, Members, Meta App Connections, WABAs, encrypted credentials, app subscription to WABA, Data Mode, onboarding |
+| `workspace` | Profiles (user record: email, language), Workspaces, Members, settings (default Workspace Currency from `workspace.currency_suggested`), onboarding |
 | `templates` | Template state + snapshots, Category history, Reclassification detection, Lint (rules + LLM), Appeal Pack |
 | `spend` | Message billing state, Rate Card, FX, Estimated vs Meta-Reported Spend, Budgets, BSP Reconciliation, Frequency-Cap Failure counts, Quality Rating |
 | `alerts` | Alert rules, Channels, outbox delivery, Action Webhooks, Playbooks, history |

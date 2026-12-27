@@ -193,19 +193,33 @@ const authEnv = (ctx: DomainContext) => ({
 
 export const domains: DomainSpec[] = [
   {
+    // Data acquisition (ADR-0005): Meta webhooks, and Meta App Connections
+    // in Polling mode (ticket 20: token check, WABA discovery over the
+    // Graph API, user auth on `/connections`). Discovery pages through
+    // Templates and may wait out short Meta throttling: 30 s.
     name: "ingest",
-    timeoutSeconds: 15,
+    timeoutSeconds: 30,
+    // Observations, `workspace.currency_suggested`.
     publishes: true,
-    secrets: ["cipher_master_keys", "phone_hash_key"],
+    secrets: ["cipher_master_keys", "phone_hash_key", "auth_verification_keys"],
     tables: {
       meta_app_connection: "readwrite",
+      waba_claim: "readwrite",
+      connected_waba: "readwrite",
+      waba_phone_number: "readwrite",
+      waba_template: "readwrite",
       webhook_dedupe: "readwrite",
       webhook_payload: "readwrite",
       observation_dedupe: "readwrite",
       // Webhook health counters (`infra-health`), read by admin.
       [HEALTH_COUNTER]: "readwrite",
+      // The caller's Workspace (`workspace::directory` read model).
+      user_profile: "read",
+      workspace: "read",
+      member: "read",
     },
-    routes: [{ prefix: "/webhooks/meta/" }],
+    env: authEnv,
+    routes: [{ prefix: "/webhooks/meta/" }, { prefix: "/connections" }],
     // Unknown connection: 404 from the Lambda (cold start read SSM keys).
     smoke: { method: "GET", path: "/webhooks/meta/smoke-test-unknown", expectStatus: 404 },
   },
@@ -213,6 +227,8 @@ export const domains: DomainSpec[] = [
     name: "workspace",
     // `workspace.created` (billing starts the trial).
     publishes: true,
+    // Default Workspace Currency from the first WABA (ingest, ticket 20).
+    subscribes: ["workspace.currency_suggested"],
     secrets: ["auth_verification_keys"],
     tables: { user_profile: "readwrite", workspace: "readwrite", member: "readwrite" },
     env: authEnv,

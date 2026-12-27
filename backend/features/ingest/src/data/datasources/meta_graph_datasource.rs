@@ -1,0 +1,104 @@
+//! `MetaGraph` port over `infra_meta_graph::GraphClient` (read-only calls
+//! with the user's system user token).
+
+use async_trait::async_trait;
+use infra_meta_graph::{Error, GraphClient, SCOPE_MANAGEMENT, SCOPE_MESSAGING};
+
+use crate::domain::entities::connection::{
+    DiscoveredWaba, PhoneNumber, SystemUserToken, Template, TokenScope,
+};
+use crate::domain::repositories::{GraphError, MetaGraph};
+
+pub struct GraphMetaApi {
+    graph: GraphClient,
+}
+
+impl GraphMetaApi {
+    pub fn new(graph: GraphClient) -> Self {
+        Self { graph }
+    }
+}
+
+fn graph_error(e: Error) -> GraphError {
+    match e {
+        Error::InvalidToken => GraphError::InvalidToken,
+        Error::NotFound | Error::PermissionDenied { .. } => GraphError::NoAccess,
+        Error::RateLimited { retry_after } => GraphError::RateLimited {
+            retry_after_secs: retry_after.map(|d| d.as_secs()),
+        },
+        e @ (Error::Unavailable(_) | Error::Api { .. } | Error::Decode(_)) => {
+            GraphError::Unavailable(e.to_string())
+        }
+    }
+}
+
+#[async_trait]
+impl MetaGraph for GraphMetaApi {
+    async fn inspect_token(&self, token: &SystemUserToken) -> Result<TokenScope, GraphError> {
+        let info = self
+            .graph
+            .debug_token(token.expose())
+            .await
+            .map_err(graph_error)?;
+        if !info.is_valid {
+            return Err(GraphError::InvalidToken);
+        }
+        Ok(TokenScope {
+            waba_ids: info.waba_ids(),
+            can_read: info.has_scope(SCOPE_MANAGEMENT),
+            can_send: info.has_scope(SCOPE_MESSAGING),
+        })
+    }
+
+    async fn discover_waba(
+        &self,
+        token: &SystemUserToken,
+        waba_id: &str,
+    ) -> Result<DiscoveredWaba, GraphError> {
+        let t = token.expose();
+        let waba = self.graph.waba(t, waba_id).await.map_err(graph_error)?;
+        let phones = self
+            .graph
+            .phone_numbers(t, waba_id)
+            .await
+            .map_err(graph_error)?;
+        let templates = self
+            .graph
+            .message_templates(t, waba_id)
+            .await
+            .map_err(graph_error)?;
+        Ok(DiscoveredWaba {
+            waba_id: waba.id,
+            name: waba.name,
+            currency: waba.currency,
+            timezone_id: waba.timezone_id,
+            phone_numbers: phones
+                .into_iter()
+                .map(|p| PhoneNumber {
+                    phone_number_id: p.id,
+                    display_phone_number: p.display_phone_number,
+                    verified_name: p.verified_name,
+                    quality_rating: p.quality_rating,
+                })
+                .collect(),
+            templates: templates
+                .into_iter()
+                .map(|t| Template {
+                    template_id: t.id,
+                    name: t.name,
+                    language: t.language,
+                    status: t.status,
+                    category: t.category,
+                })
+                .collect(),
+        })
+    }
+
+    async fn check_waba(&self, token: &SystemUserToken, waba_id: &str) -> Result<(), GraphError> {
+        self.graph
+            .waba(token.expose(), waba_id)
+            .await
+            .map(|_| ())
+            .map_err(graph_error)
+    }
+}

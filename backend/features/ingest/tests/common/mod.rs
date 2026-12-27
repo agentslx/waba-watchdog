@@ -2,6 +2,8 @@
 
 #![allow(dead_code)]
 
+pub mod connections;
+
 use std::sync::Arc;
 
 use axum::Router;
@@ -15,7 +17,7 @@ use ingest::domain::entities::recipient::PhoneHashKey;
 /// Fake values, test only.
 pub const APP_SECRET: &str = "fake-app-secret-for-tests";
 pub const WORKSPACE_ID: &str = "ws-test";
-const TEST_KEYRING: &str = "1:AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=";
+pub const TEST_KEYRING: &str = "1:AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=";
 pub const TEST_PHONE_HASH_KEY: &str = "1:BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=";
 
 pub fn phone_hash_key() -> PhoneHashKey {
@@ -48,6 +50,12 @@ impl Harness {
             phone_hash_key: Arc::new(phone_hash_key()),
             // Wall clock: the in-memory db applies TTL against real time.
             clock: Arc::new(infra_clock::SystemClock),
+            verifier: Arc::new(infra_auth::testing::FakeTokenVerifier::new()),
+            // Webhook tests never call Meta.
+            graph: infra_meta_graph::GraphClient::new(
+                infra_http::client(infra_http::DEFAULT_TIMEOUT),
+                "http://127.0.0.1:9",
+            ),
         };
         let created = infra
             .connections()

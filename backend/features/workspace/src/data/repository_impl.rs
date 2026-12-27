@@ -64,6 +64,7 @@ fn corrupt(what: &str) -> StorageError {
 fn source_str(s: CurrencySource) -> &'static str {
     match s {
         CurrencySource::Default => "default",
+        CurrencySource::Suggested => "suggested",
         CurrencySource::User => "user",
     }
 }
@@ -71,6 +72,7 @@ fn source_str(s: CurrencySource) -> &'static str {
 fn parse_source(s: &str) -> Option<CurrencySource> {
     match s {
         "default" => Some(CurrencySource::Default),
+        "suggested" => Some(CurrencySource::Suggested),
         "user" => Some(CurrencySource::User),
         _ => None,
     }

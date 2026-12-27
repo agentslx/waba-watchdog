@@ -27,7 +27,9 @@ infra-health = { path = "shared/modules/health" }
 infra-http = { path = "shared/modules/http" }
 infra-env = { path = "shared/modules/env" }
 infra-aws = { path = "shared/modules/aws" }
-# Feature crate used as a library: its `directory` read model (admin).
+# Product only (ADR-0008): Meta Graph API client.
+infra-meta-graph = { path = "shared/modules/meta-graph" }
+# Feature crate used as a library: its `directory` read model (admin, ingest).
 workspace = { path = "features/workspace" }
 
 # External crates

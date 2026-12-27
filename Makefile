@@ -36,10 +36,11 @@ DYNAMODB_LOCAL := http://localhost:8000
 
 .PHONY: dev dev-workspace dev-billing dev-admin dev-auth make-admin auth-keygen db test test-dynamodb lint fmt lambda notify-test seed replay
 
-## Run one feature as a local server (FEATURE=ingest by default). Starts DynamoDB Local first if Docker runs.
+## Run one feature as a local server (FEATURE=ingest by default, dev auth for /connections).
+## Starts DynamoDB Local first if Docker runs. Meta Graph API: META_GRAPH_URL (default graph.facebook.com).
 dev:
 	-@$(MAKE) --no-print-directory db
-	$(CARGO) run -p $(FEATURE) --bin $(FEATURE)
+	cd backend && AUTH_MODE=$(DEV_AUTH_MODE) cargo run -p $(FEATURE) --bin $(FEATURE)
 
 ## Create a Meta App Connection in DynamoDB Local; prints callback URL + verify token.
 ## Needs META_APP_SECRET (optional PUBLIC_BASE_URL). No Docker: `META_APP_SECRET=... make dev`.

@@ -1,6 +1,9 @@
 use async_trait::async_trait;
 use shared_entities::observation::Observation;
 
+use crate::domain::entities::connection::{
+    ConnectionView, DiscoveredWaba, SystemUserToken, TokenScope,
+};
 use crate::domain::entities::meta_app_connection::MetaAppConnection;
 use crate::domain::entities::observation_scope::ObservationScope;
 use crate::domain::entities::raw_payload::RawPayload;
@@ -63,5 +66,109 @@ pub trait ObservationPublisher: Send + Sync {
         &self,
         scope: &ObservationScope,
         observation: &Observation,
+    ) -> Result<(), PublishError>;
+}
+
+/// The caller's place in a Workspace (read from the `workspace` feature).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Membership {
+    pub workspace_id: String,
+    /// Owners manage Meta App Connections.
+    pub can_manage: bool,
+}
+
+#[async_trait]
+pub trait Memberships: Send + Sync {
+    /// The user's Workspace; `None` before the Profile was provisioned.
+    async fn of_user(&self, user_id: &str) -> Result<Option<Membership>, RepositoryError>;
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum GraphError {
+    /// Meta rejects the token (invalid, expired, revoked).
+    #[error("token rejected by Meta")]
+    InvalidToken,
+    /// The WABA does not exist or the token may not read it.
+    #[error("no access to the WABA")]
+    NoAccess,
+    #[error("rate limited by Meta")]
+    RateLimited { retry_after_secs: Option<u64> },
+    #[error("Meta unavailable: {0}")]
+    Unavailable(String),
+}
+
+/// Read-only Graph API calls with the user's token (Polling Data Mode).
+#[async_trait]
+pub trait MetaGraph: Send + Sync {
+    async fn inspect_token(&self, token: &SystemUserToken) -> Result<TokenScope, GraphError>;
+
+    /// The WABA with all its Phone Numbers and Templates.
+    async fn discover_waba(
+        &self,
+        token: &SystemUserToken,
+        waba_id: &str,
+    ) -> Result<DiscoveredWaba, GraphError>;
+
+    /// The token can read this WABA (one cheap call).
+    async fn check_waba(&self, token: &SystemUserToken, waba_id: &str) -> Result<(), GraphError>;
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ClaimError {
+    /// A WABA was claimed by another connection first (race).
+    #[error("WABA already connected")]
+    WabaTaken,
+    #[error(transparent)]
+    Repository(#[from] RepositoryError),
+}
+
+/// Meta App Connections of a Workspace and the global WABA claims (a WABA
+/// belongs to at most one Workspace).
+#[async_trait]
+pub trait ConnectionAdmin: Send + Sync {
+    /// Workspace id holding the WABA, if any.
+    async fn waba_owner(&self, waba_id: &str) -> Result<Option<String>, RepositoryError>;
+
+    /// Stores a Polling connection: the token sealed, every WABA claimed
+    /// atomically (all or nothing), Phone Numbers and Templates.
+    async fn create_polling(
+        &self,
+        workspace_id: &str,
+        token: &SystemUserToken,
+        wabas: &[DiscoveredWaba],
+        now: i64,
+    ) -> Result<ConnectionView, ClaimError>;
+
+    async fn list(&self, workspace_id: &str) -> Result<Vec<ConnectionView>, RepositoryError>;
+
+    /// The connection if it belongs to the Workspace.
+    async fn find_in_workspace(
+        &self,
+        workspace_id: &str,
+        connection_id: &str,
+    ) -> Result<Option<ConnectionView>, RepositoryError>;
+
+    /// Replaces the stored token (sealed) of the Workspace's connection.
+    async fn replace_token(
+        &self,
+        workspace_id: &str,
+        connection_id: &str,
+        token: &SystemUserToken,
+        now: i64,
+    ) -> Result<(), RepositoryError>;
+
+    /// Deletes the connection, its WABA claims and discovered assets.
+    async fn remove(&self, workspace_id: &str, connection_id: &str) -> Result<(), RepositoryError>;
+}
+
+/// Tells `workspace` a default Workspace Currency (event bus).
+#[async_trait]
+pub trait CurrencySuggestions: Send + Sync {
+    async fn suggest(
+        &self,
+        workspace_id: &str,
+        connection_id: &str,
+        currency: &str,
+        now: i64,
     ) -> Result<(), PublishError>;
 }
