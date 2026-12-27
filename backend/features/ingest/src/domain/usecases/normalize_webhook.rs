@@ -43,7 +43,7 @@ pub fn normalize(body: &str, received_at: i64) -> Normalized {
         return out;
     };
     for entry in entries {
-        let Some(waba_id) = id_text(&entry["id"]) else {
+        let Some(waba_id) = text_or_int(&entry["id"]) else {
             out.skipped.push("entry without WABA id".into());
             continue;
         };
@@ -84,14 +84,15 @@ fn push(out: &mut Normalized, field: &str, observation: Option<Observation>) {
 /// `messages` change: only `statuses[]` are Observations here; inbound
 /// `messages`/`contacts` are not used (yet) and ignored silently.
 fn statuses(waba_id: &str, value: &Value, out: &mut Normalized) {
-    let phone_number_id = id_text(&value["metadata"]["phone_number_id"]);
+    let phone_number_id = text_or_int(&value["metadata"]["phone_number_id"]);
     for status in value["statuses"].as_array().into_iter().flatten() {
         let raw_status = status["status"].as_str().unwrap_or_default();
         let Some(kind) = MessageStatusKind::parse(raw_status) else {
             out.skipped.push(format!("unknown status {raw_status:?}"));
             continue;
         };
-        let (Some(wamid), Some(timestamp)) = (text(&status["id"]), unix_secs(&status["timestamp"]))
+        let (Some(wamid), Some(timestamp)) =
+            (text_or_int(&status["id"]), unix_secs(&status["timestamp"]))
         else {
             out.skipped.push("status without id or timestamp".into());
             continue;
@@ -103,8 +104,8 @@ fn statuses(waba_id: &str, value: &Value, out: &mut Normalized) {
                 wamid,
                 status: kind,
                 timestamp,
-                recipient_country: text(&status["recipient_country"]),
-                recipient_hash: text(&status["recipient_hash"]),
+                recipient_country: text_or_int(&status["recipient_country"]),
+                recipient_hash: text_or_int(&status["recipient_hash"]),
                 pricing: pricing(&status["pricing"]),
                 errors: status["errors"]
                     .as_array()
@@ -118,10 +119,10 @@ fn statuses(waba_id: &str, value: &Value, out: &mut Normalized) {
 
 fn pricing(v: &Value) -> Option<Pricing> {
     v.is_object().then(|| Pricing {
-        pricing_model: text(&v["pricing_model"]),
-        category: text(&v["category"]),
-        pricing_type: text(&v["type"]),
-        subtype: text(&v["subtype"]),
+        pricing_model: text_or_int(&v["pricing_model"]),
+        category: text_or_int(&v["category"]),
+        pricing_type: text_or_int(&v["type"]),
+        subtype: text_or_int(&v["subtype"]),
         billable: v["billable"].as_bool(),
     })
 }
@@ -129,33 +130,33 @@ fn pricing(v: &Value) -> Option<Pricing> {
 fn error(v: &Value) -> Option<MessageError> {
     Some(MessageError {
         code: v["code"].as_i64()?,
-        title: text(&v["title"]),
-        message: text(&v["message"]),
-        details: text(&v["error_data"]["details"]),
+        title: text_or_int(&v["title"]),
+        message: text_or_int(&v["message"]),
+        details: text_or_int(&v["error_data"]["details"]),
     })
 }
 
 fn template(waba_id: &str, v: &Value) -> Option<TemplateRef> {
     Some(TemplateRef {
         waba_id: waba_id.to_owned(),
-        template_id: id_text(&v["message_template_id"])?,
-        name: text(&v["message_template_name"]),
-        language: text(&v["message_template_language"]),
+        template_id: text_or_int(&v["message_template_id"])?,
+        name: text_or_int(&v["message_template_name"]),
+        language: text_or_int(&v["message_template_language"]),
     })
 }
 
 /// Impending if `correct_category` is present (then `new_category` is the
 /// current one), else Applied (`previous_category` may be missing).
 fn category(waba_id: &str, time: i64, v: &Value) -> Option<Observation> {
-    let new_category = text(&v["new_category"])?;
-    let reclassification = match text(&v["correct_category"]) {
+    let new_category = text_or_int(&v["new_category"])?;
+    let reclassification = match text_or_int(&v["correct_category"]) {
         Some(correct_category) => Reclassification::Impending {
             current_category: new_category,
             correct_category,
             applies_at: unix_secs(&v["category_update_timestamp"]),
         },
         None => Reclassification::Applied {
-            previous_category: text(&v["previous_category"]),
+            previous_category: text_or_int(&v["previous_category"]),
             new_category,
         },
     };
@@ -171,11 +172,13 @@ fn category(waba_id: &str, time: i64, v: &Value) -> Option<Observation> {
 fn phone_quality(waba_id: &str, time: i64, v: &Value) -> Option<Observation> {
     Some(Observation::PhoneQualityUpdate(PhoneQualityUpdate {
         waba_id: waba_id.to_owned(),
-        display_phone_number: id_text(&v["display_phone_number"])?,
-        event: text(&v["event"])?,
-        current_limit: text(&v["current_limit"]),
-        old_limit: text(&v["old_limit"]),
-        max_daily_conversations_per_business: text(&v["max_daily_conversations_per_business"]),
+        display_phone_number: text_or_int(&v["display_phone_number"])?,
+        event: text_or_int(&v["event"])?,
+        current_limit: text_or_int(&v["current_limit"]),
+        old_limit: text_or_int(&v["old_limit"]),
+        max_daily_conversations_per_business: text_or_int(
+            &v["max_daily_conversations_per_business"],
+        ),
         observed_at: time,
     }))
 }
@@ -183,25 +186,20 @@ fn phone_quality(waba_id: &str, time: i64, v: &Value) -> Option<Observation> {
 fn template_quality(waba_id: &str, time: i64, v: &Value) -> Option<Observation> {
     Some(Observation::TemplateQualityUpdate(TemplateQualityUpdate {
         template: template(waba_id, v)?,
-        previous_quality_score: text(&v["previous_quality_score"]),
-        new_quality_score: text(&v["new_quality_score"])?,
+        previous_quality_score: text_or_int(&v["previous_quality_score"]),
+        new_quality_score: text_or_int(&v["new_quality_score"])?,
         observed_at: time,
     }))
 }
 
-/// A Meta id: a string, or an exact integer (never a float, which would
-/// have lost digits).
-fn id_text(v: &Value) -> Option<String> {
+/// A non-empty string, or an exact integer as text (Meta mixes both, also
+/// for ids). Never a float, which would have lost digits.
+fn text_or_int(v: &Value) -> Option<String> {
     match v {
         Value::Number(n) if n.is_u64() || n.is_i64() => Some(n.to_string()),
         Value::String(s) if !s.is_empty() => Some(s.clone()),
         _ => None,
     }
-}
-
-/// A non-empty string, or an integer as text (Meta mixes both).
-fn text(v: &Value) -> Option<String> {
-    id_text(v)
 }
 
 /// Unix seconds as a JSON integer or a decimal string.

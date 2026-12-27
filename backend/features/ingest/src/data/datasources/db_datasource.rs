@@ -59,13 +59,15 @@ impl Entity for WebhookDedupeRow {
     }
 }
 
-/// Accepted raw payload, 30 days. Sorted by arrival under the connection.
+/// Accepted payload (sanitized), 30 days; `sha256` is of the signed bytes
+/// (dedupe). Sorted by arrival under the connection.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WebhookPayloadRow {
     pub connection_id: String,
     pub workspace_id: String,
     pub sha256: String,
-    /// Raw body exactly as signed (UTF-8 JSON).
+    /// Sanitized body (metadata only, no message content or end-user phone
+    /// numbers), re-serialized JSON. Not the signed bytes.
     pub body: String,
     pub received_at: i64,
     pub expires_at: i64,

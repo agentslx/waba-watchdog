@@ -111,7 +111,7 @@ async fn receive(
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
         }
         Err(ReceiveError::Processing(err)) => {
-            // Stored, but Observations not all published: Meta retries.
+            // Not all Observations published, nothing marked: Meta retries.
             tracing::error!(error = %err, "webhook observations not published");
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
         }
