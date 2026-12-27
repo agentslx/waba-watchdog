@@ -9,6 +9,7 @@ pub mod flag_catalog;
 pub mod flags;
 pub mod lint;
 pub mod observation;
+pub mod reclassification;
 pub mod regional_band;
 pub mod user;
 pub mod workspace;

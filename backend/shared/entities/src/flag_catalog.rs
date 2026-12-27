@@ -11,6 +11,9 @@ use crate::flags::{FlagDef, FlagScope};
 pub const LINT_RULES: &str = "lint_rules";
 /// LLM review on top of the Lint rules (ticket 36).
 pub const AI_LINT: &str = "ai_lint";
+/// Template monitoring: Template polling, Reclassification detection,
+/// flagged Templates and Template history (ticket 22).
+pub const TEMPLATE_MONITORING: &str = "template_monitoring";
 /// Connect a WABA in Polling Data Mode (ticket 20).
 pub const WABA_CONNECTIONS: &str = "waba_connections";
 /// Webhook Data Mode onboarding (ticket 21).
@@ -48,6 +51,7 @@ pub const CATALOG: &[FlagDef] = &[
     basic(LINT_RULES),
     llm(AI_LINT),
     basic(WABA_CONNECTIONS),
+    basic(TEMPLATE_MONITORING),
     basic(WEBHOOK_MODE),
     // Needs Meta's Tech Provider approval first: off until then.
     FlagDef {

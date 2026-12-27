@@ -49,7 +49,6 @@
   "templates": {
     "title": "Modelos",
     "description": "Acompanhe a categoria de cada modelo e identifique com antecedência uma reclassificação de Utility para Marketing.",
-    "categoriesTitle": "Categorias",
     "categories": {
       "marketing": "Marketing",
       "utility": "Utility",
@@ -60,7 +59,84 @@
     "emptyBody": "Os modelos aparecerão aqui depois que você conectar sua primeira WABA.",
     "lintTitle": "Lint de um rascunho de modelo",
     "lintBody": "Verifique se um texto novo tem sinais de Marketing antes de enviá-lo à Meta.",
-    "lintLink": "Abrir Lint"
+    "lintLink": "Abrir Lint",
+    "monitor": {
+      "loading": "Carregando modelos…",
+      "loadFailed": "Não foi possível carregar seus modelos",
+      "retry": "Tentar novamente",
+      "disabledTitle": "O monitoramento de modelos não está disponível",
+      "disabledBody": "O monitoramento de modelos está desativado para este espaço de trabalho. Fale com o suporte se precisar dele.",
+      "flaggedTitle": "Modelos sinalizados",
+      "flaggedDescription": "Modelos que a Meta vai mudar de categoria em breve ou que já mudou.",
+      "flaggedEmpty": "Nenhum modelo sinalizado no momento. Continuamos verificando seus modelos.",
+      "allTitle": "Todos os modelos",
+      "allCount": "{count, plural, one {# modelo} other {# modelos}}",
+      "checkedNote": "Verificamos seus modelos todos os dias e a cada 6 horas nos últimos 5 dias do mês.",
+      "columns": {
+        "name": "Modelo",
+        "category": "Categoria",
+        "status": "Status",
+        "changed": "Última alteração"
+      },
+      "flag": {
+        "impending": "Reclassificação prevista",
+        "applied": "Reclassificado"
+      },
+      "impendingLine": "A Meta pretende mudar de {from} para {to}. Sabemos disso desde {date}.",
+      "appliedLine": "A Meta mudou de {from} para {to} em {date}. Você pode recorrer até {deadline}.",
+      "appliedLineUnknown": "A Meta mudou para {to} em {date}. Você pode recorrer até {deadline}.",
+      "open": "Ver histórico",
+      "unknownCategory": "Desconhecida",
+      "unknownStatus": "Desconhecido",
+      "status": {
+        "approved": "Aprovado",
+        "pending": "Em análise",
+        "rejected": "Rejeitado",
+        "paused": "Pausado",
+        "disabled": "Desativado",
+        "in_appeal": "Em recurso"
+      }
+    }
+  },
+  "templateDetail": {
+    "title": "Detalhes do modelo",
+    "description": "Histórico de categorias e registros do conteúdo de um modelo.",
+    "back": "Voltar para modelos",
+    "loading": "Carregando o modelo…",
+    "loadFailed": "Não foi possível carregar este modelo",
+    "retry": "Tentar novamente",
+    "notFoundTitle": "Modelo não encontrado",
+    "notFoundBody": "Este modelo não está no seu espaço de trabalho ou ainda não foi lido da Meta.",
+    "lintLink": "Analisar este modelo com o Lint",
+    "facts": {
+      "category": "Categoria",
+      "correctCategory": "Próxima categoria",
+      "status": "Status",
+      "language": "Idioma",
+      "waba": "WABA",
+      "firstSeen": "Primeira leitura",
+      "none": "Nenhuma"
+    },
+    "contentTitle": "Conteúdo atual",
+    "historyTitle": "Histórico",
+    "revision": "Revisão {number} · {date}",
+    "upcoming": "Próxima: {category}",
+    "snapshotTitle": "Conteúdo nesta revisão",
+    "noContent": "Este registro não tem conteúdo.",
+    "parts": {
+      "header": "Cabeçalho",
+      "body": "Corpo",
+      "footer": "Rodapé",
+      "buttons": "Botões"
+    },
+    "changes": {
+      "first_seen": "Primeira leitura na Meta",
+      "category_applied": "Categoria alterada",
+      "impending": "Reclassificação anunciada",
+      "impending_cleared": "Mudança anunciada cancelada",
+      "status_changed": "Status alterado",
+      "content_changed": "Conteúdo alterado"
+    }
   },
   "settings": {
     "title": "Configurações do espaço de trabalho",
@@ -228,6 +304,8 @@
     "connection_not_found": "Esta conexão de app da Meta não existe mais. Recarregue a página.",
     "meta_rate_limited": "A Meta está limitando as solicitações no momento. Tente novamente em alguns minutos.",
     "meta_unavailable": "Não conseguimos nos comunicar com a Meta. Tente novamente em instantes.",
+    "template_not_found": "Este modelo não foi encontrado no seu espaço de trabalho.",
+    "invalid_query": "Não foi possível processar a solicitação. Recarregue a página e tente novamente.",
     "app_id_invalid": "Informe o App ID (somente dígitos) que aparece em Configurações do app > Básico.",
     "app_secret_invalid": "A Meta não aceita este App Secret para este App ID. Copie os dois novamente em Configurações do app > Básico.",
     "webhook_not_enabled": "O modo Webhook não está ativado nesta conexão."
@@ -553,6 +631,12 @@
     "disabled": {
       "title": "O Lint não está disponível",
       "body": "No momento, o Lint está desativado para o seu espaço de trabalho. Volte mais tarde."
+    },
+    "pick": {
+      "label": "Começar a partir de um modelo",
+      "placeholder": "Escolha um modelo",
+      "hint": "Preenche o rascunho com o conteúdo atual do modelo.",
+      "failed": "Não foi possível carregar este modelo. Tente novamente ou cole o rascunho."
     }
   },
   "connections": {

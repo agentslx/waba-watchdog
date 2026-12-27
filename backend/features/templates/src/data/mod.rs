@@ -6,7 +6,9 @@
 pub mod datasources {
     pub mod db_datasource;
     pub mod llm_datasource;
+    pub mod template_state_datasource;
 }
 pub mod feature_flags;
 pub mod repository_impl;
 pub mod review_events;
+pub mod template_state_impl;

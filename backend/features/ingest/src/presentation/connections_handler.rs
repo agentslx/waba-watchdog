@@ -15,6 +15,9 @@
 //! and per WABA `health` (`state`, `last_event_at`, `last_poll_at`,
 //! `last_error {code, at}`, `subscription {status, at}`).
 //!
+//! A connect also publishes the discovered Templates as
+//! `observation.template_state` (flag `template_monitoring`; best effort).
+//!
 //! Feature flag `waba_connections` (`shared_entities::flag_catalog`): when
 //! off for the caller's Workspace, every route answers 403
 //! `feature_disabled` (checked after auth, before any other work). The
@@ -46,7 +49,7 @@ use shared_entities::flag_catalog::{WABA_CONNECTIONS, WEBHOOK_MODE};
 
 use crate::domain::repositories::{
     BandCountryReports, ConnectionAdmin, CurrencySuggestions, FeatureFlags, HealthRecorder,
-    Memberships, MetaGraph,
+    Memberships, MetaGraph, ObservationPublisher, ObservationRepository,
 };
 use crate::domain::usecases::manage_connections::{
     ConnectRequest, ConnectionError, Ports, connect_polling, list_connections, remove_connection,
@@ -67,6 +70,8 @@ pub struct ConnectionsState {
     pub graph: Arc<dyn MetaGraph>,
     pub suggestions: Arc<dyn CurrencySuggestions>,
     pub band_countries: Arc<dyn BandCountryReports>,
+    pub observations: Arc<dyn ObservationRepository>,
+    pub publisher: Arc<dyn ObservationPublisher>,
     pub flags: Arc<dyn FeatureFlags>,
     pub health: Arc<dyn HealthRecorder>,
     pub verifier: SharedVerifier,
@@ -86,6 +91,9 @@ impl ConnectionsState {
             connections: self.connections.as_ref(),
             graph: self.graph.as_ref(),
             suggestions: self.suggestions.as_ref(),
+            observations: self.observations.as_ref(),
+            publisher: self.publisher.as_ref(),
+            flags: self.flags.as_ref(),
             health: self.health.as_ref(),
             band_countries: self.band_countries.as_ref(),
         }

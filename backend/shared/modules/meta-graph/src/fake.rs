@@ -156,6 +156,13 @@ impl FakeWaba {
         self
     }
 
+    /// A Template given as Meta's JSON (any fields: `correct_category`,
+    /// `previous_category`, `components`, ...). Needs `id` and `name`.
+    pub fn template_json(mut self, template: Value) -> Self {
+        self.templates.push(template);
+        self
+    }
+
     /// `n` approved Utility Templates with generated ids (paging tests).
     pub fn many_templates(mut self, n: usize) -> Self {
         for i in 0..n {
@@ -237,6 +244,24 @@ impl FakeMeta {
 
     pub fn add_waba(&self, waba: FakeWaba) {
         self.state().wabas.insert(waba.id.clone(), waba);
+    }
+
+    /// Changes a Template of a WABA in place (merges the JSON fields), e.g.
+    /// Meta reclassifies it between two polls.
+    pub fn update_template(&self, waba_id: &str, template_id: &str, fields: Value) {
+        let mut state = self.state();
+        let Some(waba) = state.wabas.get_mut(waba_id) else {
+            return;
+        };
+        for t in &mut waba.templates {
+            if t["id"] == template_id
+                && let (Some(target), Some(patch)) = (t.as_object_mut(), fields.as_object())
+            {
+                for (k, v) in patch {
+                    target.insert(k.clone(), v.clone());
+                }
+            }
+        }
     }
 
     /// A Meta app: `app_id|app_secret` is accepted as its app access token.

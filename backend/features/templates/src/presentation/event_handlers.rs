@@ -5,11 +5,18 @@
 //! - `lint.review_requested` (from this Lambda) -> run the AI Lint review
 //!   job. Idempotent: only a `pending` review runs, once. With the
 //!   `ai_lint` flag off it fails without calling the model.
+//! - `observation.template_state` (from ingest) -> Template state,
+//!   revision, Reclassification signals (`record_template_state`).
+//!   Ignored while `template_monitoring` is off for the Workspace.
 
 use async_trait::async_trait;
 use infra_event_bus::{Envelope, EventHandler, HandlerError};
 use shared_entities::entitlements::{self, EntitlementsChanged};
-use shared_entities::flag_catalog::AI_LINT;
+use shared_entities::flag_catalog::{AI_LINT, TEMPLATE_MONITORING};
+use shared_entities::observation::{self, TemplateState};
+
+use crate::domain::entities::template_state::ObservedTemplate;
+use crate::domain::usecases::record_template_state::record_template_state;
 use shared_entities::lint::{self, LintReviewRequested};
 
 use crate::domain::usecases::ai_review::run_ai_review;
@@ -39,6 +46,43 @@ impl EventHandler for OnTemplatesEvent {
                 deps.reviewer = None;
             }
             run_ai_review(&deps, &job.workspace_id, &job.review_id, now).await?;
+        } else if e.event_type == observation::event_types::TEMPLATE_STATE
+            && e.version == observation::VERSION
+        {
+            let Some(ws) = e.workspace_id.clone() else {
+                tracing::warn!("template state without Workspace ignored");
+                return Ok(());
+            };
+            if !self.state.flags.enabled(TEMPLATE_MONITORING, &ws).await {
+                return Ok(());
+            }
+            let s: TemplateState = e.decode()?;
+            let observed = ObservedTemplate {
+                name: s
+                    .template
+                    .name
+                    .clone()
+                    .unwrap_or_else(|| s.template.template_id.clone()),
+                waba_id: s.template.waba_id,
+                template_id: s.template.template_id,
+                language: s.template.language,
+                status: s.status,
+                category: s.category,
+                correct_category: s.correct_category,
+                previous_category: s.previous_category,
+                applies_at: None,
+                components: s.components,
+                content_sha256: s.content_sha256,
+                observed_at: s.observed_at,
+            };
+            record_template_state(
+                self.state.states.as_ref(),
+                self.state.reclassifications.as_ref(),
+                &ws,
+                &observed,
+                self.state.clock.now(),
+            )
+            .await?;
         }
         Ok(())
     }

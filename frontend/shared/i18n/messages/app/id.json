@@ -49,7 +49,6 @@
   "templates": {
     "title": "Template",
     "description": "Pantau kategori setiap template dan deteksi lebih awal reklasifikasi dari Utility ke Marketing.",
-    "categoriesTitle": "Kategori",
     "categories": {
       "marketing": "Marketing",
       "utility": "Utility",
@@ -60,7 +59,84 @@
     "emptyBody": "Template akan muncul di sini setelah Anda menghubungkan WABA pertama.",
     "lintTitle": "Lint draf template",
     "lintBody": "Periksa apakah teks baru mengandung sinyal Marketing sebelum Anda mengirimkannya ke Meta.",
-    "lintLink": "Buka Lint"
+    "lintLink": "Buka Lint",
+    "monitor": {
+      "loading": "Memuat template…",
+      "loadFailed": "Template Anda tidak dapat dimuat",
+      "retry": "Coba lagi",
+      "disabledTitle": "Pemantauan template tidak tersedia",
+      "disabledBody": "Pemantauan template dinonaktifkan untuk ruang kerja ini. Hubungi dukungan jika Anda membutuhkannya.",
+      "flaggedTitle": "Template yang ditandai",
+      "flaggedDescription": "Template yang akan atau sudah dipindahkan Meta ke kategori lain.",
+      "flaggedEmpty": "Saat ini tidak ada template yang ditandai. Kami terus memeriksa template Anda.",
+      "allTitle": "Semua template",
+      "allCount": "{count, plural, other {# template}}",
+      "checkedNote": "Kami memeriksa template Anda setiap hari, dan setiap 6 jam pada 5 hari terakhir setiap bulan.",
+      "columns": {
+        "name": "Template",
+        "category": "Kategori",
+        "status": "Status",
+        "changed": "Perubahan terakhir"
+      },
+      "flag": {
+        "impending": "Reklasifikasi akan terjadi",
+        "applied": "Sudah direklasifikasi"
+      },
+      "impendingLine": "Meta berencana memindahkannya dari {from} ke {to}. Diketahui sejak {date}.",
+      "appliedLine": "Meta memindahkannya dari {from} ke {to} pada {date}. Anda dapat mengajukan banding hingga {deadline}.",
+      "appliedLineUnknown": "Meta memindahkannya ke {to} pada {date}. Anda dapat mengajukan banding hingga {deadline}.",
+      "open": "Lihat riwayat",
+      "unknownCategory": "Tidak diketahui",
+      "unknownStatus": "Tidak diketahui",
+      "status": {
+        "approved": "Disetujui",
+        "pending": "Sedang ditinjau",
+        "rejected": "Ditolak",
+        "paused": "Dijeda",
+        "disabled": "Dinonaktifkan",
+        "in_appeal": "Dalam banding"
+      }
+    }
+  },
+  "templateDetail": {
+    "title": "Detail template",
+    "description": "Riwayat kategori dan cuplikan konten satu template.",
+    "back": "Kembali ke template",
+    "loading": "Memuat template…",
+    "loadFailed": "Template ini tidak dapat dimuat",
+    "retry": "Coba lagi",
+    "notFoundTitle": "Template tidak ditemukan",
+    "notFoundBody": "Template ini tidak ada di ruang kerja Anda, atau belum kami baca dari Meta.",
+    "lintLink": "Periksa template ini dengan Lint",
+    "facts": {
+      "category": "Kategori",
+      "correctCategory": "Kategori berikutnya",
+      "status": "Status",
+      "language": "Bahasa",
+      "waba": "WABA",
+      "firstSeen": "Pertama dibaca",
+      "none": "Tidak ada"
+    },
+    "contentTitle": "Konten saat ini",
+    "historyTitle": "Riwayat",
+    "revision": "Revisi {number} · {date}",
+    "upcoming": "Berikutnya: {category}",
+    "snapshotTitle": "Konten pada revisi ini",
+    "noContent": "Cuplikan ini tidak berisi konten.",
+    "parts": {
+      "header": "Header",
+      "body": "Isi",
+      "footer": "Footer",
+      "buttons": "Tombol"
+    },
+    "changes": {
+      "first_seen": "Pertama dibaca dari Meta",
+      "category_applied": "Kategori berubah",
+      "impending": "Reklasifikasi diumumkan",
+      "impending_cleared": "Perubahan yang diumumkan dibatalkan",
+      "status_changed": "Status berubah",
+      "content_changed": "Konten berubah"
+    }
   },
   "settings": {
     "title": "Pengaturan ruang kerja",
@@ -228,6 +304,8 @@
     "connection_not_found": "Koneksi Aplikasi Meta ini sudah tidak ada. Muat ulang halaman.",
     "meta_rate_limited": "Meta sedang membatasi permintaan. Silakan coba lagi dalam beberapa menit.",
     "meta_unavailable": "Kami tidak dapat terhubung ke Meta. Silakan coba lagi sebentar lagi.",
+    "template_not_found": "Template ini tidak ditemukan di ruang kerja Anda.",
+    "invalid_query": "Permintaan tidak dapat diproses. Muat ulang halaman, lalu coba lagi.",
     "app_id_invalid": "Masukkan App ID (hanya angka) dari Pengaturan aplikasi > Dasar.",
     "app_secret_invalid": "Meta tidak menerima App Secret ini untuk App ID tersebut. Salin keduanya lagi dari Pengaturan aplikasi > Dasar.",
     "webhook_not_enabled": "Mode Webhook belum aktif untuk koneksi ini."
@@ -553,6 +631,12 @@
     "disabled": {
       "title": "Lint tidak tersedia",
       "body": "Saat ini Lint dinonaktifkan untuk ruang kerja Anda. Silakan periksa kembali nanti."
+    },
+    "pick": {
+      "label": "Mulai dari template",
+      "placeholder": "Pilih template",
+      "hint": "Mengisi draf dengan konten template saat ini.",
+      "failed": "Template ini tidak dapat dimuat. Coba lagi atau tempel drafnya."
     }
   },
   "connections": {

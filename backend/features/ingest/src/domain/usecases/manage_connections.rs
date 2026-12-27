@@ -7,17 +7,25 @@ use crate::domain::entities::connection::{
     is_meta_id,
 };
 use crate::domain::entities::connection_health::{HealthScope, Signal};
+use crate::domain::entities::observation_scope::ObservationScope;
 use crate::domain::repositories::{
-    BandCountryReports, ClaimError, ConnectionAdmin, CurrencySuggestions, GraphError,
-    HealthRecorder, Memberships, MetaGraph, RepositoryError,
+    BandCountryReports, ClaimError, ConnectionAdmin, CurrencySuggestions, FeatureFlags, GraphError,
+    HealthRecorder, Memberships, MetaGraph, ObservationPublisher, ObservationRepository,
+    RepositoryError,
 };
+use crate::domain::usecases::poll_templates::record_templates;
 use crate::domain::usecases::report_band_countries::report_band_countries;
+use shared_entities::flag_catalog::TEMPLATE_MONITORING;
 
 pub struct Ports<'a> {
     pub memberships: &'a dyn Memberships,
     pub connections: &'a dyn ConnectionAdmin,
     pub graph: &'a dyn MetaGraph,
     pub suggestions: &'a dyn CurrencySuggestions,
+    /// Discovered Templates go to `templates` as Observations.
+    pub observations: &'a dyn ObservationRepository,
+    pub publisher: &'a dyn ObservationPublisher,
+    pub flags: &'a dyn FeatureFlags,
     pub health: &'a dyn HealthRecorder,
     /// Countries of the monitored Phone Numbers, to `billing`.
     pub band_countries: &'a dyn BandCountryReports,
@@ -224,6 +232,33 @@ pub async fn connect_polling(
         tracing::warn!(error = %e, "currency suggestion not published");
     }
     report_band_countries(ports.connections, ports.band_countries, &workspace_id, now).await;
+
+    // Best effort: the Templates just read become `templates`' first
+    // state now; a failure here is caught up by the next poll.
+    if ports
+        .flags
+        .enabled(TEMPLATE_MONITORING, &workspace_id)
+        .await
+    {
+        let scope = ObservationScope {
+            workspace_id: workspace_id.clone(),
+            connection_id: connection.connection_id.clone(),
+            received_at: now,
+        };
+        for waba in &wabas {
+            if let Err(e) = record_templates(
+                &scope,
+                &waba.waba_id,
+                &waba.templates,
+                ports.observations,
+                ports.publisher,
+            )
+            .await
+            {
+                tracing::warn!(error = %e, "discovered Templates not published");
+            }
+        }
+    }
 
     Ok(Connected {
         connection,

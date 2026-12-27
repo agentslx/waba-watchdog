@@ -128,6 +128,12 @@ pub struct Template {
     pub language: Option<String>,
     pub status: Option<String>,
     pub category: Option<String>,
+    /// Meta's `correct_category` (Impending Reclassification while it
+    /// differs from `category`).
+    pub correct_category: Option<String>,
+    pub previous_category: Option<String>,
+    /// Meta's `components` array as JSON text (Template content).
+    pub components: Option<String>,
 }
 
 /// A WABA as read from Meta, with its Phone Numbers and Templates.

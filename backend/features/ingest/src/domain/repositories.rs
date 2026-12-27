@@ -3,7 +3,7 @@ use shared_entities::observation::Observation;
 use shared_entities::regional_band::BandCountries;
 
 use crate::domain::entities::connection::{
-    AppSecret, ConnectionView, DiscoveredWaba, SystemUserToken, TokenScope,
+    AppSecret, ConnectionView, DiscoveredWaba, SystemUserToken, Template, TokenScope,
 };
 use crate::domain::entities::connection_health::{HealthScope, Signal};
 use crate::domain::entities::meta_app_connection::MetaAppConnection;
@@ -117,6 +117,13 @@ pub trait MetaGraph: Send + Sync {
         token: &SystemUserToken,
         waba_id: &str,
     ) -> Result<DiscoveredWaba, GraphError>;
+
+    /// Every Template of the WABA (all pages), with content.
+    async fn templates(
+        &self,
+        token: &SystemUserToken,
+        waba_id: &str,
+    ) -> Result<Vec<Template>, GraphError>;
 
     /// The token can read this WABA (one cheap call).
     async fn check_waba(&self, token: &SystemUserToken, waba_id: &str) -> Result<(), GraphError>;
@@ -243,4 +250,24 @@ pub trait CurrencySuggestions: Send + Sync {
 #[async_trait]
 pub trait BandCountryReports: Send + Sync {
     async fn report(&self, countries: &BandCountries) -> Result<(), PublishError>;
+}
+
+/// A connected WABA with the token to read it (Polling). No `Debug`: it
+/// holds the token.
+pub struct PollTarget {
+    pub workspace_id: String,
+    pub connection_id: String,
+    pub waba_id: String,
+    pub token: SystemUserToken,
+}
+
+/// Every connected WABA with a usable token, page by page (a declared
+/// index: no scans). WABAs whose token cannot be read are left out.
+#[async_trait]
+pub trait PollTargets: Send + Sync {
+    /// One page and the cursor of the next one.
+    async fn page(
+        &self,
+        cursor: Option<String>,
+    ) -> Result<(Vec<PollTarget>, Option<String>), RepositoryError>;
 }

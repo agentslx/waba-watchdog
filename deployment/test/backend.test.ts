@@ -361,6 +361,13 @@ describe("domain list", () => {
       "paddle_api_key",
       "paddle_webhook_secret",
     ]);
+    // Template polling (22): daily + every 6 h on days 24-31 (the Lambda
+    // keeps only the last 5 days of the month).
+    const ingest = domains.find((d) => d.name === "ingest")!;
+    expect(ingest.schedules).toEqual([
+      { name: "poll-templates", expression: "cron(0 3 * * ? *)" },
+      { name: "poll-templates-month-end", expression: "cron(0 0/6 24-31 * ? *)" },
+    ]);
     // Trial expiry (09) and override expiry (12).
     expect(billing.schedules).toEqual([
       { name: "end-expired-trials", expression: "rate(1 hour)" },
@@ -454,7 +461,11 @@ describe("domain list", () => {
     expect(domains.filter((d) => d.secrets?.includes("llm_api_key")).map((d) => d.name)).toEqual(["templates"]);
     // The review job: own event, run on the same Lambda, room for the model call.
     expect(templates.publishes).toBe(true);
-    expect(templates.subscribes).toEqual(["entitlements.changed", "lint.review_requested"]);
+    expect(templates.subscribes).toEqual([
+      "entitlements.changed",
+      "lint.review_requested",
+      "observation.template_state",
+    ]);
     expect(templates.timeoutSeconds).toBe(60);
     expect(templates.tables).toMatchObject({ ai_lint_usage: "readwrite", lint_review: "readwrite" });
     const off = templates.env!(ctx);

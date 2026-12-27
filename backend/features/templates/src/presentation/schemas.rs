@@ -11,6 +11,7 @@ use crate::domain::entities::lint::{
 };
 use crate::domain::entities::quota::LintUsage;
 use crate::domain::entities::review::{LintReview, ReviewFailure, ReviewStatus};
+use crate::domain::entities::template_state::{Revision, TemplateRecord};
 use crate::domain::usecases::manage_rules::RuleInput;
 
 // ---- user routes --------------------------------------------------------------
@@ -281,4 +282,128 @@ impl RuleBody {
 pub struct DeleteQuery {
     #[serde(default)]
     pub reason: Option<String>,
+}
+
+// ---- Template monitoring (ticket 22) ------------------------------------------
+
+/// Meta's appeal window after a Reclassification.
+pub const APPEAL_WINDOW_SECS: i64 = 60 * 86_400;
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CatalogQuery {
+    pub flagged: Option<bool>,
+    pub cursor: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct AppliedJson {
+    pub from: Option<String>,
+    pub to: String,
+    pub at: i64,
+    /// Last day to appeal with Meta (60 days).
+    pub appeal_until: i64,
+}
+
+/// Ids are strings (Meta ids exceed 2^53).
+#[derive(Debug, Serialize)]
+pub struct TemplateSummaryJson {
+    pub id: String,
+    pub waba_id: String,
+    pub name: String,
+    pub language: Option<String>,
+    pub status: Option<String>,
+    pub category: Option<String>,
+    pub correct_category: Option<String>,
+    /// `impending` | `applied` | null.
+    pub flag: Option<&'static str>,
+    pub impending_since: Option<i64>,
+    pub applies_at: Option<i64>,
+    pub applied: Option<AppliedJson>,
+    pub revision: u32,
+    pub first_seen_at: i64,
+    /// Reading time of the current revision.
+    pub changed_at: i64,
+}
+
+impl From<&TemplateRecord> for TemplateSummaryJson {
+    fn from(r: &TemplateRecord) -> Self {
+        TemplateSummaryJson {
+            id: r.template_id.clone(),
+            waba_id: r.waba_id.clone(),
+            name: r.name.clone(),
+            language: r.language.clone(),
+            status: r.status.clone(),
+            category: r.category.clone(),
+            correct_category: r.correct_category.clone(),
+            flag: r.flag().map(|f| f.as_str()),
+            impending_since: r.impending_since,
+            applies_at: r.applies_at,
+            applied: r.applied.as_ref().map(|a| AppliedJson {
+                from: a.from.clone(),
+                to: a.to.clone(),
+                at: a.at,
+                appeal_until: a.at + APPEAL_WINDOW_SECS,
+            }),
+            revision: r.revision,
+            first_seen_at: r.first_seen_at,
+            changed_at: r.observed_at,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct TemplateListJson {
+    pub templates: Vec<TemplateSummaryJson>,
+    /// Cursor of the next page; null = last page.
+    pub next: Option<String>,
+}
+
+fn components(raw: Option<&str>) -> serde_json::Value {
+    raw.and_then(|c| serde_json::from_str(c).ok())
+        .unwrap_or(serde_json::Value::Null)
+}
+
+#[derive(Debug, Serialize)]
+pub struct RevisionJson {
+    pub revision: u32,
+    pub observed_at: i64,
+    pub changes: Vec<&'static str>,
+    pub previous_category: Option<String>,
+    pub status: Option<String>,
+    pub category: Option<String>,
+    pub correct_category: Option<String>,
+    /// Snapshot of Meta's `components` array (null when unknown).
+    pub components: serde_json::Value,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TemplateDetailJson {
+    pub template: TemplateSummaryJson,
+    /// Current content (Meta's `components`).
+    pub components: serde_json::Value,
+    /// Newest first.
+    pub history: Vec<RevisionJson>,
+}
+
+impl TemplateDetailJson {
+    pub fn new(record: &TemplateRecord, history: &[Revision]) -> Self {
+        TemplateDetailJson {
+            template: TemplateSummaryJson::from(record),
+            components: components(record.components.as_deref()),
+            history: history
+                .iter()
+                .map(|r| RevisionJson {
+                    revision: r.revision,
+                    observed_at: r.observed_at,
+                    changes: r.changes.iter().map(|c| c.as_str()).collect(),
+                    previous_category: r.previous_category.clone(),
+                    status: r.status.clone(),
+                    category: r.category.clone(),
+                    correct_category: r.correct_category.clone(),
+                    components: components(r.components.as_deref()),
+                })
+                .collect(),
+        }
+    }
 }

@@ -53,6 +53,10 @@ pub const SCOPE_MESSAGING: &str = "whatsapp_business_messaging";
 /// Stop following `paging.next` after this many pages (guards a loop).
 const MAX_PAGES: usize = 50;
 const PAGE_SIZE: &str = "100";
+/// Template fields we read (snapshots need `components`; Reclassification
+/// detection needs `correct_category` and `previous_category`).
+const TEMPLATE_FIELDS: &str =
+    "id,name,language,status,category,correct_category,previous_category,components";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -165,6 +169,16 @@ pub struct MessageTemplate {
     /// `MARKETING`, `UTILITY`, `AUTHENTICATION`.
     #[serde(default)]
     pub category: Option<String>,
+    /// Meta's view of the right Category when it differs (Impending
+    /// Reclassification); absent or equal to `category` otherwise.
+    #[serde(default)]
+    pub correct_category: Option<String>,
+    /// The Category before Meta's last change, when Meta gives it.
+    #[serde(default)]
+    pub previous_category: Option<String>,
+    /// Meta's `components` array as is (header, body, footer, buttons).
+    #[serde(default)]
+    pub components: Option<serde_json::Value>,
 }
 
 #[derive(Deserialize)]
@@ -263,7 +277,7 @@ impl GraphClient {
         self.get_all(
             token,
             &format!("{waba_id}/message_templates"),
-            "id,name,language,status,category",
+            TEMPLATE_FIELDS,
         )
         .await
     }

@@ -12,9 +12,10 @@ use common::connections::{
 use infra_db::Query;
 use infra_meta_graph::fake::FakeToken;
 use ingest::data::datasources::db_datasource::{
-    CONNECTIONS_BY_WORKSPACE, MetaAppConnectionRow, WabaClaimRow, WabaTemplateRow,
+    CONNECTIONS_BY_WORKSPACE, MetaAppConnectionRow, WabaClaimRow,
 };
 use serde_json::json;
+use shared_entities::observation::{self, TemplateState};
 use shared_entities::workspace::{CurrencySuggested, event_types};
 
 async fn stored_connections(app: &ConnectionsApp, workspace_id: &str) -> Vec<MetaAppConnectionRow> {
@@ -53,15 +54,13 @@ async fn connect_discovers_wabas_phone_numbers_and_templates() {
     assert_eq!(list.status, 200);
     assert_eq!(list.body["connections"][0], *c);
 
-    // Templates are stored under their WABA.
-    let templates = app
-        .db
-        .table::<WabaTemplateRow>()
-        .query(Query::partition(WABA))
-        .await
-        .unwrap()
-        .items;
-    let mut names: Vec<_> = templates.iter().map(|t| t.name.as_str()).collect();
+    // Templates go to `templates` as Observations (it owns Template state).
+    let mut names: Vec<_> = app
+        .bus
+        .published_of(observation::event_types::TEMPLATE_STATE)
+        .iter()
+        .map(|e| e.decode::<TemplateState>().unwrap().template.name.unwrap())
+        .collect();
     names.sort();
     assert_eq!(names, ["login_code", "order_update", "spring_sale"]);
 }
@@ -308,14 +307,6 @@ async fn remove_deletes_the_connection_and_frees_its_wabas() {
     assert_eq!(res.status, 204);
     assert_eq!(app.list(ANN).await.body["connections"], json!([]));
     assert!(stored_connections(&app, &ws).await.is_empty());
-    let templates = app
-        .db
-        .table::<WabaTemplateRow>()
-        .query(Query::partition(WABA))
-        .await
-        .unwrap()
-        .items;
-    assert!(templates.is_empty());
 
     // The WABA is free for another Workspace now.
     assert_eq!(app.connect(BEN, BEN_META_TOKEN).await.status, 201);

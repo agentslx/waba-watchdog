@@ -103,7 +103,7 @@ describe("feature flags", () => {
     start("/flags");
     render(<App />);
     const table = await screen.findByRole("table", { name: en.flags.tableLabel });
-    expect(within(table).getAllByRole("row")).toHaveLength(1 + 5);
+    expect(within(table).getAllByRole("row")).toHaveLength(1 + 6);
     const lint = rowOf(table, "lint_rules");
     expect(within(lint).getByText(en.flags.catalog.lint_rules)).toBeInTheDocument();
     expect(within(lint).getAllByText(en.flags.on)).toHaveLength(2); // default + in effect

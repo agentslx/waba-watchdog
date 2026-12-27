@@ -257,6 +257,15 @@ impl TestApp {
         }
     }
 
+    /// Delivers one SNS event to the Lambda's event handler (`Err` = SNS
+    /// would retry).
+    pub async fn deliver(
+        &self,
+        envelope: infra_event_bus::Envelope,
+    ) -> Result<(), infra_event_bus::HandlerError> {
+        self.events.handle(envelope).await
+    }
+
     /// Delivers billing's `entitlements.changed` for `workspace_id`.
     pub async fn entitlements_changed(
         &self,

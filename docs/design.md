@@ -67,7 +67,7 @@ Dependency rule: `domain` depends on no infra crate. Enforced in CI.
 
 | Lambda | Owns |
 |---|---|
-| `ingest` | Data acquisition for every Data Mode. Meta webhook GET verify / POST (no user auth; verify HMAC on raw body, dedupe, store raw, publish to bus). Meta App Connections (encrypted credentials, Data Mode), WABA claims, discovered WABAs / Phone Numbers / Templates, `/connections` (owner auth). Product part, so `workspace` stays generic (ADR-0008). |
+| `ingest` | Data acquisition for every Data Mode. Meta webhook GET verify / POST (no user auth; verify HMAC on raw body, dedupe, store raw, publish to bus). Meta App Connections (encrypted credentials, Data Mode), WABA claims, discovered WABAs / Phone Numbers, `/connections` (owner auth). Runs the Template poll and publishes what Meta returns as Observations; stores no Template state. Product part, so `workspace` stays generic (ADR-0008). |
 | `auth` | Users (internal ids), Login Identities, login codes, sessions and refresh tokens, Google OIDC, Two-Step Verification (TOTP, Recovery Codes), access token signing (ADR-0009) |
 | `workspace` | Profiles (user record: email, language), Workspaces, Members, settings (default Workspace Currency from `workspace.currency_suggested`), onboarding |
 | `templates` | Template state + snapshots, Category history, Reclassification detection, Lint (rules + LLM), Appeal Pack |
@@ -95,6 +95,11 @@ Idempotency and avoiding redundant fetches:
 - IDs (`message_template_id`, `wamid`, phone ids) stored and sent to JS as strings.
 - `wamid` is pseudonymized in `ingest` before anything is stored or published (it is base64 that often embeds the recipient's number): `statuses[].id` and `messages[].id` become a keyed HMAC per Workspace under `phone_hash_key` (domain-separated from the Recipient Hash). Stable, so `(wamid, status)` dedupe and per-`wamid` billing work on the pseudonym; `context` ids are dropped.
 - `template_category_update` variants: impending (`correct_category`) and applied (`previous_category`, sometimes missing → diff against stored state).
+
+Template state ownership (ticket 22):
+- `ingest` holds the credentials, so it polls: schedules `poll-templates` (daily 03:00 UTC) and `poll-templates-month-end` (every 6h on days 24-31; runs only in the last 5 days of the month). It loops WABAs through the `all_wabas` index (no scans), reads `message_templates` and publishes `observation.template_state` per Template (status, Category, `correct_category`, `previous_category`, components, content sha256). A new connection publishes its Templates at once. Flag `template_monitoring` (default on) gates both sides.
+- `templates` owns Template state (`template_state`, sparse index `flagged_templates`), revisions with content snapshots (`template_revision`) and first-writer-wins category Observations keyed `(template_id, category, correct_category)` (`template_observation`). It diffs the Observation against stored state: Impending (`correct_category` set and different), Applied (Category changed; `previous_category` or else the stored Category), and publishes `reclassification.detected` (`shared_entities::reclassification`, event id `reclassification:{ws}:{template}:{revision}:{kind}`) before saving, for `alerts` (ticket 23).
+- Why not `templates` polling Meta: it would need `ingest` tables and the token cipher keys (least privilege).
 
 Retention (DynamoDB TTL): raw payloads 30d; dedupe keys 7d; per-`wamid` billing state 35d; category history, template snapshots, alerts, daily spend counters kept.
 

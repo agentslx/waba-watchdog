@@ -1,7 +1,8 @@
 //! `ConnectionAdmin` over the tables API: Polling connections, global WABA
-//! claims, discovered WABAs, Phone Numbers and Templates.
+//! claims, discovered WABAs and Phone Numbers (Templates go to `templates`
+//! as Observations), and the poll targets (`PollTargets`).
 //!
-//! Write order on connect: Phone Numbers and Templates first (idempotent
+//! Write order on connect: Phone Numbers first (idempotent
 //! puts under their WABA), then one transaction with the connection, every
 //! WABA claim (put-if-absent: the atomic "one Workspace per WABA" guard)
 //! and the WABA rows. A failure before the transaction leaves no claim, so
@@ -9,12 +10,12 @@
 
 use async_trait::async_trait;
 use futures::{StreamExt, TryStreamExt, stream};
-use infra_db::{Db, Entity, Error as DbError, Page, Query, Transaction};
+use infra_db::{Cursor, Db, Entity, Error as DbError, Page, Query, Transaction};
 use uuid::Uuid;
 
 use crate::data::datasources::db_datasource::{
-    CONNECTIONS_BY_WORKSPACE, ConnectedWabaRow, ConnectionHealthRow, MetaAppConnectionRow,
-    WabaClaimRow, WabaPhoneNumberRow, WabaTemplateRow, connection_key,
+    ALL_WABAS, ALL_WABAS_PARTITION, CONNECTIONS_BY_WORKSPACE, ConnectedWabaRow,
+    ConnectionHealthRow, MetaAppConnectionRow, WabaClaimRow, WabaPhoneNumberRow, connection_key,
 };
 use crate::data::health_impl::{DbHealthStore, waba_health};
 use crate::data::repository_impl::{
@@ -26,7 +27,9 @@ use crate::domain::entities::connection::{
     SystemUserToken, WebhookSetup,
 };
 use crate::domain::entities::meta_app_connection::hash_verify_token;
-use crate::domain::repositories::{ClaimError, ConnectionAdmin, RepositoryError};
+use crate::domain::repositories::{
+    ClaimError, ConnectionAdmin, PollTarget, PollTargets, RepositoryError,
+};
 
 /// Concurrent single-item writes/deletes (Templates can be hundreds).
 const WRITE_CONCURRENCY: usize = 10;
@@ -134,25 +137,6 @@ impl DbConnectionRepository {
             .try_collect::<Vec<_>>()
             .await
             .map_err(repo_err)?;
-        let templates = waba
-            .templates
-            .iter()
-            .map(|t| WabaTemplateRow {
-                waba_id: waba.waba_id.clone(),
-                template_id: t.template_id.clone(),
-                name: t.name.clone(),
-                language: t.language.clone(),
-                status: t.status.clone(),
-                category: t.category.clone(),
-                discovered_at: now,
-            })
-            .collect::<Vec<_>>();
-        stream::iter(templates)
-            .map(|row| async move { self.db.table::<WabaTemplateRow>().put(&row).await })
-            .buffer_unordered(WRITE_CONCURRENCY)
-            .try_collect::<Vec<_>>()
-            .await
-            .map_err(repo_err)?;
         Ok(())
     }
 
@@ -194,13 +178,6 @@ impl DbConnectionRepository {
                     .delete(&row.key())
                     .await
             })
-            .buffer_unordered(WRITE_CONCURRENCY)
-            .try_collect::<Vec<_>>()
-            .await
-            .map_err(repo_err)?;
-        let templates: Vec<WabaTemplateRow> = all(&self.db, Query::partition(waba_id)).await?;
-        stream::iter(templates)
-            .map(|row| async move { self.db.table::<WabaTemplateRow>().delete(&row.key()).await })
             .buffer_unordered(WRITE_CONCURRENCY)
             .try_collect::<Vec<_>>()
             .await
@@ -445,5 +422,64 @@ impl ConnectionAdmin for DbConnectionRepository {
                 .delete::<ConnectedWabaRow>(&waba.key());
         }
         self.db.transact(tx).await.map_err(repo_err)
+    }
+}
+
+/// WABAs per poll page.
+const POLL_PAGE_SIZE: usize = 50;
+
+#[async_trait]
+impl PollTargets for DbConnectionRepository {
+    async fn page(
+        &self,
+        cursor: Option<String>,
+    ) -> Result<(Vec<PollTarget>, Option<String>), RepositoryError> {
+        let mut query = Query::index(ALL_WABAS, ALL_WABAS_PARTITION).limit(POLL_PAGE_SIZE);
+        if let Some(c) = cursor {
+            query = query.after(Cursor::from_string(c));
+        }
+        let page = self
+            .db
+            .table::<ConnectedWabaRow>()
+            .query(query)
+            .await
+            .map_err(repo_err)?;
+        let mut targets = Vec::with_capacity(page.items.len());
+        for waba in page.items {
+            let Some(row) = self
+                .db
+                .table::<MetaAppConnectionRow>()
+                .get(&connection_key(&waba.connection_id))
+                .await
+                .map_err(repo_err)?
+            else {
+                continue;
+            };
+            let Some(sealed) = &row.system_user_token else {
+                continue;
+            };
+            let aad = aad(
+                &row.workspace_id,
+                &row.connection_id,
+                SYSTEM_USER_TOKEN_FIELD,
+            );
+            let token = match self.cipher.open(sealed, &aad) {
+                Ok(plain) => String::from_utf8(plain)
+                    .ok()
+                    .and_then(|t| SystemUserToken::parse(&t)),
+                Err(_) => None,
+            };
+            let Some(token) = token else {
+                tracing::error!(connection_id = %row.connection_id, "stored token unreadable, WABA not polled");
+                continue;
+            };
+            targets.push(PollTarget {
+                workspace_id: row.workspace_id,
+                connection_id: row.connection_id,
+                waba_id: waba.waba_id,
+                token,
+            });
+        }
+        Ok((targets, page.next.map(|c| c.as_str().to_owned())))
     }
 }
