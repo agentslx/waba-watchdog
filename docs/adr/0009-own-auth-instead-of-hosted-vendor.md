@@ -7,3 +7,7 @@ We build auth ourselves in Rust as a template module: passwordless email code (v
 - Clerk: fastest, but hosted and frontend lock-in (replaced; ticket 07 shipped it first).
 - AWS Cognito: free tier, weak UI, AWS lock-in.
 - Better Auth / Auth.js: need a Node server; our frontends are static.
+
+## Addendum: Two-Step Verification (ticket 46)
+
+The second factor is TOTP (RFC 6238, `totp-rs`) with one-time Recovery Codes, built into the same `auth` Lambda. Chosen over WebAuthn/passkeys for now: works with any authenticator app, no browser API or attestation handling, small surface to test. Passkeys can be added later as another second factor. The session records how it was authenticated (`amr`, e.g. `["email","otp"]`) and every refresh keeps it, so verifiers decide from the token alone; the admin guard in `infra-auth` requires `otp`. Required only for the admin portal; customers may turn it on later (the client in `@waba/auth` is shared).

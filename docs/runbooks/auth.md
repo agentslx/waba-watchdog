@@ -1,6 +1,6 @@
 # Auth runbook (own auth, ADR-0009)
 
-Email code login, own access tokens, rotating refresh cookies. Code: `backend/features/auth` (Lambda), `backend/shared/modules/auth` (`infra-auth`, verifier used by every feature), `frontend/shared/auth` (client). Ticket 43 Comments has the design.
+Email code login, Google, Two-Step Verification (TOTP), own access tokens, rotating refresh cookies. Code: `backend/features/auth` (Lambda), `backend/shared/modules/auth` (`infra-auth`, verifier used by every feature), `frontend/shared/auth` (client). Ticket 43 Comments has the design.
 
 ## How it works (short)
 
@@ -8,6 +8,7 @@ Email code login, own access tokens, rotating refresh cookies. Code: `backend/fe
 2. App -> `POST /auth/verify-code {email, code}` -> first time: user (UUID) + Login Identity (`email`, address) created. Answer: access token (EdDSA JWT, 15 min, kept in memory) + cookie `waba_refresh` (HttpOnly, Secure, SameSite, `Path=/auth`, 30 days, max 90 days per session).
 3. App -> `POST /auth/refresh` before the token expires (and once after a 401). Each refresh rotates the cookie; an old cookie used again revokes that session.
 4. `POST /auth/logout` (this device), `POST /auth/logout-all` (all devices). Access tokens already issued stay valid until they expire (<= 15 min).
+5. User with Two-Step Verification on: step 2 does not give a session yet, see "Two-Step Verification (TOTP)".
 
 All `/auth/*` calls need header `X-Requested-With` and an `Origin` from `AUTH_ALLOWED_ORIGINS` (CSRF). The edge Worker rate limits `/auth/` per IP; the Lambda also limits codes per email (5/h) and per IP (20/h), and code entries per IP (30/10 min).
 
@@ -31,7 +32,8 @@ All `/auth/*` calls need header `X-Requested-With` and an `Origin` from `AUTH_AL
 | `AUTH_OIDC_PROVIDERS`, `AUTH_OIDC_GOOGLE_CLIENT_ID` | `auth` | `google` + the OAuth client id (Pulumi `googleClientId`); unset = no Google. See "Google sign-in". |
 | `oidc_google_client_secret` (secret) | `auth` only | Google OAuth client secret. Pulumi `oidcGoogleClientSecret`. |
 | `AUTH_PUBLIC_URL` | `auth` | Public API origin (edge), for the OIDC redirect URI. From Pulumi `apiUrl`. |
-| `AUTH_MODE` | verifiers | `jwt` (default) or `dev` (refused when `APP_ENV=prod` and on Lambda). |
+| `AUTH_MODE` | verifiers | `jwt` (default) or `dev` (refused when `APP_ENV=prod` and on Lambda). Dev tokens count as two-step verified (local only). |
+| `auth_verification_keys`, `cipher_master_keys` (secrets) | `auth` | Also needed by `auth` since ticket 46: it checks its own access tokens on the TOTP settings routes and seals TOTP secrets (same keyring as `ingest`). |
 | Frontend | build time | App: `NEXT_PUBLIC_AUTH_MODE` (`email` default, `dev`), `NEXT_PUBLIC_AUTH_API_URL` (else `NEXT_PUBLIC_API_URL`). Admin: `VITE_AUTH_MODE`, `VITE_AUTH_API_URL`. |
 
 ## Generate keys (first deploy, per stack)
@@ -118,16 +120,35 @@ More providers later: add the name to `AUTH_OIDC_PROVIDERS` with `AUTH_OIDC_<NAM
 
 ```sh
 make make-admin EMAIL=ops@<domain>                       # DynamoDB Local (make db)
-DYNAMODB_TABLE=waba-watchdog-dev AWS_PROFILE=<p> make make-admin EMAIL=ops@<domain>   # AWS
+DYNAMODB_TABLE=waba-watchdog-dev SSM_PREFIX=/waba-watchdog/dev AWS_PROFILE=<p> make make-admin EMAIL=ops@<domain>   # AWS
 make make-admin EMAIL=ops@<domain> REMOVE=1              # take it away
+make make-admin EMAIL=ops@<domain> RESET_MFA=1           # lost phone and recovery codes
 ```
 
 The user is created if they never signed in. The role is in the access token from the next refresh (<= 15 min) or sign-in. The admin portal also sits behind Cloudflare Access.
+
+Every admin API needs a two-step verified session (below). A new admin signs in as usual, then the portal shows "Set up two-step verification" before anything else: scan the QR code, enter a code, save the 10 Recovery Codes. `RESET_MFA=1` removes the TOTP factor (check the person's identity out of band first; it is logged as `two-factor authentication reset by ops`); they enroll again at the next sign-in. AWS: the tool needs the cipher keys, so set `SSM_PREFIX`.
+
+## Two-Step Verification (TOTP)
+
+Ticket 46. Generic (template); required only for the admin portal (`infra-auth` `AdminUser` and therefore the `admin` Lambda and the `billing` admin routes). Code: `features/auth/src/domain/usecases/mfa.rs` (rules), `src/data/totp.rs` (`totp-rs`), client `@waba/auth` (`verifyMfa`, `totp*`, `MfaCodeForm`, `TotpQrCode`), admin `src/components/two-factor.tsx`, `src/pages/security-page.tsx`.
+
+- TOTP: RFC 6238, SHA-1, 6 digits, 30 s steps, current step +-1. A code's step must be newer than the last accepted one (no replay). Secret: 20 random bytes, sealed with `infra-cipher` (AAD = user id + `totp_secret`), never logged, returned only by `enroll`. QR drawn in the browser from the `otpauth://` URI (issuer `WABA Watchdog`, label = email), the secret never goes to a third party.
+- Recovery Codes: 10, `xxxxx-xxxxx`, each works once, stored as HMAC-SHA-256 (`auth_code_key`, bound to the user id). Shown once at enrollment or regeneration.
+- Sign-in: after the email code (`verify-code` answers `200 {"mfa_required":true,"expires_in":300}`) or Google (302 to `return_to?auth_mfa=required`) the browser gets cookie `waba_mfa` (HttpOnly, Secure, SameSite as the refresh cookie, `Path=/auth/mfa`, 5 min; stored as SHA-256). `POST /auth/mfa/verify {code}` (TOTP or Recovery Code) -> session. Limits: 5 entries per challenge (then 429 `too_many_attempts`, sign in again), 10 code checks per user and 30 per IP per 10 min (429 `rate_limited`), on top of the email-code limits. Errors: 401 `invalid_code`, 401 `mfa_expired`.
+- Tokens: claim `amr` (`["email"]`, `["google"]`, plus `"otp"` after step 2), `mfa_enrolled`, `sid`. The session family stores `amr`; refresh keeps it (and drops `otp` once TOTP is turned off). Turning TOTP on upgrades the current session and ends every other session of the user.
+- Settings (bearer access token, CSRF header): `GET /auth/mfa/totp` -> `{enabled, recovery_codes_left}`; `POST /auth/mfa/totp/enroll` -> `{otpauth_uri, manual_key, expires_in: 900}` (409 `mfa_already_enabled`); `POST /auth/mfa/totp/confirm {code}` -> `{recovery_codes}` (422 `invalid_code`, 409 `mfa_enrollment_expired`); `POST /auth/mfa/recovery-codes {code}` -> new `{recovery_codes}`; `POST /auth/mfa/totp/disable {code}` -> 204 (409 `mfa_not_enabled`). Regenerate and disable need a fresh TOTP or Recovery Code.
+- Admin guard: role `admin` and `amr` has `otp`, else 403 `mfa_enrollment_required` (no TOTP yet: the portal shows enrollment) or `mfa_required` (TOTP on, session without it: sign in again).
+- Dev mode: `AUTH_MODE=dev` APIs treat dev tokens as two-step verified, and `make fe-dev-admin` has no TOTP step (local only; refused in prod and on Lambda). The real flow runs with `make dev-auth` + `VITE_AUTH_MODE=email`.
+- Data: `auth_totp` (per user: sealed secret, enabled, last step, hashed Recovery Codes; an unconfirmed enrollment expires), `mfa_challenge` (TTL 5 min).
+
+Test it locally: `PORT=18085 make dev-auth`, sign in with the code from the log, `POST /auth/mfa/totp/enroll` with the access token, then compute codes from `manual_key` with any TOTP tool (e.g. `oathtool --totp -b <manual_key>`).
 
 ## Troubleshooting
 
 - `csrf_rejected`: the origin is not in `corsAllowedOrigins`, or a client did not send `X-Requested-With`.
 - 401 `session_expired` right after sign-in in production: cookie blocked. Check `AUTH_COOKIE_SAME_SITE` vs. app/API sites (see table).
 - `email_unavailable` (503): SES refused (sandbox recipient not verified, wrong From identity, throttling). Logs: `aws logs tail /aws/lambda/waba-watchdog-<stack>-auth`.
-- Login codes and tokens are never logged.
+- Login codes and tokens are never logged. TOTP secrets and Recovery Codes neither.
+- `mfa_enrollment_required` / `mfa_required` (403) from admin APIs: the session has no second factor, see "Two-Step Verification (TOTP)". `invalid_code` right after a correct-looking code: the code was already used in this 30 s step (replay protection) or the phone clock is off by more than 30 s.
 - Google: `auth_error=oidc_failed` after the callback -> logs `OIDC sign-in rejected` (bad/expired state, nonce, aud, signature: usually a stale tab or a replayed link) or `OIDC sign-in failed` (Google unreachable, storage). 404 `unknown_provider` on start = `googleClientId` not set for the stack.
