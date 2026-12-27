@@ -51,7 +51,7 @@ make edge-install
 make dev                  # ingest on :8081 (other shell)
 make dev-workspace        # workspace on :8082 (other shell)
 make edge-dev             # Worker on http://localhost:8787
-curl -i http://localhost:8787/workspace/email-check -H 'content-type: application/json' -d '{"email":"a@example.com"}'
+curl -i http://localhost:8787/workspace            # 401 unauthorized from the workspace Lambda
 META_APP_SECRET=... make replay URL=http://localhost:8787/webhooks/meta/<connection_id>
 ```
 
@@ -73,6 +73,6 @@ export CLOUDFLARE_API_TOKEN=<token with Workers Scripts:Edit (+ Workers Routes /
 cd .. && make deploy STACK=dev   # builds edge/dist/index.js too
 ```
 
-Custom domain later: `pulumi config set edgeHostname api.<domain>` and `cloudflareZoneId <zone id>`. Then check: `curl -i https://<edge-host>/workspace/email-check -H 'content-type: application/json' -d '{"email":"a@example.com"}'` -> 200; unsigned direct call to the Function URL -> 403.
+Custom domain later: `pulumi config set edgeHostname api.<domain>` and `cloudflareZoneId <zone id>`. Then check: `curl -i https://<edge-host>/workspace` -> 401 `unauthorized` (from the Lambda); unsigned direct call to the Function URL -> 403.
 
 Rotate the IAM key: `pulumi up --replace 'urn:...:aws:iam/accessKey:AccessKey::edge-invoker-key'` (Worker secret follows in the same update).

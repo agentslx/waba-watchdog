@@ -19,17 +19,6 @@ pub struct MePatch {
     pub language: String,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct EmailCheck {
-    pub email: String,
-}
-
-#[derive(Debug, Serialize)]
-pub struct EmailAllowed {
-    pub allowed: bool,
-}
-
 #[derive(Debug, Serialize)]
 pub struct ErrorBody {
     pub code: &'static str,

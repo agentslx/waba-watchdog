@@ -194,14 +194,9 @@ export const domains: DomainSpec[] = [
     publishes: true,
     secrets: ["auth_verification_keys"],
     env: authEnv,
-    routes: [{ prefix: "/workspace" }, { prefix: "/workspace/email-check", rateLimit: true }],
-    // Public route, no access token needed.
-    smoke: {
-      method: "POST",
-      path: "/workspace/email-check",
-      body: { email: "smoke-test@example.com" },
-      expectStatus: 200,
-    },
+    routes: [{ prefix: "/workspace" }],
+    // No token: 401 from the Lambda (cold start read the verification keys).
+    smoke: { method: "GET", path: "/workspace", expectStatus: 401 },
   },
   {
     // Plans, trial, Entitlements (ticket 09), Paddle payments (ticket 10),

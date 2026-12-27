@@ -148,7 +148,7 @@ After the first deploy: open the admin `pages.dev` URL, Access asks for an email
 
 ## Smoke test
 
-`make smoke STACK=dev` reads `functionUrls` from the stack outputs and sends each domain's `smoke` request signed SigV4 (service `lambda`) with your credentials. `ok` = the Lambda answered with the expected status (ingest: 404 for an unknown connection, after reading the keyring from SSM; workspace: 200 from the public `POST /workspace/email-check`; auth: 403 `csrf_rejected` from `POST /auth/refresh` without the CSRF header, after reading its keys from SSM). A `403` means IAM/SigV4 rejected the call before the Lambda. Logs: `aws logs tail /aws/lambda/waba-watchdog-dev-<domain> --follow`.
+`make smoke STACK=dev` reads `functionUrls` from the stack outputs and sends each domain's `smoke` request signed SigV4 (service `lambda`) with your credentials. `ok` = the Lambda answered with the expected status (ingest: 404 for an unknown connection, after reading the keyring from SSM; workspace: 401 from `GET /workspace` without a token, after reading its verification keys from SSM; auth: 403 `csrf_rejected` from `POST /auth/refresh` without the CSRF header, after reading its keys from SSM). A `403` means IAM/SigV4 rejected the call before the Lambda. Logs: `aws logs tail /aws/lambda/waba-watchdog-dev-<domain> --follow`.
 
 The edge Worker calls the Function URLs as IAM user `waba-watchdog-<stack>-edge-invoker`: `lambda:InvokeFunctionUrl` (condition `lambda:FunctionUrlAuthType=AWS_IAM`) and `lambda:InvokeFunction` (condition `lambda:InvokedViaFunctionUrl=true`, needed for URLs created since Oct 2025) on the routed functions only. The deployer's admin identity already has both. Worker docs: `edge/README.md`.
 
