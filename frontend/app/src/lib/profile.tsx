@@ -2,48 +2,48 @@
 
 import type { AppLocale } from "@waba/i18n";
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
-import { type Account, authorized, updateLanguage, updateWorkspace, type WorkspacePatch } from "./api";
+import { type Profile, authorized, updateLanguage, updateWorkspace, type WorkspacePatch } from "./api";
 import { useAuth } from "./auth/context";
 
-export interface AccountState {
-  account: Account;
-  saveWorkspace(patch: WorkspacePatch): Promise<Account>;
-  saveLanguage(language: AppLocale): Promise<Account>;
+export interface ProfileState {
+  profile: Profile;
+  saveWorkspace(patch: WorkspacePatch): Promise<Profile>;
+  saveLanguage(language: AppLocale): Promise<Profile>;
 }
 
-const AccountContext = createContext<AccountState | null>(null);
+const ProfileContext = createContext<ProfileState | null>(null);
 
-/** Account of the signed-in user. Only inside <WorkspaceGate>. */
-export function useAccount(): AccountState {
-  const state = useContext(AccountContext);
-  if (!state) throw new Error("useAccount must be used inside <WorkspaceGate>");
+/** Profile of the signed-in user. Only inside <WorkspaceGate>. */
+export function useProfile(): ProfileState {
+  const state = useContext(ProfileContext);
+  if (!state) throw new Error("useProfile must be used inside <WorkspaceGate>");
   return state;
 }
 
 /** Same, or null outside the gate (e.g. on the sign-in page). */
-export const useOptionalAccount = () => useContext(AccountContext);
+export const useOptionalProfile = () => useContext(ProfileContext);
 
-export function AccountProvider({ initial, children }: { initial: Account; children: ReactNode }) {
+export function ProfileProvider({ initial, children }: { initial: Profile; children: ReactNode }) {
   const auth = useAuth();
-  const [account, setAccount] = useState(initial);
+  const [profile, setProfile] = useState(initial);
 
   const withToken = useCallback(
-    async (call: (token: string) => Promise<Account>) => {
+    async (call: (token: string) => Promise<Profile>) => {
       const next = await authorized(auth, call);
-      setAccount(next);
+      setProfile(next);
       return next;
     },
     [auth],
   );
 
-  const state = useMemo<AccountState>(
+  const state = useMemo<ProfileState>(
     () => ({
-      account,
+      profile,
       saveWorkspace: (patch) => withToken((t) => updateWorkspace(t, patch)),
       saveLanguage: (language) => withToken((t) => updateLanguage(t, language)),
     }),
-    [account, withToken],
+    [profile, withToken],
   );
 
-  return <AccountContext.Provider value={state}>{children}</AccountContext.Provider>;
+  return <ProfileContext.Provider value={state}>{children}</ProfileContext.Provider>;
 }

@@ -20,7 +20,7 @@ import { isDisposable, MockAuthApi, type TokenClaims } from "@waba/auth/testing"
 import { APP_LOCALES } from "@waba/i18n";
 import { type BillingCycle, getPlan, type PlanId, TRIAL_DAYS, TRIAL_PLAN } from "@waba/plans";
 import { http, HttpResponse } from "msw";
-import type { Account, Billing, CheckoutOrder, CheckoutSession, FoundingOffer, PlanOrder, Subscription } from "../src/lib/api";
+import type { Profile, Billing, CheckoutOrder, CheckoutSession, FoundingOffer, PlanOrder, Subscription } from "../src/lib/api";
 
 /** Fake Paddle discount id of the founding-member offer. */
 export const FOUNDING_DISCOUNT_ID = "dsc_01fakefoundingmember000000";
@@ -156,7 +156,7 @@ function decodeDevToken(header: string | null): TokenClaims | null {
 export class MockApi {
   /** The `auth` API: codes, users, the refresh-cookie session. */
   readonly auth = new MockAuthApi();
-  readonly accounts = new Map<string, Account>();
+  readonly profiles = new Map<string, Profile>();
   private readonly billings = new Map<string, Billing>();
   private billingFailure: { status: number; code: string } | null = null;
   /** Orders sent to POST /billing/checkout and POST /billing/subscription, in order. */
@@ -166,9 +166,9 @@ export class MockApi {
 
   /** Sets the billing state of `email`'s Workspace (default: `trialBilling`). */
   setBilling(email: string, billing: (workspaceId: string) => Billing): void {
-    const account = this.account(email);
-    if (!account) throw new Error(`seed ${email} first`);
-    this.billings.set(account.workspace.id, billing(account.workspace.id));
+    const profile = this.profile(email);
+    if (!profile) throw new Error(`seed ${email} first`);
+    this.billings.set(profile.workspace.id, billing(profile.workspace.id));
   }
 
   /** Sets the founding-member offer every GET /billing reports (default: not available). */
@@ -181,40 +181,40 @@ export class MockApi {
     this.billingFailure = status === null ? null : { status, code };
   }
 
-  /** Pre-creates an account (e.g. an already onboarded user) with its login user. */
-  seed(email: string, overrides: { onboarded?: boolean; language?: Account["user"]["language"] } = {}): Account {
+  /** Pre-creates an profile (e.g. an already onboarded user) with its login user. */
+  seed(email: string, overrides: { onboarded?: boolean; language?: Profile["user"]["language"] } = {}): Profile {
     const user = this.auth.seedUser(email);
-    const account = this.provision(user.id, email, false);
-    account.workspace.onboarding_completed = overrides.onboarded ?? true;
-    account.user.language = overrides.language ?? null;
-    return account;
+    const profile = this.provision(user.id, email, false);
+    profile.workspace.onboarding_completed = overrides.onboarded ?? true;
+    profile.user.language = overrides.language ?? null;
+    return profile;
   }
 
-  account(email: string): Account | undefined {
-    return this.accounts.get(email.toLowerCase());
+  profile(email: string): Profile | undefined {
+    return this.profiles.get(email.toLowerCase());
   }
 
-  private provision(sub: string, email: string, admin: boolean): Account {
+  private provision(sub: string, email: string, admin: boolean): Profile {
     const key = email.toLowerCase();
-    let account = this.accounts.get(key);
-    if (!account) {
-      account = {
+    let profile = this.profiles.get(key);
+    if (!profile) {
+      profile = {
         user: { id: sub, email: key, language: null, is_admin: admin },
         member: { role: "owner" },
         workspace: {
-          id: `ws_${this.accounts.size + 1}`,
+          id: `ws_${this.profiles.size + 1}`,
           timezone: "UTC",
           currency: "USD",
           onboarding_completed: false,
           created_at: 1798300000,
         },
       };
-      this.accounts.set(key, account);
+      this.profiles.set(key, profile);
     }
-    return account;
+    return profile;
   }
 
-  private authed(request: Request): Account | Response {
+  private authed(request: Request): Profile | Response {
     const header = request.headers.get("authorization");
     const claims = this.auth.claims(header) ?? decodeDevToken(header);
     if (claims === "invalid" || !claims?.email) return error(401, "unauthorized");
@@ -226,50 +226,50 @@ export class MockApi {
     return [
       ...this.auth.handlers(),
       http.get("*/workspace", ({ request }) => {
-        const account = this.authed(request);
-        return account instanceof Response ? account : HttpResponse.json(account);
+        const profile = this.authed(request);
+        return profile instanceof Response ? profile : HttpResponse.json(profile);
       }),
       http.patch("*/workspace", async ({ request }) => {
-        const account = this.authed(request);
-        if (account instanceof Response) return account;
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
         const body = (await request.json()) as Record<string, unknown>;
         const zones = new Set(["UTC", ...Intl.supportedValuesOf("timeZone")]);
         if (body.timezone !== undefined && !zones.has(String(body.timezone))) return error(422, "invalid_timezone");
         if (body.currency !== undefined && !/^[A-Za-z]{3}$/.test(String(body.currency)))
           return error(422, "invalid_currency");
-        if (body.timezone !== undefined) account.workspace.timezone = String(body.timezone);
-        if (body.currency !== undefined) account.workspace.currency = String(body.currency).toUpperCase();
+        if (body.timezone !== undefined) profile.workspace.timezone = String(body.timezone);
+        if (body.currency !== undefined) profile.workspace.currency = String(body.currency).toUpperCase();
         if (body.onboarding_completed !== undefined)
-          account.workspace.onboarding_completed = Boolean(body.onboarding_completed);
-        return HttpResponse.json(account);
+          profile.workspace.onboarding_completed = Boolean(body.onboarding_completed);
+        return HttpResponse.json(profile);
       }),
       http.patch("*/workspace/me", async ({ request }) => {
-        const account = this.authed(request);
-        if (account instanceof Response) return account;
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
         const { language } = (await request.json()) as { language: string };
         const locale = APP_LOCALES.find((l) => l === language);
         if (!locale) return error(422, "invalid_language");
-        account.user.language = locale;
-        return HttpResponse.json(account);
+        profile.user.language = locale;
+        return HttpResponse.json(profile);
       }),
       http.get("*/billing", ({ request }) => {
-        const account = this.authed(request);
-        if (account instanceof Response) return account;
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
         if (this.billingFailure) {
           if (this.billingFailure.status === 0) return HttpResponse.error();
           return error(this.billingFailure.status, this.billingFailure.code);
         }
-        const id = account.workspace.id;
+        const id = profile.workspace.id;
         const billing = this.billings.get(id) ?? trialBilling(id);
         return HttpResponse.json({ ...billing, founding_offer: this.foundingOffer });
       }),
       http.post("*/billing/checkout", async ({ request }) => {
-        const account = this.authed(request);
-        if (account instanceof Response) return account;
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
         const order = (await request.json()) as CheckoutOrder;
         if (!PAID.includes(order.plan)) return error(422, "invalid_plan");
         if (order.plan === "agency" && (order.wabas ?? 10) < 10) return error(422, "invalid_quantity");
-        const id = account.workspace.id;
+        const id = profile.workspace.id;
         const sub = this.billings.get(id)?.subscription;
         if (sub && sub.status !== "canceled" && sub.status !== "paused") return error(409, "subscription_exists");
         const code = order.discount_code ?? null;
@@ -283,7 +283,7 @@ export class MockApi {
         const session: CheckoutSession = {
           items: priceItems(order),
           custom_data: { workspace_id: id },
-          customer: { email: account.user.email },
+          customer: { email: profile.user.email },
           discount_code: code,
           discount_id: founding ? FOUNDING_DISCOUNT_ID : null,
           locale: ({ en: "en", "es-419": "es", "pt-BR": "pt-BR", "zh-CN": "zh-Hans" } as Record<string, string>)[order.locale] ?? null,
@@ -292,10 +292,10 @@ export class MockApi {
         return HttpResponse.json(session);
       }),
       http.post("*/billing/subscription", async ({ request }) => {
-        const account = this.authed(request);
-        if (account instanceof Response) return account;
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
         const order = (await request.json()) as PlanOrder;
-        const id = account.workspace.id;
+        const id = profile.workspace.id;
         const current = this.billings.get(id);
         const sub = current?.subscription;
         if (!current || !sub || sub.status === "canceled") return error(409, "no_subscription");
@@ -305,9 +305,9 @@ export class MockApi {
         return HttpResponse.json(next);
       }),
       http.post("*/billing/portal", ({ request }) => {
-        const account = this.authed(request);
-        if (account instanceof Response) return account;
-        if (!this.billings.get(account.workspace.id)?.subscription) return error(404, "no_subscription");
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        if (!this.billings.get(profile.workspace.id)?.subscription) return error(404, "no_subscription");
         return HttpResponse.json({ url: PORTAL_URL });
       }),
     ];

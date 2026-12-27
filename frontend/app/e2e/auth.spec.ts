@@ -55,9 +55,9 @@ for (const locale of APP_LOCALES) {
 
     await expect(page).toHaveURL(`/${locale}/`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.dashboard.title);
-    const account = api.account(`ops-${locale}@acme.example`)!;
-    expect(account.workspace).toMatchObject({ timezone: "Asia/Jakarta", currency: "VND", onboarding_completed: true });
-    expect(account.user.language).toBe(locale);
+    const profile = api.profile(`ops-${locale}@acme.example`)!;
+    expect(profile.workspace).toMatchObject({ timezone: "Asia/Jakarta", currency: "VND", onboarding_completed: true });
+    expect(profile.user.language).toBe(locale);
   });
 }
 
@@ -101,7 +101,7 @@ test("an expired access token is refreshed silently", async ({ page, signIn, api
   await page.getByLabel(m.workspaceSettings.currencyLabel, { exact: true }).selectOption("EUR");
   await page.getByRole("button", { name: m.workspaceSettings.submitSettings }).click();
   await expect(page.getByRole("status").filter({ hasText: m.workspaceSettings.saved })).toBeVisible();
-  expect(api.account("set@acme.example")!.workspace.currency).toBe("EUR");
+  expect(api.profile("set@acme.example")!.workspace.currency).toBe("EUR");
   expect(api.auth.calls.refresh).toBe(2);
 });
 
@@ -129,7 +129,7 @@ test("language chosen in onboarding becomes the app language", async ({ page, ap
   await page.getByRole("button", { name: m.workspaceSettings.submitOnboarding }).click();
   await expect(page).toHaveURL("/vi/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(APP_MESSAGES.vi.dashboard.title);
-  expect(api.account("lan@acme.example")!.workspace.currency).toBe("USD");
+  expect(api.profile("lan@acme.example")!.workspace.currency).toBe("USD");
 });
 
 test("saved language wins over the URL locale", async ({ page, signIn }) => {
@@ -156,7 +156,7 @@ test("settings page updates the Workspace", async ({ page, signIn, api }) => {
   await page.getByLabel(m.workspaceSettings.currencyLabel, { exact: true }).selectOption("IDR");
   await page.getByRole("button", { name: m.workspaceSettings.submitSettings }).click();
   await expect(page.getByRole("status").filter({ hasText: m.workspaceSettings.saved })).toBeVisible();
-  expect(api.account("set@acme.example")!.workspace.currency).toBe("IDR");
+  expect(api.profile("set@acme.example")!.workspace.currency).toBe("IDR");
 });
 
 for (const locale of APP_LOCALES) {

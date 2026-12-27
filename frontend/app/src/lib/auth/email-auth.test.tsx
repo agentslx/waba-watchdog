@@ -5,7 +5,7 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { MockApi } from "../../../test/mock-api";
-import { authorized, getAccount } from "../api";
+import { authorized, getProfile } from "../api";
 import { type Auth, useAuth } from "./context";
 import { EmailAuthProvider } from "./email-auth";
 
@@ -56,16 +56,16 @@ describe("email auth session", () => {
   it("restores the session on load and calls the API with the access token", async () => {
     const auth = await signedInAuth();
     expect(auth.current.email).toBe("ann@acme.example");
-    const account = await authorized(auth.current, getAccount);
-    expect(account.user.email).toBe("ann@acme.example");
+    const profile = await authorized(auth.current, getProfile);
+    expect(profile.user.email).toBe("ann@acme.example");
     expect(api.auth.calls.refresh).toBe(1);
   });
 
   it("refreshes once after a 401 and retries the call", async () => {
     const auth = await signedInAuth();
     api.auth.expireAccessTokens();
-    const account = await authorized(auth.current, getAccount);
-    expect(account.user.email).toBe("ann@acme.example");
+    const profile = await authorized(auth.current, getProfile);
+    expect(profile.user.email).toBe("ann@acme.example");
     expect(api.auth.calls.refresh).toBe(2);
   });
 
@@ -78,7 +78,7 @@ describe("email auth session", () => {
         return HttpResponse.json({ code: "unauthorized" }, { status: 401 });
       }),
     );
-    await expect(authorized(auth.current, getAccount)).rejects.toMatchObject({ status: 401, code: "unauthorized" });
+    await expect(authorized(auth.current, getProfile)).rejects.toMatchObject({ status: 401, code: "unauthorized" });
     expect(calls).toBe(2);
     expect(api.auth.calls.refresh).toBe(2);
   });

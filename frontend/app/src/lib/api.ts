@@ -7,7 +7,7 @@ import type { BillingCycle, PlanId } from "@waba/plans";
 import type { Auth } from "./auth/context";
 import { config } from "./config";
 
-export interface Account {
+export interface Profile {
   user: { id: string; email: string; language: AppLocale | null; is_admin: boolean };
   member: { role: "owner" };
   workspace: {
@@ -202,13 +202,13 @@ export async function authorized<T>(auth: Pick<Auth, "getToken">, call: (token: 
 }
 
 /** Provisions the Workspace on first call. */
-export const getAccount = (token: string) => request<Account>("GET", "/workspace", token);
+export const getProfile = (token: string) => request<Profile>("GET", "/workspace", token);
 
 export const updateWorkspace = (token: string, patch: WorkspacePatch) =>
-  request<Account>("PATCH", "/workspace", token, patch);
+  request<Profile>("PATCH", "/workspace", token, patch);
 
 export const updateLanguage = (token: string, language: AppLocale) =>
-  request<Account>("PATCH", "/workspace/me", token, { language });
+  request<Profile>("PATCH", "/workspace/me", token, { language });
 
 /** Plan, trial and Entitlement usage. Exceeding an Entitlement never blocks anything. */
 export const getBilling = (token: string) =>
