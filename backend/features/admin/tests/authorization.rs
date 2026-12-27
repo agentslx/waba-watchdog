@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{ADMIN, CUSTOMER, app};
+use common::{ADMIN, ADMIN_NOT_VERIFIED, ADMIN_WITHOUT_2FA, CUSTOMER, app};
 
 const ROUTES: &[&str] = &[
     "/admin/me",
@@ -43,6 +43,20 @@ async fn signed_in_non_admins_are_forbidden() {
         let res = app.get(route, Some(CUSTOMER)).await;
         assert_eq!(res.status, 403, "{route}");
         assert_eq!(res.body["code"], "forbidden", "{route}");
+        assert!(res.body.get("items").is_none(), "{route} leaked data");
+    }
+}
+
+#[tokio::test]
+async fn admins_need_a_two_step_verified_session() {
+    let app = app();
+    for route in ROUTES {
+        let res = app.get(route, Some(ADMIN_WITHOUT_2FA)).await;
+        assert_eq!(res.status, 403, "{route}");
+        assert_eq!(res.body["code"], "mfa_enrollment_required", "{route}");
+        let res = app.get(route, Some(ADMIN_NOT_VERIFIED)).await;
+        assert_eq!(res.status, 403, "{route}");
+        assert_eq!(res.body["code"], "mfa_required", "{route}");
         assert!(res.body.get("items").is_none(), "{route} leaked data");
     }
 }
