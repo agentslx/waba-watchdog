@@ -4,7 +4,7 @@
 #   scripts/login-code.sh [email]
 set -euo pipefail
 LOG="$(cd "$(dirname "$0")/.." && pwd)/.dev-logs/auth.log"
-grep 'DEV ONLY email' "$LOG" | { if [ -n "${1:-}" ]; then grep -F "\"$1\""; else cat; fi; } | tail -1 |
+grep 'DEV ONLY email' "$LOG" | { if [ -n "${1:-}" ]; then grep -F -- "$1"; else cat; fi; } | tail -1 |
   python3 -c 'import sys,json,re
 raw=sys.stdin.read().strip()
 if not raw: sys.exit("no sign-in code in the log yet: request one first")
