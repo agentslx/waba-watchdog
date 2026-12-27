@@ -1,6 +1,7 @@
 use async_trait::async_trait;
 use shared_entities::entitlements::{Entitlements, EntitlementsChanged};
 
+use crate::domain::entities::appeal_pack::{AppealDraft, ObservationFact};
 use crate::domain::entities::lint::{LintLanguage, LintRule};
 use crate::domain::entities::review::{LintReview, ReviewStatus};
 use crate::domain::entities::template_state::{
@@ -100,10 +101,11 @@ pub enum ReviewerError {
     Provider(String),
 }
 
-/// The LLM that reviews a draft (an OpenAI-compatible provider via Rig, `data`).
+/// The LLM (an OpenAI-compatible provider via Rig, `data`): reviews Lint
+/// drafts and drafts appeal texts.
 #[async_trait]
 pub trait LlmReviewer: Send + Sync {
-    /// The model's raw answer (expected: the JSON of `output_schema`).
+    /// The model's raw answer (expected: the JSON of `prompt.schema`).
     async fn review(&self, prompt: &ReviewPrompt) -> Result<String, ReviewerError>;
 }
 
@@ -166,6 +168,41 @@ pub trait TemplateStateRepository: Send + Sync {
         workspace_id: &str,
         template_id: &str,
     ) -> Result<Vec<Revision>, StoreError>;
+
+    /// The Template's category state Observations (any order).
+    async fn observations(
+        &self,
+        workspace_id: &str,
+        template_id: &str,
+    ) -> Result<Vec<ObservationFact>, StoreError>;
+}
+
+/// AI appeal texts, one per Reclassification (Template + revision).
+#[async_trait]
+pub trait AppealDraftRepository: Send + Sync {
+    async fn get(
+        &self,
+        workspace_id: &str,
+        template_id: &str,
+        revision: u32,
+    ) -> Result<Option<AppealDraft>, StoreError>;
+    /// `Conflict` when one exists.
+    async fn create(&self, draft: &AppealDraft) -> Result<(), StoreError>;
+    /// Replaces the stored draft only while its status is still `from`
+    /// (else `Conflict`), so one transition wins.
+    async fn replace(&self, draft: &AppealDraft, from: ReviewStatus) -> Result<(), StoreError>;
+}
+
+/// Runs a started AI appeal text later, outside the request (async job).
+#[async_trait]
+pub trait AppealDraftQueue: Send + Sync {
+    async fn enqueue(
+        &self,
+        workspace_id: &str,
+        template_id: &str,
+        revision: u32,
+        draft_id: &str,
+    ) -> Result<(), StoreError>;
 }
 
 /// Announces Reclassifications (`reclassification.detected`, for `alerts`).

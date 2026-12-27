@@ -394,17 +394,24 @@ export const domains: DomainSpec[] = [
     // from a local copy of billing's `entitlements.changed`. Template state,
     // history and Reclassification detection (ticket 22) from ingest's
     // `observation.template_state`; publishes `reclassification.detected`.
-    // Appeal Pack joins later (ticket 37).
+    // Appeal Pack (ticket 37): assembled from that history; the AI appeal
+    // text is its own job (`appeal_pack.draft_requested`, same model).
     name: "templates",
     // AI Lint (ticket 36): the review job runs on this Lambda (it publishes
     // and consumes `lint.review_requested`) and calls the model for up to
     // `LLM_TIMEOUT_SECS` (40 s default, at most 50).
     timeoutSeconds: 60,
-    // `lint.review_requested` (own job), `lint.ai_usage` (to billing),
+    // `lint.review_requested` + `appeal_pack.draft_requested` (own jobs),
+    // `lint.ai_usage` (to billing),
     // `reclassification.detected` (to alerts).
     publishes: true,
     secrets: ["auth_verification_keys", "llm_api_key"],
-    subscribes: ["entitlements.changed", "lint.review_requested", "observation.template_state"],
+    subscribes: [
+      "entitlements.changed",
+      "lint.review_requested",
+      "appeal_pack.draft_requested",
+      "observation.template_state",
+    ],
     tables: {
       // The caller's Workspace (`workspace::directory`, Members by user).
       user_profile: "read",
@@ -422,6 +429,8 @@ export const domains: DomainSpec[] = [
       template_state: "readwrite",
       template_revision: "readwrite",
       template_observation: "readwrite",
+      // Appeal Pack AI appeal texts (ticket 37).
+      appeal_draft: "readwrite",
       // Lint rule edits are audited.
       [AUDIT_ENTRY]: "readwrite",
     },

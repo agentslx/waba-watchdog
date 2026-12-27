@@ -287,7 +287,7 @@ pub struct DeleteQuery {
 // ---- Template monitoring (ticket 22) ------------------------------------------
 
 /// Meta's appeal window after a Reclassification.
-pub const APPEAL_WINDOW_SECS: i64 = 60 * 86_400;
+pub use crate::domain::entities::appeal_pack::APPEAL_WINDOW_SECS;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -391,19 +391,20 @@ impl TemplateDetailJson {
         TemplateDetailJson {
             template: TemplateSummaryJson::from(record),
             components: components(record.components.as_deref()),
-            history: history
-                .iter()
-                .map(|r| RevisionJson {
-                    revision: r.revision,
-                    observed_at: r.observed_at,
-                    changes: r.changes.iter().map(|c| c.as_str()).collect(),
-                    previous_category: r.previous_category.clone(),
-                    status: r.status.clone(),
-                    category: r.category.clone(),
-                    correct_category: r.correct_category.clone(),
-                    components: components(r.components.as_deref()),
-                })
-                .collect(),
+            history: history.iter().map(revision_json).collect(),
         }
+    }
+}
+
+pub fn revision_json(r: &Revision) -> RevisionJson {
+    RevisionJson {
+        revision: r.revision,
+        observed_at: r.observed_at,
+        changes: r.changes.iter().map(|c| c.as_str()).collect(),
+        previous_category: r.previous_category.clone(),
+        status: r.status.clone(),
+        category: r.category.clone(),
+        correct_category: r.correct_category.clone(),
+        components: components(r.components.as_deref()),
     }
 }

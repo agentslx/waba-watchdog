@@ -127,3 +127,10 @@ impl Entity for TemplateObservationRow {
         )
     }
 }
+
+impl TemplateObservationRow {
+    /// Sort-key prefix of one Template's Observations.
+    pub fn prefix_of(template_id: &str) -> String {
+        format!("{template_id}|")
+    }
+}
