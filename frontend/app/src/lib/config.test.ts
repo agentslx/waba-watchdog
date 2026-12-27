@@ -40,6 +40,12 @@ describe("resolveConfig", () => {
     });
   });
 
+  it("sends Alerts calls to the local alerts server unless an API origin is set", () => {
+    expect(resolveConfig({}).alertsApiUrl).toBe("http://localhost:8088");
+    expect(resolveConfig({ NEXT_PUBLIC_API_URL: "https://api.example.com" }).alertsApiUrl).toBe("https://api.example.com");
+    expect(resolveConfig({ NEXT_PUBLIC_ALERTS_API_URL: "https://alerts.example.com/" }).alertsApiUrl).toBe("https://alerts.example.com");
+  });
+
   it("sends Lint calls to the local templates server unless an API origin is set", () => {
     expect(resolveConfig({}).templatesApiUrl).toBe("http://localhost:8087");
     expect(resolveConfig({ NEXT_PUBLIC_API_URL: "https://api.example.com" }).templatesApiUrl).toBe("https://api.example.com");

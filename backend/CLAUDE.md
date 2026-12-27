@@ -24,7 +24,7 @@ Feature wiring (one style for every feature):
 - `app(infra)` (`lib.rs`): wires `Infra` into repositories / state and returns the router. No env reads, no I/O.
 - Tests build `Infra { .. }` directly with in-memory impls (`Db::memory()`, `MemoryBus`, `FakeClock`, `FakeTokenVerifier`, wiremock URLs) and call `app(infra)`.
 
-Local ports (`PORT` overrides): ingest 8081, workspace 8082, billing 8083, admin 8084, auth 8085, spend 8086, templates 8087. Next features take 8088, 8089, ...
+Local ports (`PORT` overrides): ingest 8081, workspace 8082, billing 8083, admin 8084, auth 8085, spend 8086, templates 8087, alerts 8088. Next features take 8089, 8090, ...
 
 CORS: only the edge Worker sets CORS headers (`edge/src/cors.ts`); Lambdas never add a CORS layer. Locally `infra_runtime::App::run` adds one dev-only layer when `DEV_CORS_ORIGINS` is set (comma separated exact origins; one invalid origin fails the start; refused with `APP_ENV=prod` and on Lambda). The `make dev*` targets set it to the app and admin dev origins, so the frontends can call the local servers directly (or go through `make edge-dev`).
 
@@ -160,6 +160,13 @@ async fn admin(AdminUser(user): AdminUser) -> Response { .. }                   
 - `infra-i18n`: build `Catalog::embedded()` once at cold start; `catalog.render(Locale::from_tag(tag), "key", &Args::new().str("name", v))`. Keys live in `shared/modules/i18n/locales/<tag>.ftl`; `en.ftl` is the source. A new key goes into all 6 files in the same change, else `make test` fails (`tests/catalog_parity.rs`). Never-translated terms stay as is.
 - `infra-notifier`: render text first (i18n), then `notifier.send(&Destination, &Notification)`. Hold one `Arc<dyn Notifier>` (a `Dispatcher` with one route per `ChannelKind`) in state; give every impl the shared `Infra.http` client (`infra_http::client`). Slack and Discord post only to their own webhook addresses (`infra_notifier::check_webhook_url`: https, `hooks.slack.com/services/`, `discord.com/api/webhooks/`; SSRF guard): call it before saving a Channel too; tests against wiremock use `.with_unchecked_urls()` (ignored when deployed). Notification fields are plain text, never markup. Retry only `DeliveryError::Retryable` (respect `retry_after`); `Permanent` marks the delivery failed.
 - Seam-1 tests use `RecordingNotifier` (feature `memory`) and assert on `sent()`.
+
+## Alerts (`alerts`, ticket 23)
+
+- Signals in over SNS (`reclassification.detected` v1 so far; a new Alert type = an `AlertKind` variant + `AlertFacts` + Playbook variant + catalog keys). `usecases::raise_alert`: one Alert per signal id (marker `alert_signal`, 7 d), at most one active Alert per `dedupe_key` (type + Template, row `alert_active`); a signal about the same fact joins it (`repeats`), another fact or an Applied Reclassification supersedes the active one (resolved, `superseded_by`). First-read signals (`first_seen`) are shown, not delivered.
+- Outbox: the Alert, its marker, active key and one `alert_delivery` row per routed Channel are one transaction; then one attempt inline, retries by schedule `deliver-alerts` (5 min, sparse index `due_deliveries`). Attempt = claim (`next_attempt_at = now + 120 s` with `put_if_version`), resolve the Channel now, render, send. Backoff 1 m, 5 m, 30 m, 2 h, 6 h (Retry-After honored, capped), 6 attempts, then `failed` + health counter `delivery_failed`. At-least-once: a crash mid-send sends again after the lease.
+- Channels (`domain/entities/channel.rs`): `ChannelKind`, `Channel { id, kind, locale override }`, `route(alert, channels)`; `ChannelDirectory` gives the list and resolves an address + recipient language at send time. Ticket 23: one implicit Channel `owner-email` (owner email + language from `workspace::directory`). Language = Channel override > recipient language > `en`. Ticket 25 plugs stored Channels, routing rules and the chat notifiers (`Dispatcher` routes in `config.rs`) in here.
+- Texts: `alert-*` / `playbook-*` keys (backend catalog); the API renders title, summary and Playbook in `?locale=`, emails in the recipient's language; deep links `<APP_URL>/<locale>/...` (Template detail, Lint, Appeal Pack of the revision for Applied to Marketing). Local: no `SES_FROM_ADDRESS` = emails logged (`make dev-alerts`).
 - `tools/*`: dev-only binaries (not Lambdas), e.g. `make notify-test CHANNEL=telegram LOCALE=vi`.
 
 ## Event bus and Observations (`infra-event-bus`, ADR-0003)

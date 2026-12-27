@@ -42,9 +42,93 @@
   },
   "alerts": {
     "title": "Alertas",
-    "description": "Aquí se muestran las reclasificaciones, los picos de fallos por límite de frecuencia, las caídas de calidad y los excesos de presupuesto.",
+    "description": "Aquí se muestran las reclasificaciones, los picos de fallos por límite de frecuencia, las caídas de calidad y los excesos de presupuesto, cada uno con su Playbook.",
     "emptyTitle": "No hay alertas abiertas",
-    "emptyBody": "Cuando se activa una regla, la alerta aparece aquí y se envía a tus canales."
+    "emptyBody": "Cuando se activa una regla, la alerta aparece aquí y se envía a tus canales.",
+    "loading": "Cargando Alertas…",
+    "loadFailed": "No pudimos cargar tus Alertas",
+    "retry": "Intentar de nuevo",
+    "disabledTitle": "Las Alertas no están disponibles",
+    "disabledBody": "Las Alertas están desactivadas para este espacio de trabajo. Contacta a soporte si las necesitas.",
+    "emptyFiltered": "Ninguna Alerta coincide con estos filtros.",
+    "listLabel": "Alertas",
+    "open": "Ver Alerta",
+    "loadMore": "Mostrar más",
+    "raised": "Generada el {date}",
+    "repeats": "{count, plural, one {Detectada de nuevo # vez} other {Detectada de nuevo # veces}}",
+    "filters": {
+      "state": "Estado",
+      "type": "Tipo de Alerta",
+      "allStates": "Todos los estados",
+      "allTypes": "Todos los tipos"
+    },
+    "states": {
+      "open": "Abierta",
+      "acknowledged": "Reconocida",
+      "resolved": "Resuelta"
+    },
+    "types": {
+      "reclassification_impending": "Reclasificación próxima",
+      "reclassification_applied": "Reclasificación aplicada"
+    }
+  },
+  "alertDetail": {
+    "title": "Alerta",
+    "description": "Qué pasó, por qué importa y qué hacer a continuación.",
+    "back": "Todas las Alertas",
+    "loading": "Cargando la Alerta…",
+    "loadFailed": "No pudimos cargar esta Alerta",
+    "retry": "Intentar de nuevo",
+    "notFoundTitle": "Alerta no encontrada",
+    "notFoundBody": "Esta Alerta no existe en tu espacio de trabajo. Ábrela desde la lista de Alertas.",
+    "acknowledge": "Reconocer",
+    "acknowledging": "Reconociendo…",
+    "resolve": "Resolver",
+    "resolving": "Resolviendo…",
+    "actionFailed": "No pudimos actualizar la Alerta",
+    "notEmailed": "Lo detectamos la primera vez que leímos la plantilla, por eso solo aparece aquí y no se envió por correo.",
+    "facts": {
+      "template": "Plantilla",
+      "waba": "WABA",
+      "language": "Idioma",
+      "from": "Categoría anterior",
+      "to": "Categoría nueva",
+      "detected": "Detectada",
+      "appliesAt": "Entra en vigor",
+      "appealUntil": "Apelar hasta",
+      "none": "Sin definir"
+    },
+    "playbookTitle": "Playbook",
+    "whatTitle": "Qué pasó",
+    "whyTitle": "Por qué importa",
+    "stepsTitle": "Próximos pasos",
+    "advisory": "WABA Watchdog solo recomienda. Nada cambia en tu cuenta de WhatsApp a menos que tú hagas el cambio.",
+    "deliveriesTitle": "Entrega",
+    "deliveriesEmpty": "Esta Alerta no se envió a ningún canal.",
+    "channels": {
+      "email": "Correo al propietario del espacio de trabajo",
+      "slack": "Slack",
+      "discord": "Discord",
+      "telegram": "Telegram"
+    },
+    "delivery": {
+      "pending": "Enviando",
+      "delivered": "Entregada",
+      "failed": "Falló",
+      "skipped": "No enviada"
+    },
+    "nextAttempt": "próximo intento {date}",
+    "attempts": "{count, plural, one {# intento} other {# intentos}}",
+    "failedHint": "No pudimos entregar esta Alerta. Revisa la dirección del destinatario o contacta a soporte.",
+    "historyTitle": "Historial",
+    "history": {
+      "raised": "Generada el {date}",
+      "acknowledged": "Reconocida por {email} el {date}",
+      "resolved": "Resuelta por {email} el {date}",
+      "superseded": "Resuelta el {date}: la reemplazó una Alerta más reciente sobre esta plantilla.",
+      "openNewer": "Ver la Alerta más reciente",
+      "repeats": "{count, plural, one {Detectada de nuevo # vez} other {Detectada de nuevo # veces}}"
+    }
   },
   "templates": {
     "title": "Plantillas",
@@ -406,7 +490,9 @@
     "tech_provider_connection": "Esta acción no está disponible para una conexión creada con el registro en un clic de Meta.",
     "tech_provider_unavailable": "La conexión en un clic con Meta no está disponible en este momento. Conéctate con un token de usuario del sistema.",
     "appeal_pack_not_in_plan": "El Paquete de apelación no está incluido en tu plan.",
-    "reclassification_not_found": "No hay ninguna reclasificación que apelar para esta plantilla."
+    "reclassification_not_found": "No hay ninguna reclasificación que apelar para esta plantilla.",
+    "alert_not_found": "No encontramos esta Alerta.",
+    "alert_resolved": "Esta Alerta ya está resuelta."
   },
   "onboarding": {
     "title": "Configura tu espacio de trabajo",

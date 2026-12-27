@@ -1,0 +1,17 @@
+//! Alerts domain: Alerts from signals (dedupe, supersede), Playbooks,
+//! Channels and routing, outbox delivery with retries. No infra, web or
+//! I/O crates here (layer rule).
+
+pub mod entities {
+    pub mod alert;
+    pub mod channel;
+    pub mod delivery;
+    pub mod message;
+    pub mod playbook;
+}
+pub mod repositories;
+pub mod usecases {
+    pub mod deliver;
+    pub mod manage_alert;
+    pub mod raise_alert;
+}

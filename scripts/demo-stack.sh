@@ -6,7 +6,7 @@
 #   scripts/demo-stack.sh stop       stop everything
 #   scripts/demo-stack.sh status     show what answers
 #
-# Ports (override with env): app 3100, admin 5174, landing 4321, APIs 8082-8087.
+# Ports (override with env): app 3100, admin 5174, landing 4321, APIs 8082-8088.
 # Data lives in DynamoDB Local (`make db`, :8000). Logs: .dev-logs/.
 # Login codes are not emailed locally: `scripts/login-code.sh` prints the last one.
 set -euo pipefail
@@ -17,7 +17,7 @@ APP_PORT="${APP_PORT:-3100}"
 ADMIN_PORT="${ADMIN_PORT:-5174}"
 LANDING_PORT="${LANDING_PORT:-4321}"
 BIN="$ROOT/backend/target/debug"
-APIS=(auth workspace billing admin spend templates)
+APIS=(auth workspace billing admin spend templates alerts)
 mkdir -p "$LOG"
 cd "$ROOT"
 

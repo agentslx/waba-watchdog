@@ -1,0 +1,272 @@
+"use client";
+
+// Alert detail (ticket 23): `/alerts/view?id=<alert id>` (static export: the id is a query
+// value). The Alert with its Playbook (what happened, why it matters, next steps with deep
+// links to the Template detail and Lint), its facts, who acknowledged or resolved it, and
+// the delivery per Channel (pending / delivered / failed). Acknowledge and resolve here.
+// Advisory only: nothing changes in the customer's WhatsApp account.
+import { formatDate, formatDateTime } from "@waba/i18n";
+import { Button, Callout, Card, Spinner } from "@waba/ui";
+import { ArrowLeft, Check, CheckCheck, CircleAlert, Mail } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { Link } from "@/i18n/navigation";
+import {
+  type AlertDetail as Detail,
+  type AlertErrorCode,
+  authorizedAlerts,
+  changeAlert,
+  getAlert,
+} from "@/lib/alerts-api";
+import { useAuth } from "@/lib/auth/context";
+import { useFeature } from "@/lib/features";
+import { AlertsDisabled, alertCodeOf, alertHref, SeverityIcon, StateBadge } from "./alert-list";
+import { CategoryName, useWorkspaceZone } from "./template-monitor";
+
+const linkClass = "inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-2 hover:underline";
+
+/** Reads `?id=` from the URL (static export: no dynamic route). */
+function useAlertId(): string | null | undefined {
+  const [id, setId] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    const read = () => setId(new URLSearchParams(window.location.search).get("id"));
+    read();
+    window.addEventListener("popstate", read);
+    return () => window.removeEventListener("popstate", read);
+  }, []);
+  return id;
+}
+
+export function AlertDetail() {
+  const on = useFeature("alerts");
+  const [refused, setRefused] = useState(false);
+  const id = useAlertId();
+  if (on === false || refused) return <AlertsDisabled />;
+  if (id === undefined) return null;
+  return <DetailView key={id ?? ""} id={id} onDisabled={() => setRefused(true)} />;
+}
+
+function NotFound() {
+  const t = useTranslations("alertDetail");
+  return (
+    <Callout tone="info" icon={<CircleAlert className="size-5" />} title={t("notFoundTitle")} role="status">
+      {t("notFoundBody")}
+    </Callout>
+  );
+}
+
+function DetailView({ id, onDisabled }: { id: string | null; onDisabled(): void }) {
+  const t = useTranslations("alertDetail");
+  const te = useTranslations("errors");
+  const auth = useAuth();
+  const locale = useLocale();
+  const zone = useWorkspaceZone();
+  const [detail, setDetail] = useState<Detail | null>(null);
+  const [error, setError] = useState<AlertErrorCode | null>(id ? null : "alert_not_found");
+  const [actionError, setActionError] = useState<AlertErrorCode | null>(null);
+  const [busy, setBusy] = useState<"acknowledge" | "resolve" | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  const load = useCallback(async () => {
+    if (!id) return;
+    try {
+      setDetail(await authorizedAlerts(auth, (token) => getAlert(token, id, locale)));
+      setError(null);
+    } catch (e) {
+      const code = alertCodeOf(e);
+      if (code === "feature_disabled") onDisabled();
+      else setError(code);
+    }
+  }, [auth, id, locale, onDisabled]);
+
+  useEffect(() => {
+    if (auth.status !== "signedIn") return;
+    void load();
+  }, [auth.status, load, attempt]);
+
+  const act = async (action: "acknowledge" | "resolve") => {
+    if (!id || !detail) return;
+    setBusy(action);
+    setActionError(null);
+    try {
+      const { alert } = await authorizedAlerts(auth, (token) => changeAlert(token, id, action, locale));
+      setDetail({ ...detail, alert });
+    } catch (e) {
+      const code = alertCodeOf(e);
+      setActionError(code);
+      if (code === "alert_resolved") void load();
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const date = (unix: number) => formatDate(locale, unix * 1000, zone);
+  const dateTime = (unix: number) => formatDateTime(locale, unix * 1000, zone);
+  const back = (
+    <Link href="/alerts" className={linkClass}>
+      <ArrowLeft aria-hidden="true" className="size-4 rtl:-scale-x-100" />
+      {t("back")}
+    </Link>
+  );
+
+  let body;
+  if (error === "alert_not_found") body = <NotFound />;
+  else if (error)
+    body = (
+      <div className="space-y-3">
+        <Callout tone="danger" role="alert" icon={<CircleAlert className="size-5" />} title={t("loadFailed")}>
+          {te(error)}
+        </Callout>
+        <Button variant="secondary" onClick={() => setAttempt((n) => n + 1)}>
+          {t("retry")}
+        </Button>
+      </div>
+    );
+  else if (!detail) body = <Spinner label={t("loading")} />;
+  else {
+    const { alert: a, playbook, deliveries } = detail;
+    const fact = (label: string, value: ReactNode) => (
+      <div>
+        <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+        <dd className="text-sm text-foreground">{value}</dd>
+      </div>
+    );
+    const active = a.state !== "resolved";
+    body = (
+      <div className="space-y-6">
+        <Card className="space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold text-foreground">
+              <SeverityIcon severity={a.severity} />
+              <span>{a.title}</span>
+              <StateBadge state={a.state} />
+            </h2>
+            {active ? (
+              <div className="flex flex-wrap gap-2">
+                {a.state === "open" ? (
+                  <Button variant="secondary" disabled={busy !== null} onClick={() => void act("acknowledge")}>
+                    <Check aria-hidden="true" className="size-4" />
+                    {busy === "acknowledge" ? t("acknowledging") : t("acknowledge")}
+                  </Button>
+                ) : null}
+                <Button disabled={busy !== null} onClick={() => void act("resolve")}>
+                  <CheckCheck aria-hidden="true" className="size-4" />
+                  {busy === "resolve" ? t("resolving") : t("resolve")}
+                </Button>
+              </div>
+            ) : null}
+          </div>
+          <p className="text-sm text-foreground">{a.summary}</p>
+          {actionError ? (
+            <Callout tone="danger" role="alert" icon={<CircleAlert className="size-5" />} title={t("actionFailed")}>
+              {te(actionError)}
+            </Callout>
+          ) : null}
+          {a.first_seen ? <p className="text-sm text-muted-foreground">{t("notEmailed")}</p> : null}
+          <dl className="grid gap-3 sm:grid-cols-3">
+            {fact(t("facts.template"), <bdi>{a.template.name}</bdi>)}
+            {fact(t("facts.waba"), <bdi>{a.template.waba_id}</bdi>)}
+            {fact(t("facts.language"), a.template.language ?? t("facts.none"))}
+            {fact(t("facts.from"), <CategoryName category={a.from_category} />)}
+            {fact(t("facts.to"), <CategoryName category={a.to_category} />)}
+            {fact(t("facts.detected"), dateTime(a.detected_at))}
+            {a.applies_at ? fact(t("facts.appliesAt"), date(a.applies_at)) : null}
+            {a.appeal_until ? fact(t("facts.appealUntil"), date(a.appeal_until)) : null}
+          </dl>
+        </Card>
+
+        <Card className="space-y-4">
+          <h2 className="text-lg font-semibold text-foreground">{t("playbookTitle")}</h2>
+          <section className="space-y-1">
+            <h3 className="text-sm font-semibold text-foreground">{t("whatTitle")}</h3>
+            <p className="text-sm text-foreground">{playbook.what}</p>
+          </section>
+          <section className="space-y-1">
+            <h3 className="text-sm font-semibold text-foreground">{t("whyTitle")}</h3>
+            <p className="text-sm text-foreground">{playbook.why}</p>
+          </section>
+          <section className="space-y-2">
+            <h3 className="text-sm font-semibold text-foreground">{t("stepsTitle")}</h3>
+            <ol className="list-decimal space-y-2 ps-5">
+              {playbook.steps.map((s) => (
+                <li key={s.text} className="text-sm text-foreground">
+                  <span>{s.text}</span>
+                  {s.link ? (
+                    <>
+                      {" "}
+                      <Link href={s.link.path} className={linkClass}>
+                        {s.link.label}
+                      </Link>
+                    </>
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+          </section>
+          <p className="text-xs text-muted-foreground">{t("advisory")}</p>
+        </Card>
+
+        <Card className="space-y-3">
+          <h2 className="text-lg font-semibold text-foreground">{t("deliveriesTitle")}</h2>
+          {deliveries.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("deliveriesEmpty")}</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {deliveries.map((d) => (
+                <li key={d.channel} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                  <span className="flex items-center gap-2 text-foreground">
+                    <Mail aria-hidden="true" className="size-4" />
+                    {t(`channels.${d.channel}`)}
+                  </span>
+                  <span className={d.status === "failed" ? "font-medium text-danger" : "text-muted-foreground"}>
+                    {t(`delivery.${d.status}`)}
+                    {d.status === "delivered" && d.delivered_at ? ` · ${dateTime(d.delivered_at)}` : null}
+                    {d.status === "pending" && d.next_attempt_at
+                      ? ` · ${t("nextAttempt", { date: dateTime(d.next_attempt_at) })}`
+                      : null}
+                    {d.attempts > 1 ? ` · ${t("attempts", { count: d.attempts })}` : null}
+                  </span>
+                  {d.status === "failed" ? <p className="w-full text-xs text-danger">{t("failedHint")}</p> : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card className="space-y-3">
+          <h2 className="text-lg font-semibold text-foreground">{t("historyTitle")}</h2>
+          <ol className="space-y-2 border-s-2 border-border ps-4 text-sm text-foreground">
+            <li>{t("history.raised", { date: dateTime(a.created_at) })}</li>
+            {a.repeats > 0 ? <li>{t("history.repeats", { count: a.repeats })}</li> : null}
+            {a.acknowledged ? (
+              <li>
+                {t("history.acknowledged", { email: a.acknowledged.by, date: dateTime(a.acknowledged.at) })}
+              </li>
+            ) : null}
+            {a.resolved ? (
+              <li>
+                {a.resolved.reason === "superseded" || !a.resolved.by
+                  ? t("history.superseded", { date: dateTime(a.resolved.at) })
+                  : t("history.resolved", { email: a.resolved.by, date: dateTime(a.resolved.at) })}
+                {a.resolved.superseded_by ? (
+                  <>
+                    {" "}
+                    <a href={`/${locale}${alertHref(a.resolved.superseded_by)}`} className={linkClass}>
+                      {t("history.openNewer")}
+                    </a>
+                  </>
+                ) : null}
+              </li>
+            ) : null}
+          </ol>
+        </Card>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-4">
+      {back}
+      {body}
+    </div>
+  );
+}

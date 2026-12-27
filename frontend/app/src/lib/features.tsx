@@ -19,7 +19,8 @@ export type FeatureName =
   | "template_monitoring"
   | "tech_provider"
   | "appeal_pack"
-  | "appeal_pack_ai_text";
+  | "appeal_pack_ai_text"
+  | "alerts";
 
 const STALE_MS = 30_000;
 

@@ -29,7 +29,7 @@ const PREFIX = { app: "NEXT_PUBLIC_", admin: "VITE_", landing: "PUBLIC_" };
 
 /** API base URL vars of each site (the bundles fall back to localhost ports when unset). */
 const API_VARS = {
-  app: ["API_URL", "AUTH_API_URL", "BILLING_API_URL", "TEMPLATES_API_URL", "INGEST_API_URL"],
+  app: ["API_URL", "AUTH_API_URL", "BILLING_API_URL", "TEMPLATES_API_URL", "INGEST_API_URL", "ALERTS_API_URL"],
   admin: ["API_URL", "AUTH_API_URL", "BILLING_API_URL", "SPEND_API_URL", "TEMPLATES_API_URL"],
   landing: [],
 };

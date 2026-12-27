@@ -1,7 +1,7 @@
-import { EmptyState, PageHeader } from "@waba/ui";
-import { BellOff } from "lucide-react";
+import { PageHeader } from "@waba/ui";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { AlertList } from "@/components/alert-list";
 import type { LocalePageProps } from "@/lib/page-props";
 
 export async function generateMetadata({ params }: LocalePageProps): Promise<Metadata> {
@@ -18,7 +18,7 @@ export default async function AlertsPage({ params }: LocalePageProps) {
   return (
     <>
       <PageHeader title={t("title")} description={t("description")} />
-      <EmptyState title={t("emptyTitle")} body={t("emptyBody")} icon={<BellOff className="size-6" />} />
+      <AlertList />
     </>
   );
 }

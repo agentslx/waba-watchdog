@@ -1,0 +1,8 @@
+//! Data layer: tables, repository impls, renderer, Channel sends.
+
+pub mod datasources {
+    pub mod db_datasource;
+}
+pub mod renderer;
+pub mod repository_impl;
+pub mod sender;

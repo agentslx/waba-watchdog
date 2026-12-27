@@ -6,6 +6,7 @@ import { expect, test } from "./fixtures";
 const PAGES = [
   { path: "", section: "dashboard", nav: "dashboard" },
   { path: "alerts/", section: "alerts", nav: "alerts" },
+  { path: "alerts/view/", section: "alertDetail", nav: "alerts" },
   { path: "templates/", section: "templates", nav: "templates" },
   { path: "templates/lint/", section: "lint", nav: "templates" },
   { path: "templates/view/", section: "templateDetail", nav: "templates" },
