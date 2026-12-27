@@ -1,7 +1,8 @@
 // HTTP client for the `auth` Lambda (backend/features/auth). Every call sends
-// `credentials: "include"` (the refresh cookie `waba_refresh` and the step-2
-// cookie `waba_mfa` are HttpOnly: JavaScript never sees them) and the CSRF
-// header `X-Requested-With`. Two-factor settings calls also send the access
+// `credentials: "include"` (all auth cookies are HttpOnly: JavaScript never
+// sees them: refresh `waba_refresh`, step-2 `waba_mfa`, Login Attempt
+// `waba_login` that binds an email code to this browser, Known Device
+// `waba_device` set after a passed code) and the CSRF header `X-Requested-With`. Two-factor settings calls also send the access
 // token (`Authorization: Bearer`). Errors carry the backend's stable `code`
 // (`{"code": ...}`), or `network`.
 import { check, type Decoder, decoder, errorCode, fetchJson, type JsonResponse } from "./http.ts";
