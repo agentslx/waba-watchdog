@@ -59,4 +59,11 @@
 
   /* Motion: 150-200ms for state changes; reduced-motion is honored in the preset. */
   --default-transition-duration: 150ms;
+  /* Page-level waits: stay blank when the wait is short (no spinner flash). */
+  --animate-reveal-late: reveal-late 200ms ease-out 500ms both;
+  @keyframes reveal-late {
+    from {
+      opacity: 0;
+    }
+  }
 }

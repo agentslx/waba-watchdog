@@ -5,7 +5,7 @@
 // language differs from the URL -> switch locale. Blocking API errors
 // (disposable email, unverified email) get a translated screen.
 import type { AppLocale } from "@waba/i18n";
-import { Button, Callout, Spinner } from "@waba/ui";
+import { Button, Callout, PageLoading } from "@waba/ui";
 import { CircleAlert } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
@@ -20,11 +20,7 @@ const BLOCKING: ApiErrorCode[] = ["disposable_email", "email_not_verified", "for
 
 export function FullPageSpinner() {
   const t = useTranslations("auth");
-  return (
-    <div className="flex min-h-dvh items-center justify-center">
-      <Spinner label={t("loading")} />
-    </div>
-  );
+  return <PageLoading label={t("loading")} />;
 }
 
 export function WorkspaceGate({ mode, children }: { mode: "app" | "onboarding"; children: ReactNode }) {

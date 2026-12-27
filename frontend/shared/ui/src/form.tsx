@@ -108,6 +108,18 @@ export function Callout({
   );
 }
 
+/**
+ * Whole-page wait (session restore, access check, redirect): a blank page, the
+ * centered spinner fades in only if the wait passes 500 ms. No visible text.
+ */
+export function PageLoading({ label }: { label: string }) {
+  return (
+    <div className="flex min-h-dvh items-center justify-center bg-background">
+      <Spinner label={label} className="animate-reveal-late" />
+    </div>
+  );
+}
+
 /** Indeterminate spinner; pass a translated `label` for screen readers. */
 export function Spinner({ label, className }: { label: string; className?: string }) {
   return (
