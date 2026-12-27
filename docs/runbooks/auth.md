@@ -10,7 +10,7 @@ Email code login, Google, Two-Step Verification (TOTP), own access tokens, rotat
 4. `POST /auth/logout` (this device), `POST /auth/logout-all` (all devices). Access tokens already issued stay valid until they expire (<= 15 min).
 5. User with Two-Step Verification on: step 2 does not give a session yet, see "Two-Step Verification (TOTP)".
 
-All `/auth/*` calls need header `X-Requested-With` and an `Origin` from `AUTH_ALLOWED_ORIGINS` (CSRF). The edge Worker rate limits `/auth/` per IP; the Lambda also limits codes per email (5/h) and per IP (20/h), and code entries per IP (30/10 min).
+All `/auth/*` calls need header `X-Requested-With` and an `Origin` from `AUTH_ALLOWED_ORIGINS` (CSRF). The edge Worker rate limits `/auth/` per IP; the Lambda also limits codes per email (5/h) and per IP (20/h), and code entries per IP (30/10 min). The Lambda's client IP is the `X-Edge-Client-Ip` header only (the edge sets it from `CF-Connecting-IP` and drops a client value; Function URLs accept only the edge's signed calls). `X-Forwarded-For` is ignored. Without the edge (local servers) every caller shares one `unknown` bucket.
 
 ## Refresh races (grace window)
 
@@ -73,7 +73,7 @@ Rotate `authCodeKey`: just replace it; only codes requested in the last 10 minut
 
 New SES accounts are in the sandbox: mail only to verified addresses, 200/day.
 
-1. SES console (region of the stack) -> Identities -> create a **domain** identity for `<domain>`, add the DKIM CNAMEs (Cloudflare DNS), wait for "verified". Add SPF (`include:amazonses.com`) and a DMARC record. Optional custom MAIL FROM.
+1. Domain identity: Pulumi creates it (Easy DKIM, RSA 2048) for the domain of `sesFromAddress` in the stack with `sesCreateIdentity: true` (dev; identities are per account and region, so prod reuses it). Human step: add the DKIM CNAMEs from `pulumi stack output sesDkimRecords -s dev` at the DNS host (Cloudflare DNS, proxy off), wait for "verified" in the SES console. Add SPF (`include:amazonses.com`) and a DMARC record. Optional custom MAIL FROM. An identity made by hand before: `pulumi import aws:sesv2/emailIdentity:EmailIdentity ses-identity <domain> -s dev`, or set `sesCreateIdentity: false`.
 2. While in the sandbox, verify each test recipient address (Identities -> email address) to test sign-in.
 3. Account dashboard -> "Request production access": use case "transactional: sign-in codes and alerts for our SaaS", expected volume, bounce/complaint handling (we send only to users who asked for a code). AWS answers within ~1 day.
 4. Set `sesFromAddress` to an address on the verified domain, `make deploy`.

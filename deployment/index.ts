@@ -63,6 +63,15 @@ const release = process.env.SENTRY_RELEASE ?? gitRelease();
 
 const sentryDsnBackend = config.get("sentryDsnBackend");
 
+// Extra origins beyond the app and admin Pages origins (added below). Unset
+// in deployed stacks: a localhost origin there would trust any local web app
+// on that port with credentials. Local dev uses `make edge-dev`.
+const extraOrigins = config.get("corsAllowedOrigins") ?? "";
+
+// DLQ alarms (docs/runbooks/dlq.md).
+const alarmEmail = config.get("alarmEmail") ?? config.get("budgetEmail");
+if (!alarmEmail) pulumi.log.warn("no alarmEmail / budgetEmail: DLQ alarms not created (docs/runbooks/dlq.md)");
+
 // ---- Pages projects + Cloudflare Access (admin). Created once
 // `cloudflareAccountId` is set; the Cloudflare provider reads
 // CLOUDFLARE_API_TOKEN (or `cloudflare:apiToken`). Content: `make deploy-pages`.
@@ -109,7 +118,12 @@ const backend = createBackend({
     authCookieSameSite: config.get("authCookieSameSite") ?? "Strict",
     sesFromAddress: config.require("sesFromAddress"),
     googleClientId,
-    corsAllowedOrigins: config.require("corsAllowedOrigins"),
+    // CSRF origin check of `auth`: the same list the edge allows for CORS.
+    corsAllowedOrigins: pagesOutputs
+      ? pulumi
+          .all([pagesOutputs.urls.app, pagesOutputs.urls.admin])
+          .apply((pages) => mergeOrigins(extraOrigins, pages))
+      : mergeOrigins(extraOrigins, []),
     apiUrl,
     appUrl: config.get("appUrl") ?? pagesOutputs?.urls.app,
     paddle: {
@@ -120,10 +134,14 @@ const backend = createBackend({
   domains,
   artifact: (domain) => new pulumi.asset.FileArchive(artifactPath(domain)),
   secretValues,
+  // Safe by default: a new stack or a lost config line keeps the guard and PITR.
   table: {
-    deletionProtection: config.getBoolean("tableDeletionProtection") ?? false,
-    pointInTimeRecovery: config.getBoolean("tablePointInTimeRecovery") ?? false,
+    deletionProtection: config.getBoolean("tableDeletionProtection") ?? true,
+    pointInTimeRecovery: config.getBoolean("tablePointInTimeRecovery") ?? true,
   },
+  reservedConcurrency: config.getObject<Record<string, number>>("lambdaReservedConcurrency"),
+  alarmEmail,
+  sesIdentity: config.getBoolean("sesCreateIdentity") ?? false,
   budget: budgetEnabled
     ? {
         email: config.require("budgetEmail"),
@@ -141,6 +159,7 @@ export const functionUrls = backend.functionUrls;
 export const dlqUrls = backend.dlqUrls;
 export const schedulerGroup = backend.schedulerGroup;
 export const schedulerRoleArn = backend.schedulerRoleArn;
+export const sesDkimRecords = backend.sesDkimRecords;
 
 // ---- Edge Worker (ADR-0004), same Cloudflare account.
 let edgeOutputs: ReturnType<typeof createEdge> | undefined;
@@ -162,7 +181,7 @@ if (cloudflareAccountId) {
     // Configured origins (local dev) + the app and admin Pages origins.
     corsAllowedOrigins: pulumi
       .all([pagesOutputs!.urls.app, pagesOutputs!.urls.admin])
-      .apply((pages) => mergeOrigins(config.require("corsAllowedOrigins"), pages)),
+      .apply((pages) => mergeOrigins(extraOrigins, pages)),
     script: fs.readFileSync(bundle, "utf8"),
     compatibilityDate: wrangler.compatibility_date,
     rateLimit: {

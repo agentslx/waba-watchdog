@@ -118,6 +118,7 @@ Config keys (see `Pulumi.dev.yaml` / `Pulumi.prod.yaml`):
 | `authIssuer` | yes | `AUTH_ISSUER` (`iss` of access tokens) for `auth` and every verifier. |
 | `authAudience`, `authCookieSameSite` | no | `AUTH_AUDIENCE` (default `waba-watchdog`); refresh cookie SameSite (default `Strict`; `None` while app and API are on different sites). |
 | `sesFromAddress` | yes | `auth` Lambda `SES_FROM_ADDRESS`; IAM `ses:SendEmail` only from this address. SES sandbox/production: `docs/runbooks/auth.md`. |
+| `sesCreateIdentity` | no | Create the SES domain identity (Easy DKIM) of `sesFromAddress` (default `false`; `true` in dev, which owns it per account). Output `sesDkimRecords`: the CNAMEs a human adds at the DNS host. |
 | `authSigningKey`, `authCodeKey` (secrets) | yes | SSM `auth_signing_key`, `auth_code_key` (`auth` only). `make auth-keygen`. |
 | `authVerificationKeys` (secret) | yes | SSM `auth_verification_keys` (every verifier). Rotation: `docs/runbooks/auth.md`. |
 | `checkoutBindingKey` (secret) | yes | SSM `checkout_binding_key` (`billing` only): HMAC key that signs the Workspace id in checkout `custom_data`, so a webhook can only bind a Subscription to the Workspace that started the checkout. 32+ chars (`openssl rand -hex 32`). Rotation: `docs/runbooks/paddle-setup.md`. Required, since a placeholder would let anyone sign. |
@@ -126,12 +127,14 @@ Config keys (see `Pulumi.dev.yaml` / `Pulumi.prod.yaml`):
 | `paddleEnvironment` | no | `sandbox` (default) or `production`: `billing` `PADDLE_ENV` and app build `NEXT_PUBLIC_PADDLE_ENV`. |
 | `paddleClientToken` | no | Paddle.js client-side token (public, `test_...` / `live_...`): app build `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN`. Unset = checkout unavailable. |
 | `appUrl` | no | `billing` `APP_URL` (checkout success URL); default the app Pages URL. |
-| `corsAllowedOrigins` | yes | Extra edge Worker CORS origins (e.g. `http://localhost:3000`); the app and admin Pages origins are added automatically. Also `auth` `AUTH_ALLOWED_ORIGINS` (CSRF origin check). Lambdas set no CORS headers. |
+| `corsAllowedOrigins` | no | Extra origins for the edge Worker CORS list and `auth` `AUTH_ALLOWED_ORIGINS` (CSRF origin check); the app and admin Pages origins are added to both automatically. Leave unset: a `localhost` origin in a deployed stack trusts any local web app on that port with credentials. Local dev goes through `make edge-dev`. Lambdas set no CORS headers. |
 | `cipherMasterKeys` (secret) | yes | SSM `/waba-watchdog/<stack>/cipher_master_keys`, keyring `"<v>:<base64 32 B>"`. Rotation: prepend `2:<new>,` and `pulumi up`. Different per stack. |
 | `phoneHashKey` (secret) | yes | SSM `phone_hash_key` (`ingest` only): HMAC key of the Recipient Hash that replaces recipient phone numbers, `"<v>:<base64 32 B>"`. Different per stack. Rotation and loss: `docs/runbooks/phone-hash-key.md`. |
 | `budgetEnabled`, `budgetEmail`, `budgetLimitUsd` | email if enabled | Monthly cost budget (default $1), alerts on actual and forecast > 100%. Account-wide, so only `dev` creates it. AWS Budgets: first 2 budgets free. Confirm the subscription email. |
 | `appEnv` | no | `APP_ENV` (default = stack name). |
-| `tableDeletionProtection`, `tablePointInTimeRecovery` | no | Default off; on in `prod`. |
+| `tableDeletionProtection`, `tablePointInTimeRecovery` | no | Default on (a new stack or a lost config line stays safe); `dev` opts out. Deletion protection also sets Pulumi `protect` on the table, so `pulumi destroy` and a replacing change stop. |
+| `alarmEmail` | no | Email for DLQ alarms (one CloudWatch alarm per DLQ, `docs/runbooks/dlq.md`); default `budgetEmail`. Confirm the SNS subscription email. |
+| `lambdaReservedConcurrency` | no | Reserved concurrency per domain, `{"*": <default>, "<domain>": <n>}`. See "Concurrency" below. Unset = none. |
 | `cloudflareAccountId` | for the edge | Creates the edge Worker. Without it the stack has no Worker (warning). API token from env `CLOUDFLARE_API_TOKEN`. |
 | `edgeRateLimitNamespaceId` | for the edge | Workers Rate Limiting namespace id, unique per Cloudflare account (`1001` dev, `1002` prod). |
 | `edgeHostname`, `cloudflareZoneId` | no | Custom domain (`api.<domain>`) for the Worker; else workers.dev only. |
@@ -152,6 +155,20 @@ After the first deploy: open the admin `pages.dev` URL, Access asks for an email
 
 The edge Worker calls the Function URLs as IAM user `waba-watchdog-<stack>-edge-invoker`: `lambda:InvokeFunctionUrl` (condition `lambda:FunctionUrlAuthType=AWS_IAM`) and `lambda:InvokeFunction` (condition `lambda:InvokedViaFunctionUrl=true`, needed for URLs created since Oct 2025) on the routed functions only. The deployer's admin identity already has both. Worker docs: `edge/README.md`.
 
+## DynamoDB access per Lambda
+
+Each domain lists its entity tables (`tables` in `src/domains.ts`, infra-db `Entity::TABLE` names, `read` or `readwrite`). The role gets DynamoDB actions on the table and its indexes only with `ForAllValues:StringLike` on `dynamodb:LeadingKeys` = `<entity>#*` (infra-db starts every partition key with `<entity>#`, ADR-0002). So `ingest` (public webhooks) cannot read or write `auth_*` or `billing_*` items. `make deploy-test` fails when a crate (or a feature or infra module it depends on) declares an entity that its domain does not list. After a change, `make smoke` and one sign-in plus one admin page show an `AccessDeniedException` in the logs if a grant is missing.
+
+## Concurrency
+
+Dev and prod share one AWS account, so one regional concurrency pool. `lambdaReservedConcurrency` caps each function (flood on the public dev URL, spend) and keeps that much for it. It is free. AWS keeps at least 100 unreserved, so it only works when the account limit is at least 100 + the sum of all reservations:
+
+```sh
+aws lambda get-account-settings --query 'AccountLimit.ConcurrentExecutions'
+```
+
+New accounts may show 10: then leave it unset (the deploy would fail) and ask for a quota increase (Service Quotas, "Concurrent executions", free). With 1000: dev `{"*": 2}`, prod for example `{"*": 10, "ingest": 50, "auth": 20}`.
+
 ## Preview without AWS
 
 `pulumi preview` needs artifacts and credentials. The mock tests cover the resource shape without either: `make deploy-lint deploy-test`.
@@ -162,4 +179,4 @@ The edge Worker calls the Function URLs as IAM user `waba-watchdog-<stack>-edge-
 make deploy-destroy STACK=dev
 ```
 
-`prod` has table deletion protection: turn `tableDeletionProtection` off and `pulumi up` first. SSM parameters and log groups are deleted with the stack; DLQ messages are lost.
+`prod` has table deletion protection and Pulumi `protect`: set `tableDeletionProtection: false` and `pulumi up` first (that lifts both). SSM parameters and log groups are deleted with the stack; DLQ messages are lost.

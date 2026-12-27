@@ -171,7 +171,14 @@ export function createEdge(args: EdgeArgs): EdgeOutputs {
           ]
         : []),
     ],
-    observability: { enabled: true },
+    // console.* logs only. Invocation logs record the request URL, and some
+    // routes carry secrets in the query (Meta `hub.verify_token`, OIDC
+    // `code`/`state`): off, and query strings redacted anyway (IN-08).
+    observability: {
+      enabled: true,
+      redactQueryString: true,
+      logs: { enabled: true, invocationLogs: false },
+    },
   });
 
   // `https://<script>.<account subdomain>.workers.dev` until a domain exists.
