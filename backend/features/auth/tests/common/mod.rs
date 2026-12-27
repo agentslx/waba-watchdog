@@ -3,6 +3,7 @@
 #![allow(dead_code)]
 
 pub mod oidc;
+pub mod totp;
 
 use std::sync::Arc;
 
@@ -13,7 +14,7 @@ use axum::http::{Request, header};
 use http_body_util::BodyExt;
 use infra_auth::jwt::{AccessTokenSigner, JwtConfig, JwtVerifier, SigningKey, VerificationKeys};
 use infra_auth::{TokenVerifier, User};
-use infra_clock::FakeClock;
+use infra_clock::{Clock, FakeClock};
 use infra_db::Db;
 use infra_notifier::{Destination, RecordingNotifier};
 use serde_json::{Value, json};
@@ -30,6 +31,18 @@ pub const PUBLIC_URL: &str = "https://api.example.test";
 const SIGNING_KEY: &str = "t1:MC4CAQAwBQYDK2VwBCIEIAKYrS8PZcUm0+9qTkENj4sjWOGlbN7GpS2QJKVN7K6C";
 const VERIFICATION_KEYS: &str = "t1:ThmABKUueHfBfBT5luHMUQ1JdnzI9Qf4DzZtAi8xsg4=";
 const CODE_KEY: &[u8] = b"fake-code-key-for-tests-only-32b";
+const CIPHER_KEYS: &str = "1:QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI=";
+
+fn jwt_verifier(clock: &FakeClock) -> JwtVerifier {
+    JwtVerifier::new(
+        JwtConfig {
+            issuer: ISSUER.to_owned(),
+            audience: AUDIENCE.to_owned(),
+            keys: VerificationKeys::parse(VERIFICATION_KEYS).unwrap(),
+        },
+        Arc::new(clock.clone()),
+    )
+}
 
 pub struct TestApp {
     pub db: Db,
@@ -57,6 +70,8 @@ pub fn app_with(oidc_providers: Vec<OidcProviderConfig>) -> TestApp {
             AUDIENCE,
             900,
         ),
+        verifier: Arc::new(jwt_verifier(&clock)),
+        cipher: Arc::new(infra_cipher::Keyring::parse(CIPHER_KEYS).unwrap()),
         code_key: CODE_KEY.to_vec(),
         allowed_origins: vec![ORIGIN.to_owned(), "http://localhost:5173".to_owned()],
         cookie_same_site: "Strict".to_owned(),
@@ -114,6 +129,10 @@ pub struct Opts {
     pub requested_with: bool,
     pub ip: &'static str,
     pub cookie: Option<String>,
+    /// `Authorization: Bearer <token>`.
+    pub bearer: Option<String>,
+    /// Extra raw `Cookie` pairs (e.g. `waba_mfa=...`).
+    pub raw_cookie: Option<String>,
 }
 
 impl Default for Opts {
@@ -123,6 +142,8 @@ impl Default for Opts {
             requested_with: true,
             ip: "203.0.113.7",
             cookie: None,
+            bearer: None,
+            raw_cookie: None,
         }
     }
 }
@@ -141,6 +162,12 @@ impl TestApp {
         }
         if let Some(c) = &opts.cookie {
             req = req.header(header::COOKIE, format!("theme=dark; waba_refresh={c}"));
+        }
+        if let Some(c) = &opts.raw_cookie {
+            req = req.header(header::COOKIE, c.as_str());
+        }
+        if let Some(t) = &opts.bearer {
+            req = req.header(header::AUTHORIZATION, format!("Bearer {t}"));
         }
         let req = match body {
             Some(b) => req
@@ -250,15 +277,76 @@ impl TestApp {
 
     /// Verifies an access token the way every other feature does.
     pub async fn verify_access_token(&self, token: &str) -> Result<User, infra_auth::AuthError> {
-        JwtVerifier::new(
-            JwtConfig {
-                issuer: ISSUER.to_owned(),
-                audience: AUDIENCE.to_owned(),
-                keys: VerificationKeys::parse(VERIFICATION_KEYS).unwrap(),
-            },
-            Arc::new(self.clock.clone()),
-        )
-        .verify(token)
-        .await
+        jwt_verifier(&self.clock).verify(token).await
+    }
+
+    /// Bearer call (two-factor settings routes); `body` None = no body.
+    pub async fn bearer(&self, method: &str, path: &str, token: &str, body: Option<Value>) -> Res {
+        let mut req = Request::builder()
+            .method(method)
+            .uri(path)
+            .header("x-forwarded-for", "203.0.113.7, 10.0.0.1")
+            .header(header::ORIGIN, ORIGIN)
+            .header("x-requested-with", "fetch")
+            .header(header::AUTHORIZATION, format!("Bearer {token}"));
+        let req = match body {
+            Some(b) => {
+                req = req.header(header::CONTENT_TYPE, "application/json");
+                req.body(Body::from(b.to_string()))
+            }
+            None => req.body(Body::empty()),
+        }
+        .unwrap();
+        self.send(req).await
+    }
+
+    /// Step 2 of a sign-in with the `waba_mfa` cookie value.
+    pub async fn mfa_verify(&self, challenge: &str, code: &str) -> Res {
+        let opts = Opts {
+            raw_cookie: Some(format!("waba_mfa={challenge}")),
+            ..Opts::default()
+        };
+        self.post_with("/auth/mfa/verify", Some(json!({ "code": code })), opts)
+            .await
+    }
+
+    /// Signs in, enrolls TOTP and confirms it. Returns (TOTP secret, recovery
+    /// codes, refresh cookie of the now two-factor session).
+    pub async fn enroll_totp(&self, email: &str) -> (Vec<u8>, Vec<String>, String) {
+        let (res, cookie) = self.sign_in(email).await;
+        let token = res.body["access_token"].as_str().unwrap().to_owned();
+        let started = self
+            .bearer("POST", "/auth/mfa/totp/enroll", &token, None)
+            .await;
+        assert_eq!(started.status, 200, "{:?}", started.body);
+        let secret = totp::secret_of(started.body["manual_key"].as_str().unwrap());
+        let code = totp::code(&secret, self.clock.now());
+        let confirmed = self
+            .bearer(
+                "POST",
+                "/auth/mfa/totp/confirm",
+                &token,
+                Some(json!({ "code": code })),
+            )
+            .await;
+        assert_eq!(confirmed.status, 200, "{:?}", confirmed.body);
+        let codes = confirmed.body["recovery_codes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c.as_str().unwrap().to_owned())
+            .collect();
+        (secret, codes, cookie)
+    }
+
+    /// First factor (email code) for a user with TOTP: the challenge cookie.
+    pub async fn first_factor(&self, email: &str) -> String {
+        assert_eq!(self.request_code(email).await.status, 202);
+        let code = self.last_code(&email.trim().to_lowercase());
+        let res = self.verify(email, &code).await;
+        assert_eq!(res.status, 200, "{:?}", res.body);
+        assert_eq!(res.body["mfa_required"], true, "{:?}", res.body);
+        assert!(res.refresh_cookie().is_none(), "no session before step 2");
+        res.cookie("waba_mfa").expect("challenge cookie")
     }
 }

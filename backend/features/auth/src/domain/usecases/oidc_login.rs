@@ -13,7 +13,8 @@
 //!      (email, address), since the address is verified; a later email-code
 //!      sign-in finds the same user.
 //!
-//! Then the same session as the email-code flow.
+//! Then the same session as the email-code flow (or its step-2 challenge
+//! when the user has TOTP).
 
 use shared_entities::email_policy::{EmailVerdict, check_email, normalize_email};
 
@@ -22,7 +23,8 @@ use crate::domain::entities::oidc::{
 };
 use crate::domain::entities::user::{LoginIdentity, METHOD_EMAIL, UserRecord};
 use crate::domain::repositories::{CreateOutcome, Ports, ProviderError, RateLimit, StorageError};
-use crate::domain::usecases::sessions::{Session, SessionError, issue_session};
+use crate::domain::usecases::mfa::{SignedIn, sign_in};
+use crate::domain::usecases::sessions::SessionError;
 
 /// Provider sign-in starts per client IP.
 pub const START_PER_IP: RateLimit = RateLimit {
@@ -135,7 +137,8 @@ pub struct Failed {
 }
 
 pub struct Finished {
-    pub session: Session,
+    /// A session, or the step-2 challenge when the user has TOTP.
+    pub outcome: SignedIn,
     pub new_user: bool,
     pub return_to: String,
 }
@@ -192,11 +195,11 @@ pub async fn finish(
     let (user, new_user) = find_or_link_user(ports, provider, &identity.subject, &email, now)
         .await
         .map_err(|e| fail(e.into(), back))?;
-    let session = issue_session(ports, &user, now)
+    let outcome = sign_in(ports, &user, provider, now)
         .await
         .map_err(|e| fail(e.into(), back))?;
     Ok(Finished {
-        session,
+        outcome,
         new_user,
         return_to: pending.return_to,
     })

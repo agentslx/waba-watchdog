@@ -14,6 +14,10 @@ pub struct SessionFamily {
     pub created_at: i64,
     pub expires_at: i64,
     pub revoked: bool,
+    /// How the session was authenticated (RFC 8176 `amr`): first factor
+    /// (`email`, `google`) plus `otp` once a second factor was passed.
+    /// Every refresh keeps it.
+    pub amr: Vec<String>,
 }
 
 impl SessionFamily {

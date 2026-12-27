@@ -11,6 +11,13 @@
 //! - `session_family`: child of its user (key: user id / family id).
 //! - `refresh_token`: key = SHA-256 of the token; points at its family.
 //! - `auth_rate_counter`: fixed-window counters (key: bucket:subject / window).
+//! - `auth_totp`: the TOTP factor of a user (key: user id). Secret sealed with
+//!   `infra-cipher` (AAD = user id + `totp_secret`), last accepted time step,
+//!   recovery codes as keyed hashes. Pending enrollments expire (TTL).
+//! - `mfa_challenge`: sign-in waiting for the second factor (key: SHA-256 of
+//!   the `waba_mfa` cookie token): user id, first factor, attempts. TTL 5 min.
+
+use infra_cipher::Sealed;
 
 use infra_db::{Entity, Key};
 use serde::{Deserialize, Serialize};
@@ -79,6 +86,10 @@ pub struct SessionFamilyRow {
     pub created_at: i64,
     pub expires_at: i64,
     pub revoked: bool,
+    /// Authentication methods (`email`, `google`, `otp`). Absent on rows
+    /// written before two-factor authentication.
+    #[serde(default)]
+    pub amr: Vec<String>,
 }
 
 pub fn family_key(user_id: &str, family_id: &str) -> Key {
@@ -153,5 +164,64 @@ impl Entity for RateCounterRow {
     }
     fn expires_at(&self) -> Option<i64> {
         Some(self.window_end + 60)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecoveryCodeRow {
+    /// HMAC-SHA-256 (`auth_code_key`) of user id + normalized code.
+    pub hash: String,
+    #[serde(default)]
+    pub used_at: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TotpRow {
+    pub user_id: String,
+    /// Sealed raw secret. Never logged, never returned after enrollment.
+    pub secret: Sealed,
+    pub enabled: bool,
+    pub created_at: i64,
+    #[serde(default)]
+    pub enabled_at: Option<i64>,
+    #[serde(default)]
+    pub pending_expires_at: Option<i64>,
+    #[serde(default)]
+    pub last_used_step: Option<i64>,
+    #[serde(default)]
+    pub recovery_codes: Vec<RecoveryCodeRow>,
+}
+
+impl Entity for TotpRow {
+    const TABLE: &'static str = "auth_totp";
+    fn key(&self) -> Key {
+        Key::single(&self.user_id)
+    }
+    fn expires_at(&self) -> Option<i64> {
+        // An unconfirmed enrollment disappears a day after it lapsed.
+        (!self.enabled)
+            .then_some(self.pending_expires_at)
+            .flatten()
+            .map(|t| t + DAY)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct MfaChallengeRow {
+    pub token_hash: String,
+    pub user_id: String,
+    pub method: String,
+    pub created_at: i64,
+    pub expires_at: i64,
+    pub attempts: u32,
+}
+
+impl Entity for MfaChallengeRow {
+    const TABLE: &'static str = "mfa_challenge";
+    fn key(&self) -> Key {
+        Key::single(&self.token_hash)
+    }
+    fn expires_at(&self) -> Option<i64> {
+        Some(self.expires_at)
     }
 }

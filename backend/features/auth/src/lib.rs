@@ -1,5 +1,6 @@
 //! `auth` Lambda: our own login (ADR-0009). Email code sign-up / sign-in,
-//! access tokens (EdDSA JWT, 15 min) and rotating refresh cookies.
+//! Google (OIDC), TOTP two-factor authentication, access tokens (EdDSA JWT,
+//! 15 min) and rotating refresh cookies.
 //! Routes: `presentation/lambda_handler.rs`.
 //!
 //! Layers: `presentation` (HTTP) -> `domain` (use cases, ports) <- `data`
@@ -23,15 +24,20 @@ use crate::config::Config;
 use crate::data::crypto::RealCrypto;
 use crate::data::mailer::{EmailCodeMailer, SignedAccessTokens};
 use crate::data::oidc::{OidcHttp, OidcProvider};
-use crate::data::repository_impl::{DbCodes, DbPendingLogins, DbRateLimiter, DbSessions, DbUsers};
+use crate::data::repository_impl::{
+    DbChallenges, DbCodes, DbPendingLogins, DbRateLimiter, DbSessions, DbTotp, DbUsers,
+};
+use crate::data::totp::RealOtp;
 use crate::domain::repositories::{CodeMailer, IdentityProvider, Ports, Providers};
 use crate::presentation::lambda_handler::{self, AppState, CSRF_HEADER};
+use infra_cipher::Cipher;
 
-/// Ports over `db` with the real crypto and token signer.
+/// Ports over `db` with the real crypto, cipher (TOTP secrets) and token signer.
 pub fn ports(
     db: Db,
     signer: infra_auth::jwt::AccessTokenSigner,
     code_key: Vec<u8>,
+    cipher: Arc<dyn Cipher>,
     mailer: Arc<dyn CodeMailer>,
     providers: Providers,
 ) -> Ports {
@@ -40,7 +46,10 @@ pub fn ports(
         codes: Arc::new(DbCodes::new(db.clone())),
         sessions: Arc::new(DbSessions::new(db.clone())),
         limiter: Arc::new(DbRateLimiter::new(db.clone())),
-        pending_logins: Arc::new(DbPendingLogins::new(db)),
+        pending_logins: Arc::new(DbPendingLogins::new(db.clone())),
+        totp: Arc::new(DbTotp::new(db.clone(), cipher)),
+        challenges: Arc::new(DbChallenges::new(db)),
+        otp: Arc::new(RealOtp::new(config::TOTP_ISSUER)),
         providers,
         crypto: Arc::new(RealCrypto::new(code_key).expect("auth_code_key too short")),
         tokens: Arc::new(SignedAccessTokens(signer)),
@@ -66,7 +75,15 @@ pub fn app(config: Config) -> Router {
             .collect(),
     );
     let state = AppState {
-        ports: ports(config.db, config.signer, config.code_key, mailer, providers),
+        ports: ports(
+            config.db,
+            config.signer,
+            config.code_key,
+            config.cipher,
+            mailer,
+            providers,
+        ),
+        verifier: config.verifier,
         clock: config.clock,
         allowed_origins: Arc::new(config.allowed_origins.clone()),
         cookie_same_site: Arc::from(config.cookie_same_site.as_str()),
@@ -81,8 +98,12 @@ pub fn app(config: Config) -> Router {
     let cors = CorsLayer::new()
         .allow_origin(AllowOrigin::list(origins))
         .allow_credentials(true)
-        .allow_methods([Method::POST])
-        .allow_headers([header::CONTENT_TYPE, HeaderName::from_static(CSRF_HEADER)])
+        .allow_methods([Method::GET, Method::POST])
+        .allow_headers([
+            header::CONTENT_TYPE,
+            header::AUTHORIZATION,
+            HeaderName::from_static(CSRF_HEADER),
+        ])
         .max_age(Duration::from_secs(600));
     lambda_handler::router(state).layer(cors)
 }

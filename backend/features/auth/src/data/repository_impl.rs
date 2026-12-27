@@ -6,17 +6,19 @@ use async_trait::async_trait;
 use infra_db::{Db, Error, Query, Transaction, Version};
 
 use crate::data::datasources::db_datasource::{
-    LoginCodeRow, LoginIdentityRow, PendingLoginRow, RateCounterRow, RefreshTokenRow,
-    SessionFamilyRow, UserRow, family_key, identity_key,
+    LoginCodeRow, LoginIdentityRow, MfaChallengeRow, PendingLoginRow, RateCounterRow,
+    RecoveryCodeRow, RefreshTokenRow, SessionFamilyRow, TotpRow, UserRow, family_key, identity_key,
 };
 use crate::domain::entities::login_code::LoginCode;
+use crate::domain::entities::mfa::{MfaChallenge, RecoveryCode, TotpFactor};
 use crate::domain::entities::oidc::PendingLogin;
 use crate::domain::entities::session::{RefreshToken, SessionFamily};
 use crate::domain::entities::user::{LoginIdentity, UserRecord};
 use crate::domain::repositories::{
-    CodeRepository, CreateOutcome, PendingLoginRepository, RateLimit, RateLimiter, Revision,
-    SessionRepository, StorageError, Stored, UserRepository,
+    ChallengeRepository, CodeRepository, CreateOutcome, PendingLoginRepository, RateLimit,
+    RateLimiter, Revision, SessionRepository, StorageError, Stored, TotpRepository, UserRepository,
 };
+use infra_cipher::{Aad, Cipher};
 use infra_db::Key;
 
 fn storage(e: Error) -> StorageError {
@@ -226,6 +228,7 @@ fn family_row(f: &SessionFamily) -> SessionFamilyRow {
         created_at: f.created_at,
         expires_at: f.expires_at,
         revoked: f.revoked,
+        amr: f.amr.clone(),
     }
 }
 
@@ -236,6 +239,7 @@ fn family(r: SessionFamilyRow) -> SessionFamily {
         created_at: r.created_at,
         expires_at: r.expires_at,
         revoked: r.revoked,
+        amr: r.amr,
     }
 }
 
@@ -414,5 +418,197 @@ impl PendingLoginRepository for DbPendingLogins {
             created_at: row.created_at,
             expires_at: row.expires_at,
         }))
+    }
+}
+
+/// TOTP factors; the secret is sealed with `infra-cipher` on write and
+/// opened on read (AAD = user id + field), so domain code sees plain bytes.
+pub struct DbTotp {
+    db: Db,
+    cipher: Arc<dyn Cipher>,
+}
+
+impl DbTotp {
+    pub fn new(db: Db, cipher: Arc<dyn Cipher>) -> Self {
+        DbTotp { db, cipher }
+    }
+
+    fn aad(user_id: &str) -> Aad {
+        Aad::new(&[user_id, "totp_secret"])
+    }
+
+    fn row(&self, f: &TotpFactor) -> Result<TotpRow, StorageError> {
+        let secret = self
+            .cipher
+            .seal(&f.secret, &Self::aad(&f.user_id))
+            .map_err(|e| StorageError(format!("sealing TOTP secret: {e}")))?;
+        Ok(TotpRow {
+            user_id: f.user_id.clone(),
+            secret,
+            enabled: f.enabled,
+            created_at: f.created_at,
+            enabled_at: f.enabled_at,
+            pending_expires_at: f.pending_expires_at,
+            last_used_step: f.last_used_step,
+            recovery_codes: f
+                .recovery_codes
+                .iter()
+                .map(|c| RecoveryCodeRow {
+                    hash: c.hash.clone(),
+                    used_at: c.used_at,
+                })
+                .collect(),
+        })
+    }
+
+    fn factor(&self, r: TotpRow) -> Result<TotpFactor, StorageError> {
+        let secret = self
+            .cipher
+            .open(&r.secret, &Self::aad(&r.user_id))
+            .map_err(|e| StorageError(format!("opening TOTP secret: {e}")))?;
+        Ok(TotpFactor {
+            user_id: r.user_id,
+            secret,
+            enabled: r.enabled,
+            created_at: r.created_at,
+            enabled_at: r.enabled_at,
+            pending_expires_at: r.pending_expires_at,
+            last_used_step: r.last_used_step,
+            recovery_codes: r
+                .recovery_codes
+                .into_iter()
+                .map(|c| RecoveryCode {
+                    hash: c.hash,
+                    used_at: c.used_at,
+                })
+                .collect(),
+        })
+    }
+}
+
+#[async_trait]
+impl TotpRepository for DbTotp {
+    async fn get(&self, user_id: &str) -> Result<Option<Stored<TotpFactor>>, StorageError> {
+        let found = self
+            .db
+            .table::<TotpRow>()
+            .get_versioned(&Key::single(user_id))
+            .await
+            .map_err(storage)?;
+        match found {
+            Some(v) => Ok(Some(Stored {
+                value: self.factor(v.item)?,
+                revision: revision(v.version),
+            })),
+            None => Ok(None),
+        }
+    }
+
+    async fn is_enabled(&self, user_id: &str) -> Result<bool, StorageError> {
+        Ok(self
+            .db
+            .table::<TotpRow>()
+            .get(&Key::single(user_id))
+            .await
+            .map_err(storage)?
+            .is_some_and(|r| r.enabled))
+    }
+
+    async fn put(&self, f: &TotpFactor) -> Result<(), StorageError> {
+        self.db
+            .table::<TotpRow>()
+            .put(&self.row(f)?)
+            .await
+            .map(|_| ())
+            .map_err(storage)
+    }
+
+    async fn update(&self, f: &TotpFactor, revision: &Revision) -> Result<bool, StorageError> {
+        let version = version(revision)?;
+        conditional(
+            self.db
+                .table::<TotpRow>()
+                .put_if_version(&self.row(f)?, version)
+                .await,
+        )
+    }
+
+    async fn delete(&self, user_id: &str) -> Result<(), StorageError> {
+        self.db
+            .table::<TotpRow>()
+            .delete(&Key::single(user_id))
+            .await
+            .map_err(storage)
+    }
+}
+
+pub struct DbChallenges {
+    db: Db,
+}
+
+impl DbChallenges {
+    pub fn new(db: Db) -> Self {
+        DbChallenges { db }
+    }
+}
+
+fn challenge_row(c: &MfaChallenge) -> MfaChallengeRow {
+    MfaChallengeRow {
+        token_hash: c.token_hash.clone(),
+        user_id: c.user_id.clone(),
+        method: c.method.clone(),
+        created_at: c.created_at,
+        expires_at: c.expires_at,
+        attempts: c.attempts,
+    }
+}
+
+#[async_trait]
+impl ChallengeRepository for DbChallenges {
+    async fn put(&self, c: &MfaChallenge) -> Result<(), StorageError> {
+        self.db
+            .table::<MfaChallengeRow>()
+            .put(&challenge_row(c))
+            .await
+            .map(|_| ())
+            .map_err(storage)
+    }
+
+    async fn get(&self, token_hash: &str) -> Result<Option<Stored<MfaChallenge>>, StorageError> {
+        let found = self
+            .db
+            .table::<MfaChallengeRow>()
+            .get_versioned(&Key::single(token_hash))
+            .await
+            .map_err(storage)?;
+        Ok(found.map(|v| Stored {
+            value: MfaChallenge {
+                token_hash: v.item.token_hash,
+                user_id: v.item.user_id,
+                method: v.item.method,
+                created_at: v.item.created_at,
+                expires_at: v.item.expires_at,
+                attempts: v.item.attempts,
+            },
+            revision: revision(v.version),
+        }))
+    }
+
+    async fn update(&self, c: &MfaChallenge, revision: &Revision) -> Result<bool, StorageError> {
+        let version = version(revision)?;
+        conditional(
+            self.db
+                .table::<MfaChallengeRow>()
+                .put_if_version(&challenge_row(c), version)
+                .await,
+        )
+    }
+
+    async fn delete(&self, token_hash: &str) -> Result<(), StorageError> {
+        self.db
+            .table::<MfaChallengeRow>()
+            .delete(&Key::single(token_hash))
+            .await
+            .map_err(storage)
     }
 }

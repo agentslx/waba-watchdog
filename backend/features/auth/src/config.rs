@@ -6,7 +6,9 @@
 //!   verifier is configured with the same values).
 //! - Secrets (infra-secrets: env locally, SSM `<SSM_PREFIX>/<name>` in AWS):
 //!   `auth_signing_key` (`<kid>:<base64 PKCS#8 Ed25519>`), `auth_code_key`
-//!   (base64, >= 32 bytes).
+//!   (base64, >= 32 bytes), `auth_verification_keys` (checks our own access
+//!   tokens on the two-factor settings routes), `cipher_master_keys` (seals
+//!   TOTP secrets).
 //! - `AUTH_ALLOWED_ORIGINS`: comma separated app + admin origins (CSRF origin
 //!   check, local CORS). Default `http://localhost:3000,http://localhost:5173`.
 //! - `AUTH_COOKIE_SAME_SITE`: `Strict` (default; app and API on one site),
@@ -29,7 +31,9 @@ use std::sync::Arc;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use infra_auth::jwt::{AccessTokenSigner, SigningKey};
+use infra_auth::SharedVerifier;
+use infra_auth::jwt::{AccessTokenSigner, JwtConfig, JwtVerifier, SigningKey};
+use infra_cipher::{Cipher, Keyring};
 use infra_clock::SharedClock;
 use infra_db::Db;
 use infra_notifier::{Notifier, SesEmail};
@@ -40,6 +44,9 @@ pub use crate::data::oidc::OidcProviderConfig;
 /// Issuer of the built-in `google` provider.
 pub const GOOGLE_ISSUER: &str = "https://accounts.google.com";
 
+/// `issuer` shown in authenticator apps (`otpauth://` URI).
+pub const TOTP_ISSUER: &str = "WABA Watchdog";
+
 /// Access token lifetime.
 pub const ACCESS_TOKEN_TTL_SECS: i64 = 15 * 60;
 
@@ -49,6 +56,10 @@ pub struct Config {
     /// Email notifier (SES in AWS).
     pub notifier: Arc<dyn Notifier>,
     pub signer: AccessTokenSigner,
+    /// Checks our own access tokens (two-factor settings routes).
+    pub verifier: SharedVerifier,
+    /// Seals TOTP secrets at rest.
+    pub cipher: Arc<dyn Cipher>,
     /// HMAC key for login codes.
     pub code_key: Vec<u8>,
     /// Exact origins allowed to call (CSRF check, local CORS).
@@ -121,6 +132,17 @@ impl Config {
             &audience,
             ACCESS_TOKEN_TTL_SECS,
         );
+        let cipher_keys = secrets
+            .get(infra_secrets::names::CIPHER_MASTER_KEYS)
+            .await
+            .map_err(|e| e.to_string())?;
+        let cipher: Arc<dyn Cipher> =
+            Arc::new(Keyring::parse(&cipher_keys).map_err(|e| e.to_string())?);
+        // Always our own tokens here (never AUTH_MODE=dev).
+        let verifier: SharedVerifier = Arc::new(JwtVerifier::new(
+            JwtConfig::from_env().await?,
+            Arc::new(infra_clock::SystemClock),
+        ));
         let notifier: Arc<dyn Notifier> = match std::env::var("SES_FROM_ADDRESS") {
             Ok(from) => Arc::new(SesEmail::from_env(from).await),
             Err(_) => {
@@ -183,6 +205,8 @@ impl Config {
             clock: Arc::new(infra_clock::SystemClock),
             notifier,
             signer,
+            verifier,
+            cipher,
             code_key,
             allowed_origins,
             cookie_same_site,

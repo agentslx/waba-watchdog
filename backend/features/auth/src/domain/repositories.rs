@@ -8,6 +8,7 @@ use async_trait::async_trait;
 use shared_entities::User;
 
 use crate::domain::entities::login_code::LoginCode;
+use crate::domain::entities::mfa::{MfaChallenge, TotpFactor};
 use crate::domain::entities::oidc::{AuthorizationRequest, PendingLogin, ProviderIdentity};
 use crate::domain::entities::session::{RefreshToken, SessionFamily};
 use crate::domain::entities::user::{LoginIdentity, UserRecord};
@@ -116,6 +117,52 @@ pub trait Crypto: Send + Sync {
     fn hash_token(&self, token: &str) -> String;
     /// New internal id (users, session families).
     fn new_id(&self) -> String;
+    /// New recovery code: 10 lowercase letters/digits (about 50 bits).
+    fn new_recovery_code(&self) -> String;
+    /// Keyed hash of a normalized recovery code, bound to the user.
+    fn hash_recovery_code(&self, user_id: &str, code: &str) -> String;
+    /// Constant-time check of `code` against [`Crypto::hash_recovery_code`] output.
+    fn recovery_code_matches(&self, user_id: &str, code: &str, hash: &str) -> bool;
+}
+
+/// RFC 6238 TOTP (SHA-1, 6 digits, 30 s steps) over a raw secret.
+pub trait Otp: Send + Sync {
+    /// New random shared secret (160 bits).
+    fn new_secret(&self) -> Vec<u8>;
+    /// `otpauth://totp/...` URI for authenticator apps (QR content).
+    fn uri(&self, secret: &[u8], account: &str) -> Result<String, String>;
+    /// Base32 secret for manual entry.
+    fn manual_key(&self, secret: &[u8]) -> String;
+    /// Time step (`unix time / 30`) at which `code` is valid around `now`
+    /// (current step +-1), compared in constant time. `None` = wrong code.
+    fn matching_step(&self, secret: &[u8], code: &str, now: i64) -> Option<i64>;
+}
+
+/// The TOTP factor of each user (secret sealed at rest by the impl).
+#[async_trait]
+pub trait TotpRepository: Send + Sync {
+    async fn get(&self, user_id: &str) -> Result<Option<Stored<TotpFactor>>, StorageError>;
+    /// The user has an enabled factor (no secret is opened).
+    async fn is_enabled(&self, user_id: &str) -> Result<bool, StorageError>;
+    /// Writes the factor, replacing any (a new enrollment).
+    async fn put(&self, factor: &TotpFactor) -> Result<(), StorageError>;
+    /// Writes `factor` if nothing changed since `revision`; `false` = lost a race.
+    async fn update(&self, factor: &TotpFactor, revision: &Revision) -> Result<bool, StorageError>;
+    async fn delete(&self, user_id: &str) -> Result<(), StorageError>;
+}
+
+/// Sign-ins waiting for the second factor.
+#[async_trait]
+pub trait ChallengeRepository: Send + Sync {
+    async fn put(&self, challenge: &MfaChallenge) -> Result<(), StorageError>;
+    async fn get(&self, token_hash: &str) -> Result<Option<Stored<MfaChallenge>>, StorageError>;
+    /// Writes `challenge` if nothing changed since `revision`; `false` = lost a race.
+    async fn update(
+        &self,
+        challenge: &MfaChallenge,
+        revision: &Revision,
+    ) -> Result<bool, StorageError>;
+    async fn delete(&self, token_hash: &str) -> Result<(), StorageError>;
 }
 
 /// Signs access tokens.
@@ -179,4 +226,7 @@ pub struct Ports {
     pub mailer: Arc<dyn CodeMailer>,
     pub pending_logins: Arc<dyn PendingLoginRepository>,
     pub providers: Providers,
+    pub totp: Arc<dyn TotpRepository>,
+    pub challenges: Arc<dyn ChallengeRepository>,
+    pub otp: Arc<dyn Otp>,
 }

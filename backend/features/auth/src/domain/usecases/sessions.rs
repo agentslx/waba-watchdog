@@ -4,6 +4,9 @@
 //! Access tokens stay valid until they expire (15 min); revocation stops the
 //! next refresh.
 
+use shared_entities::User;
+
+use crate::domain::entities::mfa::AMR_OTP;
 use crate::domain::entities::session::{
     REFRESH_TTL_SECS, RefreshToken, SESSION_MAX_SECS, SessionFamily,
 };
@@ -33,10 +36,12 @@ pub enum SessionError {
     Storage(#[from] StorageError),
 }
 
-/// New session family for `user` (sign-in).
+/// New session family for `user` (sign-in), authenticated by `amr`
+/// (e.g. `["email"]`, `["google","otp"]`).
 pub async fn issue_session(
     ports: &Ports,
     user: &UserRecord,
+    amr: &[&str],
     now: i64,
 ) -> Result<Session, SessionError> {
     let family = SessionFamily {
@@ -45,6 +50,7 @@ pub async fn issue_session(
         created_at: now,
         expires_at: now + SESSION_MAX_SECS,
         revoked: false,
+        amr: amr.iter().map(|m| (*m).to_owned()).collect(),
     };
     ports.sessions.put_family(&family).await?;
     rotate_into(ports, &family, user, now).await
@@ -56,9 +62,10 @@ async fn rotate_into(
     user: &UserRecord,
     now: i64,
 ) -> Result<Session, SessionError> {
+    let claims = access_user(ports, family, user).await?;
     let access_token = ports
         .tokens
-        .issue(&user.to_user(), now)
+        .issue(&claims, now)
         .map_err(SessionError::Signing)?;
     let refresh_token = ports.crypto.new_refresh_token();
     let expires_at = (now + REFRESH_TTL_SECS).min(family.expires_at);
@@ -82,7 +89,28 @@ async fn rotate_into(
     })
 }
 
-async fn revoke(ports: &Ports, mut family: SessionFamily) -> Result<(), StorageError> {
+/// Claims of the access token: the user, the session's `amr` and id, and
+/// whether TOTP is enabled. `otp` is dropped when TOTP was disabled since.
+async fn access_user(
+    ports: &Ports,
+    family: &SessionFamily,
+    user: &UserRecord,
+) -> Result<User, StorageError> {
+    let enrolled = ports.totp.is_enabled(&user.id).await?;
+    let mut claims = user
+        .to_user()
+        .with_mfa_enrolled(enrolled)
+        .with_session(&family.id);
+    claims.amr = family
+        .amr
+        .iter()
+        .filter(|m| enrolled || m.as_str() != AMR_OTP)
+        .cloned()
+        .collect();
+    Ok(claims)
+}
+
+pub(crate) async fn revoke(ports: &Ports, mut family: SessionFamily) -> Result<(), StorageError> {
     if !family.revoked {
         family.revoked = true;
         ports.sessions.put_family(&family).await?;

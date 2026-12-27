@@ -10,6 +10,19 @@
 //! | `POST /auth/logout-all`  | -, cookie       | 204, ends every session of the user            |
 //! | `GET /auth/oidc/{p}/start?return_to=` | - | 302 to the provider + state cookie   |
 //! | `GET /auth/oidc/{p}/callback` | provider query | 302 to `return_to` + refresh cookie  |
+//! | `POST /auth/mfa/verify`  | `{code}`, cookie| step 2 (TOTP/recovery code) -> 200 session     |
+//! | `GET /auth/mfa/totp`     | -, bearer       | `{enabled, recovery_codes_left}`              |
+//! | `POST /auth/mfa/totp/enroll` | -, bearer   | `{otpauth_uri, manual_key, expires_in}`       |
+//! | `POST /auth/mfa/totp/confirm`| `{code}`, bearer | `{recovery_codes}`; TOTP on            |
+//! | `POST /auth/mfa/recovery-codes` | `{code}`, bearer | new `{recovery_codes}`             |
+//! | `POST /auth/mfa/totp/disable`| `{code}`, bearer | 204, TOTP off                          |
+//!
+//! Two-factor: when the user has TOTP, `verify-code` answers `{mfa_required:
+//! true, expires_in}` and the OIDC callback redirects to `return_to` with
+//! `auth_mfa=required`; both set the HttpOnly cookie `waba_mfa` (`Path=/auth/mfa`,
+//! 5 min, the step-2 challenge). Bearer routes take our own access token
+//! (`AuthUser`); code errors there are 422 `invalid_code` (not 401, which
+//! means "token invalid" to clients).
 //!
 //! OIDC routes are top-level browser navigations: no CSRF header. The
 //! callback is protected by `state` + the `waba_oidc` cookie (HttpOnly,
@@ -26,6 +39,7 @@
 
 use std::sync::Arc;
 
+use axum::extract::FromRef;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{Path, Query, Request, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
@@ -33,16 +47,19 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use infra_auth::{AuthUser, SharedVerifier};
 use infra_clock::SharedClock;
 
-use crate::domain::entities::oidc::{PENDING_LOGIN_TTL_SECS, with_error};
+use crate::domain::entities::oidc::{PENDING_LOGIN_TTL_SECS, with_error, with_param};
 use crate::domain::repositories::{Ports, ProviderError};
+use crate::domain::usecases::mfa::{self, MfaError, SignedIn};
 use crate::domain::usecases::oidc_login::{self, Callback, FailReason, StartError};
 use crate::domain::usecases::request_code::{RequestCodeError, request_code};
 use crate::domain::usecases::sessions::{self, Session, SessionError};
 use crate::domain::usecases::verify_code::{VerifyError, verify_code};
 use crate::presentation::schemas::{
-    CodeSent, ErrorBody, OidcCallback, OidcStart, RequestCode, SessionResponse, VerifyCode,
+    CodeSent, EnrollmentBody, ErrorBody, MfaCode, MfaRequired, MfaStatusBody, OidcCallback,
+    OidcStart, RecoveryCodesBody, RequestCode, SessionResponse, VerifyCode,
 };
 
 /// Header the app sends on every auth call (CSRF).
@@ -52,6 +69,11 @@ const COOKIE_PATH: &str = "/auth";
 /// Binds a provider sign-in to the browser that started it.
 pub const OIDC_STATE_COOKIE: &str = "waba_oidc";
 const OIDC_COOKIE_PATH: &str = "/auth/oidc";
+/// Step-2 challenge of a sign-in with TOTP.
+pub const MFA_COOKIE: &str = "waba_mfa";
+const MFA_COOKIE_PATH: &str = "/auth/mfa";
+/// Query parameter on the OIDC return URL when step 2 is needed.
+pub const MFA_PARAM: &str = "auth_mfa";
 
 #[derive(Clone)]
 pub struct AppState {
@@ -59,6 +81,14 @@ pub struct AppState {
     pub clock: SharedClock,
     pub allowed_origins: Arc<Vec<String>>,
     pub cookie_same_site: Arc<str>,
+    /// Our own access tokens (two-factor settings routes).
+    pub verifier: SharedVerifier,
+}
+
+impl FromRef<AppState> for SharedVerifier {
+    fn from_ref(s: &AppState) -> Self {
+        s.verifier.clone()
+    }
 }
 
 pub fn router(state: AppState) -> Router {
@@ -68,6 +98,12 @@ pub fn router(state: AppState) -> Router {
         .route("/auth/refresh", post(post_refresh))
         .route("/auth/logout", post(post_logout))
         .route("/auth/logout-all", post(post_logout_all))
+        .route("/auth/mfa/verify", post(post_mfa_verify))
+        .route("/auth/mfa/totp", get(get_mfa_status))
+        .route("/auth/mfa/totp/enroll", post(post_totp_enroll))
+        .route("/auth/mfa/totp/confirm", post(post_totp_confirm))
+        .route("/auth/mfa/totp/disable", post(post_totp_disable))
+        .route("/auth/mfa/recovery-codes", post(post_recovery_codes))
         .route_layer(middleware::from_fn_with_state(state.clone(), csrf_guard))
         // Browser navigations (after the CSRF layer, which they skip).
         .route("/auth/oidc/{provider}/start", get(get_oidc_start))
@@ -163,6 +199,40 @@ fn cleared(state: &AppState, res: Response) -> Response {
     with_cookie(res, cookie_header(state, "", 0))
 }
 
+fn mfa_cookie(state: &AppState, value: &str, max_age: i64) -> HeaderValue {
+    let cookie = format!(
+        "{MFA_COOKIE}={value}; Path={MFA_COOKIE_PATH}; Max-Age={max_age}; HttpOnly; Secure; SameSite={}",
+        state.cookie_same_site
+    );
+    HeaderValue::from_str(&cookie).expect("cookie is ASCII")
+}
+
+fn no_store(mut res: Response) -> Response {
+    res.headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    res
+}
+
+fn append_cookie(mut res: Response, cookie: HeaderValue) -> Response {
+    res.headers_mut().append(header::SET_COOKIE, cookie);
+    res
+}
+
+/// Session or step-2 answer of a passed first factor (`verify-code`).
+fn signed_in_response(state: &AppState, outcome: &SignedIn, new_user: bool) -> Response {
+    match outcome {
+        SignedIn::Session(session) => session_response(state, session, new_user),
+        SignedIn::MfaRequired { token, expires_in } => {
+            let res = Json(MfaRequired {
+                mfa_required: true,
+                expires_in: *expires_in,
+            })
+            .into_response();
+            with_cookie(res, mfa_cookie(state, token, *expires_in))
+        }
+    }
+}
+
 fn body<T>(payload: Result<Json<T>, JsonRejection>) -> Result<T, Response> {
     payload
         .map(|Json(t)| t)
@@ -222,7 +292,7 @@ async fn post_verify_code(
     )
     .await
     {
-        Ok(v) => session_response(&state, &v.session, v.new_user),
+        Ok(v) => signed_in_response(&state, &v.outcome, v.new_user),
         Err(VerifyError::InvalidEmail) => error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_email"),
         Err(VerifyError::InvalidCode) => error(StatusCode::UNAUTHORIZED, "invalid_code"),
         Err(VerifyError::CodeExpired) => error(StatusCode::UNAUTHORIZED, "code_expired"),
@@ -363,14 +433,17 @@ async fn get_oidc_callback(
     };
     let clear = oidc_cookie("", 0);
     match oidc_login::finish(&state.ports, &provider, callback, state.clock.now()).await {
-        Ok(f) => {
-            let session = cookie_header(
-                &state,
-                &f.session.refresh_token,
-                f.session.refresh_expires_in,
-            );
-            redirect(&f.return_to, vec![session, clear])
-        }
+        Ok(f) => match &f.outcome {
+            SignedIn::Session(session) => {
+                let session =
+                    cookie_header(&state, &session.refresh_token, session.refresh_expires_in);
+                redirect(&f.return_to, vec![session, clear])
+            }
+            SignedIn::MfaRequired { token, expires_in } => redirect(
+                &with_param(&f.return_to, MFA_PARAM, "required"),
+                vec![mfa_cookie(&state, token, *expires_in), clear],
+            ),
+        },
         Err(failed) => {
             let code = fail_code(&provider, &failed.reason);
             let back = failed.return_to.unwrap_or_else(|| {
@@ -379,5 +452,136 @@ async fn get_oidc_callback(
             });
             redirect(&with_error(&back, code), vec![clear])
         }
+    }
+}
+
+fn mfa_error(e: MfaError) -> Response {
+    match e {
+        MfaError::InvalidCode => error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_code"),
+        MfaError::ChallengeExpired => error(StatusCode::UNAUTHORIZED, "mfa_expired"),
+        MfaError::TooManyAttempts => error(StatusCode::TOO_MANY_REQUESTS, "too_many_attempts"),
+        MfaError::RateLimited { retry_after } => rate_limited("rate_limited", retry_after),
+        MfaError::AlreadyEnabled => error(StatusCode::CONFLICT, "mfa_already_enabled"),
+        MfaError::NotEnabled => error(StatusCode::CONFLICT, "mfa_not_enabled"),
+        MfaError::EnrollmentExpired => error(StatusCode::CONFLICT, "mfa_enrollment_expired"),
+        MfaError::Signing(e) => internal(e),
+        MfaError::Storage(e) => internal(e),
+    }
+}
+
+/// Step 2 of a sign-in. The challenge comes from the `waba_mfa` cookie.
+async fn post_mfa_verify(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    payload: Result<Json<MfaCode>, JsonRejection>,
+) -> Response {
+    let req = match body(payload) {
+        Ok(r) => r,
+        Err(res) => return res,
+    };
+    let clear = mfa_cookie(&state, "", 0);
+    let Some(token) = read_cookie(&headers, MFA_COOKIE) else {
+        return append_cookie(mfa_error(MfaError::ChallengeExpired), clear);
+    };
+    let now = state.clock.now();
+    match mfa::verify_challenge(&state.ports, &token, &req.code, &client_ip(&headers), now).await {
+        Ok(session) => append_cookie(session_response(&state, &session, false), clear),
+        // Same answer as verify-code for a wrong code.
+        Err(MfaError::InvalidCode) => error(StatusCode::UNAUTHORIZED, "invalid_code"),
+        Err(e @ (MfaError::ChallengeExpired | MfaError::TooManyAttempts)) => {
+            append_cookie(mfa_error(e), clear)
+        }
+        Err(e) => mfa_error(e),
+    }
+}
+
+async fn get_mfa_status(State(state): State<AppState>, AuthUser(user): AuthUser) -> Response {
+    match mfa::status(&state.ports, user.id.as_str()).await {
+        Ok(s) => no_store(
+            Json(MfaStatusBody {
+                enabled: s.enabled,
+                recovery_codes_left: s.recovery_codes_left,
+            })
+            .into_response(),
+        ),
+        Err(e) => mfa_error(e),
+    }
+}
+
+async fn post_totp_enroll(State(state): State<AppState>, AuthUser(user): AuthUser) -> Response {
+    let now = state.clock.now();
+    match mfa::start_enrollment(&state.ports, user.id.as_str(), &user.email, now).await {
+        Ok(e) => no_store(
+            Json(EnrollmentBody {
+                otpauth_uri: e.otpauth_uri,
+                manual_key: e.manual_key,
+                expires_in: e.expires_in,
+            })
+            .into_response(),
+        ),
+        Err(e) => mfa_error(e),
+    }
+}
+
+async fn post_totp_confirm(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+    headers: HeaderMap,
+    payload: Result<Json<MfaCode>, JsonRejection>,
+) -> Response {
+    let req = match body(payload) {
+        Ok(r) => r,
+        Err(res) => return res,
+    };
+    let now = state.clock.now();
+    let confirmed = mfa::confirm_enrollment(
+        &state.ports,
+        user.id.as_str(),
+        user.session_id.as_deref(),
+        &req.code,
+        &client_ip(&headers),
+        now,
+    )
+    .await;
+    match confirmed {
+        Ok(recovery_codes) => no_store(Json(RecoveryCodesBody { recovery_codes }).into_response()),
+        Err(e) => mfa_error(e),
+    }
+}
+
+async fn post_recovery_codes(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+    headers: HeaderMap,
+    payload: Result<Json<MfaCode>, JsonRejection>,
+) -> Response {
+    let req = match body(payload) {
+        Ok(r) => r,
+        Err(res) => return res,
+    };
+    let now = state.clock.now();
+    let ip = client_ip(&headers);
+    match mfa::regenerate_recovery_codes(&state.ports, user.id.as_str(), &req.code, &ip, now).await
+    {
+        Ok(recovery_codes) => no_store(Json(RecoveryCodesBody { recovery_codes }).into_response()),
+        Err(e) => mfa_error(e),
+    }
+}
+
+async fn post_totp_disable(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+    headers: HeaderMap,
+    payload: Result<Json<MfaCode>, JsonRejection>,
+) -> Response {
+    let req = match body(payload) {
+        Ok(r) => r,
+        Err(res) => return res,
+    };
+    let now = state.clock.now();
+    let ip = client_ip(&headers);
+    match mfa::disable(&state.ports, user.id.as_str(), &req.code, &ip, now).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(e) => mfa_error(e),
     }
 }

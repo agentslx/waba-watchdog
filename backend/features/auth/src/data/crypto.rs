@@ -6,6 +6,9 @@
 //!   without the key. Compared with `Mac::verify_slice` (constant time).
 //! - Refresh tokens: 32 random bytes, base64url; stored as SHA-256 (the
 //!   token has full entropy, so no key is needed).
+//! - Recovery codes (second factor): 10 chars from a 31-letter alphabet
+//!   without look-alikes (~49 bits); stored as HMAC-SHA-256 over
+//!   `"recovery" \0 user_id \0 code`, compared in constant time.
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -15,6 +18,9 @@ use sha2::{Digest, Sha256};
 use crate::domain::repositories::Crypto;
 
 type HmacSha256 = Hmac<Sha256>;
+
+/// Recovery code letters: lowercase + digits without 0/o, 1/l/i (31).
+const RECOVERY_ALPHABET: &[u8] = b"abcdefghjkmnpqrstuvwxyz23456789";
 
 /// Minimum code key length (bytes).
 pub const MIN_CODE_KEY_LEN: usize = 32;
@@ -31,6 +37,16 @@ impl RealCrypto {
             ));
         }
         Ok(RealCrypto { code_key })
+    }
+
+    fn recovery_mac(&self, user_id: &str, code: &str) -> HmacSha256 {
+        let mut mac =
+            HmacSha256::new_from_slice(&self.code_key).expect("HMAC takes keys of any length");
+        mac.update(b"recovery\0");
+        mac.update(user_id.as_bytes());
+        mac.update(&[0]);
+        mac.update(code.as_bytes());
+        mac
     }
 
     fn mac(&self, email: &str, code: &str) -> HmacSha256 {
@@ -71,5 +87,25 @@ impl Crypto for RealCrypto {
 
     fn new_id(&self) -> String {
         uuid::Uuid::new_v4().to_string()
+    }
+
+    fn new_recovery_code(&self) -> String {
+        (0..10)
+            .map(|_| RECOVERY_ALPHABET[rand::random_range(0..RECOVERY_ALPHABET.len())] as char)
+            .collect()
+    }
+
+    fn hash_recovery_code(&self, user_id: &str, code: &str) -> String {
+        hex::encode(self.recovery_mac(user_id, code).finalize().into_bytes())
+    }
+
+    fn recovery_code_matches(&self, user_id: &str, code: &str, hash: &str) -> bool {
+        match hex::decode(hash) {
+            Ok(expected) => self
+                .recovery_mac(user_id, code)
+                .verify_slice(&expected)
+                .is_ok(),
+            Err(_) => false,
+        }
     }
 }
