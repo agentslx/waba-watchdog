@@ -13,7 +13,7 @@ use rig_core::message::Message;
 use rig_core::providers::openai;
 
 use crate::domain::repositories::{LlmReviewer, ReviewerError};
-use crate::domain::usecases::llm_review::{ReviewPrompt, output_schema};
+use crate::domain::usecases::llm_review::ReviewPrompt;
 
 /// Provider settings (`Config` + the `llm_api_key` secret).
 #[derive(Clone)]
@@ -80,7 +80,7 @@ impl LlmReviewer for RigReviewer {
             .temperature(0.0)
             .max_tokens(self.max_tokens);
         if self.json_schema {
-            let schema = rig_core::schemars::Schema::try_from(output_schema())
+            let schema = rig_core::schemars::Schema::try_from(prompt.schema.clone())
                 .map_err(|_| ReviewerError::Provider("invalid output schema".to_owned()))?;
             request = request.output_schema(schema);
         }

@@ -7,10 +7,11 @@
 // Read only.
 import { formatDate, formatDateTime } from "@waba/i18n";
 import { Badge, Button, Callout, Card, Spinner } from "@waba/ui";
-import { ArrowLeft, CircleAlert, SearchCheck } from "lucide-react";
+import { ArrowLeft, CircleAlert, FileCheck, SearchCheck } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Link } from "@/i18n/navigation";
+import { appealPackPath } from "@/lib/appeal-api";
 import { useAuth } from "@/lib/auth/context";
 import { useFeature } from "@/lib/features";
 import {
@@ -35,7 +36,7 @@ import {
 
 const linkClass = "inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-2 hover:underline";
 
-function Snapshot({ components }: { components: TemplateComponent[] | null }) {
+export function Snapshot({ components }: { components: TemplateComponent[] | null }) {
   const t = useTranslations("templateDetail");
   const parts = draftOf(components);
   if (!parts.header && !parts.body && !parts.footer && parts.buttons.length === 0)
@@ -96,6 +97,8 @@ function DetailView({ id, onDisabled }: { id: string | null; onDisabled(): void 
   const locale = useLocale();
   const zone = useWorkspaceZone();
   const lintOn = useFeature("lint_rules");
+  const appealOn = useFeature("appeal_pack");
+  const appealLabel = useTranslations("appealPack")("open");
   const label = useCategoryLabel();
   const [detail, setDetail] = useState<Detail | null>(null);
   const [error, setError] = useState<TemplateErrorCode | null>(id ? null : "template_not_found");
@@ -155,12 +158,20 @@ function DetailView({ id, onDisabled }: { id: string | null; onDisabled(): void 
               <bdi>{x.name}</bdi>
               {x.flag ? <Badge tone={FLAG_TONE[x.flag]}>{tm(`flag.${x.flag}`)}</Badge> : null}
             </h2>
+            <div className="flex flex-wrap gap-3">
+            {x.flag === "applied" && appealOn !== false ? (
+              <Link href={appealPackPath(x.id)} className={linkClass}>
+                <FileCheck aria-hidden="true" className="size-4" />
+                {appealLabel}
+              </Link>
+            ) : null}
             {lintOn !== false ? (
               <Link href={`/templates/lint?template=${encodeURIComponent(x.id)}`} className={linkClass}>
                 <SearchCheck aria-hidden="true" className="size-4" />
                 {t("lintLink")}
               </Link>
             ) : null}
+            </div>
           </div>
           {x.flag ? (
             <p className="text-sm text-foreground">

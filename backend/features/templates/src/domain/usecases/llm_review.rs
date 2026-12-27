@@ -29,6 +29,8 @@ pub struct ReviewPrompt {
     pub system: String,
     /// JSON: the draft, its language and what the rules already found.
     pub user: String,
+    /// JSON Schema the answer must follow (strict `json_schema` subset).
+    pub schema: Value,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -99,6 +101,7 @@ unchanged.\n\
     ReviewPrompt {
         system,
         user: user.to_string(),
+        schema: output_schema(),
     }
 }
 
@@ -186,7 +189,7 @@ pub fn parse_review(draft: &TemplateDraft, raw: &str) -> Result<Vec<Finding>, Re
 }
 
 /// A ```json fence some models put around the object.
-fn strip_fence(raw: &str) -> &str {
+pub fn strip_fence(raw: &str) -> &str {
     let t = raw.trim();
     let Some(rest) = t.strip_prefix("```") else {
         return t;

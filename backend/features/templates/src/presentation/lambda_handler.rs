@@ -42,11 +42,12 @@ use shared_entities::flag_catalog::{AI_LINT, LINT_RULES};
 use crate::domain::entities::lint::{LintLanguage, TemplateDraft};
 use crate::domain::entities::review::ReviewStatus;
 use crate::domain::repositories::{
-    AiLintUsageReporter, EntitlementsRepository, FeatureFlags, LintReviewRepository,
-    LintRuleRepository, LintUsageRepository, LlmReviewer, ReclassificationPublisher, ReviewQueue,
-    StoreError, TemplateStateRepository, WorkspaceLookup,
+    AiLintUsageReporter, AppealDraftQueue, AppealDraftRepository, EntitlementsRepository,
+    FeatureFlags, LintReviewRepository, LintRuleRepository, LintUsageRepository, LlmReviewer,
+    ReclassificationPublisher, ReviewQueue, StoreError, TemplateStateRepository, WorkspaceLookup,
 };
 use crate::domain::usecases::ai_review::{AiDeps, AiStart, ai_review, ai_usage, start_ai_review};
+use crate::domain::usecases::appeal_draft::{DraftDeps, PackDeps};
 use crate::domain::usecases::lint_template::{LintDeps, LintError, lint_template, lint_usage};
 use crate::presentation::schemas::{
     AiInfoJson, AiJson, LintInfoResponse, LintRequest, LintResponse, RefusedJson, ReviewResponse,
@@ -70,6 +71,9 @@ pub struct AppState {
     /// Template state, history, category state Observations (ticket 22).
     pub states: Arc<dyn TemplateStateRepository>,
     pub reclassifications: Arc<dyn ReclassificationPublisher>,
+    /// AI appeal texts (ticket 37) and their job queue.
+    pub drafts: Arc<dyn AppealDraftRepository>,
+    pub draft_queue: Arc<dyn AppealDraftQueue>,
     pub verifier: SharedVerifier,
     pub clock: SharedClock,
 }
@@ -97,6 +101,25 @@ impl AppState {
             reviews: self.reviews.as_ref(),
             reviewer: self.reviewer.as_deref(),
             queue: self.queue.as_ref(),
+            reporter: self.reporter.as_ref(),
+        }
+    }
+
+    pub(crate) fn pack_deps(&self) -> PackDeps<'_> {
+        PackDeps {
+            states: self.states.as_ref(),
+            rules: self.rules.as_ref(),
+        }
+    }
+
+    pub(crate) fn draft_deps(&self) -> DraftDeps<'_> {
+        DraftDeps {
+            pack: self.pack_deps(),
+            usage: self.ai_usage.as_ref(),
+            entitlements: self.entitlements.as_ref(),
+            drafts: self.drafts.as_ref(),
+            reviewer: self.reviewer.as_deref(),
+            queue: self.draft_queue.as_ref(),
             reporter: self.reporter.as_ref(),
         }
     }

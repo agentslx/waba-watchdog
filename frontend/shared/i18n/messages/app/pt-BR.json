@@ -138,6 +138,99 @@
       "content_changed": "Conteúdo alterado"
     }
   },
+  "appealPack": {
+    "title": "Pacote de recurso",
+    "description": "Evidências e um texto de recurso para contestar uma reclassificação junto à Meta.",
+    "back": "Voltar ao modelo",
+    "loading": "Carregando o Pacote de recurso…",
+    "loadFailed": "Não foi possível carregar o Pacote de recurso",
+    "retry": "Tentar novamente",
+    "open": "Abrir Pacote de recurso",
+    "notFoundTitle": "Nenhuma reclassificação para contestar",
+    "notFoundBody": "A Meta não mudou a categoria deste modelo, ou ainda não detectamos a mudança.",
+    "disabledTitle": "O Pacote de recurso não está disponível",
+    "disabledBody": "O Pacote de recurso está desativado neste espaço de trabalho. Fale com o suporte se precisar dele.",
+    "notInPlanTitle": "O Pacote de recurso não faz parte do seu plano",
+    "notInPlanBody": "Faça upgrade para o Pro para montar um Pacote de recurso para cada modelo reclassificado.",
+    "upgrade": "Ver planos",
+    "advisory": "Nunca enviamos nada à Meta. Você mesmo registra o recurso no WhatsApp Manager.",
+    "generatedAt": "Pacote de recurso gerado em {date}.",
+    "actions": {
+      "print": "Imprimir ou salvar como PDF",
+      "csv": "Baixar CSV",
+      "json": "Baixar JSON"
+    },
+    "countdown": {
+      "daysLeft": "{count, plural, one {# dia para recorrer} other {# dias para recorrer}}",
+      "deadline": "Recorra até {date}.",
+      "note": "Contado a partir de {date}, quando detectamos a mudança. A Meta pode contar a partir de uma data anterior, então recorra logo.",
+      "expiredTitle": "O prazo de 60 dias para recorrer terminou",
+      "expiredBody": "A Meta aceita recursos por 60 dias após uma reclassificação. Este prazo terminou em {date}."
+    },
+    "summary": {
+      "title": "Reclassificação",
+      "changeLine": "A Meta mudou {name} de {from} para {to} em {date}.",
+      "changeLineUnknown": "A Meta mudou {name} para {to} em {date}.",
+      "template": "Modelo",
+      "templateId": "ID do modelo"
+    },
+    "snapshots": {
+      "title": "Conteúdo antes e depois",
+      "before": "Antes da mudança",
+      "after": "Depois da mudança",
+      "noBefore": "Lemos este modelo pela primeira vez depois que a Meta mudou a categoria, então não há uma versão anterior.",
+      "unchanged": "O conteúdo não mudou quando a categoria mudou.",
+      "changed": "O conteúdo mudou junto com a categoria."
+    },
+    "history": {
+      "title": "Histórico de categorias",
+      "announced": "Anunciada: {category}"
+    },
+    "observations": {
+      "title": "O que a Meta informou",
+      "empty": "Ainda não há leituras de categoria salvas.",
+      "line": "{date}: categoria {category}",
+      "lineAnnounced": "{date}: categoria {category}, anunciada {correct}"
+    },
+    "timeline": {
+      "title": "Linha do tempo"
+    },
+    "evidence": {
+      "title": "Evidência de Utility (Lint)",
+      "intro": "Resultado do Lint para o conteúdo que a Meta reclassificou.",
+      "clean": "Não encontramos termos que costumam levar a Marketing. Cite isso no seu recurso.",
+      "noContent": "Este modelo não tem texto para analisar com o Lint.",
+      "languageUnsupported": "O Lint ainda não tem regras para o idioma deste modelo.",
+      "lintLink": "Abrir no Lint"
+    },
+    "text": {
+      "title": "Texto do recurso",
+      "fillIn": "Preencha as partes entre [colchetes] antes de enviar. O texto está em inglês, o idioma que o suporte da Meta lê.",
+      "label": "Texto do recurso",
+      "copy": "Copiar texto",
+      "copied": "Copiado",
+      "aiButton": "Redigir com IA",
+      "aiRedo": "Redigir de novo com IA",
+      "aiRunning": "Redigindo o texto do recurso…",
+      "aiDone": "Redigido com IA. Confira cada informação antes de enviar.",
+      "aiFailed": "Não foi possível concluir o rascunho com IA, e ele não foi contabilizado. Use o texto abaixo ou tente de novo mais tarde.",
+      "useTemplate": "Usar o texto para preencher",
+      "aiState": {
+        "unavailable": "A redação com IA não está disponível no momento. Use o texto para preencher abaixo.",
+        "not_in_plan": "A redação com IA não está incluída no seu plano. Use o texto para preencher abaixo.",
+        "limit_reached": "Você já usou todas as revisões Lint com IA do seu plano neste mês. Use o texto para preencher abaixo."
+      }
+    },
+    "guide": {
+      "title": "Como registrar o recurso no WhatsApp Manager",
+      "intro": "A Meta não oferece API para recursos. Siga estes passos no WhatsApp Manager:",
+      "s1": "Abra o WhatsApp Manager no Meta Business Suite e vá em Modelos de mensagem.",
+      "s2": "Encontre o modelo {name} e abra-o.",
+      "s3": "Escolha Solicitar análise ao lado da categoria. Se a opção não aparecer, fale com o suporte da Meta pela Central de Suporte para Empresas.",
+      "s4": "Cole o texto do recurso e anexe este Pacote de recurso em PDF.",
+      "s5": "Envie até {date}. A Meta responde no WhatsApp Manager; mostramos a nova categoria assim que ela mudar."
+    }
+  },
   "settings": {
     "title": "Configurações do espaço de trabalho",
     "description": "Gerencie seu espaço de trabalho, as conexões de apps da Meta, os canais e os orçamentos.",
@@ -311,7 +404,9 @@
     "webhook_not_enabled": "O modo Webhook não está ativado nesta conexão.",
     "signup_code_invalid": "O cadastro com a Meta expirou ou já foi usado. Inicie a conexão com a Meta novamente.",
     "tech_provider_connection": "Esta ação não está disponível para uma conexão feita pelo cadastro em um clique da Meta.",
-    "tech_provider_unavailable": "A conexão em um clique com a Meta não está disponível no momento. Conecte com um token de usuário do sistema."
+    "tech_provider_unavailable": "A conexão em um clique com a Meta não está disponível no momento. Conecte com um token de usuário do sistema.",
+    "appeal_pack_not_in_plan": "O Pacote de recurso não está incluído no seu plano.",
+    "reclassification_not_found": "Não há reclassificação para contestar neste modelo."
   },
   "onboarding": {
     "title": "Configure seu espaço de trabalho",

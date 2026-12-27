@@ -144,7 +144,10 @@ pub fn app_with_flags(
     let events = templates::events(&infra);
     if run_jobs {
         bus.subscribe(
-            Filter::event_types([lint::event_types::LINT_REVIEW_REQUESTED]),
+            Filter::event_types([
+                lint::event_types::LINT_REVIEW_REQUESTED,
+                shared_entities::appeal_pack::event_types::APPEAL_DRAFT_REQUESTED,
+            ]),
             events.clone(),
         );
     }

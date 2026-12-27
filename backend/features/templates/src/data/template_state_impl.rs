@@ -11,6 +11,7 @@ use shared_entities::reclassification::{self, ReclassificationDetected, event_ty
 use crate::data::datasources::template_state_datasource::{
     FLAGGED_TEMPLATES, TemplateObservationRow, TemplateRevisionRow, TemplateStateRow,
 };
+use crate::domain::entities::appeal_pack::ObservationFact;
 use crate::domain::entities::template_state::{
     AppliedReclassification, Change, Detection, ObservedTemplate, Revision, TemplateRecord,
     normalize_category,
@@ -225,6 +226,32 @@ impl TemplateStateRepository for DbTemplateStates {
             .await
             .map_err(storage)?;
         Ok(page.items.into_iter().map(revision).collect())
+    }
+
+    async fn observations(
+        &self,
+        workspace_id: &str,
+        template_id: &str,
+    ) -> Result<Vec<ObservationFact>, StoreError> {
+        let page = self
+            .db
+            .table::<TemplateObservationRow>()
+            .query(
+                Query::partition(workspace_id)
+                    .prefix(TemplateObservationRow::prefix_of(template_id))
+                    .limit(MAX_REVISIONS),
+            )
+            .await
+            .map_err(storage)?;
+        Ok(page
+            .items
+            .into_iter()
+            .map(|o| ObservationFact {
+                category: o.category,
+                correct_category: o.correct_category,
+                observed_at: o.observed_at,
+            })
+            .collect())
     }
 }
 

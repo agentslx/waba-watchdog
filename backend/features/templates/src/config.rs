@@ -9,8 +9,9 @@
 //! - `DYNAMODB_ENDPOINT` / `DYNAMODB_TABLE`: see `infra_db::DbConfig` (the
 //!   same table as `workspace`: the caller's Workspace comes from its
 //!   Member rows).
-//! - `EVENT_BUS_TOPIC_ARN`: SNS topic for the AI Lint review job and usage
-//!   reports; unset: in-memory bus, the job runs in this process.
+//! - `EVENT_BUS_TOPIC_ARN`: SNS topic for the AI Lint review and AI appeal
+//!   text jobs and usage reports; unset: in-memory bus, the jobs run in
+//!   this process.
 //! - AI Lint model (ADR-0007, any OpenAI-compatible Chat Completions API):
 //!   `LLM_BASE_URL` (unset = AI Lint unavailable, rule Lint still works),
 //!   `LLM_MODEL` (default [`DEFAULT_LLM_MODEL`]), secret `llm_api_key`
@@ -24,6 +25,7 @@ use std::time::Duration;
 
 use infra_db::DbConfig;
 use infra_event_bus::{Envelope, EventBus, EventHandler, Filter, HandlerError, MemoryBus};
+use shared_entities::appeal_pack::event_types::APPEAL_DRAFT_REQUESTED;
 use shared_entities::lint::event_types::LINT_REVIEW_REQUESTED;
 
 use crate::Infra;
@@ -168,7 +170,7 @@ impl Infra {
         };
         if config.event_bus_topic_arn.is_none() {
             memory.subscribe(
-                Filter::event_types([LINT_REVIEW_REQUESTED]),
+                Filter::event_types([LINT_REVIEW_REQUESTED, APPEAL_DRAFT_REQUESTED]),
                 Arc::new(Background(crate::events(&infra))),
             );
         }

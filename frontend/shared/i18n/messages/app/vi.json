@@ -138,6 +138,99 @@
       "content_changed": "Đã đổi nội dung"
     }
   },
+  "appealPack": {
+    "title": "Bộ hồ sơ kháng nghị",
+    "description": "Bằng chứng và nội dung kháng nghị để phản đối việc phân loại lại với Meta.",
+    "back": "Quay lại mẫu tin nhắn",
+    "loading": "Đang tải Bộ hồ sơ kháng nghị…",
+    "loadFailed": "Không tải được Bộ hồ sơ kháng nghị",
+    "retry": "Thử lại",
+    "open": "Mở Bộ hồ sơ kháng nghị",
+    "notFoundTitle": "Không có lần phân loại lại nào để kháng nghị",
+    "notFoundBody": "Meta chưa đổi danh mục của mẫu tin nhắn này, hoặc chúng tôi chưa ghi nhận thay đổi.",
+    "disabledTitle": "Bộ hồ sơ kháng nghị chưa khả dụng",
+    "disabledBody": "Bộ hồ sơ kháng nghị đang tắt cho không gian làm việc này. Hãy liên hệ bộ phận hỗ trợ nếu bạn cần dùng.",
+    "notInPlanTitle": "Gói của bạn không có Bộ hồ sơ kháng nghị",
+    "notInPlanBody": "Nâng cấp lên Pro để tạo Bộ hồ sơ kháng nghị cho mỗi mẫu tin nhắn bị phân loại lại.",
+    "upgrade": "Xem các gói",
+    "advisory": "Chúng tôi không bao giờ gửi bất cứ thứ gì cho Meta. Bạn tự nộp kháng nghị trong WhatsApp Manager.",
+    "generatedAt": "Bộ hồ sơ kháng nghị được tạo lúc {date}.",
+    "actions": {
+      "print": "In hoặc lưu thành PDF",
+      "csv": "Tải CSV",
+      "json": "Tải JSON"
+    },
+    "countdown": {
+      "daysLeft": "{count, plural, other {Còn # ngày để kháng nghị}}",
+      "deadline": "Hạn kháng nghị: {date}.",
+      "note": "Tính từ {date}, khi chúng tôi ghi nhận thay đổi. Meta có thể tính từ ngày sớm hơn, vì vậy hãy kháng nghị sớm.",
+      "expiredTitle": "Đã hết thời hạn kháng nghị 60 ngày",
+      "expiredBody": "Meta chỉ nhận kháng nghị trong 60 ngày sau khi phân loại lại. Thời hạn này đã kết thúc vào {date}."
+    },
+    "summary": {
+      "title": "Phân loại lại",
+      "changeLine": "Meta đã chuyển {name} từ {from} sang {to} vào {date}.",
+      "changeLineUnknown": "Meta đã chuyển {name} sang {to} vào {date}.",
+      "template": "Mẫu tin nhắn",
+      "templateId": "ID mẫu tin nhắn"
+    },
+    "snapshots": {
+      "title": "Nội dung trước và sau",
+      "before": "Trước khi thay đổi",
+      "after": "Sau khi thay đổi",
+      "noBefore": "Lần đầu chúng tôi đọc mẫu tin nhắn này là sau khi Meta đã đổi danh mục, nên không có bản lưu trước đó.",
+      "unchanged": "Nội dung không thay đổi khi danh mục thay đổi.",
+      "changed": "Nội dung đã thay đổi cùng lúc với danh mục."
+    },
+    "history": {
+      "title": "Lịch sử danh mục",
+      "announced": "Đã thông báo: {category}"
+    },
+    "observations": {
+      "title": "Thông tin Meta báo cáo",
+      "empty": "Chưa có dữ liệu danh mục nào được lưu.",
+      "line": "{date}: danh mục {category}",
+      "lineAnnounced": "{date}: danh mục {category}, đã thông báo chuyển sang {correct}"
+    },
+    "timeline": {
+      "title": "Dòng thời gian"
+    },
+    "evidence": {
+      "title": "Bằng chứng Utility (Lint)",
+      "intro": "Kết quả Lint cho nội dung mà Meta đã phân loại lại.",
+      "clean": "Không tìm thấy cách diễn đạt thường dẫn đến Marketing. Hãy nêu điều này trong kháng nghị.",
+      "noContent": "Mẫu tin nhắn này không có nội dung văn bản để kiểm tra bằng Lint.",
+      "languageUnsupported": "Lint chưa có quy tắc cho ngôn ngữ của mẫu tin nhắn này.",
+      "lintLink": "Mở trong Lint"
+    },
+    "text": {
+      "title": "Nội dung kháng nghị",
+      "fillIn": "Điền các phần trong [ngoặc vuông] trước khi gửi. Nội dung bằng tiếng Anh, ngôn ngữ mà bộ phận hỗ trợ của Meta sử dụng.",
+      "label": "Nội dung kháng nghị",
+      "copy": "Sao chép nội dung",
+      "copied": "Đã sao chép",
+      "aiButton": "Soạn bằng AI",
+      "aiRedo": "Soạn lại bằng AI",
+      "aiRunning": "Đang soạn nội dung kháng nghị…",
+      "aiDone": "Đã soạn bằng AI. Hãy kiểm tra từng thông tin trước khi gửi.",
+      "aiFailed": "Không hoàn tất được bản nháp AI và lượt này không bị tính. Hãy dùng nội dung bên dưới hoặc thử lại sau.",
+      "useTemplate": "Dùng nội dung mẫu để điền",
+      "aiState": {
+        "unavailable": "Tính năng soạn bằng AI hiện chưa khả dụng. Hãy dùng nội dung mẫu bên dưới.",
+        "not_in_plan": "Gói của bạn không bao gồm soạn bằng AI. Hãy dùng nội dung mẫu bên dưới.",
+        "limit_reached": "Bạn đã dùng hết lượt Lint bằng AI của gói trong tháng này. Hãy dùng nội dung mẫu bên dưới."
+      }
+    },
+    "guide": {
+      "title": "Cách nộp kháng nghị trong WhatsApp Manager",
+      "intro": "Meta không có API cho kháng nghị. Hãy làm theo các bước sau trong WhatsApp Manager:",
+      "s1": "Mở WhatsApp Manager trong Meta Business Suite và vào mục Mẫu tin nhắn.",
+      "s2": "Tìm mẫu tin nhắn {name} và mở ra.",
+      "s3": "Chọn Yêu cầu xem xét bên cạnh danh mục. Nếu không thấy, hãy liên hệ bộ phận hỗ trợ của Meta qua Trung tâm hỗ trợ doanh nghiệp.",
+      "s4": "Dán nội dung kháng nghị và đính kèm Bộ hồ sơ kháng nghị này dưới dạng PDF.",
+      "s5": "Gửi trước {date}. Meta sẽ phản hồi trong WhatsApp Manager; chúng tôi hiển thị danh mục mới ngay khi có thay đổi."
+    }
+  },
   "settings": {
     "title": "Cài đặt không gian làm việc",
     "description": "Quản lý không gian làm việc, kết nối ứng dụng Meta, kênh nhận cảnh báo và ngân sách.",
@@ -311,7 +404,9 @@
     "webhook_not_enabled": "Kết nối này chưa bật chế độ Webhook.",
     "signup_code_invalid": "Phiên đăng ký với Meta đã hết hạn hoặc đã được dùng. Vui lòng bắt đầu kết nối với Meta lại.",
     "tech_provider_connection": "Thao tác này không áp dụng cho kết nối tạo bằng đăng ký một cú nhấp của Meta.",
-    "tech_provider_unavailable": "Hiện chưa thể kết nối một cú nhấp với Meta. Vui lòng kết nối bằng token người dùng hệ thống."
+    "tech_provider_unavailable": "Hiện chưa thể kết nối một cú nhấp với Meta. Vui lòng kết nối bằng token người dùng hệ thống.",
+    "appeal_pack_not_in_plan": "Gói dịch vụ của bạn không bao gồm Bộ hồ sơ kháng nghị.",
+    "reclassification_not_found": "Mẫu tin nhắn này không có lần phân loại lại nào để kháng nghị."
   },
   "onboarding": {
     "title": "Thiết lập không gian làm việc",

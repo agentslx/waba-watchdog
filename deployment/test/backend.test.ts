@@ -485,15 +485,16 @@ describe("domain list", () => {
     const templates = domains.find((d) => d.name === "templates")!;
     expect(secrets.llm_api_key).toMatchObject({ config: "llmApiKey", required: false });
     expect(domains.filter((d) => d.secrets?.includes("llm_api_key")).map((d) => d.name)).toEqual(["templates"]);
-    // The review job: own event, run on the same Lambda, room for the model call.
+    // The review and appeal text jobs: own events, run on the same Lambda, room for the model call.
     expect(templates.publishes).toBe(true);
     expect(templates.subscribes).toEqual([
       "entitlements.changed",
       "lint.review_requested",
+      "appeal_pack.draft_requested",
       "observation.template_state",
     ]);
     expect(templates.timeoutSeconds).toBe(60);
-    expect(templates.tables).toMatchObject({ ai_lint_usage: "readwrite", lint_review: "readwrite" });
+    expect(templates.tables).toMatchObject({ ai_lint_usage: "readwrite", lint_review: "readwrite", appeal_draft: "readwrite" });
     const off = templates.env!(ctx);
     expect(off.LLM_BASE_URL).toBeUndefined();
     expect(off.AUTH_MODE).toBe("jwt");

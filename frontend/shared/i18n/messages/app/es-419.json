@@ -138,6 +138,99 @@
       "content_changed": "Cambio de contenido"
     }
   },
+  "appealPack": {
+    "title": "Paquete de apelación",
+    "description": "Evidencia y un texto de apelación para impugnar una reclasificación ante Meta.",
+    "back": "Volver a la plantilla",
+    "loading": "Cargando el Paquete de apelación…",
+    "loadFailed": "No se pudo cargar el Paquete de apelación",
+    "retry": "Reintentar",
+    "open": "Abrir Paquete de apelación",
+    "notFoundTitle": "No hay reclasificación que apelar",
+    "notFoundBody": "Meta no cambió la categoría de esta plantilla, o todavía no detectamos el cambio.",
+    "disabledTitle": "El Paquete de apelación no está disponible",
+    "disabledBody": "El Paquete de apelación está desactivado para este espacio de trabajo. Contacta a soporte si lo necesitas.",
+    "notInPlanTitle": "El Paquete de apelación no está en tu plan",
+    "notInPlanBody": "Pásate a Pro para crear un Paquete de apelación para cada plantilla reclasificada.",
+    "upgrade": "Ver planes",
+    "advisory": "Nunca enviamos nada a Meta. Tú presentas la apelación en WhatsApp Manager.",
+    "generatedAt": "Paquete de apelación creado el {date}.",
+    "actions": {
+      "print": "Imprimir o guardar como PDF",
+      "csv": "Descargar CSV",
+      "json": "Descargar JSON"
+    },
+    "countdown": {
+      "daysLeft": "{count, plural, one {Queda # día para apelar} other {Quedan # días para apelar}}",
+      "deadline": "Apela antes del {date}.",
+      "note": "Contado desde el {date}, cuando detectamos el cambio. Meta puede contar desde una fecha anterior, así que apela pronto.",
+      "expiredTitle": "El plazo de 60 días para apelar ya cerró",
+      "expiredBody": "Meta acepta apelaciones durante 60 días después de una reclasificación. Este plazo cerró el {date}."
+    },
+    "summary": {
+      "title": "Reclasificación",
+      "changeLine": "Meta pasó {name} de {from} a {to} el {date}.",
+      "changeLineUnknown": "Meta pasó {name} a {to} el {date}.",
+      "template": "Plantilla",
+      "templateId": "ID de la plantilla"
+    },
+    "snapshots": {
+      "title": "Contenido antes y después",
+      "before": "Antes del cambio",
+      "after": "Después del cambio",
+      "noBefore": "Leímos esta plantilla por primera vez después de que Meta cambiara su categoría, así que no hay una versión anterior.",
+      "unchanged": "El contenido no cambió cuando cambió la categoría.",
+      "changed": "El contenido cambió junto con la categoría."
+    },
+    "history": {
+      "title": "Historial de categorías",
+      "announced": "Anunciada: {category}"
+    },
+    "observations": {
+      "title": "Lo que informó Meta",
+      "empty": "Todavía no hay lecturas de categoría guardadas.",
+      "line": "{date}: categoría {category}",
+      "lineAnnounced": "{date}: categoría {category}, anunciada {correct}"
+    },
+    "timeline": {
+      "title": "Cronología"
+    },
+    "evidence": {
+      "title": "Evidencia de Utility (Lint)",
+      "intro": "Resultado de Lint para el contenido que Meta reclasificó.",
+      "clean": "No se encontraron frases que suelan llevar a Marketing. Menciónalo en tu apelación.",
+      "noContent": "Esta plantilla no tiene texto para revisar con Lint.",
+      "languageUnsupported": "Lint todavía no tiene reglas para el idioma de esta plantilla.",
+      "lintLink": "Abrir en Lint"
+    },
+    "text": {
+      "title": "Texto de apelación",
+      "fillIn": "Completa las partes entre [corchetes] antes de enviarlo. El texto está en inglés, el idioma que lee el soporte de Meta.",
+      "label": "Texto de apelación",
+      "copy": "Copiar texto",
+      "copied": "Copiado",
+      "aiButton": "Redactar con IA",
+      "aiRedo": "Redactar de nuevo con IA",
+      "aiRunning": "Redactando el texto de apelación…",
+      "aiDone": "Redactado con IA. Revisa cada dato antes de enviarlo.",
+      "aiFailed": "No se pudo terminar el borrador con IA y no se contabilizó. Usa el texto de abajo o vuelve a intentarlo más tarde.",
+      "useTemplate": "Usar el texto para completar",
+      "aiState": {
+        "unavailable": "La redacción con IA no está disponible ahora. Usa el texto para completar de abajo.",
+        "not_in_plan": "La redacción con IA no está incluida en tu plan. Usa el texto para completar de abajo.",
+        "limit_reached": "Ya usaste todas las revisiones Lint con IA de tu plan este mes. Usa el texto para completar de abajo."
+      }
+    },
+    "guide": {
+      "title": "Cómo presentar la apelación en WhatsApp Manager",
+      "intro": "Meta no ofrece una API para apelaciones. Sigue estos pasos en WhatsApp Manager:",
+      "s1": "Abre WhatsApp Manager en Meta Business Suite y ve a Plantillas de mensajes.",
+      "s2": "Busca la plantilla {name} y ábrela.",
+      "s3": "Elige Solicitar revisión junto a su categoría. Si no aparece, contacta al soporte de Meta desde el Centro de soporte para empresas.",
+      "s4": "Pega el texto de apelación y adjunta este Paquete de apelación en PDF.",
+      "s5": "Envíala antes del {date}. Meta responde en WhatsApp Manager; mostramos la nueva categoría en cuanto cambie."
+    }
+  },
   "settings": {
     "title": "Configuración del espacio de trabajo",
     "description": "Administra tu espacio de trabajo, las conexiones de apps de Meta, los canales y los presupuestos.",
@@ -311,7 +404,9 @@
     "webhook_not_enabled": "El modo Webhook no está activado en esta conexión.",
     "signup_code_invalid": "El registro con Meta venció o ya se usó. Vuelve a iniciar la conexión con Meta.",
     "tech_provider_connection": "Esta acción no está disponible para una conexión creada con el registro en un clic de Meta.",
-    "tech_provider_unavailable": "La conexión en un clic con Meta no está disponible en este momento. Conéctate con un token de usuario del sistema."
+    "tech_provider_unavailable": "La conexión en un clic con Meta no está disponible en este momento. Conéctate con un token de usuario del sistema.",
+    "appeal_pack_not_in_plan": "El Paquete de apelación no está incluido en tu plan.",
+    "reclassification_not_found": "No hay ninguna reclasificación que apelar para esta plantilla."
   },
   "onboarding": {
     "title": "Configura tu espacio de trabajo",
