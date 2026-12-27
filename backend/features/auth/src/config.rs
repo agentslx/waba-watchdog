@@ -39,8 +39,10 @@ use infra_db::DbConfig;
 use infra_notifier::{Notifier, SesEmail};
 
 use crate::Infra;
+use crate::data::crypto::RealCrypto;
 use crate::data::mailer::DevLogNotifier;
 pub use crate::data::oidc::OidcProviderConfig;
+use crate::domain::repositories::Crypto;
 
 /// Issuer of the built-in `google` provider.
 pub const GOOGLE_ISSUER: &str = "https://accounts.google.com";
@@ -161,8 +163,7 @@ impl Infra {
         let code_key = STANDARD
             .decode(code_key.trim())
             .map_err(|_| "auth_code_key is not base64".to_owned())?;
-        // Fail at cold start on a short key (`app` would panic later).
-        crate::data::crypto::RealCrypto::new(code_key.clone())?;
+        let crypto: Arc<dyn Crypto> = Arc::new(RealCrypto::new(code_key)?);
         let signer = AccessTokenSigner::new(
             SigningKey::parse(&signing)?,
             &config.issuer,
@@ -188,9 +189,10 @@ impl Infra {
                 Arc::new(DevLogNotifier)
             }
         };
-        let mut oidc_providers = Vec::new();
+        let http = infra_http::client(infra_http::DEFAULT_TIMEOUT);
+        let mut oidc_configs = Vec::new();
         for p in &config.oidc_providers {
-            oidc_providers.push(OidcProviderConfig {
+            oidc_configs.push(OidcProviderConfig {
                 client_secret: secrets
                     .get(&format!("oidc_{}_client_secret", p.name))
                     .await?,
@@ -199,19 +201,18 @@ impl Infra {
                 client_id: p.client_id.clone(),
             });
         }
+        let oidc_providers = crate::data::oidc::providers(oidc_configs, &config.public_url, http)?;
         Ok(Infra {
             db: config.db.connect().await?,
             clock,
-            http: infra_http::client(infra_http::DEFAULT_TIMEOUT),
             notifier,
             signer,
             verifier,
             cipher,
-            code_key,
+            crypto,
             allowed_origins: config.allowed_origins.clone(),
             cookie_same_site: config.cookie_same_site.clone(),
             oidc_providers,
-            public_url: config.public_url.clone(),
         })
     }
 }

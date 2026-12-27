@@ -140,7 +140,12 @@ struct NoMail;
 
 #[async_trait::async_trait]
 impl CodeMailer for NoMail {
-    async fn send_code(&self, _: &str, _: &str, _: &str) -> Result<(), String> {
+    async fn send_code(
+        &self,
+        _: &str,
+        _: &str,
+        _: &str,
+    ) -> Result<(), auth::domain::repositories::MailError> {
         unreachable!()
     }
 }
@@ -159,7 +164,10 @@ async fn make_admin_grants_the_role_for_the_next_sign_in() {
             common::AUDIENCE,
             900,
         ),
-        b"fake-code-key-for-tests-only-32b".to_vec(),
+        Arc::new(
+            auth::data::crypto::RealCrypto::new(b"fake-code-key-for-tests-only-32b".to_vec())
+                .unwrap(),
+        ),
         Arc::new(
             infra_cipher::Keyring::parse("1:QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI=").unwrap(),
         ),

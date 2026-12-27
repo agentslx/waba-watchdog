@@ -2,9 +2,9 @@
 
 mod common;
 
-use auth::data::datasources::db_datasource::{LoginIdentityRow, UserRow};
+use auth::data::datasources::db_datasource::{LoginIdentityRow, UserRow, identity_key, user_key};
+use auth::data::repository_impl::DbCodes;
 use common::{T0, app};
-use infra_db::Key;
 use serde_json::json;
 
 #[tokio::test]
@@ -61,7 +61,7 @@ async fn first_sign_in_creates_the_user_and_returns_a_session() {
     let identity = app
         .db
         .table::<LoginIdentityRow>()
-        .get(&Key::new("ann@acme.example", "email"))
+        .get(&identity_key("email", "ann@acme.example"))
         .await
         .unwrap()
         .unwrap();
@@ -69,7 +69,7 @@ async fn first_sign_in_creates_the_user_and_returns_a_session() {
     let row = app
         .db
         .table::<UserRow>()
-        .get(&Key::single(&user_id))
+        .get(&user_key(&user_id))
         .await
         .unwrap()
         .unwrap();
@@ -110,7 +110,13 @@ async fn new_and_existing_users_get_the_same_answer() {
     let unknown = app.request_code("nobody@acme.example").await;
     assert_eq!(known.status, unknown.status);
     assert_eq!(known.body, unknown.body);
-    assert_eq!(known.set_cookie, unknown.set_cookie);
+    // Both get a Login Attempt cookie (random value, same shape).
+    let shape = |r: &common::Res| {
+        let c = r.cookie_header("waba_login").unwrap().to_owned();
+        let value = r.cookie("waba_login").unwrap();
+        c.replace(&value, "x")
+    };
+    assert_eq!(shape(&known), shape(&unknown));
 }
 
 #[tokio::test]
@@ -229,13 +235,16 @@ async fn code_is_stored_hashed() {
     let app = app();
     app.request_code("ann@acme.example").await;
     let code = app.last_code("ann@acme.example");
-    let row = app
-        .db
-        .table::<auth::data::datasources::db_datasource::LoginCodeRow>()
-        .get(&Key::single("ann@acme.example"))
+    let attempt = app.browser.get("waba_login").unwrap();
+    let rows = DbCodes::new(app.db.clone())
+        .rows_of("ann@acme.example")
         .await
-        .unwrap()
         .unwrap();
-    let stored = serde_json::to_string(&row).unwrap();
+    assert_eq!(rows.len(), 1);
+    let stored = serde_json::to_string(&rows[0]).unwrap();
     assert!(!stored.contains(&code));
+    assert!(
+        !stored.contains(&attempt),
+        "the attempt token is stored hashed"
+    );
 }

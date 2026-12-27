@@ -203,13 +203,13 @@ async fn logout_all_needs_a_valid_session() {
 #[tokio::test]
 async fn admin_role_on_the_user_reaches_the_token_at_refresh() {
     use auth::data::datasources::db_datasource::UserRow;
-    use infra_db::Key;
+    use auth::data::datasources::db_datasource::user_key;
 
     let app = app();
     let (res, cookie) = app.sign_in("op@watchdog.example").await;
     let id = res.body["user"]["id"].as_str().unwrap().to_owned();
     let users = app.db.table::<UserRow>();
-    let mut row = users.get(&Key::single(&id)).await.unwrap().unwrap();
+    let mut row = users.get(&user_key(&id)).await.unwrap().unwrap();
     row.roles = vec!["admin".to_owned()];
     users.put(&row).await.unwrap();
 

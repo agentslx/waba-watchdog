@@ -4,13 +4,37 @@ Email code login, Google, Two-Step Verification (TOTP), own access tokens, rotat
 
 ## How it works (short)
 
-1. App -> `POST /auth/request-code {email, locale}` -> 6-digit code by email (SES), 10 min, 5 tries. Same answer for new and known emails.
-2. App -> `POST /auth/verify-code {email, code}` -> first time: user (UUID) + Login Identity (`email`, address) created. Answer: access token (EdDSA JWT, 15 min, kept in memory) + cookie `waba_refresh` (HttpOnly, Secure, SameSite, `Path=/auth`, 30 days, max 90 days per session).
+1. App -> `POST /auth/request-code {email, locale}` -> 6-digit code by email (SES), 10 min, 5 tries, plus cookie `waba_login` (Login Attempt, `Path=/auth/verify-code`, 10 min). Same answer for new and known emails.
+2. App -> `POST /auth/verify-code {email, code}` (with `waba_login`) -> first time: user (UUID) + Login Identity (`email`, address) created. Answer: access token (EdDSA JWT, 15 min, kept in memory) + cookie `waba_refresh` (HttpOnly, Secure, SameSite, `Path=/auth`, 30 days, max 90 days per session) + cookie `waba_device` (Known Device, `Path=/auth/request-code`, 1 year). See "Email code limits".
 3. App -> `POST /auth/refresh` before the token expires (and once after a 401). Each refresh rotates the cookie; an old cookie used again revokes that session, except in the grace window below.
 4. `POST /auth/logout` (this device), `POST /auth/logout-all` (all devices). Access tokens already issued stay valid until they expire (<= 15 min).
 5. User with Two-Step Verification on: step 2 does not give a session yet, see "Two-Step Verification (TOTP)".
 
-All `/auth/*` calls need header `X-Requested-With` and an `Origin` from `AUTH_ALLOWED_ORIGINS` (CSRF). The edge Worker rate limits `/auth/` per IP; the Lambda also limits codes per email (5/h) and per IP (20/h), and code entries per IP (30/10 min).
+All `/auth/*` calls need header `X-Requested-With` and an `Origin` from `AUTH_ALLOWED_ORIGINS` (CSRF). The edge Worker rate limits `/auth/` per IP; the Lambda also limits codes and code entries (next section).
+
+## Email code limits
+
+Goal: a stranger who knows an email must not be able to lock the real user out, and must not be able to guess a code in reasonable time. Code: `features/auth/src/domain/usecases/request_code.rs`, `verify_code.rs`.
+
+- **Login Attempt** (`waba_login`): each `request-code` makes a random token for the browser (HttpOnly cookie) and stores the code under (email, SHA-256 of the token). `verify-code` only looks at the code of the browser's own attempt. No or another cookie = 401 `code_expired`, nothing counted. So nobody else can enter guesses against the user's code or burn its 5 tries; a stranger who asks for a code for the same email gets their own, separate code. A new request in the same browser replaces the older code (as before).
+- **Known Device** (`waba_device`): after a passed code the browser gets a signed token for that email (`<random id>.<HMAC(auth_code_key, email, id)>`, no table). It only changes which request budget applies; it grants no access. Rotating `auth_code_key` makes all of them unknown again (harmless: users fall back to the shared budget once).
+- Budgets per `request-code`:
+  - per IP: 20 / hour;
+  - Known Device of this email: 10 / hour per device (the per-email budgets below do not apply);
+  - every other browser shares the per-email budget: 5 / hour and 10 / UTC day.
+- Code entries: 5 per code (then 429 `too_many_attempts`, ask for a new code), 30 per IP per 10 min.
+
+What a stranger can still do: flood one email from new browsers until the shared budget is used up (max 10 code emails a day to that inbox). The real user is then blocked only on a browser that never signed in with that email (first sign-in, cleared cookies, new device) until the next UTC day; their usual browser and Google sign-in keep working.
+
+Brute force bound: only the stranger's own codes can be guessed, max 10 codes x 5 tries = 50 guesses per email per day, from any number of IPs. With 10^6 codes that is about 0.15% per month, about 1.8% per year of non-stop attack, while the victim gets 10 unasked code emails every day. Before this change it was about 1.8% per month.
+
+Trade-offs considered:
+- Longer codes (8 digits) would cut the odds 100x, but every user types or pastes a longer code on every sign-in. Not worth it while the numbers above hold. Change only if the per-email budgets must go up.
+- Fewer tries per code (3) would cut the odds by 40%, but typos then cost a new email more often. Tries now only matter for the attacker's own codes, so 5 stays.
+- A daily lock of the email after many wrong entries would let any stranger lock the user out on purpose (the old problem), so there is none.
+- A CAPTCHA (Turnstile) on `request-code` would make flooding costly; not added yet (needs a frontend widget in all locales). Add it if the logs show flooding.
+
+Tuning: the constants `PER_EMAIL`, `PER_EMAIL_DAY`, `PER_DEVICE`, `PER_IP` and `MAX_ATTEMPTS` (`domain/entities/login_code.rs`). Keep `PER_EMAIL_DAY.max * MAX_ATTEMPTS` small; that product is the guess budget.
 
 ## Refresh races (grace window)
 
@@ -67,7 +91,7 @@ Different keys per stack. Never commit them. The values are also in SSM `/waba-w
 
 Leaked signing key: do steps 1-3 at once and drop the old public key immediately (everyone gets a 401 once and the app refreshes; refresh cookies are not signed, so sessions survive).
 
-Rotate `authCodeKey`: just replace it; only codes requested in the last 10 minutes stop working.
+Rotate `authCodeKey`: just replace it; only codes requested in the last 10 minutes stop working, and Known Device cookies become unknown (users fall back to the shared per-email budget until their next code sign-in).
 
 ## SES: sandbox -> production
 
@@ -155,6 +179,7 @@ Test it locally: `PORT=18085 make dev-auth`, sign in with the code from the log,
 ## Troubleshooting
 
 - `csrf_rejected`: the origin is not in `corsAllowedOrigins`, or a client did not send `X-Requested-With`.
+- 401 `code_expired` with a fresh, correct code: the code was opened in another browser or app than the one that asked for it (codes are bound to the browser, "Email code limits"), or the `waba_login` cookie was blocked (check `AUTH_COOKIE_SAME_SITE`, same as for `session_expired`).
 - 401 `session_expired` right after sign-in in production: cookie blocked. Check `AUTH_COOKIE_SAME_SITE` vs. app/API sites (see table).
 - `email_unavailable` (503): SES refused (sandbox recipient not verified, wrong From identity, throttling). Logs: `aws logs tail /aws/lambda/waba-watchdog-<stack>-auth`.
 - Login codes and tokens are never logged. TOTP secrets and Recovery Codes neither.

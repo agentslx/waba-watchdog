@@ -105,8 +105,3 @@ pub struct EnrollmentBody {
 pub struct RecoveryCodesBody {
     pub recovery_codes: Vec<String>,
 }
-
-#[derive(Serialize)]
-pub struct ErrorBody {
-    pub code: &'static str,
-}

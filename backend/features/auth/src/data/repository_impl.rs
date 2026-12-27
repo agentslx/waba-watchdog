@@ -8,6 +8,7 @@ use infra_db::{Db, Error, Query, Transaction, Version};
 use crate::data::datasources::db_datasource::{
     LoginCodeRow, LoginIdentityRow, MfaChallengeRow, PendingLoginRow, RateCounterRow,
     RecoveryCodeRow, RefreshTokenRow, SessionFamilyRow, TotpRow, UserRow, family_key, identity_key,
+    login_code_key, pending_login_key, totp_key, user_key,
 };
 use crate::domain::entities::login_code::LoginCode;
 use crate::domain::entities::mfa::{MfaChallenge, RecoveryCode, TotpFactor};
@@ -103,7 +104,7 @@ impl UserRepository for DbUsers {
         Ok(self
             .db
             .table::<UserRow>()
-            .get(&Key::single(user_id))
+            .get(&user_key(user_id))
             .await
             .map_err(storage)?
             .map(user_record))
@@ -161,11 +162,26 @@ impl DbCodes {
 fn code_row(c: &LoginCode) -> LoginCodeRow {
     LoginCodeRow {
         email: c.email.clone(),
+        attempt_hash: c.attempt_hash.clone(),
         code_hash: c.code_hash.clone(),
         created_at: c.created_at,
         expires_at: c.expires_at,
         attempts: c.attempts,
         used: c.used,
+    }
+}
+
+impl DbCodes {
+    /// Every stored code row of `email` (tests and ops; at most a few per
+    /// day because of the request limits).
+    pub async fn rows_of(&self, email: &str) -> Result<Vec<LoginCodeRow>, StorageError> {
+        Ok(self
+            .db
+            .table::<LoginCodeRow>()
+            .query(Query::partition(email).limit(100))
+            .await
+            .map_err(storage)?
+            .items)
     }
 }
 
@@ -180,16 +196,21 @@ impl CodeRepository for DbCodes {
             .map_err(storage)
     }
 
-    async fn get(&self, email: &str) -> Result<Option<Stored<LoginCode>>, StorageError> {
+    async fn get(
+        &self,
+        email: &str,
+        attempt_hash: &str,
+    ) -> Result<Option<Stored<LoginCode>>, StorageError> {
         let found = self
             .db
             .table::<LoginCodeRow>()
-            .get_versioned(&Key::single(email))
+            .get_versioned(&login_code_key(email, attempt_hash))
             .await
             .map_err(storage)?;
         Ok(found.map(|v| Stored {
             value: LoginCode {
                 email: v.item.email,
+                attempt_hash: v.item.attempt_hash,
                 code_hash: v.item.code_hash,
                 created_at: v.item.created_at,
                 expires_at: v.item.expires_at,
@@ -402,19 +423,33 @@ impl PendingLoginRepository for DbPendingLogins {
                 return_to: l.return_to.clone(),
                 created_at: l.created_at,
                 expires_at: l.expires_at,
+                taken: false,
             })
             .await
             .map(|_| ())
             .map_err(storage)
     }
 
+    /// Marks the row taken with a version condition (the tables API has no
+    /// conditional delete): of two parallel callbacks only one wins. The
+    /// taken row disappears with its TTL.
     async fn take(&self, state_hash: &str, now: i64) -> Result<Option<PendingLogin>, StorageError> {
         let table = self.db.table::<PendingLoginRow>();
-        let key = Key::single(state_hash);
-        let Some(row) = table.get(&key).await.map_err(storage)? else {
+        let Some(found) = table
+            .get_versioned(&pending_login_key(state_hash))
+            .await
+            .map_err(storage)?
+        else {
             return Ok(None);
         };
-        table.delete(&key).await.map_err(storage)?;
+        if found.item.taken {
+            return Ok(None);
+        }
+        let mut row = found.item;
+        row.taken = true;
+        if !conditional(table.put_if_version(&row, &found.version).await)? {
+            return Ok(None);
+        }
         Ok((now < row.expires_at).then_some(PendingLogin {
             state_hash: row.state_hash,
             provider: row.provider,
@@ -498,7 +533,7 @@ impl TotpRepository for DbTotp {
         let found = self
             .db
             .table::<TotpRow>()
-            .get_versioned(&Key::single(user_id))
+            .get_versioned(&totp_key(user_id))
             .await
             .map_err(storage)?;
         match found {
@@ -514,19 +549,23 @@ impl TotpRepository for DbTotp {
         Ok(self
             .db
             .table::<TotpRow>()
-            .get(&Key::single(user_id))
+            .get(&totp_key(user_id))
             .await
             .map_err(storage)?
             .is_some_and(|r| r.enabled))
     }
 
-    async fn put(&self, f: &TotpFactor) -> Result<(), StorageError> {
-        self.db
-            .table::<TotpRow>()
-            .put(&self.row(f)?)
-            .await
-            .map(|_| ())
-            .map_err(storage)
+    async fn put_pending(
+        &self,
+        f: &TotpFactor,
+        replacing: Option<&Revision>,
+    ) -> Result<bool, StorageError> {
+        let table = self.db.table::<TotpRow>();
+        let row = self.row(f)?;
+        match replacing {
+            None => conditional(table.put_if_absent(&row).await),
+            Some(r) => conditional(table.put_if_version(&row, version(r)?).await),
+        }
     }
 
     async fn update(&self, f: &TotpFactor, revision: &Revision) -> Result<bool, StorageError> {
@@ -542,7 +581,7 @@ impl TotpRepository for DbTotp {
     async fn delete(&self, user_id: &str) -> Result<(), StorageError> {
         self.db
             .table::<TotpRow>()
-            .delete(&Key::single(user_id))
+            .delete(&totp_key(user_id))
             .await
             .map_err(storage)
     }

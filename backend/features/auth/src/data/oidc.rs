@@ -9,6 +9,7 @@
 //!   `aud` (our client id, no untrusted extra audiences), `exp` and `iat`
 //!   against the injected clock, `nonce`; plus `at_hash` when present.
 
+use std::collections::BTreeMap;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, RwLock};
@@ -26,7 +27,7 @@ use openidconnect::{
 };
 
 use crate::domain::entities::oidc::{AuthorizationRequest, ProviderIdentity};
-use crate::domain::repositories::{IdentityProvider, ProviderError};
+use crate::domain::repositories::{IdentityProvider, ProviderError, Providers};
 
 /// How long discovery + JWKS are reused.
 pub const METADATA_TTL_SECS: i64 = 3600;
@@ -108,6 +109,23 @@ pub struct OidcProvider {
     redirect_uri: RedirectUrl,
     http: OidcHttp,
     cache: RwLock<Option<Arc<Cached>>>,
+}
+
+/// Builds every configured provider (`Infra::from_config`, tests). A bad
+/// issuer or public URL fails here, at cold start.
+pub fn providers(
+    configs: Vec<OidcProviderConfig>,
+    public_url: &str,
+    http: reqwest::Client,
+) -> Result<Providers, String> {
+    let http = OidcHttp::new(http);
+    let mut out = BTreeMap::new();
+    for config in configs {
+        let name = config.name.clone();
+        let provider = OidcProvider::new(config, public_url, http.clone())?;
+        out.insert(name, Arc::new(provider) as Arc<dyn IdentityProvider>);
+    }
+    Ok(Arc::new(out))
 }
 
 impl OidcProvider {

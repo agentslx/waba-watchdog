@@ -20,7 +20,7 @@ use crate::domain::entities::mfa::{
     RECOVERY_CODE_COUNT, RecoveryCode, SecondFactorCode, TotpFactor,
 };
 use crate::domain::entities::user::UserRecord;
-use crate::domain::repositories::{Ports, RateLimit, StorageError};
+use crate::domain::repositories::{OtpError, Ports, RateLimit, SigningError, StorageError};
 use crate::domain::usecases::sessions::{Session, SessionError, issue_session, revoke};
 
 /// Second-factor code checks per user (all endpoints together).
@@ -57,8 +57,10 @@ pub enum MfaError {
     /// No pending enrollment, or it expired.
     #[error("enrollment expired")]
     EnrollmentExpired,
-    #[error("token signing failed: {0}")]
-    Signing(String),
+    #[error(transparent)]
+    Signing(#[from] SigningError),
+    #[error(transparent)]
+    Otp(#[from] OtpError),
     #[error(transparent)]
     Storage(#[from] StorageError),
 }
@@ -282,32 +284,43 @@ pub struct Enrollment {
     pub expires_in: i64,
 }
 
-/// Starts (or restarts, with a new secret) the enrollment of `user`.
+/// Starts (or restarts, with a new secret) the enrollment of `user`. The
+/// pending factor is written only over the row that was read (or none), so
+/// a parallel confirm can never be overwritten: an enabled factor stays.
 pub async fn start_enrollment(
     ports: &Ports,
     user_id: &str,
     email: &str,
     now: i64,
 ) -> Result<Enrollment, MfaError> {
-    if ports.totp.is_enabled(user_id).await? {
-        return Err(MfaError::AlreadyEnabled);
-    }
     let secret = ports.otp.new_secret();
-    let otpauth_uri = ports.otp.uri(&secret, email).map_err(StorageError)?;
+    let otpauth_uri = ports.otp.uri(&secret, email)?;
     let manual_key = ports.otp.manual_key(&secret);
-    ports
-        .totp
-        .put(&TotpFactor {
-            user_id: user_id.to_owned(),
-            secret,
-            enabled: false,
-            created_at: now,
-            enabled_at: None,
-            pending_expires_at: Some(now + ENROLLMENT_TTL_SECS),
-            last_used_step: None,
-            recovery_codes: vec![],
-        })
-        .await?;
+    let pending = TotpFactor {
+        user_id: user_id.to_owned(),
+        secret,
+        enabled: false,
+        created_at: now,
+        enabled_at: None,
+        pending_expires_at: Some(now + ENROLLMENT_TTL_SECS),
+        last_used_step: None,
+        recovery_codes: vec![],
+    };
+    let mut written = false;
+    for _ in 0..MAX_RACES {
+        let current = ports.totp.get(user_id).await?;
+        if current.as_ref().is_some_and(|s| s.value.enabled) {
+            return Err(MfaError::AlreadyEnabled);
+        }
+        let revision = current.as_ref().map(|s| &s.revision);
+        if ports.totp.put_pending(&pending, revision).await? {
+            written = true;
+            break;
+        }
+    }
+    if !written {
+        return Err(StorageError("second factor kept changing".to_owned()).into());
+    }
     Ok(Enrollment {
         otpauth_uri,
         manual_key,

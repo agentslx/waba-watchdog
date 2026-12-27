@@ -21,25 +21,21 @@ use infra_db::Db;
 use infra_i18n::Catalog;
 use infra_notifier::Notifier;
 
-use crate::config::OidcProviderConfig;
-use crate::data::crypto::RealCrypto;
 use crate::data::mailer::{EmailCodeMailer, SignedAccessTokens};
-use crate::data::oidc::{OidcHttp, OidcProvider};
 use crate::data::repository_impl::{
     DbChallenges, DbCodes, DbPendingLogins, DbRateLimiter, DbSessions, DbTotp, DbUsers,
 };
 use crate::data::totp::RealOtp;
-use crate::domain::repositories::{CodeMailer, IdentityProvider, Ports, Providers};
+use crate::domain::repositories::{CodeMailer, Crypto, Ports, Providers};
 use crate::presentation::lambda_handler::{self, AppState};
 
 /// Live handles and resolved settings the feature runs on. `main.rs` builds
-/// it with [`Infra::from_config`]; tests build it directly (in-memory db,
-/// `FakeClock`, `RecordingNotifier`, fake keys).
+/// it with [`Infra::from_config`] (every fallible part is built and checked
+/// there); tests build it directly (in-memory db, `FakeClock`,
+/// `RecordingNotifier`, fake keys).
 pub struct Infra {
     pub db: Db,
     pub clock: SharedClock,
-    /// The shared outbound client (`infra_http::client`; OIDC calls).
-    pub http: infra_http::Client,
     /// Email notifier (SES in AWS).
     pub notifier: Arc<dyn Notifier>,
     pub signer: infra_auth::jwt::AccessTokenSigner,
@@ -47,23 +43,23 @@ pub struct Infra {
     pub verifier: SharedVerifier,
     /// Seals TOTP secrets at rest.
     pub cipher: Arc<dyn Cipher>,
-    /// HMAC key for login codes.
-    pub code_key: Vec<u8>,
+    /// Codes, tokens and keyed hashes (`data::crypto::RealCrypto` over the
+    /// secret `auth_code_key`).
+    pub crypto: Arc<dyn Crypto>,
     /// Exact origins allowed to call (CSRF check, OIDC `return_to`).
     pub allowed_origins: Vec<String>,
     /// `Strict` | `Lax` | `None`.
     pub cookie_same_site: String,
-    /// OIDC providers ("Continue with Google").
-    pub oidc_providers: Vec<OidcProviderConfig>,
-    /// Public origin of this API (OIDC redirect URIs).
-    pub public_url: String,
+    /// OIDC providers ("Continue with Google"), built by
+    /// `data::oidc::providers` over the shared HTTP client.
+    pub oidc_providers: Providers,
 }
 
-/// Ports over `db` with the real crypto, cipher (TOTP secrets) and token signer.
+/// Ports over `db` with the given crypto, cipher (TOTP secrets) and token signer.
 pub fn ports(
     db: Db,
     signer: infra_auth::jwt::AccessTokenSigner,
-    code_key: Vec<u8>,
+    crypto: Arc<dyn Crypto>,
     cipher: Arc<dyn Cipher>,
     mailer: Arc<dyn CodeMailer>,
     providers: Providers,
@@ -78,37 +74,25 @@ pub fn ports(
         challenges: Arc::new(DbChallenges::new(db)),
         otp: Arc::new(RealOtp::new(config::TOTP_ISSUER)),
         providers,
-        crypto: Arc::new(RealCrypto::new(code_key).expect("auth_code_key too short")),
+        crypto,
         tokens: Arc::new(SignedAccessTokens(signer)),
         mailer,
     }
 }
 
-/// Composition root: used by `main.rs` and Seam-1 tests.
+/// Composition root: used by `main.rs` and Seam-1 tests. Only wires; it
+/// cannot fail on config (that happens in `Infra::from_config`).
 pub fn app(infra: Infra) -> Router {
     let catalog = Arc::new(Catalog::embedded().expect("embedded i18n catalog parses"));
     let mailer = Arc::new(EmailCodeMailer::new(catalog, infra.notifier));
-    let http = OidcHttp::new(infra.http);
-    let providers: Providers = Arc::new(
-        infra
-            .oidc_providers
-            .into_iter()
-            .map(|p| {
-                let name = p.name.clone();
-                let provider = OidcProvider::new(p, &infra.public_url, http.clone())
-                    .expect("OIDC provider config");
-                (name, Arc::new(provider) as Arc<dyn IdentityProvider>)
-            })
-            .collect(),
-    );
     let state = AppState {
         ports: ports(
             infra.db,
             infra.signer,
-            infra.code_key,
+            infra.crypto,
             infra.cipher,
             mailer,
-            providers,
+            infra.oidc_providers,
         ),
         verifier: infra.verifier,
         clock: infra.clock,

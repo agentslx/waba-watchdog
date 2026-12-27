@@ -10,7 +10,7 @@ use infra_i18n::{Args, Catalog, Locale};
 use infra_notifier::{DeliveryError, Destination, Notification, Notifier, Severity};
 
 use crate::domain::entities::login_code::CODE_TTL_SECS;
-use crate::domain::repositories::{AccessTokens, CodeMailer};
+use crate::domain::repositories::{AccessTokens, CodeMailer, MailError, SigningError};
 
 pub struct EmailCodeMailer {
     catalog: Arc<Catalog>,
@@ -25,7 +25,7 @@ impl EmailCodeMailer {
 
 #[async_trait]
 impl CodeMailer for EmailCodeMailer {
-    async fn send_code(&self, email: &str, locale: &str, code: &str) -> Result<(), String> {
+    async fn send_code(&self, email: &str, locale: &str, code: &str) -> Result<(), MailError> {
         let locale = Locale::from_tag(locale);
         let args = Args::new()
             .str("code", code)
@@ -44,7 +44,10 @@ impl CodeMailer for EmailCodeMailer {
                 &notification,
             )
             .await
-            .map_err(|e| e.to_string())
+            .map_err(|e| match e {
+                DeliveryError::Retryable { reason, .. } => MailError::Retryable(reason),
+                DeliveryError::Permanent { reason } => MailError::Permanent(reason),
+            })
     }
 }
 
@@ -63,8 +66,8 @@ impl Notifier for DevLogNotifier {
 pub struct SignedAccessTokens(pub AccessTokenSigner);
 
 impl AccessTokens for SignedAccessTokens {
-    fn issue(&self, user: &User, now: i64) -> Result<String, String> {
-        self.0.sign(user, now)
+    fn issue(&self, user: &User, now: i64) -> Result<String, SigningError> {
+        self.0.sign(user, now).map_err(SigningError)
     }
 
     fn ttl_secs(&self) -> i64 {

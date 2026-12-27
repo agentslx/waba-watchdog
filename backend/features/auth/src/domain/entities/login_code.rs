@@ -1,4 +1,8 @@
-//! A pending email login code. One per email; a new request replaces it.
+//! A pending email login code. One per Login Attempt: `request-code` gives
+//! the browser a random attempt token (HttpOnly cookie `waba_login`); the
+//! code is stored under (email, hash of that token), so only the browser
+//! that asked for it can enter guesses. Other clients can neither use nor
+//! lock it (`docs/runbooks/auth.md`, "Email code limits").
 
 /// Code lifetime (design.md: 10-minute expiry).
 pub const CODE_TTL_SECS: i64 = 10 * 60;
@@ -9,6 +13,8 @@ pub const MAX_ATTEMPTS: u32 = 5;
 pub struct LoginCode {
     /// Normalized email.
     pub email: String,
+    /// Hash of the Login Attempt token (the browser's `waba_login` cookie).
+    pub attempt_hash: String,
     /// Keyed hash of the code; the code itself is never stored.
     pub code_hash: String,
     pub created_at: i64,

@@ -3,10 +3,9 @@
 
 mod common;
 
-use auth::data::datasources::db_datasource::{LoginIdentityRow, UserRow};
+use auth::data::datasources::db_datasource::{LoginIdentityRow, UserRow, identity_key, user_key};
 use common::oidc::{CLIENT_ID, FakeOidc, encode};
 use common::{PUBLIC_URL, TestApp, app_with};
-use infra_db::Key;
 
 const RETURN_TO: &str = "http://localhost:3000/en/sign-in";
 
@@ -18,7 +17,7 @@ async fn google() -> (TestApp, FakeOidc) {
 async fn identity(app: &TestApp, method: &str, subject: &str) -> Option<LoginIdentityRow> {
     app.db
         .table::<LoginIdentityRow>()
-        .get(&Key::new(subject, method))
+        .get(&identity_key(method, subject))
         .await
         .unwrap()
 }
@@ -96,7 +95,7 @@ async fn google_sign_in_creates_the_user_and_returns_to_the_app_signed_in() {
     let user = app
         .db
         .table::<UserRow>()
-        .get(&Key::single(&google.user_id))
+        .get(&user_key(&google.user_id))
         .await
         .unwrap()
         .unwrap();

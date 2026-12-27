@@ -6,7 +6,8 @@
 //!   the provider's `sub`.
 //! - `oidc_pending_login`: provider sign-in between start and callback (key:
 //!   SHA-256 of `state`): nonce, PKCE verifier, return URL. TTL 10 min.
-//! - `login_code`: the pending code of an email (key: email). Hashed code,
+//! - `login_code`: pending codes, children of their email (key: email / SHA-256
+//!   of the Login Attempt token, the `waba_login` cookie). Hashed code,
 //!   attempts, used flag. TTL one day after expiry (logic checks `expires_at`).
 //! - `session_family`: child of its user (key: user id / family id).
 //! - `refresh_token`: key = SHA-256 of the token; points at its family.
@@ -33,10 +34,14 @@ pub struct UserRow {
     pub created_at: i64,
 }
 
+pub fn user_key(user_id: &str) -> Key {
+    Key::single(user_id)
+}
+
 impl Entity for UserRow {
     const TABLE: &'static str = "auth_user";
     fn key(&self) -> Key {
-        Key::single(&self.user_id)
+        user_key(&self.user_id)
     }
 }
 
@@ -62,6 +67,10 @@ impl Entity for LoginIdentityRow {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LoginCodeRow {
     pub email: String,
+    /// SHA-256 of the Login Attempt token (`waba_login` cookie). Empty on
+    /// rows from before Login Attempts (never matched).
+    #[serde(default)]
+    pub attempt_hash: String,
     pub code_hash: String,
     pub created_at: i64,
     pub expires_at: i64,
@@ -69,10 +78,15 @@ pub struct LoginCodeRow {
     pub used: bool,
 }
 
+/// Codes are children of their email, one per Login Attempt.
+pub fn login_code_key(email: &str, attempt_hash: &str) -> Key {
+    Key::new(email, attempt_hash)
+}
+
 impl Entity for LoginCodeRow {
     const TABLE: &'static str = "login_code";
     fn key(&self) -> Key {
-        Key::single(&self.email)
+        login_code_key(&self.email, &self.attempt_hash)
     }
     fn expires_at(&self) -> Option<i64> {
         Some(self.expires_at + DAY)
@@ -143,12 +157,19 @@ pub struct PendingLoginRow {
     pub return_to: String,
     pub created_at: i64,
     pub expires_at: i64,
+    /// Set by the one callback that used it (single use).
+    #[serde(default)]
+    pub taken: bool,
+}
+
+pub fn pending_login_key(state_hash: &str) -> Key {
+    Key::single(state_hash)
 }
 
 impl Entity for PendingLoginRow {
     const TABLE: &'static str = "oidc_pending_login";
     fn key(&self) -> Key {
-        Key::single(&self.state_hash)
+        pending_login_key(&self.state_hash)
     }
     fn expires_at(&self) -> Option<i64> {
         Some(self.expires_at)
@@ -199,10 +220,14 @@ pub struct TotpRow {
     pub recovery_codes: Vec<RecoveryCodeRow>,
 }
 
+pub fn totp_key(user_id: &str) -> Key {
+    Key::single(user_id)
+}
+
 impl Entity for TotpRow {
     const TABLE: &'static str = "auth_totp";
     fn key(&self) -> Key {
-        Key::single(&self.user_id)
+        totp_key(&self.user_id)
     }
     fn expires_at(&self) -> Option<i64> {
         // An unconfirmed enrollment disappears a day after it lapsed.
