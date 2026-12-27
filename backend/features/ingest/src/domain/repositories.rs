@@ -2,8 +2,8 @@ use async_trait::async_trait;
 use shared_entities::observation::Observation;
 
 use crate::domain::entities::meta_app_connection::MetaAppConnection;
-use crate::domain::entities::observation_scope::{ObservationScope, RecordOutcome};
-use crate::domain::entities::raw_payload::{RawPayload, StoreOutcome};
+use crate::domain::entities::observation_scope::ObservationScope;
+use crate::domain::entities::raw_payload::RawPayload;
 
 #[derive(Debug, thiserror::Error)]
 #[error("repository error: {0}")]
@@ -16,31 +16,33 @@ pub trait ConnectionRepository: Send + Sync {
     -> Result<Option<MetaAppConnection>, RepositoryError>;
 }
 
-/// Accepted raw webhook payloads.
+/// Accepted raw webhook payloads. The dedupe marker is written only after
+/// every Observation of the payload was published (publish-then-mark): a
+/// crash in between makes Meta's retry run again instead of being dropped.
 #[async_trait]
 pub trait PayloadRepository: Send + Sync {
-    /// Stores the payload unless the same body (`sha256`) was already stored
-    /// for this connection. Atomic: dedupe key and payload or nothing.
-    async fn store_once(&self, payload: RawPayload) -> Result<StoreOutcome, RepositoryError>;
+    /// The same body (`sha256`) was already fully processed for this
+    /// connection.
+    async fn is_processed(&self, connection_id: &str, sha256: &str)
+    -> Result<bool, RepositoryError>;
 
-    /// Drops the dedupe key of a stored payload so a retry of the same body
-    /// is processed again (used when processing failed after storing).
-    async fn release(&self, connection_id: &str, sha256: &str) -> Result<(), RepositoryError>;
+    /// Stores the payload and its dedupe marker (atomic). Idempotent: a
+    /// concurrent delivery that finished first is not an error.
+    async fn mark_processed(&self, payload: RawPayload) -> Result<(), RepositoryError>;
 }
 
-/// Natural-key dedupe of Observations (first writer wins, 7 days).
+/// Natural-key dedupe of Observations (7 days), marked only after publish.
 #[async_trait]
 pub trait ObservationRepository: Send + Sync {
-    /// Records the Observation's natural key in its Workspace unless
-    /// already there.
-    async fn record_once(
+    /// The Observation's natural key was already published in its Workspace.
+    async fn is_published(
         &self,
         scope: &ObservationScope,
         observation: &Observation,
-    ) -> Result<RecordOutcome, RepositoryError>;
+    ) -> Result<bool, RepositoryError>;
 
-    /// Removes a recorded key (publish failed: let a retry publish it).
-    async fn forget(
+    /// Records the natural key after a successful publish. Idempotent.
+    async fn mark_published(
         &self,
         scope: &ObservationScope,
         observation: &Observation,

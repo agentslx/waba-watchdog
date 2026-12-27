@@ -1,13 +1,13 @@
-//! Stored webhook payload -> new Observations on the bus, each fact once.
+//! Webhook payload -> new Observations on the bus.
 //!
-//! Per Observation: conditional put of its natural key (first writer
-//! wins), then publish. If publish fails the key is forgotten and the
-//! error returned, so the caller can make Meta retry: facts already
-//! published stay deduped, the failed one and the rest go out on retry.
+//! Delivery is at-least-once (publish-then-mark): per Observation, skip it
+//! if its natural key is already marked, else publish, then mark. A crash
+//! or a publish error between publish and mark only means the fact is
+//! published again on Meta's retry, with the same stable envelope id, so
+//! consumers drop the repeat by event id. Facts are never lost: nothing is
+//! marked before it was published.
 
-use shared_entities::observation::Observation;
-
-use crate::domain::entities::observation_scope::{ObservationScope, RecordOutcome};
+use crate::domain::entities::observation_scope::ObservationScope;
 use crate::domain::entities::raw_payload::RawPayload;
 use crate::domain::repositories::{
     ObservationPublisher, ObservationRepository, PublishError, RepositoryError,
@@ -48,28 +48,13 @@ pub async fn record_observations(
         ..Default::default()
     };
     for observation in &normalized.observations {
-        match observations.record_once(&scope, observation).await? {
-            RecordOutcome::Duplicate => report.duplicates += 1,
-            RecordOutcome::New => {
-                publish(&scope, observation, observations, publisher).await?;
-                report.published += 1;
-            }
+        if observations.is_published(&scope, observation).await? {
+            report.duplicates += 1;
+            continue;
         }
+        publisher.publish(&scope, observation).await?;
+        observations.mark_published(&scope, observation).await?;
+        report.published += 1;
     }
     Ok(report)
-}
-
-async fn publish(
-    scope: &ObservationScope,
-    observation: &Observation,
-    observations: &dyn ObservationRepository,
-    publisher: &dyn ObservationPublisher,
-) -> Result<(), RecordError> {
-    let Err(err) = publisher.publish(scope, observation).await else {
-        return Ok(());
-    };
-    if let Err(forget) = observations.forget(scope, observation).await {
-        tracing::error!(error = %forget, "observation key not released after publish failure");
-    }
-    Err(err.into())
 }

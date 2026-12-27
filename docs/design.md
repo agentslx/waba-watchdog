@@ -85,7 +85,8 @@ All three Data Modes are built:
 - **Tech Provider**: Meta one-click signup. Start Meta business verification early; roll out after Meta's H1 2027 changes.
 
 Idempotency and avoiding redundant fetches:
-- Every input becomes an **Observation** with a natural key, written with conditional put (first writer wins). Examples: message status `(wamid, status)`; template change `(template_id, category, correct_category)`; whole payload `sha256(body)`.
+- Every input becomes an **Observation** with a natural key. Examples: message status `(wamid, status)`; template change `(template_id, category, correct_category)`; whole payload `sha256(body)`.
+- Publish-then-mark: a dedupe marker (Observation key, whole payload) is written only after the publish succeeded. A crash before the mark means the retry publishes again, never that a fact is lost. Delivery is **at-least-once**: every envelope carries a stable event id (sha256 of Workspace + natural key) and **consumers dedupe by event id**.
 - **Coverage Watermark** per (WABA, data kind): pollers skip what a webhook already delivered.
 - **Safety Poll** always runs daily, even with healthy webhooks.
 - Billing per `wamid`: keep `pricing` from any status; bill once on first `delivered`/`read`; never bill `sent → failed`. Handle new `pricing.type`/`subtype` values (post 2026-10-01); `billable` is being deprecated.

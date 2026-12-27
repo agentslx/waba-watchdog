@@ -16,11 +16,28 @@ pub struct MemoryBus {
 struct Inner {
     published: Vec<Envelope>,
     subscribers: Vec<(Filter, Arc<dyn EventHandler>)>,
+    /// Next publishes that return `Error::Backend` (outage).
+    fail_next: usize,
+    /// Next publishes that never finish (the caller crashes or times out
+    /// mid-publish: its cleanup code never runs).
+    stall_next: usize,
 }
 
 impl MemoryBus {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Test fault: the next `n` publishes fail with `Error::Backend` and
+    /// record nothing.
+    pub fn fail_next(&self, n: usize) {
+        self.lock().fail_next = n;
+    }
+
+    /// Test fault: the next `n` publishes never complete (drop the caller's
+    /// future, e.g. with a timeout, to simulate a crashed Lambda).
+    pub fn stall_next(&self, n: usize) {
+        self.lock().stall_next = n;
     }
 
     /// Calls `handler` for every later matching publish, inline (the
@@ -59,6 +76,19 @@ impl MemoryBus {
 impl EventBus for MemoryBus {
     async fn publish(&self, envelope: &Envelope) -> Result<(), Error> {
         envelope.checked_json()?;
+        let stall = {
+            let mut inner = self.lock();
+            if inner.fail_next > 0 {
+                inner.fail_next -= 1;
+                return Err(Error::Backend("memory bus: injected outage".into()));
+            }
+            let stall = inner.stall_next > 0;
+            inner.stall_next = inner.stall_next.saturating_sub(1);
+            stall
+        };
+        if stall {
+            std::future::pending::<()>().await;
+        }
         let handlers: Vec<Arc<dyn EventHandler>> = {
             let mut inner = self.lock();
             inner.published.push(envelope.clone());

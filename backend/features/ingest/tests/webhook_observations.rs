@@ -320,3 +320,31 @@ async fn same_fact_gets_the_same_envelope_id() {
     assert_eq!(other.bus.published()[0].id, first);
     assert!(!first.is_empty());
 }
+
+#[tokio::test]
+async fn crash_before_publish_finishes_does_not_drop_the_meta_retry() {
+    let h = Harness::new().await;
+    let inner = h.bus.clone();
+    inner.stall_next(1);
+    let body = statuses(&[("wamid.E", "sent", 10), ("wamid.E", "delivered", 12)]);
+
+    // The request dies while publishing (dropped future = crashed Lambda).
+    let crashed =
+        tokio::time::timeout(std::time::Duration::from_millis(200), post(&h, &body)).await;
+    assert!(crashed.is_err());
+
+    // Meta gets no 2xx and retries the same body: every Observation goes out.
+    let retry = post(&h, &body).await;
+    assert_eq!(retry.status, 200);
+    assert_eq!(
+        status_events(&inner),
+        [
+            ("wamid.E".to_owned(), MessageStatusKind::Sent),
+            ("wamid.E".to_owned(), MessageStatusKind::Delivered),
+        ]
+    );
+
+    // Once accepted, a further retry is a duplicate again.
+    assert_eq!(post(&h, &body).await.status, 200);
+    assert_eq!(inner.published().len(), 2);
+}

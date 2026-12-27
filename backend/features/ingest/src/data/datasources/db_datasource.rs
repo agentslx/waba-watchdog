@@ -93,8 +93,8 @@ impl Entity for WebhookPayloadRow {
     }
 }
 
-/// Observation natural key, one per (Workspace, key), 7 days. First
-/// writer wins: the Observation is published only by the writer.
+/// Observation natural key, one per (Workspace, key), 7 days. Written only
+/// after the Observation was published (publish-then-mark, at-least-once).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ObservationDedupeRow {
     pub workspace_id: String,
