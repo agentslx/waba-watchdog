@@ -138,6 +138,99 @@
       "content_changed": "Content changed"
     }
   },
+  "appealPack": {
+    "title": "Appeal Pack",
+    "description": "Evidence and an appeal text to contest a Reclassification with Meta.",
+    "back": "Back to the Template",
+    "loading": "Loading the Appeal Pack…",
+    "loadFailed": "The Appeal Pack couldn't be loaded",
+    "retry": "Try again",
+    "open": "Open Appeal Pack",
+    "notFoundTitle": "No Reclassification to appeal",
+    "notFoundBody": "Meta has not changed the Category of this Template, or we haven't seen the change yet.",
+    "disabledTitle": "The Appeal Pack is not available",
+    "disabledBody": "The Appeal Pack is turned off for this Workspace. Contact support if you need it.",
+    "notInPlanTitle": "The Appeal Pack is not in your Plan",
+    "notInPlanBody": "Upgrade to Pro to build an Appeal Pack for each reclassified Template.",
+    "upgrade": "See Plans",
+    "advisory": "We never send anything to Meta. You file the appeal yourself in WhatsApp Manager.",
+    "generatedAt": "Appeal Pack created on {date}.",
+    "actions": {
+      "print": "Print or save as PDF",
+      "csv": "Download CSV",
+      "json": "Download JSON"
+    },
+    "countdown": {
+      "daysLeft": "{count, plural, one {# day left to appeal} other {# days left to appeal}}",
+      "deadline": "Appeal by {date}.",
+      "note": "Counted from {date}, when we detected the change. Meta may count from an earlier date, so appeal early.",
+      "expiredTitle": "The 60-day appeal window has closed",
+      "expiredBody": "Meta accepts appeals for 60 days after a Reclassification. This window closed on {date}."
+    },
+    "summary": {
+      "title": "Reclassification",
+      "changeLine": "Meta moved {name} from {from} to {to} on {date}.",
+      "changeLineUnknown": "Meta moved {name} to {to} on {date}.",
+      "template": "Template",
+      "templateId": "Template ID"
+    },
+    "snapshots": {
+      "title": "Content before and after",
+      "before": "Before the change",
+      "after": "After the change",
+      "noBefore": "We first read this Template after Meta had changed its Category, so there is no earlier snapshot.",
+      "unchanged": "The content did not change when the Category changed.",
+      "changed": "The content changed together with the Category."
+    },
+    "history": {
+      "title": "Category history",
+      "announced": "Announced: {category}"
+    },
+    "observations": {
+      "title": "What Meta reported",
+      "empty": "No Category readings are stored yet.",
+      "line": "{date}: Category {category}",
+      "lineAnnounced": "{date}: Category {category}, announced {correct}"
+    },
+    "timeline": {
+      "title": "Timeline"
+    },
+    "evidence": {
+      "title": "Utility evidence (Lint)",
+      "intro": "Lint result for the content Meta reclassified.",
+      "clean": "No wording that usually leads to Marketing was found. Mention this in your appeal.",
+      "noContent": "This Template has no text content to lint.",
+      "languageUnsupported": "Lint has no rules for this Template's language yet.",
+      "lintLink": "Open in Lint"
+    },
+    "text": {
+      "title": "Appeal text",
+      "fillIn": "Fill in the parts in [brackets] before you send it. The text is in English, the language Meta Support reads.",
+      "label": "Appeal text",
+      "copy": "Copy text",
+      "copied": "Copied",
+      "aiButton": "Draft with AI",
+      "aiRedo": "Draft again with AI",
+      "aiRunning": "Drafting the appeal text…",
+      "aiDone": "Drafted with AI. Check every fact before you send it.",
+      "aiFailed": "The AI draft could not be finished and was not counted. Use the text below or try again later.",
+      "useTemplate": "Use the fill-in text instead",
+      "aiState": {
+        "unavailable": "AI drafting is not available right now. Use the fill-in text below.",
+        "not_in_plan": "AI drafting is not included in your Plan. Use the fill-in text below.",
+        "limit_reached": "You have used all AI Lints of your Plan this month. Use the fill-in text below."
+      }
+    },
+    "guide": {
+      "title": "How to file the appeal in WhatsApp Manager",
+      "intro": "Meta has no API for appeals. Follow these steps in WhatsApp Manager:",
+      "s1": "Open WhatsApp Manager in Meta Business Suite and go to Message templates.",
+      "s2": "Find the Template {name} and open it.",
+      "s3": "Choose Request review next to its Category. If you don't see it, contact Meta Support from Business Support Home.",
+      "s4": "Paste the appeal text and attach this Appeal Pack as a PDF.",
+      "s5": "Submit before {date}. Meta answers in WhatsApp Manager; we show the new Category as soon as it changes."
+    }
+  },
   "settings": {
     "title": "Workspace settings",
     "description": "Manage your Workspace, Meta App Connections, Channels and Budgets.",
@@ -311,7 +404,9 @@
     "webhook_not_enabled": "Webhook mode is not on for this connection.",
     "signup_code_invalid": "The Meta signup expired or was already used. Start the connection with Meta again.",
     "tech_provider_connection": "This action isn't available for a connection made with Meta's one-click signup.",
-    "tech_provider_unavailable": "One-click connection with Meta isn't available right now. Connect with a system user token instead."
+    "tech_provider_unavailable": "One-click connection with Meta isn't available right now. Connect with a system user token instead.",
+    "appeal_pack_not_in_plan": "The Appeal Pack is not included in your Plan.",
+    "reclassification_not_found": "There is no Reclassification to appeal for this Template."
   },
   "onboarding": {
     "title": "Set up your Workspace",

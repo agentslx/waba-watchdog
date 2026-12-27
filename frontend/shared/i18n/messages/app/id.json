@@ -138,6 +138,99 @@
       "content_changed": "Konten berubah"
     }
   },
+  "appealPack": {
+    "title": "Paket Banding",
+    "description": "Bukti dan teks banding untuk menggugat reklasifikasi ke Meta.",
+    "back": "Kembali ke template",
+    "loading": "Memuat Paket Banding…",
+    "loadFailed": "Paket Banding tidak dapat dimuat",
+    "retry": "Coba lagi",
+    "open": "Buka Paket Banding",
+    "notFoundTitle": "Tidak ada reklasifikasi untuk dibanding",
+    "notFoundBody": "Meta tidak mengubah kategori template ini, atau kami belum mendeteksi perubahannya.",
+    "disabledTitle": "Paket Banding tidak tersedia",
+    "disabledBody": "Paket Banding dinonaktifkan untuk ruang kerja ini. Hubungi dukungan jika Anda membutuhkannya.",
+    "notInPlanTitle": "Paket Banding tidak termasuk dalam paket Anda",
+    "notInPlanBody": "Upgrade ke Pro untuk menyusun Paket Banding bagi setiap template yang direklasifikasi.",
+    "upgrade": "Lihat paket",
+    "advisory": "Kami tidak pernah mengirim apa pun ke Meta. Anda sendiri yang mengajukan banding di WhatsApp Manager.",
+    "generatedAt": "Paket Banding dibuat pada {date}.",
+    "actions": {
+      "print": "Cetak atau simpan sebagai PDF",
+      "csv": "Unduh CSV",
+      "json": "Unduh JSON"
+    },
+    "countdown": {
+      "daysLeft": "{count, plural, other {# hari lagi untuk mengajukan banding}}",
+      "deadline": "Ajukan banding sebelum {date}.",
+      "note": "Dihitung sejak {date}, saat kami mendeteksi perubahan. Meta bisa menghitung dari tanggal yang lebih awal, jadi ajukan banding sedini mungkin.",
+      "expiredTitle": "Batas waktu banding 60 hari sudah berakhir",
+      "expiredBody": "Meta menerima banding selama 60 hari setelah reklasifikasi. Batas waktu ini berakhir pada {date}."
+    },
+    "summary": {
+      "title": "Reklasifikasi",
+      "changeLine": "Meta memindahkan {name} dari {from} ke {to} pada {date}.",
+      "changeLineUnknown": "Meta memindahkan {name} ke {to} pada {date}.",
+      "template": "Template",
+      "templateId": "ID template"
+    },
+    "snapshots": {
+      "title": "Konten sebelum dan sesudah",
+      "before": "Sebelum perubahan",
+      "after": "Sesudah perubahan",
+      "noBefore": "Kami pertama kali membaca template ini setelah Meta mengubah kategorinya, jadi tidak ada versi sebelumnya.",
+      "unchanged": "Konten tidak berubah saat kategorinya berubah.",
+      "changed": "Konten berubah bersamaan dengan kategorinya."
+    },
+    "history": {
+      "title": "Riwayat kategori",
+      "announced": "Diumumkan: {category}"
+    },
+    "observations": {
+      "title": "Yang dilaporkan Meta",
+      "empty": "Belum ada data kategori yang tersimpan.",
+      "line": "{date}: kategori {category}",
+      "lineAnnounced": "{date}: kategori {category}, diumumkan {correct}"
+    },
+    "timeline": {
+      "title": "Kronologi"
+    },
+    "evidence": {
+      "title": "Bukti Utility (Lint)",
+      "intro": "Hasil Lint untuk konten yang direklasifikasi Meta.",
+      "clean": "Tidak ditemukan kata-kata yang biasanya membuat template masuk Marketing. Sebutkan hal ini dalam banding Anda.",
+      "noContent": "Template ini tidak memiliki teks untuk diperiksa dengan Lint.",
+      "languageUnsupported": "Lint belum memiliki aturan untuk bahasa template ini.",
+      "lintLink": "Buka di Lint"
+    },
+    "text": {
+      "title": "Teks banding",
+      "fillIn": "Lengkapi bagian dalam [kurung siku] sebelum mengirim. Teks ini berbahasa Inggris, bahasa yang dibaca tim dukungan Meta.",
+      "label": "Teks banding",
+      "copy": "Salin teks",
+      "copied": "Disalin",
+      "aiButton": "Susun dengan AI",
+      "aiRedo": "Susun ulang dengan AI",
+      "aiRunning": "Menyusun teks banding…",
+      "aiDone": "Disusun dengan AI. Periksa setiap fakta sebelum mengirim.",
+      "aiFailed": "Draf AI tidak dapat diselesaikan dan tidak dihitung. Gunakan teks di bawah atau coba lagi nanti.",
+      "useTemplate": "Gunakan teks isian",
+      "aiState": {
+        "unavailable": "Penyusunan dengan AI sedang tidak tersedia. Gunakan teks isian di bawah.",
+        "not_in_plan": "Penyusunan dengan AI tidak termasuk dalam paket Anda. Gunakan teks isian di bawah.",
+        "limit_reached": "Anda sudah memakai semua kuota Lint dengan AI dari paket Anda bulan ini. Gunakan teks isian di bawah."
+      }
+    },
+    "guide": {
+      "title": "Cara mengajukan banding di WhatsApp Manager",
+      "intro": "Meta tidak menyediakan API untuk banding. Ikuti langkah berikut di WhatsApp Manager:",
+      "s1": "Buka WhatsApp Manager di Meta Business Suite, lalu masuk ke Template pesan.",
+      "s2": "Cari template {name} lalu buka.",
+      "s3": "Pilih Minta peninjauan di samping kategorinya. Jika tidak ada, hubungi dukungan Meta melalui Pusat Dukungan Bisnis.",
+      "s4": "Tempel teks banding dan lampirkan Paket Banding ini sebagai PDF.",
+      "s5": "Kirim sebelum {date}. Meta menjawab di WhatsApp Manager; kami menampilkan kategori baru segera setelah berubah."
+    }
+  },
   "settings": {
     "title": "Pengaturan ruang kerja",
     "description": "Kelola ruang kerja, Koneksi Aplikasi Meta, kanal, dan anggaran Anda.",
@@ -311,7 +404,9 @@
     "webhook_not_enabled": "Mode Webhook belum aktif untuk koneksi ini.",
     "signup_code_invalid": "Pendaftaran Meta sudah kedaluwarsa atau sudah digunakan. Mulai lagi koneksi dengan Meta.",
     "tech_provider_connection": "Tindakan ini tidak tersedia untuk koneksi yang dibuat melalui pendaftaran sekali klik Meta.",
-    "tech_provider_unavailable": "Koneksi sekali klik dengan Meta sedang tidak tersedia. Silakan hubungkan dengan token pengguna sistem."
+    "tech_provider_unavailable": "Koneksi sekali klik dengan Meta sedang tidak tersedia. Silakan hubungkan dengan token pengguna sistem.",
+    "appeal_pack_not_in_plan": "Paket Banding tidak termasuk dalam paket langganan Anda.",
+    "reclassification_not_found": "Tidak ada reklasifikasi yang bisa diajukan banding untuk template ini."
   },
   "onboarding": {
     "title": "Siapkan ruang kerja Anda",

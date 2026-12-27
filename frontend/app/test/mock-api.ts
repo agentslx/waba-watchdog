@@ -34,6 +34,11 @@
 // GET /templates/catalog/{id} over `MOCK_TEMPLATES`, seeded with a Workspace's first
 // WABA 1001 connection (`seedConnection` or POST /connections); `template_monitoring`
 // off: 403 feature_disabled.
+// Appeal Pack: GET /templates/catalog/{id}/appeal-pack builds the pack from that history
+// (`shipping_notice` 3004 is reclassified), POST/GET .../appeal-pack/draft runs the AI text
+// (`running` on the first poll, then `done` with `MOCK_APPEAL_TEXT` or the failure of
+// `setAiOutcome`; counted against the AI Lint usage). `setAppealPackInPlan(false)`: 403
+// appeal_pack_not_in_plan; flags `appeal_pack` / `appeal_pack_ai_text` like the backend.
 //
 // Meta App Connections (the `ingest` API, /connections): fake system user tokens in
 // `META_TOKENS` (anything else is `token_invalid`); each connects WABA 1001 (EUR) unless
@@ -72,6 +77,7 @@ import type {
   Subscription,
 } from "../src/lib/api";
 import type { Finding, LintRequest, LintResult, LintReview, LintUsage, ReviewFailure } from "../src/lib/lint-api";
+import type { AppealDraft, AppealPack } from "../src/lib/appeal-api";
 import type { TemplateDetail } from "../src/lib/templates-api";
 
 const body = (text: string, extra: object[] = []) => [{ type: "BODY", text }, ...extra];
@@ -269,11 +275,61 @@ export const MOCK_FEATURES = {
   webhook_mode: true,
   template_monitoring: true,
   tech_provider: false,
+  appeal_pack: true,
+  appeal_pack_ai_text: true,
 } as const;
+
+/** The AI appeal text the fake model drafts. */
+export const MOCK_APPEAL_TEXT = "Hello Meta Support team, please review the Category of shipping_notice. [Your name]";
+
+const APPEAL_WINDOW = 60 * 86_400;
+
+/** A stored fake draft without its poll counter. */
+const publicDraft = (d: AppealDraft & { polls: number }): AppealDraft => ({
+  id: d.id,
+  state: d.state,
+  failure: d.failure,
+  text: d.text,
+  created_at: d.created_at,
+});
+
+/** The Appeal Pack the backend would assemble from `detail` (`null`: no Reclassification). */
+export function mockAppealPack(detail: TemplateDetail, revision: number | null, now: number): Omit<AppealPack, "ai" | "draft"> | null {
+  const timeline = [...detail.history].sort((a, b) => a.revision - b.revision);
+  const applied = timeline.filter((r) => r.changes.includes("category_applied"));
+  const after = revision ? applied.find((r) => r.revision === revision) : applied.at(-1);
+  if (!after) return null;
+  const before = [...timeline].reverse().find((r) => r.revision < after.revision) ?? null;
+  const deadline = after.observed_at + APPEAL_WINDOW;
+  const left = deadline - now;
+  const t = detail.template;
+  return {
+    template: t,
+    reclassification: {
+      revision: after.revision, from: after.previous_category, to: after.category ?? "", at: after.observed_at, deadline,
+      days_left: left > 0 ? Math.ceil(left / 86_400) : 0, expired: left <= 0,
+    },
+    before,
+    after,
+    content_unchanged: before ? JSON.stringify(before.components) === JSON.stringify(after.components) : null,
+    category_history: timeline
+      .filter((r) => r.changes.some((c) => c !== "status_changed" && c !== "content_changed"))
+      .map((r) => ({ revision: r.revision, at: r.observed_at, category: r.category, correct_category: r.correct_category, previous_category: r.previous_category, changes: r.changes })),
+    timeline,
+    observations: timeline.map((r) => ({ observed_at: r.observed_at, category: r.category, correct_category: r.correct_category })),
+    evidence: { unavailable: null, language: "pt-BR", verdict: "looks_utility", findings: [] },
+    appeal_text: `Subject: Request to review the Category of Template "${t.name}" (ID ${t.id})\n\nHello Meta Support team,\n[Describe the transaction that triggers this message.]\n\n[Your name]`,
+    generated_at: now,
+  };
+}
 /** Template monitoring (`templates` API) at an origin root, with or without a query. */
 const CATALOG_API = /^https?:\/\/[^/]+\/templates\/catalog(\?.*)?$/;
 const TEMPLATE_API = /^https?:\/\/[^/]+\/templates\/catalog\/[^/?]+$/;
 const REVIEW_API = /^https?:\/\/[^/]+\/templates\/lint\/reviews\/[^/]+$/;
+const APPEAL_API = /^https?:\/\/[^/]+\/templates\/catalog\/[^/?]+\/appeal-pack(\?.*)?$/;
+const APPEAL_DRAFT_API = /^https?:\/\/[^/]+\/templates\/catalog\/[^/?]+\/appeal-pack\/draft(\?.*)?$/;
+/** "Now" of the fake (Unix seconds): a week after the seeded Reclassification. */
+const MOCK_NOW = 1_798_500_000 + 7 * 86_400;
 
 const verdictOf = (findings: Finding[]): LintResult["verdict"] =>
   findings.some((f) => f.severity === "high") ? "likely_marketing" : findings.length ? "needs_review" : "looks_utility";
@@ -420,6 +476,15 @@ export class MockApi {
   private readonly aiUsed = new Map<string, number>();
   private readonly aiLimits = new Map<string, LintUsage["limit"]>();
   private readonly reviews = new Map<string, { workspaceId: string; polls: number; result: LintResult }>();
+
+  private appealInPlan = true;
+  /** AI appeal texts per `<workspace>:<template>:<revision>`. */
+  readonly appealDrafts = new Map<string, AppealDraft & { polls: number }>();
+
+  /** The Plan includes the Appeal Pack (default true: Pro trial). */
+  setAppealPackInPlan(included: boolean): void {
+    this.appealInPlan = included;
+  }
 
   /** Sets a feature flag for every Workspace (see `MOCK_FEATURES`). */
   setFeature(name: keyof typeof MOCK_FEATURES, enabled: boolean): void {
@@ -866,6 +931,79 @@ export class MockApi {
           .filter((t) => !flagged || t.flag)
           .sort((a, b) => a.id.localeCompare(b.id));
         return HttpResponse.json({ templates: list, next: null });
+      }),
+      http.get(APPEAL_DRAFT_API, ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        if (!this.features.appeal_pack) return error(403, "feature_disabled");
+        if (!this.appealInPlan) return error(403, "appeal_pack_not_in_plan");
+        const url = new URL(request.url);
+        const id = decodeURIComponent(url.pathname.split("/").at(-3) ?? "");
+        const ws = profile.workspace.id;
+        const draft = this.appealDrafts.get(`${ws}:${id}:${url.searchParams.get("revision")}`);
+        if (draft && (draft.state === "pending" || draft.state === "running")) {
+          draft.polls += 1;
+          if (draft.polls < 2) draft.state = "running";
+          else if (this.aiOutcome === "done") Object.assign(draft, { state: "done", text: MOCK_APPEAL_TEXT });
+          else {
+            Object.assign(draft, { state: "failed", failure: this.aiOutcome });
+            this.aiUsed.set(ws, Math.max(0, (this.aiUsed.get(ws) ?? 1) - 1));
+          }
+        }
+        return HttpResponse.json({ state: draft?.state ?? "none", draft: draft ? publicDraft(draft) : null, usage: this.aiUsage(ws) });
+      }),
+      http.post(APPEAL_DRAFT_API, async ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        if (!this.features.appeal_pack) return error(403, "feature_disabled");
+        if (!this.appealInPlan) return error(403, "appeal_pack_not_in_plan");
+        const { revision } = (await request.json()) as { revision: number };
+        const id = decodeURIComponent(new URL(request.url).pathname.split("/").at(-3) ?? "");
+        const ws = profile.workspace.id;
+        const found = (this.templates.get(ws) ?? []).find((t) => t.template.id === id);
+        if (!found) return error(404, "template_not_found");
+        if (!mockAppealPack(found, revision, MOCK_NOW)) return error(404, "reclassification_not_found");
+        const usage = this.aiUsage(ws);
+        const refuse = (state: string) => HttpResponse.json({ state, draft: null, usage });
+        if (!this.features.appeal_pack_ai_text) return refuse("disabled");
+        if (!this.aiAvailable) return refuse("unavailable");
+        if (usage.limit === null) return refuse("not_in_plan");
+        if (usage.remaining === 0) return refuse("limit_reached");
+        const key = `${ws}:${id}:${revision}`;
+        const current = this.appealDrafts.get(key);
+        if (current && (current.state === "pending" || current.state === "running")) {
+          return HttpResponse.json({ state: current.state, draft: publicDraft(current), usage });
+        }
+        this.aiUsed.set(ws, usage.used + 1);
+        const draft = { id: `draft-${this.appealDrafts.size + 1}`, state: "pending" as const, failure: null, text: null, created_at: MOCK_NOW, polls: 0 };
+        this.appealDrafts.set(key, draft);
+        return HttpResponse.json({ state: "pending", draft: publicDraft(draft), usage: this.aiUsage(ws) });
+      }),
+      http.get(APPEAL_API, ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        if (!this.features.appeal_pack) return error(403, "feature_disabled");
+        if (!this.appealInPlan) return error(403, "appeal_pack_not_in_plan");
+        const url = new URL(request.url);
+        const id = decodeURIComponent(url.pathname.split("/").at(-2) ?? "");
+        const ws = profile.workspace.id;
+        const found = (this.templates.get(ws) ?? []).find((t) => t.template.id === id);
+        if (!found) return error(404, "template_not_found");
+        const revision = Number(url.searchParams.get("revision")) || null;
+        const pack = mockAppealPack(found, revision, MOCK_NOW);
+        if (!pack) return error(404, "reclassification_not_found");
+        const usage = this.aiUsage(ws);
+        const state = !this.features.appeal_pack_ai_text
+          ? "disabled"
+          : !this.aiAvailable
+            ? "unavailable"
+            : usage.limit === null
+              ? "not_in_plan"
+              : usage.remaining === 0
+                ? "limit_reached"
+                : "available";
+        const draft = this.appealDrafts.get(`${ws}:${id}:${pack.reclassification.revision}`);
+        return HttpResponse.json({ ...pack, ai: { state, usage }, draft: draft ? publicDraft(draft) : null });
       }),
       http.get(TEMPLATE_API, ({ request }) => {
         const profile = this.authed(request);

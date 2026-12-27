@@ -12,6 +12,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { useAuth } from "@/lib/auth/context";
+import { appealPackPath } from "@/lib/appeal-api";
 import { useFeature } from "@/lib/features";
 import { useOptionalProfile } from "@/lib/profile";
 import {
@@ -114,6 +115,8 @@ export function TemplateMonitor() {
 
 function Monitor({ onDisabled }: { onDisabled(): void }) {
   const t = useTranslations("templates.monitor");
+  const appealLabel = useTranslations("appealPack")("open");
+  const appealOn = useFeature("appeal_pack");
   const tTemplates = useTranslations("templates");
   const te = useTranslations("errors");
   const auth = useAuth();
@@ -188,13 +191,24 @@ function Monitor({ onDisabled }: { onDisabled(): void }) {
                     <FlagLine template={x} />
                   </p>
                 </div>
-                <Link href={detailHref(x.id)} className="text-sm font-medium text-primary underline-offset-2 hover:underline">
-                  {t("open")}
-                  <span className="sr-only">
-                    {" "}
-                    <bdi>{x.name}</bdi>
-                  </span>
-                </Link>
+                <div className="flex flex-wrap gap-3">
+                  {x.flag === "applied" && appealOn !== false ? (
+                    <Link href={appealPackPath(x.id)} className="text-sm font-medium text-primary underline-offset-2 hover:underline">
+                      {appealLabel}
+                      <span className="sr-only">
+                        {" "}
+                        <bdi>{x.name}</bdi>
+                      </span>
+                    </Link>
+                  ) : null}
+                  <Link href={detailHref(x.id)} className="text-sm font-medium text-primary underline-offset-2 hover:underline">
+                    {t("open")}
+                    <span className="sr-only">
+                      {" "}
+                      <bdi>{x.name}</bdi>
+                    </span>
+                  </Link>
+                </div>
               </li>
             ))}
           </ul>

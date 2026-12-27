@@ -138,6 +138,99 @@
       "content_changed": "内容已变更"
     }
   },
+  "appealPack": {
+    "title": "申诉材料包",
+    "description": "向 Meta 申诉重新分类所需的证据和申诉文案。",
+    "back": "返回模板",
+    "loading": "正在加载申诉材料包…",
+    "loadFailed": "无法加载申诉材料包",
+    "retry": "重试",
+    "open": "打开申诉材料包",
+    "notFoundTitle": "没有可申诉的重新分类",
+    "notFoundBody": "Meta 没有更改此模板的类别，或我们尚未检测到该更改。",
+    "disabledTitle": "申诉材料包不可用",
+    "disabledBody": "此工作区已关闭申诉材料包。如需使用，请联系支持团队。",
+    "notInPlanTitle": "您的套餐不包含申诉材料包",
+    "notInPlanBody": "升级到 Pro，即可为每个被重新分类的模板生成申诉材料包。",
+    "upgrade": "查看套餐",
+    "advisory": "我们从不向 Meta 发送任何内容。申诉需由您在 WhatsApp Manager 中自行提交。",
+    "generatedAt": "申诉材料包生成于 {date}。",
+    "actions": {
+      "print": "打印或另存为 PDF",
+      "csv": "下载 CSV",
+      "json": "下载 JSON"
+    },
+    "countdown": {
+      "daysLeft": "{count, plural, other {距申诉截止还有 # 天}}",
+      "deadline": "请在 {date} 前提交申诉。",
+      "note": "从 {date}（我们检测到更改的时间）开始计算。Meta 可能从更早的日期开始计算，请尽早申诉。",
+      "expiredTitle": "60 天申诉期已结束",
+      "expiredBody": "Meta 只受理重新分类后 60 天内的申诉。此申诉期已于 {date} 结束。"
+    },
+    "summary": {
+      "title": "重新分类",
+      "changeLine": "Meta 于 {date} 将 {name} 从 {from} 改为 {to}。",
+      "changeLineUnknown": "Meta 于 {date} 将 {name} 改为 {to}。",
+      "template": "模板",
+      "templateId": "模板 ID"
+    },
+    "snapshots": {
+      "title": "更改前后的内容",
+      "before": "更改前",
+      "after": "更改后",
+      "noBefore": "我们首次读取此模板时，Meta 已更改其类别，因此没有更早的快照。",
+      "unchanged": "类别更改时，内容没有变化。",
+      "changed": "内容与类别同时发生了变化。"
+    },
+    "history": {
+      "title": "类别历史",
+      "announced": "已通知：{category}"
+    },
+    "observations": {
+      "title": "Meta 报告的信息",
+      "empty": "尚未保存类别读取记录。",
+      "line": "{date}：类别 {category}",
+      "lineAnnounced": "{date}：类别 {category}，已通知改为 {correct}"
+    },
+    "timeline": {
+      "title": "时间线"
+    },
+    "evidence": {
+      "title": "Utility 证据（Lint）",
+      "intro": "对 Meta 重新分类的内容进行 Lint 检查的结果。",
+      "clean": "未发现通常会导致被归为 Marketing 的措辞。请在申诉中说明这一点。",
+      "noContent": "此模板没有可供 Lint 检查的文本内容。",
+      "languageUnsupported": "Lint 暂不支持此模板的语言。",
+      "lintLink": "在 Lint 中打开"
+    },
+    "text": {
+      "title": "申诉文案",
+      "fillIn": "发送前请补全[方括号]中的内容。文案为英文，这是 Meta 支持团队使用的语言。",
+      "label": "申诉文案",
+      "copy": "复制文案",
+      "copied": "已复制",
+      "aiButton": "使用 AI 起草",
+      "aiRedo": "使用 AI 重新起草",
+      "aiRunning": "正在起草申诉文案…",
+      "aiDone": "已由 AI 起草。发送前请核对每一项事实。",
+      "aiFailed": "AI 起草未能完成，且未计入用量。请使用下方文案，或稍后重试。",
+      "useTemplate": "改用待补全文案",
+      "aiState": {
+        "unavailable": "AI 起草暂不可用。请使用下方的待补全文案。",
+        "not_in_plan": "您的套餐不包含 AI 起草。请使用下方的待补全文案。",
+        "limit_reached": "您本月套餐内的 AI Lint 检查次数已用完。请使用下方的待补全文案。"
+      }
+    },
+    "guide": {
+      "title": "如何在 WhatsApp Manager 中提交申诉",
+      "intro": "Meta 不提供申诉 API。请在 WhatsApp Manager 中按以下步骤操作：",
+      "s1": "在 Meta Business Suite 中打开 WhatsApp Manager，进入“消息模板”。",
+      "s2": "找到模板 {name} 并打开。",
+      "s3": "点击类别旁的“申请审核”。如果没有该选项，请通过商务支持中心联系 Meta 支持团队。",
+      "s4": "粘贴申诉文案，并以 PDF 形式附上此申诉材料包。",
+      "s5": "请在 {date} 前提交。Meta 会在 WhatsApp Manager 中答复；类别一旦更改，我们会立即显示新类别。"
+    }
+  },
   "settings": {
     "title": "工作区设置",
     "description": "管理您的工作区、Meta 应用连接、通知渠道和预算。",
@@ -311,7 +404,9 @@
     "webhook_not_enabled": "此连接尚未开启 Webhook 模式。",
     "signup_code_invalid": "Meta 注册已过期或已被使用。请重新通过 Meta 发起连接。",
     "tech_provider_connection": "通过 Meta 一键注册创建的连接不支持此操作。",
-    "tech_provider_unavailable": "Meta 一键连接暂不可用。请改用系统用户令牌连接。"
+    "tech_provider_unavailable": "Meta 一键连接暂不可用。请改用系统用户令牌连接。",
+    "appeal_pack_not_in_plan": "您的套餐不包含申诉材料包。",
+    "reclassification_not_found": "此模板没有可申诉的重新分类。"
   },
   "onboarding": {
     "title": "设置您的工作区",

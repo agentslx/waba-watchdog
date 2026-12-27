@@ -5,3 +5,17 @@
 /* Workspace packages are symlinked under node_modules, which Tailwind skips. */
 @source "../../../shared/ui/src";
 @source "../../../shared/analytics/src";
+
+/* Printing (Appeal Pack, "Save as PDF"): only the page content, no shell or buttons. */
+@media print {
+  aside,
+  header,
+  [data-print-hide] {
+    display: none !important;
+  }
+
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+}
