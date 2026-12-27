@@ -1,11 +1,12 @@
 // Lint page body against the MSW-mocked `templates` API.
 import { APP_MESSAGES, type AppLocale } from "@waba/i18n";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { AuthContext } from "@/lib/auth/context";
 import { devIdentity, devToken } from "@/lib/auth/dev-token";
+import { FeaturesProvider } from "@/lib/features";
 import { segments, variablesOf } from "@/lib/lint-api";
 import { MockApi } from "../../test/mock-api";
 import { renderIn } from "../../test/render";
@@ -37,7 +38,9 @@ function renderLint(locale: AppLocale = "en") {
   renderIn(
     locale,
     <AuthContext.Provider value={auth}>
-      <LintWorkbench />
+      <FeaturesProvider>
+        <LintWorkbench />
+      </FeaturesProvider>
     </AuthContext.Provider>,
   );
 }
@@ -142,6 +145,41 @@ describe("LintWorkbench", () => {
     expect(screen.getByText(`${m.ai.failed.timed_out} ${m.ai.failed.notCounted}`)).toBeInTheDocument();
     expect(screen.getByText(m.verdict.likely_marketing.title)).toBeInTheDocument();
     expect(screen.getByText(aiLeft(20))).toBeInTheDocument();
+  });
+
+  it("hides the AI review when the ai_lint feature is off; the rules still run", async () => {
+    const m = APP_MESSAGES.en.lint;
+    api.setFeature("ai_lint", false);
+    renderLint();
+    const user = userEvent.setup();
+    expect(await screen.findByText("Lints this month: 0. Unlimited on your Plan.")).toBeInTheDocument();
+    await waitFor(() => expect(api.featureReads).toBe(1));
+    expect(screen.queryByLabelText(m.ai.toggleLabel)).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText(m.bodyLabel), "Your order shipped.");
+    await user.click(screen.getByRole("button", { name: m.submit }));
+    expect(await screen.findByText(m.verdict.looks_utility.title)).toBeInTheDocument();
+    expect(api.lints[0]?.ai).toBeUndefined();
+    expect(screen.queryByText(m.ai.running)).not.toBeInTheDocument();
+  });
+
+  it("says Lint is not available when the lint_rules feature is off", async () => {
+    const m = APP_MESSAGES.vi.lint;
+    api.setFeature("lint_rules", false);
+    renderLint("vi");
+    expect(await screen.findByText(m.disabled.title)).toBeInTheDocument();
+    expect(screen.getByText(m.disabled.body)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: m.submit })).not.toBeInTheDocument();
+  });
+
+  it("a Lint refused as feature_disabled switches the page to not available", async () => {
+    const m = APP_MESSAGES.en.lint;
+    renderLint();
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText(m.bodyLabel), "Your order shipped.");
+    api.setFeature("lint_rules", false);
+    await user.click(screen.getByRole("button", { name: m.submit }));
+    expect(await screen.findByText(m.disabled.title)).toBeInTheDocument();
+    expect(api.lints).toHaveLength(0);
   });
 
   it("without a model or AI Lints in the Plan only the rules run, with the reason shown", async () => {

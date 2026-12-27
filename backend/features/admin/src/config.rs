@@ -32,6 +32,7 @@ impl Infra {
             db: config.db.connect().await?,
             verifier: infra_auth::from_env().await?,
             clock: Arc::new(infra_clock::SystemClock),
+            flag_catalog: shared_entities::flag_catalog::CATALOG,
         })
     }
 }

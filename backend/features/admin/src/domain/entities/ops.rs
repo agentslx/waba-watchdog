@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use serde_json::Value;
+use shared_entities::flags::{FlagDef, effective};
 
 /// The signed-in admin doing a change.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,26 +24,36 @@ pub struct FlagSetting {
     pub updated_by: String,
 }
 
-/// All values of one flag.
+/// One catalog flag with its stored values.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FlagView {
-    pub name: String,
+    pub def: FlagDef,
     pub global: Option<FlagSetting>,
     pub workspaces: Vec<FlagSetting>,
 }
 
-/// Groups settings (sorted by name, global first) into one view per flag.
-pub fn group_flags(settings: Vec<FlagSetting>) -> Vec<FlagView> {
-    let mut out: Vec<FlagView> = Vec::new();
+impl FlagView {
+    /// The value for a Workspace without its own override.
+    pub fn effective_global(&self) -> bool {
+        effective(&self.def, self.global.as_ref().map(|g| g.enabled), None)
+    }
+}
+
+/// One view per catalog flag, in catalog order. Stored values of names
+/// not in the catalog are left out (never read by anybody).
+pub fn catalog_views(catalog: &[FlagDef], settings: Vec<FlagSetting>) -> Vec<FlagView> {
+    let mut out: Vec<FlagView> = catalog
+        .iter()
+        .map(|def| FlagView {
+            def: *def,
+            global: None,
+            workspaces: Vec::new(),
+        })
+        .collect();
     for s in settings {
-        if out.last().is_none_or(|v| v.name != s.name) {
-            out.push(FlagView {
-                name: s.name.clone(),
-                global: None,
-                workspaces: Vec::new(),
-            });
-        }
-        let Some(view) = out.last_mut() else { continue };
+        let Some(view) = out.iter_mut().find(|v| v.def.name == s.name) else {
+            continue;
+        };
         if s.workspace_id.is_some() {
             view.workspaces.push(s);
         } else {

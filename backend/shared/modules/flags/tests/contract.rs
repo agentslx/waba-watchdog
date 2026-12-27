@@ -1,21 +1,120 @@
-//! Seam 3: feature flags. Global value, per-Workspace value wins, default
-//! off. Readers cache briefly; writers see changes at once.
+//! Seam 3: feature flags. Per-Workspace value wins over global, global
+//! over the catalog default; names outside the catalog are off. Readers
+//! cache briefly; writers see changes at once.
 
 use std::time::Duration;
 
 use infra_db::Db;
 use infra_flags::{FlagStore, Flags, Scope};
+use shared_entities::flags::{FlagDef, FlagScope};
 
 const NAME: &str = "new_dashboard";
+const BASIC: &str = "basic_page";
+const GLOBAL_ONLY: &str = "maintenance_banner";
+const COSTLY: &str = "ai_summary";
+
+const OFF: FlagDef = FlagDef {
+    name: NAME,
+    default: false,
+    scope: FlagScope::Workspace,
+    client_visible: true,
+    costly: false,
+};
+
+static CATALOG: &[FlagDef] = &[
+    OFF,
+    FlagDef {
+        name: "beta_lint",
+        ..OFF
+    },
+    FlagDef {
+        name: BASIC,
+        default: true,
+        ..OFF
+    },
+    FlagDef {
+        name: GLOBAL_ONLY,
+        scope: FlagScope::Global,
+        client_visible: false,
+        ..OFF
+    },
+    FlagDef {
+        name: COSTLY,
+        costly: true,
+        ..OFF
+    },
+];
 
 fn ws(id: &str) -> Scope {
     Scope::Workspace(id.to_owned())
 }
 
-async fn unknown_flags_are_off(db: Db) {
-    let flags = Flags::new(db);
+async fn unset_flags_have_their_default(db: Db) {
+    let flags = Flags::new(db, CATALOG);
     assert!(!flags.enabled(NAME, None).await);
     assert!(!flags.enabled(NAME, Some("ws_a")).await);
+    assert!(flags.enabled(BASIC, None).await);
+    assert!(flags.enabled(BASIC, Some("ws_a")).await);
+}
+
+async fn names_outside_the_catalog_are_off_even_when_stored(db: Db) {
+    FlagStore::new(db.clone())
+        .set("stale_flag", &Scope::Global, Some(true), 1, "u")
+        .await
+        .unwrap();
+    let flags = Flags::new(db, CATALOG).with_ttl(Duration::ZERO);
+    assert!(!flags.enabled("stale_flag", None).await);
+    assert!(!flags.enabled("stale_flag", Some("ws_a")).await);
+}
+
+async fn overrides_beat_the_default(db: Db) {
+    let store = FlagStore::new(db.clone());
+    store
+        .set(BASIC, &Scope::Global, Some(false), 1, "u")
+        .await
+        .unwrap();
+    store
+        .set(BASIC, &ws("ws_b"), Some(true), 1, "u")
+        .await
+        .unwrap();
+    let flags = Flags::new(db, CATALOG).with_ttl(Duration::ZERO);
+    assert!(!flags.enabled(BASIC, None).await);
+    assert!(!flags.enabled(BASIC, Some("ws_a")).await);
+    assert!(flags.enabled(BASIC, Some("ws_b")).await);
+}
+
+async fn a_global_scope_flag_ignores_workspace_values(db: Db) {
+    let store = FlagStore::new(db.clone());
+    store
+        .set(GLOBAL_ONLY, &ws("ws_b"), Some(true), 1, "u")
+        .await
+        .unwrap();
+    let flags = Flags::new(db, CATALOG).with_ttl(Duration::ZERO);
+    assert!(!flags.enabled(GLOBAL_ONLY, Some("ws_b")).await);
+}
+
+async fn all_lists_the_catalog_with_effective_values(db: Db) {
+    FlagStore::new(db.clone())
+        .set(NAME, &ws("ws_b"), Some(true), 1, "u")
+        .await
+        .unwrap();
+    let flags = Flags::new(db, CATALOG).with_ttl(Duration::ZERO);
+    let all: Vec<_> = flags
+        .all(Some("ws_b"))
+        .await
+        .into_iter()
+        .map(|(d, v)| (d.name, v))
+        .collect();
+    assert_eq!(
+        all,
+        vec![
+            (NAME, true),
+            ("beta_lint", false),
+            (BASIC, true),
+            (GLOBAL_ONLY, false),
+            (COSTLY, false),
+        ]
+    );
 }
 
 async fn workspace_value_wins_over_global(db: Db) {
@@ -33,7 +132,7 @@ async fn workspace_value_wins_over_global(db: Db) {
         .await
         .unwrap();
 
-    let flags = Flags::new(db);
+    let flags = Flags::new(db, CATALOG);
     assert!(flags.enabled(NAME, None).await);
     assert!(flags.enabled(NAME, Some("ws_a")).await);
     assert!(!flags.enabled(NAME, Some("ws_b")).await);
@@ -196,8 +295,8 @@ async fn staged_set_is_all_or_nothing_with_its_transaction(db: Db) {
 
 async fn readers_cache_until_the_ttl_passes(db: Db) {
     let store = FlagStore::new(db.clone());
-    let cached = Flags::new(db.clone()).with_ttl(Duration::from_secs(60));
-    let fresh = Flags::new(db).with_ttl(Duration::ZERO);
+    let cached = Flags::new(db.clone(), CATALOG).with_ttl(Duration::from_secs(60));
+    let fresh = Flags::new(db, CATALOG).with_ttl(Duration::ZERO);
 
     assert!(!cached.enabled(NAME, None).await);
     store
@@ -240,14 +339,45 @@ async fn a_read_error_is_off_even_when_global_is_on(db: Db) {
         })
         .await
         .unwrap();
-    let flags = Flags::new(db).with_ttl(Duration::ZERO);
+    let flags = Flags::new(db, CATALOG).with_ttl(Duration::ZERO);
     assert!(!flags.enabled(NAME, Some("ws_b")).await);
     assert!(flags.enabled(NAME, Some("ws_a")).await);
 }
 
+fn unreadable(name: &str, scope: &str) -> Unreadable {
+    Unreadable {
+        name: name.to_owned(),
+        scope: scope.to_owned(),
+        enabled: "garbage".to_owned(),
+    }
+}
+
+/// A read error gives the catalog default (a basic feature keeps
+/// working), but a costly flag is off even when set on.
+async fn a_read_error_gives_the_default_and_costly_off(db: Db) {
+    let store = FlagStore::new(db.clone());
+    store
+        .set(COSTLY, &Scope::Global, Some(true), 1, "u")
+        .await
+        .unwrap();
+    let table = db.table::<Unreadable>();
+    table.put(&unreadable(BASIC, "global")).await.unwrap();
+    table.put(&unreadable(COSTLY, "ws_b")).await.unwrap();
+    let flags = Flags::new(db, CATALOG).with_ttl(Duration::ZERO);
+    assert!(flags.enabled(BASIC, None).await);
+    assert!(flags.enabled(BASIC, Some("ws_a")).await);
+    assert!(flags.enabled(COSTLY, Some("ws_a")).await);
+    assert!(!flags.enabled(COSTLY, Some("ws_b")).await);
+}
+
 infra_db::contract_suite!(
     a_read_error_is_off_even_when_global_is_on,
-    unknown_flags_are_off,
+    a_read_error_gives_the_default_and_costly_off,
+    unset_flags_have_their_default,
+    names_outside_the_catalog_are_off_even_when_stored,
+    overrides_beat_the_default,
+    a_global_scope_flag_ignores_workspace_values,
+    all_lists_the_catalog_with_effective_values,
     workspace_value_wins_over_global,
     set_returns_the_previous_value_and_none_clears,
     lists_every_setting_by_name,

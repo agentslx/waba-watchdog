@@ -15,6 +15,43 @@ use infra_clock::FakeClock;
 use infra_db::Db;
 use infra_runtime::testing::send;
 use serde_json::{Value, json};
+use shared_entities::flags::{FlagDef, FlagScope};
+
+const FLAG: FlagDef = FlagDef {
+    name: "new_dashboard",
+    default: false,
+    scope: FlagScope::Workspace,
+    client_visible: true,
+    costly: false,
+};
+
+/// The flag catalog of these tests (generic: not the product list).
+pub static FLAGS: &[FlagDef] = &[
+    FLAG,
+    FlagDef {
+        name: "beta",
+        ..FLAG
+    },
+    FlagDef {
+        name: "basic",
+        default: true,
+        ..FLAG
+    },
+    FlagDef {
+        name: "maintenance",
+        scope: FlagScope::Global,
+        client_visible: false,
+        ..FLAG
+    },
+    FlagDef {
+        name: "ai_summary",
+        costly: true,
+        ..FLAG
+    },
+    FlagDef { name: "f0", ..FLAG },
+    FlagDef { name: "f1", ..FLAG },
+    FlagDef { name: "f2", ..FLAG },
+];
 
 /// Platform admin (role `admin`).
 pub const ADMIN: &str = "token-admin";
@@ -83,6 +120,7 @@ pub fn app() -> TestApp {
         db: db.clone(),
         verifier: Arc::new(verifier),
         clock: Arc::new(clock.clone()),
+        flag_catalog: FLAGS,
     };
     let events = admin::events(&infra);
     let admin = admin::app(infra);
@@ -187,6 +225,7 @@ impl TestApp {
             verifier: Arc::new(verifier),
             bus: Arc::new(infra_event_bus::MemoryBus::new()),
             clock: Arc::new(infra_clock::SystemClock),
+            flags: Arc::new(infra_flags::Flags::new(self.db.clone(), &[])),
         });
         (router, token)
     }

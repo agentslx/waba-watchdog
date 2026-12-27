@@ -20,6 +20,8 @@ use serde_json::{Value, json};
 use shared_entities::entitlements::{
     self as e, ChangeReason, Entitlements, EntitlementsChanged, Feature, Limit, Limits, PlanId,
 };
+use shared_entities::flag_catalog::{AI_LINT, CATALOG, LINT_RULES};
+use shared_entities::flags::{FlagDef, FlagScope};
 use shared_entities::lint;
 use templates::data::datasources::llm_datasource::LlmSettings;
 
@@ -57,6 +59,30 @@ pub fn app() -> TestApp {
     app_with(None, true)
 }
 
+/// The product catalog, but with AI Lint on by default, so AI tests need no
+/// override (gate tests use [`app_with_flags`] with [`CATALOG`]).
+static AI_ON: &[FlagDef] = &[
+    FlagDef {
+        name: LINT_RULES,
+        default: true,
+        scope: FlagScope::Workspace,
+        client_visible: true,
+        costly: false,
+    },
+    FlagDef {
+        name: AI_LINT,
+        default: true,
+        scope: FlagScope::Workspace,
+        client_visible: true,
+        costly: false,
+    },
+];
+
+/// The real product flag catalog (AI Lint off by default).
+pub fn product_flags() -> &'static [FlagDef] {
+    CATALOG
+}
+
 /// The fake model's settings: an OpenAI-compatible server at `base_url`.
 pub fn llm(base_url: &str) -> LlmSettings {
     LlmSettings {
@@ -72,6 +98,15 @@ pub fn llm(base_url: &str) -> LlmSettings {
 /// `llm`: the model (None = AI Lint unavailable). `run_jobs`: deliver the
 /// AI Lint job events inline (as SNS would, later).
 pub fn app_with(llm: Option<LlmSettings>, run_jobs: bool) -> TestApp {
+    app_with_flags(llm, run_jobs, AI_ON)
+}
+
+/// Like [`app_with`], over the flag catalog `flags` (uncached reader).
+pub fn app_with_flags(
+    llm: Option<LlmSettings>,
+    run_jobs: bool,
+    flags: &'static [FlagDef],
+) -> TestApp {
     let verifier = FakeTokenVerifier::new()
         .with(CUSTOMER, customer())
         .with(
@@ -104,6 +139,7 @@ pub fn app_with(llm: Option<LlmSettings>, run_jobs: bool) -> TestApp {
         bus: Arc::new(bus.clone()),
         llm,
         http: infra_http::client(Duration::from_secs(5)),
+        flags: Arc::new(infra_flags::Flags::new(db.clone(), flags).with_ttl(Duration::ZERO)),
     };
     let events = templates::events(&infra);
     if run_jobs {
@@ -191,10 +227,23 @@ impl TestApp {
             verifier: Arc::new(verifier),
             bus: Arc::new(infra_event_bus::MemoryBus::new()),
             clock: Arc::new(self.clock.clone()),
+            flags: Arc::new(infra_flags::Flags::new(self.db.clone(), &[])),
         });
         let res = call(&router, "GET", "/workspace", Some(CUSTOMER), None).await;
         assert_eq!(res.status, 200, "sign-up failed: {}", res.body);
         res.body["workspace"]["id"].as_str().unwrap().to_owned()
+    }
+
+    /// Sets (`Some`) or clears a feature flag value, as the admin portal does.
+    pub async fn set_flag(&self, name: &str, workspace_id: Option<&str>, enabled: Option<bool>) {
+        let scope = match workspace_id {
+            Some(ws) => infra_flags::Scope::Workspace(ws.to_owned()),
+            None => infra_flags::Scope::Global,
+        };
+        infra_flags::FlagStore::new(self.db.clone())
+            .set(name, &scope, enabled, T0, "op")
+            .await
+            .unwrap();
     }
 
     /// Delivers the queued AI Lint jobs again (an SNS redelivery, or the

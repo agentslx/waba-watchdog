@@ -10,6 +10,14 @@ pub enum OpsError {
     /// Flag name or scope not accepted.
     #[error("invalid flag")]
     InvalidFlag,
+    /// Not in the flag catalog.
+    #[error("unknown flag")]
+    UnknownFlag,
+    /// A flag change needs a reason (audit log).
+    #[error("reason required")]
+    ReasonRequired,
+    #[error("reason too long")]
+    ReasonTooLong,
     #[error("invalid cursor")]
     InvalidCursor,
     #[error("storage error: {0}")]

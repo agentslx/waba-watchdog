@@ -22,6 +22,7 @@ use infra_db::Db;
 use infra_event_bus::{EventBus, EventHandler};
 
 use crate::data::datasources::llm_datasource::{LlmSettings, RigReviewer};
+use crate::data::feature_flags::SharedFeatureFlags;
 use crate::data::repository_impl::{
     DbAiLintUsage, DbEntitlements, DbLintReviews, DbLintRules, DbLintUsage, DirectoryLookup,
 };
@@ -47,6 +48,9 @@ pub struct Infra {
     /// Outbound HTTP for the model calls (`infra_http::client`, timeout
     /// above `LlmSettings::timeout`).
     pub http: infra_http::Client,
+    /// Feature flag reader (`lint_rules`, `ai_lint`; catalog
+    /// `shared_entities::flag_catalog::CATALOG`).
+    pub flags: Arc<infra_flags::Flags>,
 }
 
 fn state(infra: &Infra) -> AppState {
@@ -72,6 +76,7 @@ fn state(infra: &Infra) -> AppState {
         )),
         entitlements: Arc::new(DbEntitlements::new(infra.db.clone())),
         workspaces: Arc::new(DirectoryLookup::new(infra.db.clone())),
+        flags: Arc::new(SharedFeatureFlags::new(infra.flags.clone())),
         verifier: infra.verifier.clone(),
         clock: infra.clock.clone(),
     }

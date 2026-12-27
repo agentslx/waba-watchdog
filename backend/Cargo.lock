@@ -2365,6 +2365,7 @@ version = "0.1.0"
 dependencies = [
  "infra-db",
  "serde",
+ "shared-entities",
  "thiserror 2.0.24",
  "tokio",
  "tracing",
@@ -4888,6 +4889,7 @@ dependencies = [
  "infra-clock",
  "infra-db",
  "infra-event-bus",
+ "infra-flags",
  "infra-http",
  "infra-observability",
  "infra-runtime",
@@ -5806,6 +5808,7 @@ dependencies = [
  "infra-clock",
  "infra-db",
  "infra-event-bus",
+ "infra-flags",
  "infra-observability",
  "infra-runtime",
  "iso_currency",

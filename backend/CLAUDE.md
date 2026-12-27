@@ -213,8 +213,9 @@ infra_runtime::App::new("billing", router).on_events(..).on_schedule(Arc::new(Jo
 Each module owns its table (tables API); nobody else declares it. Hold them in the composition root / `data/` / `presentation/`; domain code reads through its own port.
 
 ```rust
-let flags = infra_flags::Flags::new(db.clone());                  // once per Lambda; cached 30 s (`with_ttl`)
-if flags.enabled("new_dashboard", Some(workspace_id)).await { .. } // Workspace value wins over global; unset = off; read error = off
+let flags = infra_flags::Flags::new(db.clone(), flag_catalog::CATALOG); // once per Lambda (in `Infra`); cached 30 s (`with_ttl`)
+if flags.enabled(flag_catalog::LINT_RULES, Some(workspace_id)).await { .. } // effective value, see below
+flags.all(Some(workspace_id)).await;                              // every catalog flag + effective value
 
 let health = infra_health::HealthCounters::new(db.clone(), clock.clone());
 health.incr(infra_health::counters::DEAD_LETTER, 1).await;        // best effort, never fails the caller
@@ -225,7 +226,10 @@ db.transact(audit.stage(Transaction::new().put_if_version(&row, &v), &entry)).aw
 ```
 
 - Well-known counters: `delivery_failed`, `dead_letter`, `job_error`, `poll_error`, `event_error` (`counters::ALL`). Count per UTC day; rows expire after 90 days. Shown on admin `/health`.
-- Flags are toggled in the admin portal (`PUT /admin/flags/{name}`); names `[a-z][a-z0-9_.-]{0,63}`.
+- Flag catalog: mechanism `shared_entities::flags` (`FlagDef {name, default, scope: Global|Workspace, client_visible, costly}`, `effective`, `on_read_error`, `check_catalog`; generic); the product list is `shared_entities::flag_catalog::CATALOG` (product only, one file). Effective value = Workspace override > global override > catalog default; a `Global` flag ignores Workspace values; a name not in the catalog is off.
+- Read error: the catalog default, but a `costly` flag (LLM or other paid calls) is off. `check_catalog` (test in `shared/entities/tests/flags.rs`) refuses a costly flag that defaults on, so neither a missing value nor a storage error ever starts spending.
+- **Rule:** every new user-facing product feature gets a `CATALOG` entry (admin tools do not) and is gated after auth, before any Entitlement is counted (refuse with 403 `feature_disabled`, or a clear `disabled` state for an optional part). Every LLM-backed feature is `costly: true` and defaults off. Description string: `flags.catalog.<name>` in `messages/admin/{en,vi}.json`.
+- Flags are toggled in the admin portal (`PUT /admin/flags/{name}`, 400 `unknown_flag` outside the catalog, `invalid_flag` for a Workspace value of a `Global` flag); `GET /admin/flags` lists every catalog flag with default, scope, effective value and overrides. The app reads `GET /workspace/features` (`{features: {name: bool}}`, `client_visible` flags only, `Cache-Control: private, max-age=30`). Names `[a-z][a-z0-9_.-]{0,63}`.
 - Plan/Entitlement overrides belong to `billing` (it owns Entitlements): `GET /billing/admin/workspaces/{id}`, `POST .../overrides` (`AdminUser`). Billing applies them on top of the Plan, publishes `entitlements.changed` (reason `override_changed` / `override_expired`) and audits in the same transaction. Schedule `end-expired-overrides` (hourly) removes expired ones; reads already ignore them.
 
 ## Rate Card and pricing (`spend`, ticket 28)

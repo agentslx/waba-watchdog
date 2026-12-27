@@ -214,7 +214,8 @@
     "lint_draft_invalid": "Revisa el borrador: el cuerpo es obligatorio y cada parte debe respetar los límites de Meta (encabezado y pie de página, 60 caracteres; cuerpo, 1.024; botones, 25).",
     "lint_not_in_plan": "Tu plan actual no incluye Lint. Mejora tu plan para revisar tus borradores de plantillas.",
     "lint_limit_reached": "Ya usaste todas las revisiones Lint de tu plan este mes. Mejora tu plan para tener más o espera al próximo mes.",
-    "lint_review_not_found": "No encontramos esta revisión con IA."
+    "lint_review_not_found": "No encontramos esta revisión con IA.",
+    "feature_disabled": "Esta función no está disponible para tu espacio de trabajo en este momento."
   },
   "onboarding": {
     "title": "Configura tu espacio de trabajo",
@@ -522,6 +523,10 @@
           "body": "Ya usaste todas las revisiones Lint con IA de tu plan este mes. Los hallazgos de las reglas están completos; mejora tu plan para tener más."
         }
       }
+    },
+    "disabled": {
+      "title": "Lint no está disponible",
+      "body": "Por el momento, Lint está desactivado para tu espacio de trabajo. Vuelve a consultar más tarde."
     }
   }
 }

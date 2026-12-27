@@ -214,7 +214,8 @@
     "lint_draft_invalid": "Check the draft: the body is required, and each part must stay within Meta's limits (header and footer 60 characters, body 1,024, buttons 25).",
     "lint_not_in_plan": "Your current Plan doesn't include Lint. Upgrade to check your Template drafts.",
     "lint_limit_reached": "You've used all Lints included in your Plan this month. Upgrade for more, or wait until next month.",
-    "lint_review_not_found": "This AI review was not found."
+    "lint_review_not_found": "This AI review was not found.",
+    "feature_disabled": "This feature is not available for your Workspace right now."
   },
   "onboarding": {
     "title": "Set up your Workspace",
@@ -522,6 +523,10 @@
           "body": "You have used all AI Lints of your Plan this month. The rule findings below are complete; upgrade for more AI Lints."
         }
       }
+    },
+    "disabled": {
+      "title": "Lint is not available",
+      "body": "Lint is switched off for your Workspace at the moment. Please check back later."
     }
   }
 }

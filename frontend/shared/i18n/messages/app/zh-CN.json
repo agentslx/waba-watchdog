@@ -214,7 +214,8 @@
     "lint_draft_invalid": "请检查草稿：正文为必填项，且各部分须符合 Meta 的长度限制（页眉和页脚 60 个字符，正文 1,024 个字符，按钮 25 个字符）。",
     "lint_not_in_plan": "您当前的方案不包含 Lint。升级方案后即可检查模板草稿。",
     "lint_limit_reached": "本月方案内的 Lint 次数已用完。升级方案可获得更多次数，或等到下个月再使用。",
-    "lint_review_not_found": "未找到该 AI 审查。"
+    "lint_review_not_found": "未找到该 AI 审查。",
+    "feature_disabled": "您的工作区目前无法使用此功能。"
   },
   "onboarding": {
     "title": "设置您的工作区",
@@ -522,6 +523,10 @@
           "body": "本月方案内的 AI Lint 检查次数已用完。下方的规则检查结果完整有效；升级方案可获得更多次数。"
         }
       }
+    },
+    "disabled": {
+      "title": "Lint 暂不可用",
+      "body": "您的工作区目前已关闭 Lint 检查，请稍后再来查看。"
     }
   }
 }

@@ -94,38 +94,74 @@ describe("Plan overrides in the Workspace drawer", () => {
 });
 
 describe("feature flags", () => {
-  it("sets a flag, toggles it and removes a Workspace value", async () => {
+  const rowOf = (table: HTMLElement, name: string) =>
+    within(table)
+      .getAllByRole("row")
+      .find((r) => within(r).queryByText(name, { exact: true }))!;
+
+  it("lists every catalog flag with description, default and effective state", async () => {
+    start("/flags");
+    render(<App />);
+    const table = await screen.findByRole("table", { name: en.flags.tableLabel });
+    expect(within(table).getAllByRole("row")).toHaveLength(1 + 5);
+    const lint = rowOf(table, "lint_rules");
+    expect(within(lint).getByText(en.flags.catalog.lint_rules)).toBeInTheDocument();
+    expect(within(lint).getAllByText(en.flags.on)).toHaveLength(2); // default + in effect
+    const ai = rowOf(table, "ai_lint");
+    expect(within(ai).getByText(en.flags.costlyBadge)).toBeInTheDocument();
+    expect(within(ai).getAllByText(en.flags.off)).toHaveLength(2);
+    expect(within(rowOf(table, "maintenance_banner")).getByText(en.flags.globalOnly)).toBeInTheDocument();
+  });
+
+  it("sets a global override, adds and removes a Workspace override, reason required", async () => {
     const api = start("/flags");
     render(<App />);
     const user = userEvent.setup();
-    expect(await screen.findByText(en.flags.emptyTitle)).toBeInTheDocument();
-
-    await user.type(screen.getByLabelText(en.flags.nameLabel), "new_dashboard");
-    await user.click(screen.getByRole("button", { name: en.flags.submit }));
     const table = await screen.findByRole("table", { name: en.flags.tableLabel });
-    expect(within(table).getByText("new_dashboard")).toBeInTheDocument();
-    expect(api.flags.get("new_dashboard")?.get("global")).toBe(true);
 
-    await user.click(within(table).getByRole("button", { name: "Turn off new_dashboard for everyone" }));
-    await waitFor(() => expect(api.flags.get("new_dashboard")?.get("global")).toBe(false));
+    await user.click(within(table).getByRole("button", { name: "Change lint_rules" }));
+    expect(screen.getByLabelText(en.flags.flagLabel)).toHaveValue("lint_rules");
+    await user.selectOptions(screen.getByLabelText(en.flags.valueLabel), "off");
+    await user.click(screen.getByRole("button", { name: en.flags.submit }));
+    expect(await screen.findByText(en.flags.reasonRequired)).toBeInTheDocument();
+    expect(api.audit).toHaveLength(0);
+
+    await user.type(screen.getByLabelText(en.flags.reasonLabel), "Incident 42");
+    await user.click(screen.getByRole("button", { name: en.flags.submit }));
+    await waitFor(() => expect(api.flags.get("lint_rules")?.get("global")).toBe(false));
+    expect(await screen.findByText("Flag lint_rules saved.")).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText(en.flags.scopeLabel), "workspace");
     await user.type(screen.getByLabelText(en.flags.workspaceLabel), "ws_009");
+    await user.selectOptions(screen.getByLabelText(en.flags.valueLabel), "on");
+    await user.type(screen.getByLabelText(en.flags.reasonLabel), "Pilot");
     await user.click(screen.getByRole("button", { name: en.flags.submit }));
-    const remove = await screen.findByRole("button", { name: "Remove the value of new_dashboard for ws_009" });
-    await user.click(remove);
-    await waitFor(() => expect(api.flags.get("new_dashboard")?.has("ws_009")).toBe(false));
-    expect(api.audit.map((e) => e.action)).toEqual(["flag.set", "flag.set", "flag.set", "flag.cleared"]);
+    await waitFor(() => expect(within(rowOf(table, "lint_rules")).getByText("ws_009")).toBeInTheDocument());
+
+    await user.selectOptions(screen.getByLabelText(en.flags.valueLabel), "clear");
+    await user.type(screen.getByLabelText(en.flags.reasonLabel), "Pilot over");
+    await user.click(screen.getByRole("button", { name: en.flags.submit }));
+    await waitFor(() => expect(api.flags.get("lint_rules")?.has("ws_009")).toBe(false));
+    expect(api.audit.map((e) => e.action)).toEqual(["flag.set", "flag.set", "flag.cleared"]);
+    expect(api.audit[0]?.reason).toBe("Incident 42");
   });
 
-  it("checks the flag name before saving", async () => {
-    const api = start("/flags");
+  it("offers no Workspace override for a global-only flag", async () => {
+    start("/flags");
     render(<App />);
     const user = userEvent.setup();
-    await user.type(await screen.findByLabelText(en.flags.nameLabel), "Bad");
-    await user.click(screen.getByRole("button", { name: en.flags.submit }));
-    expect(await screen.findByText(en.flags.nameInvalid)).toBeInTheDocument();
-    expect(api.flags.size).toBe(0);
+    const table = await screen.findByRole("table", { name: en.flags.tableLabel });
+    await user.click(within(table).getByRole("button", { name: "Change maintenance_banner" }));
+    expect(screen.getByLabelText(en.flags.scopeLabel)).toBeDisabled();
+    expect(screen.getByText(en.flags.scopeGlobalOnlyHint)).toBeInTheDocument();
+  });
+
+  it("shows the catalog in Vietnamese", async () => {
+    start("/flags", "vi");
+    render(<App />);
+    const table = await screen.findByRole("table", { name: vi.flags.tableLabel });
+    expect(within(table).getByText(vi.flags.catalog.ai_lint)).toBeInTheDocument();
+    expect(within(table).getByRole("columnheader", { name: vi.flags.columns.effective })).toBeInTheDocument();
   });
 });
 
@@ -135,7 +171,7 @@ describe("audit log", () => {
     api.seed("ann@acme.example");
     api.seedPlan("ws_001");
     // Two changes through the fake API itself.
-    await fetch("http://localhost:8084/admin/flags/beta", {
+    await fetch("http://localhost:8084/admin/flags/lint_rules", {
       method: "PUT",
       headers: { authorization: `Bearer ${devToken(devIdentity("op@watchdog.example", true))}`, "content-type": "application/json" },
       body: JSON.stringify({ enabled: true, reason: "Beta" }),

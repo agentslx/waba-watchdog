@@ -36,8 +36,13 @@ impl Infra {
             Some(arn) => Arc::new(infra_event_bus::sns::SnsBus::from_env(arn).await),
             None => Arc::new(MemoryBus::new()),
         };
+        let db = config.db.connect().await?;
         Ok(Infra {
-            db: config.db.connect().await?,
+            flags: Arc::new(infra_flags::Flags::new(
+                db.clone(),
+                shared_entities::flag_catalog::CATALOG,
+            )),
+            db,
             verifier: infra_auth::from_env().await?,
             bus,
             clock: Arc::new(infra_clock::SystemClock),

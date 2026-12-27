@@ -214,7 +214,8 @@
     "lint_draft_invalid": "Periksa draf Anda: isi pesan wajib diisi, dan setiap bagian harus sesuai batas Meta (header dan footer 60 karakter, isi pesan 1.024, tombol 25).",
     "lint_not_in_plan": "Paket Anda saat ini tidak mencakup Lint. Upgrade paket untuk memeriksa draf template Anda.",
     "lint_limit_reached": "Kuota Lint di paket Anda untuk bulan ini sudah habis. Upgrade paket untuk menambah kuota, atau tunggu hingga bulan depan.",
-    "lint_review_not_found": "Tinjauan AI ini tidak ditemukan."
+    "lint_review_not_found": "Tinjauan AI ini tidak ditemukan.",
+    "feature_disabled": "Fitur ini sedang tidak tersedia untuk ruang kerja Anda."
   },
   "onboarding": {
     "title": "Siapkan ruang kerja Anda",
@@ -522,6 +523,10 @@
           "body": "Kuota Lint dengan AI di paket Anda untuk bulan ini sudah habis. Temuan aturan di bawah sudah lengkap; upgrade paket untuk menambah kuota."
         }
       }
+    },
+    "disabled": {
+      "title": "Lint tidak tersedia",
+      "body": "Saat ini Lint dinonaktifkan untuk ruang kerja Anda. Silakan periksa kembali nanti."
     }
   }
 }

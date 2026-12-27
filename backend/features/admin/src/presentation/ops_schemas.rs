@@ -7,7 +7,8 @@ use serde_json::Value;
 
 use crate::domain::entities::ops::{AuditItem, FlagSetting, FlagView, HealthReport};
 
-/// `PUT /admin/flags/{name}`. `enabled: null` (or missing) clears the value.
+/// `PUT /admin/flags/{name}`. `enabled: null` (or missing) clears the
+/// value. `reason` is required (audit log).
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FlagInput {
@@ -36,15 +37,31 @@ pub struct WorkspaceFlagJson {
 
 #[derive(Debug, Serialize)]
 pub struct FlagJson {
-    pub name: String,
+    pub name: &'static str,
+    /// Catalog default (no override set).
+    pub default: bool,
+    /// `global` (one switch) or `workspace` (also per-Workspace overrides).
+    pub scope: &'static str,
+    /// The app reads it (`GET /workspace/features`).
+    pub client_visible: bool,
+    /// LLM or other paid calls: off by default and on read errors.
+    pub costly: bool,
+    /// Value for a Workspace without its own override.
+    pub effective: bool,
     pub global: Option<FlagValueJson>,
     pub workspaces: Vec<WorkspaceFlagJson>,
 }
 
 impl From<FlagView> for FlagJson {
     fn from(v: FlagView) -> Self {
+        let effective = v.effective_global();
         FlagJson {
-            name: v.name,
+            name: v.def.name,
+            default: v.def.default,
+            scope: v.def.scope.as_str(),
+            client_visible: v.def.client_visible,
+            costly: v.def.costly,
+            effective,
             global: v.global.map(|g| FlagValueJson {
                 enabled: g.enabled,
                 updated_at: g.updated_at,

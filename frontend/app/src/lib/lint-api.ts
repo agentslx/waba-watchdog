@@ -44,12 +44,13 @@ export interface LintUsage {
 export interface LintInfo {
   languages: string[];
   usage: LintUsage;
-  /** AI Lint: `available` = a model is configured; `usage.limit` null = not in the Plan. */
+  /** AI Lint: `available` = a model is configured and the `ai_lint` flag is on; `usage.limit` null = not in the Plan. */
   ai: { available: boolean; usage: LintUsage };
 }
 
 /** Why there is (no) AI review for a Lint. `pending`: poll `getReview(review_id)`. */
-export type AiState = "off" | "unavailable" | "not_in_plan" | "limit_reached" | "pending" | "failed";
+/** `disabled`: the `ai_lint` feature flag is off (not counted). */
+export type AiState = "off" | "disabled" | "unavailable" | "not_in_plan" | "limit_reached" | "pending" | "failed";
 
 export interface LintReport {
   language: LintLanguage;

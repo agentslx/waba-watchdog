@@ -5,4 +5,5 @@ pub mod datasources {
 }
 pub mod directory;
 pub mod event_publisher;
+pub mod feature_flags;
 pub mod repository_impl;

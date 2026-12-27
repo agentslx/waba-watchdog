@@ -229,7 +229,13 @@ export const domains: DomainSpec[] = [
     // `workspace.created` (billing starts the trial).
     publishes: true,
     secrets: ["auth_verification_keys"],
-    tables: { user_profile: "readwrite", workspace: "readwrite", member: "readwrite" },
+    // Feature flags: reads the app's effective flags (`GET /workspace/features`).
+    tables: {
+      user_profile: "readwrite",
+      workspace: "readwrite",
+      member: "readwrite",
+      [FEATURE_FLAG]: "read",
+    },
     env: authEnv,
     routes: [{ prefix: "/workspace" }],
     // No token: 401 from the Lambda (cold start read the verification keys).
@@ -340,6 +346,8 @@ export const domains: DomainSpec[] = [
       user_profile: "read",
       workspace: "read",
       member: "read",
+      // Feature flags `lint_rules` / `ai_lint`.
+      [FEATURE_FLAG]: "read",
       lint_rule: "readwrite",
       lint_rule_seed: "readwrite",
       lint_usage: "readwrite",

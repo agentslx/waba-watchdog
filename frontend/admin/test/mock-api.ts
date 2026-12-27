@@ -35,6 +35,15 @@ import type {
 
 // Values copied from src/lib/api.ts: Playwright cannot import that module (Vite env).
 const FLAG_NAME = /^[a-z][a-z0-9_.-]{0,63}$/;
+
+/** The flag catalog of the fake (as `shared_entities::flag_catalog`). */
+export const MOCK_FLAG_CATALOG: ReadonlyArray<Pick<Flag, "name" | "default" | "scope" | "client_visible" | "costly">> = [
+  { name: "lint_rules", default: true, scope: "workspace", client_visible: true, costly: false },
+  { name: "ai_lint", default: false, scope: "workspace", client_visible: true, costly: true },
+  { name: "waba_connections", default: true, scope: "workspace", client_visible: true, costly: false },
+  { name: "tech_provider", default: false, scope: "workspace", client_visible: true, costly: false },
+  { name: "maintenance_banner", default: false, scope: "global", client_visible: false, costly: false },
+];
 const DISCOUNT_CODE = /^[A-Za-z0-9]{1,32}$/;
 const DISCOUNT_PLANS = ["starter", "pro", "agency"];
 const CYCLES = ["monthly", "annual"];
@@ -331,11 +340,13 @@ export class MockApi {
   }
 
   private flagJson(name: string): Flag {
+    const def = MOCK_FLAG_CATALOG.find((f) => f.name === name)!;
     const values = this.flags.get(name) ?? new Map<string, boolean>();
     const meta = { updated_at: this.now, updated_by: "user_op" };
     const g = values.get("global");
     return {
-      name,
+      ...def,
+      effective: g ?? def.default,
       global: g === undefined ? null : { enabled: g, ...meta },
       workspaces: [...values.entries()]
         .filter(([scope]) => scope !== "global")
@@ -752,8 +763,7 @@ export class MockApi {
       http.get("*/admin/flags", ({ request }) => {
         const denied = this.guard(request);
         if (denied) return denied;
-        const names = [...this.flags.keys()].filter((n) => this.flags.get(n)!.size > 0).sort();
-        return HttpResponse.json({ items: names.map((n) => this.flagJson(n)) });
+        return HttpResponse.json({ items: MOCK_FLAG_CATALOG.map((f) => this.flagJson(f.name)) });
       }),
       http.put("*/admin/flags/:name", async ({ request, params }) => {
         const denied = this.guard(request);
@@ -761,6 +771,12 @@ export class MockApi {
         const name = String(params.name);
         const body = (await request.json()) as { workspace_id?: string; enabled: boolean | null; reason?: string };
         if (!FLAG_NAME.test(name) || body.workspace_id === "") return error(400, "invalid_flag");
+        const def = MOCK_FLAG_CATALOG.find((f) => f.name === name);
+        if (!def) return error(400, "unknown_flag");
+        if (def.scope === "global" && body.workspace_id !== undefined) return error(400, "invalid_flag");
+        const reason = body.reason?.trim() ?? "";
+        if (!reason) return error(400, "reason_required");
+        if (reason.length > 500) return error(400, "reason_too_long");
         const scope = body.workspace_id ?? "global";
         const values = this.flags.get(name) ?? new Map<string, boolean>();
         this.flags.set(name, values);
@@ -775,7 +791,7 @@ export class MockApi {
             workspace_id: body.workspace_id ?? null,
             before,
             after: body.enabled,
-            reason: body.reason ?? null,
+            reason,
           });
         }
         return HttpResponse.json(this.flagJson(name));
