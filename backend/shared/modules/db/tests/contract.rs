@@ -100,6 +100,49 @@ impl Entity for DedupeKey {
     }
 }
 
+/// Counter with TTL (rate-limit window): adds on expiring items.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct Window {
+    id: String,
+    slot: String,
+    used: i64,
+    expires_at: i64,
+}
+
+impl Entity for Window {
+    const TABLE: &'static str = "window";
+    fn key(&self) -> Key {
+        Key::new(&self.id, &self.slot)
+    }
+    fn expires_at(&self) -> Option<i64> {
+        Some(self.expires_at)
+    }
+}
+
+/// An entity that tries to use a name the store keeps for itself.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+struct Sneaky {
+    id: String,
+    #[serde(rename = "_ttl")]
+    ttl: i64,
+}
+
+impl Entity for Sneaky {
+    const TABLE: &'static str = "sneaky";
+    fn key(&self) -> Key {
+        Key::single(&self.id)
+    }
+}
+
+/// Fake clock start for TTL cases (2001: long past by wall time, so only
+/// the injected clock can keep these items alive).
+const T: i64 = 1_000_000_000;
+
+fn with_clock(db: Db) -> (Db, FakeClock) {
+    let clock = FakeClock::at(T);
+    (db.with_clock(Arc::new(clock.clone())), clock)
+}
+
 fn now() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -512,6 +555,128 @@ mod cases {
         keys.put_if_absent(&fresh).await.unwrap();
     }
 
+    pub async fn transaction_add_on_expired_item_starts_from_seed(db: Db) {
+        let (db, clock) = with_clock(db);
+        let windows = db.table::<Window>();
+        let seed = |expires_at| Window {
+            id: "ip-1".into(),
+            slot: "w".into(),
+            used: 0,
+            expires_at,
+        };
+        db.transact(Transaction::new().add(&seed(T + 60), "used", 3))
+            .await
+            .unwrap();
+        clock.advance(60); // the item is expired, maybe not yet deleted
+        db.transact(Transaction::new().add(&seed(T + 120), "used", 1))
+            .await
+            .unwrap();
+        assert_eq!(
+            windows.get(&seed(0).key()).await.unwrap(),
+            Some(Window {
+                used: 1,
+                ..seed(T + 120)
+            })
+        );
+        // A live item still adds up.
+        db.transact(Transaction::new().add(&seed(T + 120), "used", 2))
+            .await
+            .unwrap();
+        assert_eq!(windows.get(&seed(0).key()).await.unwrap().unwrap().used, 3);
+    }
+
+    pub async fn reserved_field_names_are_rejected(db: Db) {
+        let sneaky = Sneaky {
+            id: "s".into(),
+            ttl: 1,
+        };
+        assert!(matches!(
+            db.table::<Sneaky>().put(&sneaky).await,
+            Err(Error::Invalid(_))
+        ));
+        assert!(matches!(
+            db.transact(Transaction::new().put(&sneaky)).await,
+            Err(Error::Invalid(_))
+        ));
+        assert_eq!(db.table::<Sneaky>().get(&sneaky.key()).await.unwrap(), None);
+    }
+
+    pub async fn pages_are_full_even_with_expired_items(db: Db) {
+        let (db, clock) = with_clock(db);
+        let windows = db.table::<Window>();
+        // Slots a..f; b, c, d expire first.
+        for (slot, ttl) in [
+            ("a", 600),
+            ("b", 60),
+            ("c", 60),
+            ("d", 60),
+            ("e", 600),
+            ("f", 600),
+        ] {
+            windows
+                .put(&Window {
+                    id: "p".into(),
+                    slot: slot.into(),
+                    used: 0,
+                    expires_at: T + ttl,
+                })
+                .await
+                .unwrap();
+        }
+        clock.advance(60);
+        let slots =
+            |p: &infra_db::Page<Window>| p.items.iter().map(|w| w.slot.clone()).collect::<Vec<_>>();
+        let first = windows.query(Query::partition("p").limit(2)).await.unwrap();
+        assert_eq!(slots(&first), ["a", "e"]);
+        let second = windows
+            .query(Query::partition("p").limit(2).after(first.next.unwrap()))
+            .await
+            .unwrap();
+        assert_eq!(slots(&second), ["f"]);
+    }
+
+    pub async fn cursors_are_logical_and_checked(db: Db) {
+        put_all(
+            &db,
+            &[
+                template("waba-1", "tpl-1", "a"),
+                template("waba-1", "tpl-2", "b"),
+                template("waba-1", "tpl-3", "c"),
+            ],
+        )
+        .await;
+        let templates = db.table::<Template>();
+        let page = templates
+            .query(Query::partition("waba-1").limit(1))
+            .await
+            .unwrap();
+        let cursor = page.next.unwrap();
+        // No physical layout (attribute names, table prefixes) in the wire form.
+        for leak in ["PK", "SK", "GSI", "template#", "_v"] {
+            assert!(!cursor.as_str().contains(leak), "{}", cursor.as_str());
+        }
+        // A cursor works on index queries too, and only within its query.
+        let by_name = templates
+            .query(Query::index(BY_NAME, "b").limit(1))
+            .await
+            .unwrap();
+        assert_eq!(ids(&by_name.items), ["tpl-2"]);
+        // Garbage is `Invalid` on every impl.
+        assert!(matches!(
+            templates
+                .query(Query::partition("waba-1").after(Cursor::from_string("not json")))
+                .await,
+            Err(Error::Invalid(_))
+        ));
+        // A well-formed cursor from elsewhere is not a backend error.
+        let foreign = Cursor::from_string(r#"["tpl-2","other-waba","tpl-2"]"#);
+        let rest = templates
+            .query(Query::partition("waba-1").after(foreign))
+            .await
+            .unwrap();
+        assert_eq!(ids(&rest.items), ["tpl-3"]);
+    }
+
     pub async fn transaction_applies_all_writes(db: Db) {
         let templates = db.table::<Template>();
         let counters = db.table::<DailySpend>();
@@ -679,6 +844,10 @@ contract!(
     add_rejects_non_integer_field,
     expired_items_are_gone,
     expiry_follows_the_injected_clock,
+    transaction_add_on_expired_item_starts_from_seed,
+    reserved_field_names_are_rejected,
+    pages_are_full_even_with_expired_items,
+    cursors_are_logical_and_checked,
     transaction_applies_all_writes,
     transaction_is_all_or_nothing,
     transaction_limits,

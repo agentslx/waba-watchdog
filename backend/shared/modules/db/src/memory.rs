@@ -6,8 +6,10 @@ use std::sync::Mutex;
 use async_trait::async_trait;
 use serde_json::Value;
 
-use crate::backend::{Backend, Condition, RawPage, RawQuery, Row, Stored, Write};
-use crate::{Cursor, Error, Key, Range};
+use crate::backend::{
+    Backend, Condition, RawPage, RawQuery, Row, Stored, Write, decode_cursor, encode_cursor,
+};
+use crate::{Error, Key, Range};
 
 type Tables = HashMap<&'static str, BTreeMap<Key, Row>>;
 
@@ -135,18 +137,20 @@ impl Backend for Memory {
             hits.reverse();
         }
         if let Some(after) = &q.after {
-            let after: (String, Key) = serde_json::from_str::<(String, String, String)>(&after.0)
-                .map(|(s, p, ps)| (s, Key::new(p, ps)))
-                .map_err(|_| Error::Invalid("bad cursor".into()))?;
+            let (sort, mut key) = decode_cursor(after)?;
+            if q.index.is_none() {
+                // Primary query: the position is always inside the queried
+                // partition (as the DynamoDB impl rebuilds it).
+                key = crate::Key::new(&q.partition, &sort);
+            }
+            let after = (sort, key);
             hits.retain(|(k, _)| if q.reverse { *k < after } else { *k > after });
         }
         let limit = q.limit.unwrap_or(usize::MAX);
         let more = hits.len() > limit;
         hits.truncate(limit);
         let next = match hits.last() {
-            Some(((s, k), _)) if more => {
-                Some(Cursor(serde_json::to_string(&(s, &k.partition, &k.sort))?))
-            }
+            Some(((s, k), _)) if more => Some(encode_cursor(s, k)?),
             _ => None,
         };
         Ok(RawPage {

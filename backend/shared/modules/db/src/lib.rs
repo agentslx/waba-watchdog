@@ -520,6 +520,12 @@ fn row<T: Entity>(item: &T) -> Result<Row, Error> {
             T::TABLE
         )));
     };
+    if let Some(k) = map.keys().find(|k| backend::is_reserved_field(k)) {
+        return Err(Error::Invalid(format!(
+            "{}: field name {k:?} is reserved by the store",
+            T::TABLE
+        )));
+    }
     Ok(Row {
         table: T::TABLE,
         key: item.key(),
