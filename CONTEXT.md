@@ -62,6 +62,10 @@ _Avoid_: Cursor, checkpoint
 The low-frequency poll that always runs, even when webhooks are healthy, to catch data Meta failed to push.
 _Avoid_: Backup sync, fallback poll
 
+**Recipient Hash**:
+A pseudonymous code that stands for one message recipient within one Workspace, made from the phone number with a secret key, so messages can be counted per recipient without keeping the number. The number itself is never stored.
+_Avoid_: Phone hash, recipient id, user id
+
 **Frequency-Cap Failure**:
 A message that failed because Meta's per-user marketing cap blocked it (error 131049).
 _Avoid_: Spam block, 131049 error (in UI)

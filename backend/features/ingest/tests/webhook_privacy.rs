@@ -1,7 +1,8 @@
 //! Seam 1: message content (inbound bodies, media, captions, locations,
-//! shared contacts, interactive replies, profile names) never reaches
-//! stored state or the event bus. Every content value in the fixtures
-//! carries a `SECRET` marker.
+//! shared contacts, interactive replies, profile names) and end-user phone
+//! numbers never reach stored state or the event bus. Every content value
+//! in the fixtures carries a `SECRET` marker; phone numbers are listed in
+//! [`END_USER_NUMBERS`].
 
 mod common;
 
@@ -41,6 +42,40 @@ const INBOUND: &[(&str, &str)] = &[
     ),
 ];
 
+const STATUSES: &[(&str, &str)] = &[
+    (
+        "sent",
+        include_str!("fixtures/meta_webhooks/messages_status_sent_with_pricing.json"),
+    ),
+    (
+        "delivered_and_read",
+        include_str!("fixtures/meta_webhooks/messages_status_delivered_and_read.json"),
+    ),
+    (
+        "frequency_cap",
+        include_str!("fixtures/meta_webhooks/messages_status_failed_frequency_cap.json"),
+    ),
+    (
+        "free_tier",
+        include_str!(
+            "fixtures/meta_webhooks/messages_status_read_without_delivered_free_tier.json"
+        ),
+    ),
+];
+
+/// Recipient and sender numbers in the fixtures (full and as the local
+/// part, so no formatted copy slips through).
+const END_USER_NUMBERS: &[&str] = &[
+    "16505551234",
+    "6505551234",
+    "5511987654321",
+    "11987654321",
+    "628123456789",
+    "8123456789",
+    "6281987654321",
+    "81987654321",
+];
+
 /// Content values in the fixtures that carry no `SECRET` marker.
 const UNMARKED_CONTENT: &[&str] = &[
     "48.8583701",
@@ -55,7 +90,11 @@ const UNMARKED_CONTENT: &[&str] = &[
 ];
 
 fn sign(body: &[u8]) -> String {
-    let mut mac = Hmac::<Sha256>::new_from_slice(APP_SECRET.as_bytes()).unwrap();
+    sign_with(APP_SECRET, body)
+}
+
+fn sign_with(secret: &str, body: &[u8]) -> String {
+    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).unwrap();
     mac.update(body);
     format!("sha256={}", hex::encode(mac.finalize().into_bytes()))
 }
@@ -118,10 +157,85 @@ async fn inbound_message_content_is_never_stored_or_published() {
         assert_eq!(stored_payloads(&h).await.len(), 1, "{kind}");
         let kept = everything_kept(&h).await;
         assert!(!kept.contains("SECRET"), "{kind}: {kept}");
-        for content in UNMARKED_CONTENT {
+        for content in UNMARKED_CONTENT.iter().chain(END_USER_NUMBERS) {
             assert!(!kept.contains(content), "{kind}: {content} in {kept}");
         }
     }
+}
+
+#[tokio::test]
+async fn recipient_numbers_are_never_stored_or_published() {
+    for (kind, body) in STATUSES {
+        let h = Harness::new().await;
+
+        let res = post(&h, body).await;
+
+        assert_eq!(res.status, 200, "{kind}");
+        assert!(!h.bus.published().is_empty(), "{kind}");
+        let kept = everything_kept(&h).await;
+        assert!(!kept.contains("recipient_id"), "{kind}: {kept}");
+        for number in END_USER_NUMBERS {
+            assert!(!kept.contains(number), "{kind}: {number} in {kept}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn published_status_carries_recipient_country_and_hash() {
+    let h = Harness::new().await;
+
+    post(&h, STATUSES[1].1).await;
+
+    let statuses: Vec<MessageStatus> = h
+        .bus
+        .published_of(event_types::MESSAGE_STATUS)
+        .iter()
+        .map(|e| e.decode().unwrap())
+        .collect();
+    let countries: Vec<Option<&str>> = statuses
+        .iter()
+        .map(|s| s.recipient_country.as_deref())
+        .collect();
+    assert_eq!(countries, [Some("US"), Some("BR")]);
+    let us = statuses[0].recipient_hash.as_deref().unwrap();
+    assert!(us.starts_with("1:"), "{us}");
+    assert_ne!(statuses[0].recipient_hash, statuses[1].recipient_hash);
+}
+
+#[tokio::test]
+async fn same_recipient_has_one_hash_per_workspace() {
+    let h = Harness::new().await;
+    let (other, _) = h.add_connection("fake-app-secret-other").await;
+    let sent = STATUSES[0].1;
+    let interactive = INBOUND[4].1;
+
+    post(&h, sent).await;
+    post(&h, interactive).await;
+    let req = Request::post(format!("/webhooks/meta/{other}"))
+        .header(
+            "x-hub-signature-256",
+            sign_with("fake-app-secret-other", sent.as_bytes()),
+        )
+        .body(Body::from(sent.to_owned()))
+        .unwrap();
+    assert_eq!(send(h.app(), req).await.status, 200);
+
+    let by_workspace: Vec<(String, String)> = h
+        .bus
+        .published_of(event_types::MESSAGE_STATUS)
+        .iter()
+        .map(|e| {
+            let s: MessageStatus = e.decode().unwrap();
+            (e.workspace_id.clone().unwrap(), s.recipient_hash.unwrap())
+        })
+        .collect();
+    assert_eq!(by_workspace.len(), 3, "{by_workspace:?}");
+    let (ws, first) = &by_workspace[0];
+    let (_, same_person) = &by_workspace[1];
+    let (other_ws, other_workspace) = &by_workspace[2];
+    assert_eq!(first, same_person, "same recipient, same Workspace");
+    assert_ne!(ws, other_ws);
+    assert_ne!(first, other_workspace, "same recipient, other Workspace");
 }
 
 #[tokio::test]
@@ -138,8 +252,7 @@ async fn stored_inbound_message_keeps_only_its_metadata() {
                 "messaging_product": "whatsapp",
                 "metadata": { "display_phone_number": "15550783881",
                               "phone_number_id": "106540352242922" },
-                "contacts": [{ "wa_id": "16505551234" }],
-                "messages": [{ "from": "16505551234", "id": "wamid.INBOUND_TEXT_0001",
+                "messages": [{ "id": "wamid.INBOUND_TEXT_0001",
                                "timestamp": "1782460900", "type": "text" }] } }] }] })
     );
 }

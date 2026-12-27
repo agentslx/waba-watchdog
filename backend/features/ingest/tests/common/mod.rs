@@ -10,11 +10,17 @@ use infra_db::Db;
 use infra_event_bus::MemoryBus;
 use ingest::Infra;
 use ingest::data::repository_impl::NewConnection;
+use ingest::domain::entities::recipient::PhoneHashKey;
 
 /// Fake values, test only.
 pub const APP_SECRET: &str = "fake-app-secret-for-tests";
 pub const WORKSPACE_ID: &str = "ws-test";
 const TEST_KEYRING: &str = "1:AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=";
+pub const TEST_PHONE_HASH_KEY: &str = "1:BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=";
+
+pub fn phone_hash_key() -> PhoneHashKey {
+    PhoneHashKey::parse(TEST_PHONE_HASH_KEY).unwrap()
+}
 
 pub struct Harness {
     pub db: Db,
@@ -33,6 +39,7 @@ impl Harness {
             db: db.clone(),
             cipher: Arc::new(Keyring::parse(TEST_KEYRING).unwrap()),
             bus: Arc::new(bus.clone()),
+            phone_hash_key: Arc::new(phone_hash_key()),
         };
         let created = infra
             .connections()

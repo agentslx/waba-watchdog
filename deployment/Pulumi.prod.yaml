@@ -14,6 +14,7 @@ config:
   # The dev stack owns the account-wide $1 budget.
   waba-watchdog:budgetEnabled: false
   # waba-watchdog:cipherMasterKeys: <set with `pulumi config set --secret cipherMasterKeys ...`>
+  # waba-watchdog:phoneHashKey: <--secret "1:$(openssl rand -base64 32)", docs/runbooks/phone-hash-key.md>
   waba-watchdog:tableDeletionProtection: true
   # PITR is billed per GB-month (usage-based, no fixed fee).
   waba-watchdog:tablePointInTimeRecovery: true

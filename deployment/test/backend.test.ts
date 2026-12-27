@@ -365,6 +365,13 @@ describe("domain list", () => {
     });
   });
 
+  it("gives only ingest the required Recipient Hash key", async () => {
+    const { domains, secrets } = await import("../src/domains.js");
+    expect(secrets.phone_hash_key).toMatchObject({ config: "phoneHashKey", required: true });
+    const users = domains.filter((d) => d.secrets?.includes("phone_hash_key")).map((d) => d.name);
+    expect(users).toEqual(["ingest"]);
+  });
+
   it("requires the internal token (a placeholder would be a valid token)", async () => {
     const { secrets } = await import("../src/domains.js");
     expect(secrets.internal_api_token.required).toBe(true);

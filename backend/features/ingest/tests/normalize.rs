@@ -49,7 +49,8 @@ fn sent_status_with_pricing() {
     );
     assert_eq!(s.status, MessageStatusKind::Sent);
     assert_eq!(s.timestamp, 1_782_460_800);
-    assert_eq!(s.recipient_id.as_deref(), Some("16505551234"));
+    // Raw Meta body: the number is not read here, only the sanitizer's output.
+    assert_eq!((s.recipient_country, s.recipient_hash), (None, None));
     assert_eq!(
         s.pricing,
         Some(Pricing {
@@ -107,7 +108,7 @@ fn new_pricing_type_and_subtype_without_billable() {
             "metadata": { "phone_number_id": "106540352242922" },
             "statuses": [{
                 "id": "wamid.A", "status": "delivered", "timestamp": 1782460805,
-                "recipient_id": "5511987654321",
+                "recipient_country": "BR", "recipient_hash": "1:00ff",
                 "pricing": { "pricing_model": "PMP", "category": "service",
                              "type": "free_customer_service", "subtype": "free_tier" }
             }]
@@ -116,6 +117,8 @@ fn new_pricing_type_and_subtype_without_billable() {
     let Observation::MessageStatus(s) = only(&body) else {
         panic!()
     };
+    assert_eq!(s.recipient_country.as_deref(), Some("BR"));
+    assert_eq!(s.recipient_hash.as_deref(), Some("1:00ff"));
     let pricing = s.pricing.unwrap();
     assert_eq!(
         pricing.pricing_type.as_deref(),

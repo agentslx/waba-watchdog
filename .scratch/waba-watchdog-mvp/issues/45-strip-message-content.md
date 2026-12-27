@@ -37,3 +37,5 @@ Open:
 - Raw payloads stored before this change (dev only, 30-day TTL) still hold content; they expire on their own.
 - `wa_id`/`from`/`recipient_id` (customer phone numbers) are kept as metadata; the Privacy Policy promises no content, not no phone numbers. Legal review may want them hashed.
 - `other_info.description` and error `message`/`details` are Meta-written text, kept for debugging.
+
+**Follow-up (hardening wave C, phone number privacy).** Product owner decided the open phone number point: `messages[].from` and `contacts[]` (only `wa_id` was left) are dropped; `statuses[].recipient_id` becomes `recipient_country` (ISO 3166 alpha-2 via `phonenumber`, only when the number is valid for one region) + `recipient_hash` (`"<key version>:<32 hex>"`, HMAC-SHA256 keyed by secret `phone_hash_key`, input = Workspace id + number). Code: `ingest::domain::entities::recipient`, `Keep::Recipient` in `sanitize_webhook.rs`. `MessageStatus` changed accordingly, `observation::VERSION` = 2. Runbook: `docs/runbooks/phone-hash-key.md`. Still open: `wamid` often embeds the recipient number in base64 (flagged in `frontend/landing/LEGAL_REVIEW.md`).

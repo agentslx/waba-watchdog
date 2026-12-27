@@ -6,6 +6,10 @@ FEATURE ?= ingest
 # come from SSM (`SSM_PREFIX`), never from code.
 export CIPHER_MASTER_KEYS ?= 1:QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI=
 
+# Local-only fake Recipient Hash key (`<version>:<base64 32 bytes>`), ingest.
+# Real key: SSM `phone_hash_key` (docs/runbooks/phone-hash-key.md).
+export PHONE_HASH_KEY ?= 1:UFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFA=
+
 # Local-only fake auth keys (docs/runbooks/auth.md): Ed25519 signing key, its
 # public key, code HMAC key. Real ones: `make auth-keygen`, stored in SSM.
 export AUTH_SIGNING_KEY ?= local1:MC4CAQAwBQYDK2VwBCIEIAKYrS8PZcUm0+9qTkENj4sjWOGlbN7GpS2QJKVN7K6C

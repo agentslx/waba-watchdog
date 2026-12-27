@@ -1,7 +1,8 @@
 //! Accepted Meta webhook body -> the same body with only metadata left.
 //! Pure: no I/O.
 //!
-//! The Privacy Policy promises we never store message content. This is an
+//! The Privacy Policy promises we never store message content, and uses
+//! the recipient's phone number only for its country. This is an
 //! allow-list: a key is kept only if it is named below for its place in
 //! the payload; everything else (inbound message bodies, media, captions,
 //! locations, shared contacts, interactive replies, reactions, referrals,
@@ -9,10 +10,20 @@
 //! unknown change fields) is dropped. Kept values are copied as they are
 //! (ids stay strings or exact integers).
 //!
+//! End-user phone numbers never pass: inbound `messages[].from` and
+//! `contacts[].wa_id` are dropped (so are Meta's business-scoped user ids,
+//! not on the list), and `statuses[].recipient_id` becomes
+//! `recipient_country` (ISO 3166 alpha-2, left out when unknown) plus
+//! `recipient_hash` (keyed, per Workspace; see `entities::recipient`).
+//! Incoming keys with those two names are dropped like any unknown key.
+//! The business's own `display_phone_number` is kept.
+//!
 //! Applied after the signature check and before the payload is stored or
 //! normalized; the dedupe hash is taken on the original body.
 
 use serde_json::{Map, Value};
+
+use crate::domain::entities::recipient::{PhoneHashKey, recipient_country};
 
 /// How to keep one key: copy its value, or keep the listed children of an
 /// object, or of each object in an array.
@@ -20,9 +31,18 @@ enum Keep {
     Value,
     Object(&'static [(&'static str, Keep)]),
     Each(&'static [(&'static str, Keep)]),
+    /// A recipient phone number: replaced by `recipient_country` and
+    /// `recipient_hash`, never copied.
+    Recipient,
 }
 
-use Keep::{Each, Object, Value as Leaf};
+use Keep::{Each, Object, Recipient, Value as Leaf};
+
+/// Who the payload belongs to: the Recipient Hash is keyed per Workspace.
+pub struct Pseudonymize<'a> {
+    pub key: &'a PhoneHashKey,
+    pub workspace_id: &'a str,
+}
 
 const ERROR: &[(&str, Keep)] = &[
     ("code", Leaf),
@@ -36,7 +56,7 @@ const STATUS: &[(&str, Keep)] = &[
     ("id", Leaf),
     ("status", Leaf),
     ("timestamp", Leaf),
-    ("recipient_id", Leaf),
+    ("recipient_id", Recipient),
     ("recipient_type", Leaf),
     (
         "conversation",
@@ -59,8 +79,9 @@ const STATUS: &[(&str, Keep)] = &[
     ("errors", Each(ERROR)),
 ];
 
-/// `messages` change value: statuses in full, inbound messages reduced to
-/// id/from/timestamp/type, contacts to `wa_id`.
+/// `messages` change value: statuses in full (recipient pseudonymized),
+/// inbound messages reduced to id/timestamp/type, contacts dropped (only
+/// profile name and number).
 const MESSAGES: &[(&str, Keep)] = &[
     ("messaging_product", Leaf),
     (
@@ -70,14 +91,8 @@ const MESSAGES: &[(&str, Keep)] = &[
     ("statuses", Each(STATUS)),
     (
         "messages",
-        Each(&[
-            ("id", Leaf),
-            ("from", Leaf),
-            ("timestamp", Leaf),
-            ("type", Leaf),
-        ]),
+        Each(&[("id", Leaf), ("timestamp", Leaf), ("type", Leaf)]),
     ),
-    ("contacts", Each(&[("wa_id", Leaf)])),
     ("errors", Each(ERROR)),
 ];
 
@@ -148,15 +163,15 @@ fn value_keys(field: &str) -> Option<&'static [(&'static str, Keep)]> {
 
 /// The body with only allowed metadata. A body that is not JSON keeps
 /// nothing (`null`).
-pub fn sanitize(body: &str) -> String {
+pub fn sanitize(body: &str, pseudonymize: &Pseudonymize<'_>) -> String {
     let kept = match serde_json::from_str::<Value>(body) {
-        Ok(root) => sanitize_root(&root),
+        Ok(root) => sanitize_root(&root, pseudonymize),
         Err(_) => Value::Null,
     };
     kept.to_string()
 }
 
-fn sanitize_root(root: &Value) -> Value {
+fn sanitize_root(root: &Value, p: &Pseudonymize<'_>) -> Value {
     let Some(root) = root.as_object() else {
         return Value::Null;
     };
@@ -166,14 +181,14 @@ fn sanitize_root(root: &Value) -> Value {
         let entries = entries
             .iter()
             .filter_map(Value::as_object)
-            .map(sanitize_entry)
+            .map(|e| sanitize_entry(e, p))
             .collect();
         out.insert("entry".into(), Value::Array(entries));
     }
     Value::Object(out)
 }
 
-fn sanitize_entry(entry: &Map<String, Value>) -> Value {
+fn sanitize_entry(entry: &Map<String, Value>, p: &Pseudonymize<'_>) -> Value {
     let mut out = Map::new();
     copy_scalar(entry, "id", &mut out);
     copy_scalar(entry, "time", &mut out);
@@ -181,14 +196,14 @@ fn sanitize_entry(entry: &Map<String, Value>) -> Value {
         let changes = changes
             .iter()
             .filter_map(Value::as_object)
-            .map(sanitize_change)
+            .map(|c| sanitize_change(c, p))
             .collect();
         out.insert("changes".into(), Value::Array(changes));
     }
     Value::Object(out)
 }
 
-fn sanitize_change(change: &Map<String, Value>) -> Value {
+fn sanitize_change(change: &Map<String, Value>, p: &Pseudonymize<'_>) -> Value {
     let mut out = Map::new();
     copy_scalar(change, "field", &mut out);
     let keys = change
@@ -196,7 +211,7 @@ fn sanitize_change(change: &Map<String, Value>) -> Value {
         .and_then(Value::as_str)
         .and_then(value_keys);
     if let (Some(keys), Some(value)) = (keys, change.get("value"))
-        && let Some(value) = keep(value, &Object(keys))
+        && let Some(value) = keep(value, &Object(keys), p)
     {
         out.insert("value".into(), value);
     }
@@ -204,29 +219,57 @@ fn sanitize_change(change: &Map<String, Value>) -> Value {
 }
 
 /// Kept part of `value` under `rule`; `None` if nothing fits the rule.
-fn keep(value: &Value, rule: &Keep) -> Option<Value> {
+/// `Recipient` is handled in [`object`] (it writes other keys).
+fn keep(value: &Value, rule: &Keep, p: &Pseudonymize<'_>) -> Option<Value> {
     match rule {
         Keep::Value => is_scalar(value).then(|| value.clone()),
-        Keep::Object(keys) => value.as_object().map(|v| Value::Object(object(v, keys))),
+        Keep::Recipient => None,
+        Keep::Object(keys) => value.as_object().map(|v| Value::Object(object(v, keys, p))),
         Keep::Each(keys) => value.as_array().map(|items| {
             Value::Array(
                 items
                     .iter()
                     .filter_map(Value::as_object)
-                    .map(|item| Value::Object(object(item, keys)))
+                    .map(|item| Value::Object(object(item, keys, p)))
                     .collect(),
             )
         }),
     }
 }
 
-fn object(value: &Map<String, Value>, keys: &[(&str, Keep)]) -> Map<String, Value> {
-    keys.iter()
-        .filter_map(|(key, rule)| {
-            let kept = keep(value.get(*key)?, rule)?;
-            Some(((*key).to_owned(), kept))
-        })
-        .collect()
+fn object(
+    value: &Map<String, Value>,
+    keys: &[(&str, Keep)],
+    p: &Pseudonymize<'_>,
+) -> Map<String, Value> {
+    let mut out = Map::new();
+    for (key, rule) in keys {
+        let Some(v) = value.get(*key) else { continue };
+        if let Keep::Recipient = rule {
+            pseudonymize_recipient(v, p, &mut out);
+        } else if let Some(kept) = keep(v, rule, p) {
+            out.insert((*key).to_owned(), kept);
+        }
+    }
+    out
+}
+
+/// `recipient_id` -> `recipient_country` (if known) + `recipient_hash`.
+/// The number itself is never written.
+fn pseudonymize_recipient(v: &Value, p: &Pseudonymize<'_>, out: &mut Map<String, Value>) {
+    let number = match v {
+        Value::String(s) => s.clone(),
+        Value::Number(n) if n.is_u64() => n.to_string(),
+        _ => return,
+    };
+    if number.trim().is_empty() {
+        return;
+    }
+    if let Some(country) = recipient_country(&number) {
+        out.insert("recipient_country".into(), Value::String(country));
+    }
+    let hash = p.key.recipient_hash(p.workspace_id, &number);
+    out.insert("recipient_hash".into(), Value::String(hash));
 }
 
 fn copy_scalar(from: &Map<String, Value>, key: &str, to: &mut Map<String, Value>) {

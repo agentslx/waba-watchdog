@@ -152,6 +152,7 @@ infra_runtime::App::new("spend", app(infra)).on_events(Arc::new(OnObservation { 
 - Composition root: `MemoryBus::new()` (tests, local) or `infra_event_bus::sns::SnsBus::from_env(topic_arn).await` (feature `sns`, env `EVENT_BUS_TOPIC_ARN`). In-process wiring: `memory_bus.subscribe(Filter::event_types([..]), handler)`.
 - SNS subscription filter policy (Pulumi): `{"event_type": ["observation.message_status", ...]}` on message attributes.
 - Event schemas live in `shared-entities` (`shared_entities::observation`: `Observation`, `MessageStatus`, `TemplateCategoryUpdate` + `Reclassification::{Impending, Applied}`, `PhoneQualityUpdate`, `TemplateQualityUpdate`, `event_types::*`, `VERSION`). Never depend on another feature crate for its events. A breaking payload change bumps the version for that type.
+- No end-user phone number leaves `ingest`: `sanitize_webhook` drops senders and turns `recipient_id` into `recipient_country` + `recipient_hash` (Recipient Hash, keyed per Workspace with secret `phone_hash_key`; `docs/runbooks/phone-hash-key.md`). Count per recipient by comparing `recipient_hash` values; never try to recover numbers.
 - Tests: Seam 1 asserts on `MemoryBus::published()` / `published_of(type)` and `envelope.decode::<T>()`. Lambda dispatch: `infra_runtime::testing::{invoke_lambda, sns_event}`. Contract suite: `shared/modules/event-bus/tests/contract.rs` (memory + SNS against a wiremock endpoint).
 
 ## Clock and schedules (`infra-clock`, `infra_runtime::on_schedule`)

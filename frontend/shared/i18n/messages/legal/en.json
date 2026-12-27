@@ -109,7 +109,7 @@
         "p1": "Account data: your name, email address, sign-in method, Workspace name, language, time zone and Workspace Currency, and the settings you choose.",
         "pGoogle": "Sign-in with Google (optional): if you choose \"Continue with Google\", Google LLC confirms your identity and sends us your email address, whether Google has verified that address, and your Google account ID. We use this data only to sign you in and to link the sign-in to your account. We do not receive your Google password or any other data from your Google account. Google processes your sign-in under its own privacy policy.",
         "p2": "Meta connection data: identifiers of your WABAs, Phone Numbers and Meta Business assets, and the access token you provide. Tokens are encrypted with AES-256-GCM before storage, are never sent back to your browser and are shown only as their last four characters.",
-        "p3": "Message metadata: for each message we receive message identifiers, delivery statuses, timestamps, Category, pricing information and error codes from Meta. We use the recipient's phone number only to work out the recipient's country, which drives Estimated Spend.",
+        "p3": "Message metadata: for each message we receive message identifiers, delivery statuses, timestamps, Category, pricing information and error codes from Meta. We do not store recipients' phone numbers. Before storage we derive the recipient's country from the number, which drives Estimated Spend, and replace the number with a pseudonymous code created with a secret key. The code lets us count messages per recipient within your Workspace (for example Frequency-Cap Failures), but it cannot be turned back into the number without that key. For incoming messages, we remove the sender's phone number and profile name.",
         "p4": "No message content: we do not store the text or media of your WhatsApp messages. If a webhook from Meta includes message content, we remove it before storage.",
         "p5": "Template data: the name, language, Category, quality rating and text of your Templates, including earlier versions, so that we can detect Reclassifications, run Lint and build Appeal Packs.",
         "p6": "Billing data: Paddle, our Merchant of Record, handles payment details. We receive your Plan, subscription status, country and invoice references, never your full card number.",
@@ -302,7 +302,7 @@
         "heading": "Annex 1: Description of the processing",
         "ul": {
           "subjects": "Data subjects: your users of the product; the recipients of your WhatsApp messages; your contacts named in Templates, if any.",
-          "categories": "Categories of data: names and email addresses of users; WABA, Phone Number and Meta Business asset identifiers; recipient phone numbers (kept in raw payloads for up to 30 days, then only the derived country); message identifiers, statuses, timestamps, pricing and error data; Template text and history. No message content and no special categories of data are intended to be processed.",
+          "categories": "Categories of data: names and email addresses of users; WABA, Phone Number and Meta Business asset identifiers; the country of each recipient's phone number and a pseudonymous recipient code derived from the number with a secret key (full recipient phone numbers are not stored); message identifiers, statuses, timestamps, pricing and error data; Template text and history. No message content and no special categories of data are intended to be processed.",
           "nature": "Nature and purpose: collecting data from Meta by API polling and webhooks, detecting Reclassifications and anomalies, calculating Estimated Spend, sending Alerts, running Lint and preparing Appeal Packs.",
           "retention": "Retention: raw payloads 30 days; duplicate-detection keys 7 days; per-message billing state 35 days; Category history, Template snapshots, Alerts and daily spend totals for the life of the Workspace; deletion within 30 days after the Workspace is deleted."
         }
@@ -314,7 +314,7 @@
           "isolation": "Logical separation of each Workspace's data, enforced in the data access layer.",
           "access": "Least-privilege access for staff and systems, multi-factor authentication for administrative access, and protected admin tools.",
           "secrets": "Secrets kept in a managed parameter store, never in source code or logs.",
-          "minimization": "Data minimization: no message content stored, short automatic retention for raw data, read-only Meta permissions where available.",
+          "minimization": "Data minimization: no message content stored, recipient phone numbers replaced by their country and a keyed pseudonymous code before storage, short automatic retention for raw data, read-only Meta permissions where available.",
           "monitoring": "Logging and monitoring of errors and security events, regular dependency updates and backups of critical data.",
           "vendors": "Due diligence of subprocessors and written data protection terms with each of them."
         }

@@ -47,6 +47,8 @@ iso_currency = "0.7.1"
 # Pure-Rust crypto (no C toolchain), so builds cross-compile for Lambda arm64.
 jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto"] }
 lambda_http = "1.0.1"
+# Recipient country (ISO 3166 alpha-2) from a phone number, Google libphonenumber metadata.
+phonenumber = "0.3.10"
 # OIDC login (Google, ...). No bundled HTTP client: `auth` passes its reqwest (rustls, no redirects).
 openidconnect = { version = "4.1.0", default-features = false }
 # CSPRNG (OS-seeded ChaCha `rand::rng()`): login codes, refresh tokens.

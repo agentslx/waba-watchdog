@@ -114,6 +114,13 @@ export const secrets = {
     required: true,
     description: "infra-cipher keyring, \"<version>:<base64 32 bytes>,...\"",
   },
+  // Required: phone numbers are guessable, so a known key would make every
+  // Recipient Hash reversible.
+  phone_hash_key: {
+    config: "phoneHashKey",
+    required: true,
+    description: "Recipient Hash HMAC key, \"<version>:<base64 32 bytes>\" (ingest only)",
+  },
   // Required: a placeholder value would itself be a valid token.
   internal_api_token: {
     config: "internalApiToken",
@@ -171,7 +178,7 @@ export const domains: DomainSpec[] = [
     name: "ingest",
     timeoutSeconds: 15,
     publishes: true,
-    secrets: ["cipher_master_keys"],
+    secrets: ["cipher_master_keys", "phone_hash_key"],
     routes: [{ prefix: "/webhooks/meta/" }],
     // Unknown connection: 404 from the Lambda (cold start read SSM keys).
     smoke: { method: "GET", path: "/webhooks/meta/smoke-test-unknown", expectStatus: 404 },
