@@ -8,8 +8,8 @@
 // once, the AI review runs as a job that this page polls until it is done (findings
 // merged, marked "AI") or failed (not counted). Without a configured model, without AI
 // Lints in the Plan or with the month's AI Lints used up, only the rules run and the
-// page says why. Advisory only: nothing is sent to Meta. Picking an existing Template
-// comes once Templates are synced (ticket 22).
+// page says why. Advisory only: nothing is sent to Meta. A synced Template can be picked
+// as the starting draft (`TemplatePicker`, ticket 22; `?template=<id>` picks one).
 import { LOCALE_INFO, formatNumber } from "@waba/i18n";
 import { Badge, Button, Callout, Card, cn, Field, Input, Select, Spinner, type Tone } from "@waba/ui";
 import { CircleAlert, CircleCheck, Lightbulb, Sparkles, TriangleAlert } from "lucide-react";
@@ -37,6 +37,7 @@ import {
   variablesOf,
 } from "@/lib/lint-api";
 import { PRICING_PATH } from "@/lib/plan-links";
+import { TemplatePicker } from "./template-picker";
 
 const SEVERITY_TONE: Record<Severity, Tone> = { high: "danger", medium: "warning", low: "info" };
 const MARK_CLASS: Record<Severity, string> = {
@@ -467,7 +468,12 @@ function Workbench({ onDisabled }: { onDisabled(): void }) {
             <h2 className="text-lg font-semibold text-foreground">{t("draftTitle")}</h2>
             {usage ? <UsageLine usage={usage} /> : null}
           </div>
-          <p className="text-sm text-muted-foreground">{t("pickLater")}</p>
+          <TemplatePicker
+            onPick={(x) => {
+              setDraft((d) => ({ ...d, header: x.header, body: x.body, footer: x.footer, buttons: x.buttons.join("\n") }));
+              if (x.language) setLanguage(x.language);
+            }}
+          />
           <Field id={ids.language} label={t("languageLabel")} hint={t("languageHint")}>
             <Select id={ids.language} value={language} onChange={(e) => setLanguage(e.target.value as LintLanguage)}>
               {LINT_LANGUAGES.map((l) => (

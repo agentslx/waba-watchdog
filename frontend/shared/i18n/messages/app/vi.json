@@ -49,7 +49,6 @@
   "templates": {
     "title": "Mẫu tin nhắn",
     "description": "Theo dõi danh mục của từng mẫu tin nhắn và sớm phát hiện việc phân loại lại từ Utility sang Marketing.",
-    "categoriesTitle": "Danh mục",
     "categories": {
       "marketing": "Marketing",
       "utility": "Utility",
@@ -60,7 +59,84 @@
     "emptyBody": "Mẫu tin nhắn sẽ hiển thị tại đây sau khi bạn kết nối WABA đầu tiên.",
     "lintTitle": "Lint bản nháp mẫu tin nhắn",
     "lintBody": "Kiểm tra nội dung mới có dấu hiệu Marketing hay không trước khi gửi cho Meta.",
-    "lintLink": "Mở Lint"
+    "lintLink": "Mở Lint",
+    "monitor": {
+      "loading": "Đang tải mẫu tin nhắn…",
+      "loadFailed": "Không thể tải mẫu tin nhắn của bạn",
+      "retry": "Thử lại",
+      "disabledTitle": "Tính năng theo dõi mẫu tin nhắn không khả dụng",
+      "disabledBody": "Tính năng theo dõi mẫu tin nhắn đã bị tắt cho không gian làm việc này. Vui lòng liên hệ bộ phận hỗ trợ nếu bạn cần.",
+      "flaggedTitle": "Mẫu tin nhắn được gắn cờ",
+      "flaggedDescription": "Các mẫu tin nhắn mà Meta sắp chuyển hoặc đã chuyển sang danh mục khác.",
+      "flaggedEmpty": "Hiện không có mẫu tin nhắn nào bị gắn cờ. Chúng tôi vẫn tiếp tục kiểm tra các mẫu tin nhắn của bạn.",
+      "allTitle": "Tất cả mẫu tin nhắn",
+      "allCount": "{count, plural, other {# mẫu tin nhắn}}",
+      "checkedNote": "Chúng tôi kiểm tra mẫu tin nhắn của bạn mỗi ngày, và cứ 6 giờ một lần trong 5 ngày cuối tháng.",
+      "columns": {
+        "name": "Mẫu tin nhắn",
+        "category": "Danh mục",
+        "status": "Trạng thái",
+        "changed": "Thay đổi gần nhất"
+      },
+      "flag": {
+        "impending": "Sắp bị phân loại lại",
+        "applied": "Đã bị phân loại lại"
+      },
+      "impendingLine": "Meta dự kiến chuyển mẫu này từ {from} sang {to}. Đã biết từ {date}.",
+      "appliedLine": "Meta đã chuyển mẫu này từ {from} sang {to} vào {date}. Bạn có thể kháng nghị đến {deadline}.",
+      "appliedLineUnknown": "Meta đã chuyển mẫu này sang {to} vào {date}. Bạn có thể kháng nghị đến {deadline}.",
+      "open": "Xem lịch sử",
+      "unknownCategory": "Không xác định",
+      "unknownStatus": "Không xác định",
+      "status": {
+        "approved": "Đã duyệt",
+        "pending": "Đang xét duyệt",
+        "rejected": "Bị từ chối",
+        "paused": "Tạm dừng",
+        "disabled": "Đã vô hiệu hóa",
+        "in_appeal": "Đang kháng nghị"
+      }
+    }
+  },
+  "templateDetail": {
+    "title": "Chi tiết mẫu tin nhắn",
+    "description": "Lịch sử danh mục và bản lưu nội dung của một mẫu tin nhắn.",
+    "back": "Quay lại mẫu tin nhắn",
+    "loading": "Đang tải mẫu tin nhắn…",
+    "loadFailed": "Không thể tải mẫu tin nhắn này",
+    "retry": "Thử lại",
+    "notFoundTitle": "Không tìm thấy mẫu tin nhắn",
+    "notFoundBody": "Mẫu tin nhắn này không thuộc không gian làm việc của bạn, hoặc chúng tôi chưa đọc được từ Meta.",
+    "lintLink": "Kiểm tra mẫu này bằng Lint",
+    "facts": {
+      "category": "Danh mục",
+      "correctCategory": "Danh mục sắp áp dụng",
+      "status": "Trạng thái",
+      "language": "Ngôn ngữ",
+      "waba": "WABA",
+      "firstSeen": "Lần đọc đầu tiên",
+      "none": "Không có"
+    },
+    "contentTitle": "Nội dung hiện tại",
+    "historyTitle": "Lịch sử",
+    "revision": "Phiên bản {number} · {date}",
+    "upcoming": "Sắp áp dụng: {category}",
+    "snapshotTitle": "Nội dung ở phiên bản này",
+    "noContent": "Bản lưu này không có nội dung.",
+    "parts": {
+      "header": "Tiêu đề",
+      "body": "Nội dung chính",
+      "footer": "Chân trang",
+      "buttons": "Nút"
+    },
+    "changes": {
+      "first_seen": "Lần đầu đọc từ Meta",
+      "category_applied": "Đã đổi danh mục",
+      "impending": "Đã thông báo phân loại lại",
+      "impending_cleared": "Đã rút lại thay đổi được thông báo",
+      "status_changed": "Đã đổi trạng thái",
+      "content_changed": "Đã đổi nội dung"
+    }
   },
   "settings": {
     "title": "Cài đặt không gian làm việc",
@@ -226,7 +302,9 @@
     "waba_already_in_workspace": "WABA này đã được kết nối trong không gian làm việc của bạn. Để dùng token mới, hãy thay token của kết nối đó.",
     "connection_not_found": "Kết nối ứng dụng Meta này không còn tồn tại. Vui lòng tải lại trang.",
     "meta_rate_limited": "Meta đang giới hạn số yêu cầu. Vui lòng thử lại sau vài phút.",
-    "meta_unavailable": "Không kết nối được với Meta. Vui lòng thử lại sau ít phút."
+    "meta_unavailable": "Không kết nối được với Meta. Vui lòng thử lại sau ít phút.",
+    "template_not_found": "Không tìm thấy mẫu tin nhắn này trong không gian làm việc của bạn.",
+    "invalid_query": "Không thể xử lý yêu cầu. Vui lòng tải lại trang và thử lại."
   },
   "onboarding": {
     "title": "Thiết lập không gian làm việc",
@@ -546,6 +624,12 @@
     "disabled": {
       "title": "Lint hiện không khả dụng",
       "body": "Lint đang tạm tắt cho không gian làm việc của bạn. Vui lòng quay lại sau."
+    },
+    "pick": {
+      "label": "Bắt đầu từ một mẫu tin nhắn",
+      "placeholder": "Chọn mẫu tin nhắn",
+      "hint": "Điền bản nháp bằng nội dung hiện tại của mẫu tin nhắn.",
+      "failed": "Không thể tải mẫu tin nhắn này. Vui lòng thử lại hoặc dán bản nháp."
     }
   },
   "connections": {

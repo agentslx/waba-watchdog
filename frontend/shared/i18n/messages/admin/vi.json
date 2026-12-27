@@ -236,6 +236,7 @@
       "lint_rules": "Lint bản nháp mẫu tin nhắn theo bộ quy tắc của từng ngôn ngữ.",
       "ai_lint": "Rà soát bằng AI, bổ sung cho bộ quy tắc Lint (dùng LLM và lượt Lint bằng AI).",
       "waba_connections": "Kết nối WABA bằng cơ chế Polling.",
+      "template_monitoring": "Đọc định kỳ mẫu tin nhắn, phát hiện phân loại lại, danh sách mẫu tin nhắn được gắn cờ và lịch sử mẫu tin nhắn.",
       "webhook_mode": "Thiết lập cơ chế Webhook cho WABA đã kết nối.",
       "tech_provider": "Kết nối WABA qua quy trình đăng ký một chạm của Meta (Tech Provider).",
       "appeal_pack": "Xuất Bộ hồ sơ kháng nghị sau khi mẫu tin nhắn bị phân loại lại.",

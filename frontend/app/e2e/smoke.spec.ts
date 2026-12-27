@@ -8,6 +8,7 @@ const PAGES = [
   { path: "alerts/", section: "alerts", nav: "alerts" },
   { path: "templates/", section: "templates", nav: "templates" },
   { path: "templates/lint/", section: "lint", nav: "templates" },
+  { path: "templates/view/", section: "templateDetail", nav: "templates" },
   { path: "plan/", section: "plan", nav: "plan" },
   { path: "plan/pricing/", section: "pricing", nav: "plan" },
   { path: "settings/", section: "settings", nav: "settings" },
@@ -48,8 +49,6 @@ for (const locale of APP_LOCALES) {
       await nav.getByRole("link", { name: m.nav.templates }).click();
       await expect(page).toHaveURL(`/${locale}/templates/`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.templates.title);
-      // Never-translated Category names stay as is.
-      await expect(page.getByText("Utility", { exact: true })).toBeVisible();
     });
   });
 }

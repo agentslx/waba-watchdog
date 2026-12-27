@@ -49,7 +49,6 @@
   "templates": {
     "title": "Templates",
     "description": "Track the Category of every Template and spot a Reclassification from Utility to Marketing early.",
-    "categoriesTitle": "Categories",
     "categories": {
       "marketing": "Marketing",
       "utility": "Utility",
@@ -60,7 +59,84 @@
     "emptyBody": "Templates appear here after you connect your first WABA.",
     "lintTitle": "Lint a Template draft",
     "lintBody": "Check new wording for Marketing signals before you submit it to Meta.",
-    "lintLink": "Open Lint"
+    "lintLink": "Open Lint",
+    "monitor": {
+      "loading": "Loading Templates…",
+      "loadFailed": "Your Templates couldn't be loaded",
+      "retry": "Try again",
+      "disabledTitle": "Template monitoring is not available",
+      "disabledBody": "Template monitoring is turned off for this Workspace. Contact support if you need it.",
+      "flaggedTitle": "Flagged Templates",
+      "flaggedDescription": "Templates that Meta is about to move to another Category, or has already moved.",
+      "flaggedEmpty": "No Template is flagged right now. We keep checking your Templates.",
+      "allTitle": "All Templates",
+      "allCount": "{count, plural, one {# Template} other {# Templates}}",
+      "checkedNote": "We check your Templates every day, and every 6 hours in the last 5 days of the month.",
+      "columns": {
+        "name": "Template",
+        "category": "Category",
+        "status": "Status",
+        "changed": "Last change"
+      },
+      "flag": {
+        "impending": "Reclassification coming",
+        "applied": "Reclassified"
+      },
+      "impendingLine": "Meta plans to move it from {from} to {to}. Known since {date}.",
+      "appliedLine": "Meta moved it from {from} to {to} on {date}. You can appeal until {deadline}.",
+      "appliedLineUnknown": "Meta moved it to {to} on {date}. You can appeal until {deadline}.",
+      "open": "View history",
+      "unknownCategory": "Unknown",
+      "unknownStatus": "Unknown",
+      "status": {
+        "approved": "Approved",
+        "pending": "In review",
+        "rejected": "Rejected",
+        "paused": "Paused",
+        "disabled": "Disabled",
+        "in_appeal": "In appeal"
+      }
+    }
+  },
+  "templateDetail": {
+    "title": "Template details",
+    "description": "Category history and content snapshots of one Template.",
+    "back": "Back to Templates",
+    "loading": "Loading the Template…",
+    "loadFailed": "This Template couldn't be loaded",
+    "retry": "Try again",
+    "notFoundTitle": "Template not found",
+    "notFoundBody": "This Template is not in your Workspace, or we haven't read it from Meta yet.",
+    "lintLink": "Lint this Template",
+    "facts": {
+      "category": "Category",
+      "correctCategory": "Upcoming Category",
+      "status": "Status",
+      "language": "Language",
+      "waba": "WABA",
+      "firstSeen": "First read",
+      "none": "None"
+    },
+    "contentTitle": "Current content",
+    "historyTitle": "History",
+    "revision": "Revision {number} · {date}",
+    "upcoming": "Upcoming: {category}",
+    "snapshotTitle": "Content at this revision",
+    "noContent": "No content in this snapshot.",
+    "parts": {
+      "header": "Header",
+      "body": "Body",
+      "footer": "Footer",
+      "buttons": "Buttons"
+    },
+    "changes": {
+      "first_seen": "First read from Meta",
+      "category_applied": "Category changed",
+      "impending": "Reclassification announced",
+      "impending_cleared": "Announced change withdrawn",
+      "status_changed": "Status changed",
+      "content_changed": "Content changed"
+    }
   },
   "settings": {
     "title": "Workspace settings",
@@ -226,7 +302,9 @@
     "waba_already_in_workspace": "This WABA is already connected in your Workspace. To use a new token, rotate the token of its connection.",
     "connection_not_found": "This Meta App Connection no longer exists. Reload the page.",
     "meta_rate_limited": "Meta is limiting requests right now. Please try again in a few minutes.",
-    "meta_unavailable": "We couldn't reach Meta. Please try again shortly."
+    "meta_unavailable": "We couldn't reach Meta. Please try again shortly.",
+    "template_not_found": "This Template was not found in your Workspace.",
+    "invalid_query": "The request could not be processed. Please reload the page and try again."
   },
   "onboarding": {
     "title": "Set up your Workspace",
@@ -546,6 +624,12 @@
     "disabled": {
       "title": "Lint is not available",
       "body": "Lint is switched off for your Workspace at the moment. Please check back later."
+    },
+    "pick": {
+      "label": "Start from a Template",
+      "placeholder": "Choose a Template",
+      "hint": "Fills in the draft with the Template's current content.",
+      "failed": "This Template couldn't be loaded. Try again or paste the draft."
     }
   },
   "connections": {

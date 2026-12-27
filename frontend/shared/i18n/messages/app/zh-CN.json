@@ -49,7 +49,6 @@
   "templates": {
     "title": "模板",
     "description": "跟踪每个模板的类别，及早发现从 Utility 到 Marketing 的重新分类。",
-    "categoriesTitle": "类别",
     "categories": {
       "marketing": "Marketing",
       "utility": "Utility",
@@ -60,7 +59,84 @@
     "emptyBody": "连接第一个 WABA 后，模板将显示在此处。",
     "lintTitle": "对模板草稿进行 Lint 检查",
     "lintBody": "在提交给 Meta 之前，检查新文案中是否有 Marketing 信号。",
-    "lintLink": "打开 Lint"
+    "lintLink": "打开 Lint",
+    "monitor": {
+      "loading": "正在加载模板…",
+      "loadFailed": "无法加载您的模板",
+      "retry": "重试",
+      "disabledTitle": "模板监控不可用",
+      "disabledBody": "此工作区已关闭模板监控。如有需要，请联系支持团队。",
+      "flaggedTitle": "已标记的模板",
+      "flaggedDescription": "Meta 即将或已经将其调整到其他类别的模板。",
+      "flaggedEmpty": "目前没有被标记的模板。我们会持续检查您的模板。",
+      "allTitle": "全部模板",
+      "allCount": "{count, plural, other {# 个模板}}",
+      "checkedNote": "我们每天检查您的模板，并在每月最后 5 天内每 6 小时检查一次。",
+      "columns": {
+        "name": "模板",
+        "category": "类别",
+        "status": "状态",
+        "changed": "最近变更"
+      },
+      "flag": {
+        "impending": "即将重新分类",
+        "applied": "已重新分类"
+      },
+      "impendingLine": "Meta 计划将其从 {from} 调整为 {to}。自 {date} 起已知。",
+      "appliedLine": "Meta 已于 {date} 将其从 {from} 调整为 {to}。您可在 {deadline} 前提出申诉。",
+      "appliedLineUnknown": "Meta 已于 {date} 将其调整为 {to}。您可在 {deadline} 前提出申诉。",
+      "open": "查看历史",
+      "unknownCategory": "未知",
+      "unknownStatus": "未知",
+      "status": {
+        "approved": "已批准",
+        "pending": "审核中",
+        "rejected": "已拒绝",
+        "paused": "已暂停",
+        "disabled": "已停用",
+        "in_appeal": "申诉中"
+      }
+    }
+  },
+  "templateDetail": {
+    "title": "模板详情",
+    "description": "单个模板的类别历史和内容快照。",
+    "back": "返回模板",
+    "loading": "正在加载模板…",
+    "loadFailed": "无法加载此模板",
+    "retry": "重试",
+    "notFoundTitle": "未找到模板",
+    "notFoundBody": "此模板不在您的工作区中，或我们尚未从 Meta 读取到它。",
+    "lintLink": "用 Lint 检查此模板",
+    "facts": {
+      "category": "类别",
+      "correctCategory": "即将调整为",
+      "status": "状态",
+      "language": "语言",
+      "waba": "WABA",
+      "firstSeen": "首次读取",
+      "none": "无"
+    },
+    "contentTitle": "当前内容",
+    "historyTitle": "历史",
+    "revision": "版本 {number} · {date}",
+    "upcoming": "即将调整为：{category}",
+    "snapshotTitle": "此版本的内容",
+    "noContent": "此快照没有内容。",
+    "parts": {
+      "header": "页眉",
+      "body": "正文",
+      "footer": "页脚",
+      "buttons": "按钮"
+    },
+    "changes": {
+      "first_seen": "首次从 Meta 读取",
+      "category_applied": "类别已变更",
+      "impending": "已公布重新分类",
+      "impending_cleared": "已撤回公布的变更",
+      "status_changed": "状态已变更",
+      "content_changed": "内容已变更"
+    }
   },
   "settings": {
     "title": "工作区设置",
@@ -226,7 +302,9 @@
     "waba_already_in_workspace": "此 WABA 已在您的工作区中连接。如需使用新令牌，请替换其连接的令牌。",
     "connection_not_found": "此 Meta 应用连接已不存在。请刷新页面。",
     "meta_rate_limited": "Meta 目前正在限制请求，请几分钟后重试。",
-    "meta_unavailable": "暂时无法连接 Meta，请稍后重试。"
+    "meta_unavailable": "暂时无法连接 Meta，请稍后重试。",
+    "template_not_found": "在您的工作区中找不到此模板。",
+    "invalid_query": "无法处理该请求。请刷新页面后重试。"
   },
   "onboarding": {
     "title": "设置您的工作区",
@@ -546,6 +624,12 @@
     "disabled": {
       "title": "Lint 暂不可用",
       "body": "您的工作区目前已关闭 Lint 检查，请稍后再来查看。"
+    },
+    "pick": {
+      "label": "从模板开始",
+      "placeholder": "选择模板",
+      "hint": "用模板的当前内容填写草稿。",
+      "failed": "无法加载此模板。请重试或粘贴草稿。"
     }
   },
   "connections": {

@@ -236,6 +236,7 @@
       "lint_rules": "Lint of Template drafts with the rules per language.",
       "ai_lint": "AI review on top of the Lint rules (uses an LLM and AI Lints).",
       "waba_connections": "Connect a WABA in Polling mode.",
+      "template_monitoring": "Template polling, Reclassification detection, flagged Templates and Template history.",
       "webhook_mode": "Set up Webhook mode for a connected WABA.",
       "tech_provider": "Connect a WABA through Meta's one-click signup (Tech Provider).",
       "appeal_pack": "Export an Appeal Pack after a Reclassification.",

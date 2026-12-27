@@ -41,6 +41,7 @@ export const MOCK_FLAG_CATALOG: ReadonlyArray<Pick<Flag, "name" | "default" | "s
   { name: "lint_rules", default: true, scope: "workspace", client_visible: true, costly: false },
   { name: "ai_lint", default: false, scope: "workspace", client_visible: true, costly: true },
   { name: "waba_connections", default: true, scope: "workspace", client_visible: true, costly: false },
+  { name: "template_monitoring", default: true, scope: "workspace", client_visible: true, costly: false },
   { name: "tech_provider", default: false, scope: "workspace", client_visible: true, costly: false },
   { name: "maintenance_banner", default: false, scope: "global", client_visible: false, costly: false },
 ];

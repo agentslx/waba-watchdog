@@ -27,6 +27,11 @@
 // `discount_code_invalid`. The founding-member offer is off unless a test calls
 // `setFoundingOffer`; then annual checkouts without a code get `FOUNDING_DISCOUNT_ID`.
 //
+// Template monitoring (`templates` API): GET /templates/catalog (`?flagged=true`) and
+// GET /templates/catalog/{id} over `MOCK_TEMPLATES`, seeded with a Workspace's first
+// WABA 1001 connection (`seedConnection` or POST /connections); `template_monitoring`
+// off: 403 feature_disabled.
+//
 // Meta App Connections (the `ingest` API, /connections): fake system user tokens in
 // `META_TOKENS` (anything else is `token_invalid`); each connects WABA 1001 (EUR) unless
 // noted. Rotation accepts any known token that reads the connection's WABAs.
@@ -57,6 +62,75 @@ import type {
   Subscription,
 } from "../src/lib/api";
 import type { Finding, LintRequest, LintResult, LintReview, LintUsage, ReviewFailure } from "../src/lib/lint-api";
+import type { TemplateDetail } from "../src/lib/templates-api";
+
+const body = (text: string, extra: object[] = []) => [{ type: "BODY", text }, ...extra];
+
+/**
+ * Templates of WABA 1001 as `templates` holds them after the first polls (seeded with
+ * every connection): `order_update` has an Impending Reclassification (Utility to
+ * Marketing), `shipping_notice` was reclassified (Applied, Meta gave no previous
+ * Category), `spring_sale` is plain Marketing.
+ */
+export const MOCK_TEMPLATES: TemplateDetail[] = [
+  {
+    template: {
+      id: "3001", waba_id: "1001", name: "order_update", language: "en_US", status: "APPROVED",
+      category: "UTILITY", correct_category: "MARKETING", flag: "impending",
+      impending_since: 1798400000, applies_at: null, applied: null, revision: 2,
+      first_seen_at: 1798300000, changed_at: 1798400000,
+    },
+    components: body("Hi {{1}}, your order {{2}} has shipped. Don't miss our new collection!", [
+      { type: "FOOTER", text: "Acme Support" },
+      { type: "BUTTONS", buttons: [{ type: "URL", text: "Track order" }] },
+    ]),
+    history: [
+      {
+        revision: 2, observed_at: 1798400000, changes: ["impending"], previous_category: null,
+        status: "APPROVED", category: "UTILITY", correct_category: "MARKETING",
+        components: body("Hi {{1}}, your order {{2}} has shipped. Don't miss our new collection!"),
+      },
+      {
+        revision: 1, observed_at: 1798300000, changes: ["first_seen"], previous_category: null,
+        status: "APPROVED", category: "UTILITY", correct_category: null,
+        components: body("Hi {{1}}, your order {{2}} has shipped. Don't miss our new collection!"),
+      },
+    ],
+  },
+  {
+    template: {
+      id: "3004", waba_id: "1001", name: "shipping_notice", language: "pt_BR", status: "APPROVED",
+      category: "MARKETING", correct_category: null, flag: "applied", impending_since: null, applies_at: null,
+      applied: { from: "UTILITY", to: "MARKETING", at: 1798500000, appeal_until: 1803684000 },
+      revision: 2, first_seen_at: 1798300000, changed_at: 1798500000,
+    },
+    components: body("Seu pedido {{1}} saiu para entrega."),
+    history: [
+      {
+        revision: 2, observed_at: 1798500000, changes: ["category_applied"], previous_category: "UTILITY",
+        status: "APPROVED", category: "MARKETING", correct_category: null, components: body("Seu pedido {{1}} saiu para entrega."),
+      },
+      {
+        revision: 1, observed_at: 1798300000, changes: ["first_seen"], previous_category: null,
+        status: "APPROVED", category: "UTILITY", correct_category: null, components: body("Seu pedido {{1}} saiu para entrega."),
+      },
+    ],
+  },
+  {
+    template: {
+      id: "3002", waba_id: "1001", name: "spring_sale", language: "en_US", status: "APPROVED",
+      category: "MARKETING", correct_category: null, flag: null, impending_since: null, applies_at: null,
+      applied: null, revision: 1, first_seen_at: 1798300000, changed_at: 1798300000,
+    },
+    components: body("Spring sale: 20% off everything this week."),
+    history: [
+      {
+        revision: 1, observed_at: 1798300000, changes: ["first_seen"], previous_category: null,
+        status: "APPROVED", category: "MARKETING", correct_category: null, components: body("Spring sale: 20% off everything this week."),
+      },
+    ],
+  },
+];
 
 /** WABA 1001 as the fake Meta discovers it. */
 export const MOCK_WABA: ConnectedWaba = {
@@ -170,7 +244,16 @@ const NO_FOUNDING: FoundingOffer = { available: false, percent_off: 40, member: 
 const LINT_API = /^https?:\/\/[^/]+\/templates\/lint$/;
 
 /** The fake's feature flags (the backend defaults AI Lint off; the fake turns it on). */
-export const MOCK_FEATURES = { lint_rules: true, ai_lint: true, waba_connections: true, tech_provider: false } as const;
+export const MOCK_FEATURES = {
+  lint_rules: true,
+  ai_lint: true,
+  waba_connections: true,
+  template_monitoring: true,
+  tech_provider: false,
+} as const;
+/** Template monitoring (`templates` API) at an origin root, with or without a query. */
+const CATALOG_API = /^https?:\/\/[^/]+\/templates\/catalog(\?.*)?$/;
+const TEMPLATE_API = /^https?:\/\/[^/]+\/templates\/catalog\/[^/?]+$/;
 const REVIEW_API = /^https?:\/\/[^/]+\/templates\/lint\/reviews\/[^/]+$/;
 
 const verdictOf = (findings: Finding[]): LintResult["verdict"] =>
@@ -359,6 +442,9 @@ export class MockApi {
     return { period: "2026-12", used, limit, remaining };
   }
 
+  /** Templates per Workspace id (`MOCK_TEMPLATES` arrive with the first connection). */
+  readonly templates = new Map<string, TemplateDetail[]>();
+
   /** Meta App Connections per Workspace id. */
   readonly connections = new Map<string, MetaConnection[]>();
   private connectionSeq = 0;
@@ -381,6 +467,8 @@ export class MockApi {
       wabas: structuredClone(wabas),
     };
     this.connections.set(workspaceId, [...(this.connections.get(workspaceId) ?? []), connection]);
+    if (wabas.some((w) => w.id === MOCK_WABA.id) && !this.templates.has(workspaceId))
+      this.templates.set(workspaceId, structuredClone(MOCK_TEMPLATES));
     return connection;
   }
 
@@ -641,6 +729,25 @@ export class MockApi {
         }
         const result: LintResult = { language: body.language, verdict: verdictOf(findings), findings, usage: this.lintUsage(id), ai };
         return HttpResponse.json(result);
+      }),
+      http.get(CATALOG_API, ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        if (!this.features.template_monitoring) return error(403, "feature_disabled");
+        const flagged = new URL(request.url).searchParams.get("flagged") === "true";
+        const list = (this.templates.get(profile.workspace.id) ?? [])
+          .map((t) => t.template)
+          .filter((t) => !flagged || t.flag)
+          .sort((a, b) => a.id.localeCompare(b.id));
+        return HttpResponse.json({ templates: list, next: null });
+      }),
+      http.get(TEMPLATE_API, ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        if (!this.features.template_monitoring) return error(403, "feature_disabled");
+        const id = decodeURIComponent(new URL(request.url).pathname.split("/").pop() ?? "");
+        const found = (this.templates.get(profile.workspace.id) ?? []).find((t) => t.template.id === id);
+        return found ? HttpResponse.json(found) : error(404, "template_not_found");
       }),
       http.get(REVIEW_API, ({ request }) => {
         const profile = this.authed(request);

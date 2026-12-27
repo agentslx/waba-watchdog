@@ -1,18 +1,11 @@
-import { Badge, Card, EmptyState, PageHeader, type Tone } from "@waba/ui";
-import { FileText, SearchCheck } from "lucide-react";
+import { Card, PageHeader } from "@waba/ui";
+import { SearchCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { TemplateMonitor } from "@/components/template-monitor";
 import { Link } from "@/i18n/navigation";
 import { UnlessFeatureOff } from "@/lib/features";
 import type { LocalePageProps } from "@/lib/page-props";
-
-// Category names are Meta terms and stay untranslated (see glossary).
-const CATEGORIES: ReadonlyArray<{ key: "marketing" | "utility" | "authentication" | "service"; tone: Tone }> = [
-  { key: "marketing", tone: "warning" },
-  { key: "utility", tone: "info" },
-  { key: "authentication", tone: "success" },
-  { key: "service", tone: "neutral" },
-];
 
 export async function generateMetadata({ params }: LocalePageProps): Promise<Metadata> {
   const { locale } = await params;
@@ -28,16 +21,6 @@ export default async function TemplatesPage({ params }: LocalePageProps) {
   return (
     <>
       <PageHeader title={t("title")} description={t("description")} />
-      <Card className="mb-6">
-        <h2 className="mb-3 text-sm font-semibold text-foreground">{t("categoriesTitle")}</h2>
-        <ul className="flex flex-wrap gap-2">
-          {CATEGORIES.map(({ key, tone }) => (
-            <li key={key}>
-              <Badge tone={tone}>{t(`categories.${key}`)}</Badge>
-            </li>
-          ))}
-        </ul>
-      </Card>
       <UnlessFeatureOff name="lint_rules">
         <Card className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0 space-y-1">
@@ -53,7 +36,7 @@ export default async function TemplatesPage({ params }: LocalePageProps) {
           </Link>
         </Card>
       </UnlessFeatureOff>
-      <EmptyState title={t("emptyTitle")} body={t("emptyBody")} icon={<FileText className="size-6" />} />
+      <TemplateMonitor />
     </>
   );
 }

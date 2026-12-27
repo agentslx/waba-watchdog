@@ -49,7 +49,6 @@
   "templates": {
     "title": "Plantillas",
     "description": "Controla la categoría de cada plantilla y detecta a tiempo una reclasificación de Utility a Marketing.",
-    "categoriesTitle": "Categorías",
     "categories": {
       "marketing": "Marketing",
       "utility": "Utility",
@@ -60,7 +59,84 @@
     "emptyBody": "Las plantillas aparecerán aquí cuando conectes tu primera WABA.",
     "lintTitle": "Lint de un borrador de plantilla",
     "lintBody": "Revisa si un texto nuevo tiene señales de Marketing antes de enviarlo a Meta.",
-    "lintLink": "Abrir Lint"
+    "lintLink": "Abrir Lint",
+    "monitor": {
+      "loading": "Cargando plantillas…",
+      "loadFailed": "No pudimos cargar tus plantillas",
+      "retry": "Reintentar",
+      "disabledTitle": "El monitoreo de plantillas no está disponible",
+      "disabledBody": "El monitoreo de plantillas está desactivado para este espacio de trabajo. Contacta a soporte si lo necesitas.",
+      "flaggedTitle": "Plantillas señaladas",
+      "flaggedDescription": "Plantillas que Meta está por cambiar de categoría o que ya cambió.",
+      "flaggedEmpty": "Ninguna plantilla está señalada por ahora. Seguimos revisando tus plantillas.",
+      "allTitle": "Todas las plantillas",
+      "allCount": "{count, plural, one {# plantilla} other {# plantillas}}",
+      "checkedNote": "Revisamos tus plantillas todos los días y cada 6 horas en los últimos 5 días del mes.",
+      "columns": {
+        "name": "Plantilla",
+        "category": "Categoría",
+        "status": "Estado",
+        "changed": "Último cambio"
+      },
+      "flag": {
+        "impending": "Reclasificación próxima",
+        "applied": "Reclasificada"
+      },
+      "impendingLine": "Meta prevé cambiarla de {from} a {to}. Lo sabemos desde el {date}.",
+      "appliedLine": "Meta la cambió de {from} a {to} el {date}. Puedes apelar hasta el {deadline}.",
+      "appliedLineUnknown": "Meta la cambió a {to} el {date}. Puedes apelar hasta el {deadline}.",
+      "open": "Ver historial",
+      "unknownCategory": "Desconocida",
+      "unknownStatus": "Desconocido",
+      "status": {
+        "approved": "Aprobada",
+        "pending": "En revisión",
+        "rejected": "Rechazada",
+        "paused": "En pausa",
+        "disabled": "Desactivada",
+        "in_appeal": "En apelación"
+      }
+    }
+  },
+  "templateDetail": {
+    "title": "Detalle de la plantilla",
+    "description": "Historial de categorías e instantáneas del contenido de una plantilla.",
+    "back": "Volver a plantillas",
+    "loading": "Cargando la plantilla…",
+    "loadFailed": "No pudimos cargar esta plantilla",
+    "retry": "Reintentar",
+    "notFoundTitle": "No encontramos la plantilla",
+    "notFoundBody": "Esta plantilla no está en tu espacio de trabajo o todavía no la leímos de Meta.",
+    "lintLink": "Revisar esta plantilla con Lint",
+    "facts": {
+      "category": "Categoría",
+      "correctCategory": "Próxima categoría",
+      "status": "Estado",
+      "language": "Idioma",
+      "waba": "WABA",
+      "firstSeen": "Primera lectura",
+      "none": "Ninguna"
+    },
+    "contentTitle": "Contenido actual",
+    "historyTitle": "Historial",
+    "revision": "Revisión {number} · {date}",
+    "upcoming": "Próxima: {category}",
+    "snapshotTitle": "Contenido en esta revisión",
+    "noContent": "Esta instantánea no tiene contenido.",
+    "parts": {
+      "header": "Encabezado",
+      "body": "Cuerpo",
+      "footer": "Pie de página",
+      "buttons": "Botones"
+    },
+    "changes": {
+      "first_seen": "Primera lectura desde Meta",
+      "category_applied": "Cambio de categoría",
+      "impending": "Reclasificación anunciada",
+      "impending_cleared": "Cambio anunciado retirado",
+      "status_changed": "Cambio de estado",
+      "content_changed": "Cambio de contenido"
+    }
   },
   "settings": {
     "title": "Configuración del espacio de trabajo",
@@ -226,7 +302,9 @@
     "waba_already_in_workspace": "Esta WABA ya está conectada en tu espacio de trabajo. Para usar un token nuevo, reemplaza el token de su conexión.",
     "connection_not_found": "Esta conexión de app de Meta ya no existe. Recarga la página.",
     "meta_rate_limited": "Meta está limitando las solicitudes en este momento. Inténtalo de nuevo en unos minutos.",
-    "meta_unavailable": "No pudimos comunicarnos con Meta. Inténtalo de nuevo en un momento."
+    "meta_unavailable": "No pudimos comunicarnos con Meta. Inténtalo de nuevo en un momento.",
+    "template_not_found": "No encontramos esta plantilla en tu espacio de trabajo.",
+    "invalid_query": "No pudimos procesar la solicitud. Vuelve a cargar la página e inténtalo de nuevo."
   },
   "onboarding": {
     "title": "Configura tu espacio de trabajo",
@@ -546,6 +624,12 @@
     "disabled": {
       "title": "Lint no está disponible",
       "body": "Por el momento, Lint está desactivado para tu espacio de trabajo. Vuelve a consultar más tarde."
+    },
+    "pick": {
+      "label": "Partir de una plantilla",
+      "placeholder": "Elige una plantilla",
+      "hint": "Completa el borrador con el contenido actual de la plantilla.",
+      "failed": "No pudimos cargar esta plantilla. Inténtalo de nuevo o pega el borrador."
     }
   },
   "connections": {

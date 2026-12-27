@@ -11,7 +11,7 @@ import { authorized, type Features, getFeatures } from "./api";
 import { useAuth } from "./auth/context";
 
 /** Flags the app reads (catalog `shared_entities::flag_catalog`). */
-export type FeatureName = "lint_rules" | "ai_lint" | "waba_connections" | "tech_provider";
+export type FeatureName = "lint_rules" | "ai_lint" | "waba_connections" | "template_monitoring" | "tech_provider";
 
 const STALE_MS = 30_000;
 
