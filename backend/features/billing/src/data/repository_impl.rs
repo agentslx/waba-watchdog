@@ -1,4 +1,6 @@
 use async_trait::async_trait;
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use infra_audit::{Actor, AuditEntry, AuditLog};
 use infra_db::{Cursor, Db, Error as DbError, Query, Range, Transaction};
 use shared_entities::entitlements::{ChangeReason, PlanId};
@@ -19,7 +21,7 @@ use crate::domain::entities::subscription::{Cycle, PaidSubscription, Subscriptio
 use crate::domain::entities::usage::Usage;
 use crate::domain::repositories::{
     AuditRecord, AuditedChange, Change, DiscountPage, DiscountRepository, FoundingRepository,
-    PlanStateRepository, ProcessedEvents, StorageError, UsageRepository,
+    PageError, PlanStateRepository, ProcessedEvents, StorageError, UsageRepository,
 };
 
 /// Retries of a read-modify-write when another write won the race.
@@ -510,14 +512,19 @@ fn to_discount_record(r: DiscountRow) -> Result<DiscountRecord, StorageError> {
     })
 }
 
-/// Cursors are the tables API cursor, hex-encoded (URL safe, opaque).
+/// Cursors are the tables API cursor, base64url without padding (URL safe,
+/// opaque): the same wire form as the workspace directory and audit log.
 fn encode_cursor(c: &Cursor) -> String {
-    hex::encode(c.as_str())
+    URL_SAFE_NO_PAD.encode(c.as_str())
 }
 
-fn decode_cursor(s: &str) -> Option<Cursor> {
-    let bytes = hex::decode(s).ok()?;
-    String::from_utf8(bytes).ok().map(Cursor::from_string)
+fn decode_cursor(s: &str) -> Result<Cursor, PageError> {
+    let bytes = URL_SAFE_NO_PAD
+        .decode(s)
+        .map_err(|_| PageError::InvalidCursor)?;
+    String::from_utf8(bytes)
+        .map(Cursor::from_string)
+        .map_err(|_| PageError::InvalidCursor)
 }
 
 pub struct DbDiscountRepository {
@@ -536,19 +543,23 @@ impl DbDiscountRepository {
 
 #[async_trait]
 impl DiscountRepository for DbDiscountRepository {
-    async fn list(&self, limit: usize, cursor: Option<&str>) -> Result<DiscountPage, StorageError> {
+    async fn list(&self, limit: usize, cursor: Option<&str>) -> Result<DiscountPage, PageError> {
         let mut q = Query::index(DISCOUNTS_BY_CREATED, DISCOUNTS_PARTITION)
             .reverse()
             .limit(limit);
         if let Some(c) = cursor {
-            q = q.after(decode_cursor(c).ok_or_else(|| StorageError("bad cursor".to_owned()))?);
+            q = q.after(decode_cursor(c)?);
         }
         let page = self
             .db
             .table::<DiscountRow>()
             .query(q)
             .await
-            .map_err(storage)?;
+            .map_err(|e| match e {
+                // A well-formed cursor of another list or position.
+                DbError::Invalid(_) => PageError::InvalidCursor,
+                e => PageError::Storage(storage(e)),
+            })?;
         Ok(DiscountPage {
             items: page
                 .items

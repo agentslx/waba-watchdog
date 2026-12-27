@@ -11,6 +11,16 @@ use crate::domain::entities::usage::Usage;
 #[error("storage error: {0}")]
 pub struct StorageError(pub String);
 
+/// Reading one page of a list.
+#[derive(Debug, thiserror::Error)]
+pub enum PageError {
+    /// The cursor is not one this list handed out.
+    #[error("invalid cursor")]
+    InvalidCursor,
+    #[error(transparent)]
+    Storage(#[from] StorageError),
+}
+
 /// One read-modify-write step: returns `true` when it changed the state.
 pub type Change<'a> = &'a (dyn Fn(&mut PlanState) -> bool + Send + Sync);
 
@@ -274,7 +284,7 @@ pub struct DiscountPage {
 #[async_trait]
 pub trait DiscountRepository: Send + Sync {
     /// Newest first.
-    async fn list(&self, limit: usize, cursor: Option<&str>) -> Result<DiscountPage, StorageError>;
+    async fn list(&self, limit: usize, cursor: Option<&str>) -> Result<DiscountPage, PageError>;
 
     async fn get(&self, id: &str) -> Result<Option<DiscountRecord>, StorageError>;
 
