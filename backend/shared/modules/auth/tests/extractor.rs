@@ -188,6 +188,8 @@ fn dev_mode_is_refused_in_production() {
     assert!(dev_mode_allowed_in(env(&[("APP_ENV", "dev")])).is_ok());
     assert!(dev_mode_allowed_in(env(&[("APP_ENV", "prod")])).is_err());
     assert!(dev_mode_allowed_in(env(&[("APP_ENV", "Production")])).is_err());
-    assert!(dev_mode_allowed_in(env(&[("AWS_EXECUTION_ENV", "AWS_Lambda_provided.al2023")])).is_err());
+    assert!(
+        dev_mode_allowed_in(env(&[("AWS_EXECUTION_ENV", "AWS_Lambda_provided.al2023")])).is_err()
+    );
     assert!(dev_mode_allowed_in(env(&[("AWS_LAMBDA_RUNTIME_API", "127.0.0.1:9001")])).is_err());
 }
