@@ -129,7 +129,10 @@ impl Res {
 pub struct Opts {
     pub origin: Option<&'static str>,
     pub requested_with: bool,
+    /// The edge's `X-Edge-Client-Ip` (= `CF-Connecting-IP`).
     pub ip: &'static str,
+    /// `X-Forwarded-For` as some front end might set it; never trusted.
+    pub forwarded_for: Option<String>,
     pub cookie: Option<String>,
     /// `Authorization: Bearer <token>`.
     pub bearer: Option<String>,
@@ -143,6 +146,7 @@ impl Default for Opts {
             origin: Some(ORIGIN),
             requested_with: true,
             ip: "203.0.113.7",
+            forwarded_for: None,
             cookie: None,
             bearer: None,
             raw_cookie: None,
@@ -155,7 +159,13 @@ impl TestApp {
         let mut req = Request::builder()
             .method("POST")
             .uri(path)
-            .header("x-forwarded-for", format!("{}, 10.0.0.1", opts.ip));
+            .header("x-edge-client-ip", opts.ip)
+            .header(
+                "x-forwarded-for",
+                opts.forwarded_for
+                    .clone()
+                    .unwrap_or_else(|| format!("{}, 10.0.0.1", opts.ip)),
+            );
         if let Some(o) = opts.origin {
             req = req.header(header::ORIGIN, o);
         }
@@ -186,7 +196,7 @@ impl TestApp {
         let mut req = Request::builder()
             .method("GET")
             .uri(path_and_query)
-            .header("x-forwarded-for", "203.0.113.7, 10.0.0.1");
+            .header("x-edge-client-ip", "203.0.113.7");
         if let Some(c) = cookie {
             req = req.header(header::COOKIE, c);
         }
@@ -287,7 +297,7 @@ impl TestApp {
         let mut req = Request::builder()
             .method(method)
             .uri(path)
-            .header("x-forwarded-for", "203.0.113.7, 10.0.0.1")
+            .header("x-edge-client-ip", "203.0.113.7")
             .header(header::ORIGIN, ORIGIN)
             .header("x-requested-with", "fetch")
             .header(header::AUTHORIZATION, format!("Bearer {token}"));
