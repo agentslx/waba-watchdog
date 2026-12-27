@@ -1,5 +1,5 @@
 // Two-step verification in the built admin portal (MSW): a new admin must
-// enroll TOTP before anything else; the Security page shows the status.
+// enroll TOTP before anything else; the Profile page shows the status.
 import { MOCK_CODE, MOCK_TOTP_CODE } from "@waba/auth/testing";
 import { ADMIN_LOCALES, ADMIN_MESSAGES } from "@waba/i18n";
 import { LOCALE_STORAGE_KEY } from "../src/i18n";
@@ -33,8 +33,11 @@ for (const locale of ADMIN_LOCALES) {
     await page.getByRole("button", { name: m.mfa.continue }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.workspaces.title);
 
-    await page.getByRole("navigation", { name: m.nav.label }).getByRole("link", { name: m.nav.security }).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.security.title);
-    await expect(page.getByText(m.security.statusOn)).toBeVisible();
+    // Profile entry at the bottom of the rail (outside the main navigation).
+    await expect(page.getByRole("navigation", { name: m.nav.label }).getByRole("link", { name: new RegExp(m.nav.profile) })).toHaveCount(0);
+    await page.getByRole("link", { name: new RegExp(m.nav.profile) }).click();
+    await expect(page).toHaveURL("/profile");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.profile.title);
+    await expect(page.getByRole("region", { name: m.profile.twoStepTitle })).toContainText(m.security.statusOn);
   });
 }

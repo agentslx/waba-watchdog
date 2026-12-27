@@ -65,6 +65,7 @@ describe.each(["en", "vi"] as const)("email code login (%s)", (locale) => {
     render(<App authMode="email" />);
     expect(await screen.findByRole("heading", { level: 1, name: m.workspaces.title })).toBeInTheDocument();
     const user = userEvent.setup();
+    await user.click(screen.getByRole("link", { name: new RegExp(m.nav.profile) }));
     await user.click(screen.getByRole("button", { name: m.auth.signOut }));
     expect(await screen.findByRole("heading", { name: m.auth.signInTitle })).toBeInTheDocument();
     expect(api.auth.calls.logout).toBe(1);

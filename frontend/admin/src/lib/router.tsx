@@ -3,7 +3,10 @@
 // and Back works. The static host serves index.html for every path (SPA).
 import { createContext, type MouseEvent, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-export const SECTIONS = ["workspaces", "users", "discounts", "flags", "audit", "health", "security"] as const;
+export const SECTIONS = ["workspaces", "users", "discounts", "flags", "audit", "health", "profile"] as const;
+
+/** Old paths that now live elsewhere (bookmarks keep working). */
+const MOVED: Record<string, Section> = { security: "profile" };
 export type Section = (typeof SECTIONS)[number];
 
 export interface Route {
@@ -20,8 +23,8 @@ interface RouterState {
 const RouterContext = createContext<RouterState | null>(null);
 
 function parse(location: Location): Route {
-  const first = location.pathname.split("/").filter(Boolean)[0];
-  const section = SECTIONS.find((s) => s === first) ?? "workspaces";
+  const first = location.pathname.split("/").filter(Boolean)[0] ?? "";
+  const section = SECTIONS.find((s) => s === first) ?? MOVED[first] ?? "workspaces";
   return { section, params: new URLSearchParams(location.search) };
 }
 
@@ -38,9 +41,9 @@ export function RouterProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onPop = () => setRoute(parse(window.location));
     window.addEventListener("popstate", onPop);
-    // `/` and unknown paths show Workspaces; make the URL say so.
+    // `/`, unknown and moved paths show their section; make the URL say so.
     if (!SECTIONS.some((s) => window.location.pathname.startsWith(`/${s}`))) {
-      window.history.replaceState(null, "", `/workspaces${window.location.search}`);
+      window.history.replaceState(null, "", `/${parse(window.location).section}${window.location.search}`);
     }
     return () => window.removeEventListener("popstate", onPop);
   }, []);

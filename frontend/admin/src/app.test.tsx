@@ -165,8 +165,9 @@ describe("Vietnamese", () => {
     expect(document.documentElement.lang).toBe("vi");
 
     const user = userEvent.setup();
+    await user.click(screen.getByRole("link", { name: new RegExp(vi.nav.profile) }));
     await user.selectOptions(screen.getByRole("combobox", { name: vi.languageSwitcher.label }), "en");
-    expect(await screen.findByRole("heading", { level: 1, name: en.workspaces.title })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: en.profile.title })).toBeInTheDocument();
     expect(document.documentElement.lang).toBe("en");
     expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe("en");
   });

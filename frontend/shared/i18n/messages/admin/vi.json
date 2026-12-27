@@ -23,7 +23,7 @@
     "audit": "Nhật ký thay đổi",
     "health": "Tình trạng hệ thống",
     "discounts": "Mã giảm giá",
-    "security": "Bảo mật"
+    "profile": "Hồ sơ"
   },
   "languageSwitcher": {
     "label": "Ngôn ngữ"
@@ -472,8 +472,6 @@
     "signInAgain": "Đăng nhập lại"
   },
   "security": {
-    "title": "Bảo mật",
-    "description": "Xác minh hai bước cho tài khoản quản trị của bạn.",
     "statusOn": "Xác minh hai bước đang bật",
     "statusOff": "Xác minh hai bước đang tắt",
     "recoveryLeft": "{count, plural, other {Còn # mã khôi phục}}",
@@ -489,5 +487,16 @@
     "disabling": "Đang tắt…",
     "devMode": "Chế độ đăng nhập phát triển không dùng xác minh hai bước.",
     "done": "Xong"
+  },
+  "profile": {
+    "title": "Hồ sơ",
+    "description": "Email, ngôn ngữ của trang quản trị và xác minh hai bước.",
+    "signedInAs": "Đang đăng nhập bằng",
+    "languageTitle": "Ngôn ngữ",
+    "languageDescription": "Được lưu trên thiết bị này.",
+    "twoStepTitle": "Xác minh hai bước",
+    "twoStepDescription": "Trang quản trị yêu cầu mã từ ứng dụng xác thực mỗi lần đăng nhập.",
+    "sessionTitle": "Phiên đăng nhập",
+    "sessionDescription": "Đăng xuất khỏi trang quản trị trên thiết bị này."
   }
 }

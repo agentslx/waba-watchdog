@@ -98,18 +98,42 @@ for (const locale of ADMIN_LOCALES) {
     // The session survives a reload (refresh cookie); sign-out ends it.
     await page.reload();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.users.title);
+    await page.getByRole("link", { name: new RegExp(m.nav.profile) }).click();
     await page.getByRole("button", { name: m.auth.signOut }).click();
     await expect(page.getByRole("heading", { name: m.auth.signInTitle })).toBeVisible();
     expect(api.auth.signedInEmail).toBeNull();
   });
 }
 
-test("language switcher changes the language", async ({ page, signIn }) => {
+test("the Profile page changes the language; the header holds no controls", async ({ page, signIn }) => {
   await signIn("op@watchdog.example");
   await page.goto("/workspaces");
+  await expect(page.getByRole("combobox")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: ADMIN_MESSAGES.en.auth.signOut })).toHaveCount(0);
+  await page.getByRole("link", { name: new RegExp(ADMIN_MESSAGES.en.nav.profile) }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(ADMIN_MESSAGES.en.profile.title);
   await page.getByRole("combobox", { name: ADMIN_MESSAGES.en.languageSwitcher.label }).selectOption("vi");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(ADMIN_MESSAGES.vi.workspaces.title);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(ADMIN_MESSAGES.vi.profile.title);
   await expect(page.locator("html")).toHaveAttribute("lang", "vi");
+});
+
+test.describe("small screen", () => {
+  test.use({ viewport: { width: 375, height: 740 } });
+
+  test("the drawer takes focus, closes on Escape and has the Profile entry", async ({ page, signIn }) => {
+    const m = ADMIN_MESSAGES.en;
+    await signIn("op@watchdog.example");
+    await page.goto("/workspaces");
+    const menu = page.getByRole("button", { name: m.common.openNavigation });
+    await menu.click();
+    const drawer = page.getByRole("dialog", { name: m.nav.label });
+    await expect(drawer.getByRole("button", { name: m.common.closeNavigation })).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(drawer.getByRole("link", { name: new RegExp(m.nav.profile) })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await expect(menu).toBeFocused();
+  });
 });
 
 for (const locale of ADMIN_LOCALES) {
