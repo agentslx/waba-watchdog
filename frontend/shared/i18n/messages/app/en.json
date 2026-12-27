@@ -304,7 +304,10 @@
     "meta_rate_limited": "Meta is limiting requests right now. Please try again in a few minutes.",
     "meta_unavailable": "We couldn't reach Meta. Please try again shortly.",
     "template_not_found": "This Template was not found in your Workspace.",
-    "invalid_query": "The request could not be processed. Please reload the page and try again."
+    "invalid_query": "The request could not be processed. Please reload the page and try again.",
+    "app_id_invalid": "Enter the App ID (digits only) from App settings > Basic.",
+    "app_secret_invalid": "Meta doesn't accept this App Secret for this App ID. Copy both again from App settings > Basic.",
+    "webhook_not_enabled": "Webhook mode is not on for this connection."
   },
   "onboarding": {
     "title": "Set up your Workspace",
@@ -699,5 +702,89 @@
     "removed": "The Meta App Connection was removed.",
     "loadFailed": "We couldn't load your Meta App Connections.",
     "retry": "Try again"
+  },
+  "webhook": {
+    "setUp": "Set up Webhook mode",
+    "introTitle": "Real-time data with Webhook mode",
+    "intro": "Meta pushes events from your own Meta app to WABA Watchdog as they happen. Polling keeps running once a day as a safety net.",
+    "appStepsTitle": "Find your App ID and App Secret",
+    "appStep1": "Open the Meta App Dashboard and select the app that sends your WhatsApp messages.",
+    "appStep2": "Go to App settings > Basic and copy the App ID.",
+    "appStep3": "Next to App Secret, click Show, confirm your password and copy it. We store it encrypted and never show it again.",
+    "dashboardLink": "Open the Meta App Dashboard",
+    "appIdLabel": "App ID",
+    "appIdHint": "Digits only, for example 1234567890123456.",
+    "appSecretLabel": "App Secret",
+    "appSecretHint": "We check it with Meta before we save it.",
+    "save": "Turn on Webhook mode",
+    "saving": "Checking with Meta…",
+    "cancel": "Cancel",
+    "urlLabel": "Callback URL",
+    "verifyTokenLabel": "Verify token",
+    "verifyTokenOnce": "Copy the verify token now. For your security we show it only once.",
+    "verifyTokenHidden": "The verify token is shown only once. Create a new one if you need it again.",
+    "newVerifyToken": "Create a new verify token",
+    "creatingToken": "Creating…",
+    "copy": "Copy",
+    "copied": "Copied",
+    "metaStepsTitle": "Connect the webhook in the Meta App Dashboard",
+    "metaStep1": "In your app, open WhatsApp > Configuration.",
+    "metaStep2": "Under Webhook, click Edit, paste the callback URL and the verify token, then click Verify and save.",
+    "metaStep3": "Under Webhook fields, click Manage and subscribe to these fields:",
+    "metaStep4": "That's it. The connection health below changes to Healthy as soon as the first event arrives.",
+    "retrySubscription": "Try again",
+    "retrying": "Trying again…",
+    "turnOff": "Switch back to Polling",
+    "turnOffConfirmTitle": "Switch back to Polling?",
+    "turnOffConfirmBody": "We stop accepting webhooks for this connection and delete the stored App Secret. Polling keeps running. Remove the callback URL in the Meta App Dashboard as well.",
+    "turnOffConfirm": "Switch to Polling",
+    "turningOff": "Switching…",
+    "enabled": "Webhook mode is on. Finish the setup in the Meta App Dashboard.",
+    "turnedOff": "Back to Polling. Webhooks for this connection are no longer accepted.",
+    "subscription": {
+      "subscribed": {
+        "title": "Your app is subscribed to {waba}",
+        "body": "We subscribed your app to this WABA's webhooks. Meta now sends its events to the callback URL."
+      },
+      "not_permitted": {
+        "title": "We couldn't subscribe your app to {waba}",
+        "body": "Meta didn't allow the token to manage this WABA's webhooks. In Business settings, give the system user full control of the WABA, then try again. You can also subscribe the app yourself with a POST request to /{wabaId}/subscribed_apps."
+      },
+      "token_from_other_app": {
+        "title": "The token belongs to another Meta app",
+        "body": "Your system user token was created in a different app than App ID {appId}, so we didn't subscribe it to {waba}. Rotate to a token generated in that app, then try again."
+      },
+      "token_rejected": {
+        "title": "Meta rejected the token for {waba}",
+        "body": "Rotate the system user token, then try again."
+      },
+      "failed": {
+        "title": "Meta didn't respond for {waba}",
+        "body": "Meta was busy or unreachable. Try again in a few minutes."
+      }
+    }
+  },
+  "health": {
+    "title": "Connection health",
+    "state": {
+      "healthy": "Healthy",
+      "awaiting_first_event": "Waiting for the first event",
+      "stale": "No recent data",
+      "failing": "Needs attention"
+    },
+    "lastEvent": "Last event: {at}",
+    "lastEventNever": "Last event: none yet",
+    "lastPoll": "Last poll: {at}",
+    "lastPollNever": "Last poll: none yet",
+    "lastError": "Last error ({at}): {message}",
+    "issues": {
+      "webhook_signature_invalid": "A webhook arrived with a signature that doesn't match the App Secret. Check the App Secret or set up Webhook mode again.",
+      "webhook_processing_failed": "We couldn't process a webhook. Meta sends it again automatically.",
+      "token_rejected": "Meta rejected the system user token. Rotate the token.",
+      "waba_not_accessible": "The token can no longer read this WABA. Check the system user's assets in Business settings.",
+      "meta_rate_limited": "Meta limited our requests. We try again on the next run.",
+      "meta_unavailable": "Meta was unreachable. We try again on the next run.",
+      "unknown": "Something went wrong while reading data."
+    }
   }
 }

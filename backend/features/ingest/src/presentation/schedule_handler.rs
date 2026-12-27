@@ -17,7 +17,8 @@ use infra_health::{HealthCounters, counters};
 use infra_runtime::{ScheduleEvent, ScheduleHandler};
 
 use crate::domain::repositories::{
-    FeatureFlags, MetaGraph, ObservationPublisher, ObservationRepository, PollTargets,
+    FeatureFlags, HealthRecorder, MetaGraph, ObservationPublisher, ObservationRepository,
+    PollTargets,
 };
 use crate::domain::usecases::poll_templates::{PollPorts, poll_due, poll_templates};
 
@@ -28,6 +29,8 @@ pub struct Jobs {
     pub publisher: Arc<dyn ObservationPublisher>,
     pub flags: Arc<dyn FeatureFlags>,
     pub health: HealthCounters,
+    /// Connection health per WABA (last poll, last error).
+    pub signals: Arc<dyn HealthRecorder>,
     pub clock: SharedClock,
 }
 
@@ -48,6 +51,7 @@ impl ScheduleHandler for Jobs {
                     observations: self.observations.as_ref(),
                     publisher: self.publisher.as_ref(),
                     flags: self.flags.as_ref(),
+                    health: self.signals.as_ref(),
                 };
                 match poll_templates(&ports, now).await {
                     Ok(r) => {

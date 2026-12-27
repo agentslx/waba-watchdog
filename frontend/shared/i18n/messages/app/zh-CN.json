@@ -304,7 +304,10 @@
     "meta_rate_limited": "Meta 目前正在限制请求，请几分钟后重试。",
     "meta_unavailable": "暂时无法连接 Meta，请稍后重试。",
     "template_not_found": "在您的工作区中找不到此模板。",
-    "invalid_query": "无法处理该请求。请刷新页面后重试。"
+    "invalid_query": "无法处理该请求。请刷新页面后重试。",
+    "app_id_invalid": "请输入“应用设置 > 基本”中的 App ID（仅限数字）。",
+    "app_secret_invalid": "Meta 不接受此 App ID 对应的这个 App Secret。请在“应用设置 > 基本”中重新复制两者。",
+    "webhook_not_enabled": "此连接尚未开启 Webhook 模式。"
   },
   "onboarding": {
     "title": "设置您的工作区",
@@ -699,5 +702,89 @@
     "removed": "Meta 应用连接已移除。",
     "loadFailed": "无法加载您的 Meta 应用连接。",
     "retry": "重试"
+  },
+  "webhook": {
+    "setUp": "设置 Webhook 模式",
+    "introTitle": "通过 Webhook 模式获取实时数据",
+    "intro": "Meta 会在事件发生时，从您自己的 Meta 应用实时推送到 WABA Watchdog。Polling 仍会每天运行一次，作为兜底保障。",
+    "appStepsTitle": "找到 App ID 和 App Secret",
+    "appStep1": "打开 Meta 应用面板，选择您用于发送 WhatsApp 消息的应用。",
+    "appStep2": "前往“应用设置 > 基本”，复制 App ID。",
+    "appStep3": "在 App Secret 旁点击“显示”，确认密码后复制。我们会加密存储，并且不会再次显示。",
+    "dashboardLink": "打开 Meta 应用面板",
+    "appIdLabel": "App ID",
+    "appIdHint": "仅限数字，例如 1234567890123456。",
+    "appSecretLabel": "App Secret",
+    "appSecretHint": "保存前我们会先通过 Meta 校验。",
+    "save": "开启 Webhook 模式",
+    "saving": "正在通过 Meta 校验…",
+    "cancel": "取消",
+    "urlLabel": "回调网址",
+    "verifyTokenLabel": "验证令牌",
+    "verifyTokenOnce": "请立即复制验证令牌。出于安全考虑，它只显示一次。",
+    "verifyTokenHidden": "验证令牌只显示一次。如需再次使用，请创建新的验证令牌。",
+    "newVerifyToken": "创建新的验证令牌",
+    "creatingToken": "正在创建…",
+    "copy": "复制",
+    "copied": "已复制",
+    "metaStepsTitle": "在 Meta 应用面板中连接 Webhook",
+    "metaStep1": "在您的应用中，打开“WhatsApp > 配置”。",
+    "metaStep2": "在 Webhook 下点击“编辑”，粘贴回调网址和验证令牌，然后点击“验证并保存”。",
+    "metaStep3": "在 Webhook 字段下点击“管理”，并订阅以下字段：",
+    "metaStep4": "完成。收到第一个事件后，下方的连接状态会变为“正常”。",
+    "retrySubscription": "重试",
+    "retrying": "正在重试…",
+    "turnOff": "切换回 Polling",
+    "turnOffConfirmTitle": "切换回 Polling？",
+    "turnOffConfirmBody": "我们将不再接收此连接的 Webhook，并删除已存储的 App Secret。Polling 会继续运行。请同时在 Meta 应用面板中移除回调网址。",
+    "turnOffConfirm": "切换到 Polling",
+    "turningOff": "正在切换…",
+    "enabled": "Webhook 模式已开启。请在 Meta 应用面板中完成设置。",
+    "turnedOff": "已切换回 Polling。此连接的 Webhook 将不再被接收。",
+    "subscription": {
+      "subscribed": {
+        "title": "您的应用已订阅 {waba}",
+        "body": "我们已为您的应用订阅此 WABA 的 Webhook。Meta 现在会将事件发送到回调网址。"
+      },
+      "not_permitted": {
+        "title": "无法为您的应用订阅 {waba}",
+        "body": "Meta 不允许该令牌管理此 WABA 的 Webhook。请在业务设置中为系统用户授予该 WABA 的完全控制权限，然后重试。您也可以自行向 /{wabaId}/subscribed_apps 发送 POST 请求来订阅应用。"
+      },
+      "token_from_other_app": {
+        "title": "该令牌属于另一个 Meta 应用",
+        "body": "您的系统用户令牌是在 App ID {appId} 以外的应用中生成的，因此我们没有为 {waba} 订阅。请改用在该应用中生成的令牌，然后重试。"
+      },
+      "token_rejected": {
+        "title": "Meta 拒绝了 {waba} 的令牌",
+        "body": "请更换系统用户令牌，然后重试。"
+      },
+      "failed": {
+        "title": "Meta 未响应 {waba} 的请求",
+        "body": "Meta 繁忙或无法访问。请几分钟后重试。"
+      }
+    }
+  },
+  "health": {
+    "title": "连接状态",
+    "state": {
+      "healthy": "正常",
+      "awaiting_first_event": "等待第一个事件",
+      "stale": "近期无数据",
+      "failing": "需要处理"
+    },
+    "lastEvent": "最近事件：{at}",
+    "lastEventNever": "最近事件：暂无",
+    "lastPoll": "最近一次读取：{at}",
+    "lastPollNever": "最近一次读取：暂无",
+    "lastError": "最近错误（{at}）：{message}",
+    "issues": {
+      "webhook_signature_invalid": "收到的 Webhook 签名与 App Secret 不匹配。请检查 App Secret，或重新设置 Webhook 模式。",
+      "webhook_processing_failed": "我们未能处理一个 Webhook。Meta 会自动重新发送。",
+      "token_rejected": "Meta 拒绝了系统用户令牌。请更换令牌。",
+      "waba_not_accessible": "该令牌已无法读取此 WABA。请在业务设置中检查系统用户的资产。",
+      "meta_rate_limited": "Meta 限制了我们的请求频率。我们会在下次运行时重试。",
+      "meta_unavailable": "无法连接 Meta。我们会在下次运行时重试。",
+      "unknown": "读取数据时出现问题。"
+    }
   }
 }

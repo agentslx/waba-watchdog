@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use infra_meta_graph::fake::{FakeMeta, FakeToken, FakeWaba};
+use infra_meta_graph::fake::{DEFAULT_APP_ID, FakeMeta, FakeToken, FakeWaba};
 use infra_meta_graph::throttle::{RetryPolicy, wait_hint};
 use infra_meta_graph::{Error, GraphClient, SCOPE_MANAGEMENT, SCOPE_MESSAGING};
 
@@ -227,4 +227,60 @@ fn wait_hint_takes_the_longest_of_both_headers() {
     );
     assert_eq!(wait_hint(Some("30"), None), Some(Duration::from_secs(30)));
     assert_eq!(wait_hint(Some("soon"), Some("not json")), None);
+}
+
+#[tokio::test]
+async fn subscribe_app_subscribes_the_tokens_app_to_the_waba() {
+    let (meta, graph) = setup().await;
+    meta.add_token("other-app", FakeToken::read_only(&["1001"]).for_app("4002"));
+
+    graph.subscribe_app(TOKEN, "1001").await.unwrap();
+    graph.subscribe_app(TOKEN, "1001").await.unwrap();
+    graph.subscribe_app("other-app", "1001").await.unwrap();
+
+    assert_eq!(
+        meta.subscribed_apps("1001"),
+        vec![DEFAULT_APP_ID.to_owned(), "4002".to_owned()]
+    );
+    assert!(
+        meta.requests()
+            .contains(&"POST 1001/subscribed_apps".to_owned())
+    );
+    let info = graph.debug_token("other-app").await.unwrap();
+    assert_eq!(info.app_id.as_deref(), Some("4002"));
+}
+
+#[tokio::test]
+async fn subscribe_app_without_permission_or_access_fails() {
+    let (meta, graph) = setup().await;
+    meta.add_token("no-sub", FakeToken::read_only(&["1001"]).cannot_subscribe());
+
+    assert!(matches!(
+        graph.subscribe_app("no-sub", "1001").await,
+        Err(Error::PermissionDenied { code: 200 })
+    ));
+    assert!(matches!(
+        graph.subscribe_app(TOKEN, "1002").await,
+        Err(Error::NotFound)
+    ));
+    assert!(meta.subscribed_apps("1001").is_empty());
+}
+
+#[tokio::test]
+async fn check_app_secret_accepts_only_the_apps_own_secret() {
+    let (meta, graph) = setup().await;
+    meta.add_app("4001", "fake-app-secret-4001");
+
+    graph
+        .check_app_secret("4001", "fake-app-secret-4001")
+        .await
+        .unwrap();
+    assert!(matches!(
+        graph.check_app_secret("4001", "wrong-secret-000000").await,
+        Err(Error::InvalidToken)
+    ));
+    assert!(matches!(
+        graph.check_app_secret("4999", "fake-app-secret-4001").await,
+        Err(Error::InvalidToken)
+    ));
 }

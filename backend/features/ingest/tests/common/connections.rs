@@ -13,7 +13,7 @@ use infra_auth::{User, UserId};
 use infra_cipher::Keyring;
 use infra_db::Db;
 use infra_event_bus::MemoryBus;
-use infra_meta_graph::fake::{FakeMeta, FakeToken, FakeWaba};
+use infra_meta_graph::fake::{DEFAULT_APP_ID, FakeMeta, FakeToken, FakeWaba};
 use infra_meta_graph::{GraphClient, RetryPolicy};
 use infra_runtime::testing::send;
 use ingest::Infra;
@@ -36,6 +36,10 @@ pub const META_TOKEN: &str = "EAAFakeSystemUserTokenAnn0001abcd";
 pub const META_TOKEN_2: &str = "EAAFakeSystemUserTokenAnn0002wxyz";
 pub const BEN_META_TOKEN: &str = "EAAFakeSystemUserTokenBen0001qrst";
 
+/// Ann's Meta app (her tokens are created in it) and its fake App Secret.
+pub const META_APP_ID: &str = DEFAULT_APP_ID;
+pub const META_APP_SECRET: &str = "fake-meta-app-secret-0001";
+
 /// WABA 1001 (EUR): 2 Phone Numbers, 3 Templates. WABA 1002 (BRL): 1 Phone Number.
 pub const WABA: &str = "1001";
 pub const WABA_2: &str = "1002";
@@ -45,8 +49,8 @@ pub struct ConnectionsApp {
     pub bus: MemoryBus,
     pub meta: FakeMeta,
     pub infra: Infra,
-    /// Same clock as `infra.clock` (move time, then fire a schedule).
-    pub clock: infra_clock::FakeClock,
+    /// The clock of `infra` and the db (move time in tests).
+    pub clock: Arc<infra_clock::FakeClock>,
     workspace: Router,
 }
 
@@ -78,6 +82,7 @@ impl ConnectionsApp {
             "Acme BR",
             "GREEN",
         ));
+        meta.add_app(META_APP_ID, META_APP_SECRET);
         meta.add_token(META_TOKEN, FakeToken::read_only(&[WABA]));
         meta.add_token(META_TOKEN_2, FakeToken::read_only(&[WABA]));
         meta.add_token(BEN_META_TOKEN, FakeToken::read_only(&[WABA, WABA_2]));
@@ -97,8 +102,8 @@ impl ConnectionsApp {
                     user("8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0c03", "new@acme.example"),
                 ),
         );
-        let fake_clock = infra_clock::FakeClock::at(T0);
-        let clock: infra_clock::SharedClock = Arc::new(fake_clock.clone());
+        let fake_clock = Arc::new(infra_clock::FakeClock::at(T0));
+        let clock: infra_clock::SharedClock = fake_clock.clone();
         let db = Db::memory().with_clock(clock.clone());
         let bus = MemoryBus::new();
         let http = infra_http::client(infra_http::DEFAULT_TIMEOUT);
@@ -202,6 +207,25 @@ impl ConnectionsApp {
             .set(name, &scope, enabled, T0, "op")
             .await
             .unwrap();
+    }
+
+    /// POSTs a webhook body signed with `app_secret` (Meta's
+    /// `X-Hub-Signature-256`).
+    pub async fn post_webhook(&self, connection_id: &str, body: &str, app_secret: &str) -> u16 {
+        use hmac::{Hmac, Mac};
+        let mut mac = Hmac::<sha2::Sha256>::new_from_slice(app_secret.as_bytes()).unwrap();
+        mac.update(body.as_bytes());
+        let signature = format!("sha256={}", hex::encode(mac.finalize().into_bytes()));
+        let req = Request::post(format!("/webhooks/meta/{connection_id}"))
+            .header("x-hub-signature-256", signature)
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_owned()))
+            .unwrap();
+        tower::ServiceExt::oneshot(self.app(), req)
+            .await
+            .unwrap()
+            .status()
+            .as_u16()
     }
 
     pub async fn list(&self, user: &str) -> Res {

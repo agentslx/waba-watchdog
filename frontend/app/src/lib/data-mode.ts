@@ -24,3 +24,14 @@ export const META_SYSTEM_USERS_URL = "https://business.facebook.com/settings/sys
 
 /** The only permission the token needs (read-only). */
 export const READ_ONLY_SCOPE = "whatsapp_business_management";
+
+/** Meta App Dashboard (App ID, App Secret, WhatsApp > Configuration). */
+export const META_APP_DASHBOARD_URL = "https://developers.facebook.com/apps/";
+
+/** Webhook fields the app subscribes to in the Meta App Dashboard (WhatsApp > Configuration). */
+export const WEBHOOK_FIELDS = [
+  "messages",
+  "template_category_update",
+  "phone_number_quality_update",
+  "message_template_quality_update",
+] as const;

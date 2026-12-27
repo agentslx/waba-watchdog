@@ -18,6 +18,11 @@
 //!   `debug_token` needs the token as a query value too: errors never carry
 //!   URLs (`reqwest::Error::without_url`), and nothing here logs requests.
 //! - Meta ids are strings end to end.
+//! - Webhook Data Mode: [`GraphClient::subscribe_app`] (`POST
+//!   /{waba}/subscribed_apps`, the app that owns the token) and
+//!   [`GraphClient::check_app_secret`] (App ID + App Secret as an app
+//!   access token). These are the only writes; they set up our own data
+//!   feed and never change the customer's messaging.
 //! - Tests: feature `fake` ([`fake::FakeMeta`], a wiremock Graph server).
 
 pub mod throttle;
@@ -27,7 +32,7 @@ pub mod fake;
 
 use std::time::Duration;
 
-use reqwest::{Client, Url};
+use reqwest::{Client, Method, Url};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
@@ -177,6 +182,12 @@ pub struct MessageTemplate {
 }
 
 #[derive(Deserialize)]
+struct Success {
+    #[serde(default)]
+    success: bool,
+}
+
+#[derive(Deserialize)]
 struct DataEnvelope<T> {
     data: T,
 }
@@ -271,6 +282,36 @@ impl GraphClient {
         .await
     }
 
+    /// Subscribes the Meta app that owns `token` to the WABA's webhooks
+    /// (`POST /{waba_id}/subscribed_apps`). Idempotent on Meta's side.
+    pub async fn subscribe_app(&self, token: &str, waba_id: &str) -> Result<(), Error> {
+        let answer: Success = self
+            .send(
+                Method::POST,
+                token,
+                &format!("{waba_id}/subscribed_apps"),
+                &[],
+            )
+            .await?;
+        if answer.success {
+            Ok(())
+        } else {
+            Err(Error::Decode(
+                "subscribed_apps answered success=false".into(),
+            ))
+        }
+    }
+
+    /// Checks that `app_secret` belongs to `app_id`: Meta accepts
+    /// `app_id|app_secret` as an app access token (`GET /{app_id}`). A wrong
+    /// pair is [`Error::InvalidToken`] (or `NotFound` for an unknown app).
+    /// The secret travels in the `Authorization` header only.
+    pub async fn check_app_secret(&self, app_id: &str, app_secret: &str) -> Result<(), Error> {
+        let app_token = format!("{app_id}|{app_secret}");
+        let _: serde_json::Value = self.get(&app_token, app_id, &[("fields", "id")]).await?;
+        Ok(())
+    }
+
     /// Follows cursor paging (`paging.cursors.after` while `paging.next` is
     /// set), at most [`MAX_PAGES`] pages.
     async fn get_all<T: DeserializeOwned>(
@@ -317,9 +358,20 @@ impl GraphClient {
         Ok(url)
     }
 
-    /// One GET with retries for throttled and transient answers.
     async fn get<T: DeserializeOwned>(
         &self,
+        token: &str,
+        path: &str,
+        query: &[(&str, &str)],
+    ) -> Result<T, Error> {
+        self.send(Method::GET, token, path, query).await
+    }
+
+    /// One call with retries for throttled and transient answers (only
+    /// idempotent calls go through here).
+    async fn send<T: DeserializeOwned>(
+        &self,
+        method: Method,
         token: &str,
         path: &str,
         query: &[(&str, &str)],
@@ -328,7 +380,8 @@ impl GraphClient {
         let mut attempt = 0;
         loop {
             attempt += 1;
-            let response = match self.http.get(url.clone()).bearer_auth(token).send().await {
+            let request = self.http.request(method.clone(), url.clone());
+            let response = match request.bearer_auth(token).send().await {
                 Ok(r) => r,
                 Err(e) => {
                     let retryable = e.is_timeout() || e.is_connect();

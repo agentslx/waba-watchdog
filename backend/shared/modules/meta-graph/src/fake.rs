@@ -6,6 +6,7 @@
 //! let meta = FakeMeta::start().await;
 //! meta.add_waba(FakeWaba::new("1001", "Acme", "EUR").phone("2001", "+1 555 0100", "Acme", "GREEN"));
 //! meta.add_token("fake-token", FakeToken::read_only(&["1001"]));
+//! meta.add_app("4001", "fake-app-secret");              // App ID + App Secret (webhook mode)
 //! meta.throttle_next(1, 80008, Some(1));                  // next answer: throttled
 //! let graph = GraphClient::new(http, meta.base_url()).with_retry(RetryPolicy::fast());
 //! ```
@@ -27,7 +28,14 @@ pub struct FakeToken {
     /// WABA ids listed in `granular_scopes`; `None` = not listed (token reaches
     /// every WABA of the fake).
     pub waba_ids: Option<Vec<String>>,
+    /// The Meta app the token was created in (`debug_token` `app_id`).
+    pub app_id: String,
+    /// May call `POST /{waba}/subscribed_apps` (else a permission error).
+    pub can_subscribe: bool,
 }
+
+/// App id of tokens unless [`FakeToken::for_app`] says otherwise.
+pub const DEFAULT_APP_ID: &str = "4000";
 
 impl FakeToken {
     /// Only `whatsapp_business_management`, on these WABAs.
@@ -36,6 +44,8 @@ impl FakeToken {
             valid: true,
             scopes: vec![SCOPE_MANAGEMENT.to_owned()],
             waba_ids: Some(waba_ids.iter().map(|s| (*s).to_owned()).collect()),
+            app_id: DEFAULT_APP_ID.to_owned(),
+            can_subscribe: true,
         }
     }
 
@@ -51,12 +61,26 @@ impl FakeToken {
         self
     }
 
+    /// Created in another Meta app.
+    pub fn for_app(mut self, app_id: &str) -> Self {
+        self.app_id = app_id.to_owned();
+        self
+    }
+
+    /// Meta refuses `subscribed_apps` for this token (permission error).
+    pub fn cannot_subscribe(mut self) -> Self {
+        self.can_subscribe = false;
+        self
+    }
+
     /// Valid token without any WhatsApp scope.
     pub fn no_whatsapp_scope() -> Self {
         FakeToken {
             valid: true,
             scopes: vec!["business_management".to_owned()],
             waba_ids: Some(vec![]),
+            app_id: DEFAULT_APP_ID.to_owned(),
+            can_subscribe: true,
         }
     }
 
@@ -66,6 +90,8 @@ impl FakeToken {
             valid: false,
             scopes: vec![],
             waba_ids: Some(vec![]),
+            app_id: DEFAULT_APP_ID.to_owned(),
+            can_subscribe: true,
         }
     }
 
@@ -167,6 +193,10 @@ enum Fault {
 struct State {
     tokens: HashMap<String, FakeToken>,
     wabas: HashMap<String, FakeWaba>,
+    /// App id -> App Secret.
+    apps: HashMap<String, String>,
+    /// WABA id -> app ids subscribed to its webhooks.
+    subscriptions: HashMap<String, Vec<String>>,
     faults: VecDeque<Fault>,
     page_size: Option<usize>,
     /// Paths (without version and query) of every request, in order.
@@ -234,6 +264,22 @@ impl FakeMeta {
         }
     }
 
+    /// A Meta app: `app_id|app_secret` is accepted as its app access token.
+    pub fn add_app(&self, app_id: &str, app_secret: &str) {
+        self.state()
+            .apps
+            .insert(app_id.to_owned(), app_secret.to_owned());
+    }
+
+    /// App ids subscribed to the WABA's webhooks (`subscribed_apps`).
+    pub fn subscribed_apps(&self, waba_id: &str) -> Vec<String> {
+        self.state()
+            .subscriptions
+            .get(waba_id)
+            .cloned()
+            .unwrap_or_default()
+    }
+
     /// The next `n` answers are throttled with Graph error `code` (e.g.
     /// 80008), with `X-Business-Use-Case-Usage` regain minutes when given.
     pub fn throttle_next(&self, n: usize, code: i64, regain_minutes: Option<u64>) {
@@ -272,7 +318,8 @@ impl FakeMeta {
         self.state().page_size = Some(n);
     }
 
-    /// Paths requested so far (`debug_token`, `1001`, `1001/phone_numbers`, ...).
+    /// Paths requested so far (`debug_token`, `1001`, `1001/phone_numbers`,
+    /// `POST 1001/subscribed_apps`, ...). Non-GET calls carry their method.
     pub fn requests(&self) -> Vec<String> {
         self.state().requests.clone()
     }
@@ -331,7 +378,12 @@ impl Respond for Responder {
             .unwrap_or(request.url.path())
             .trim_end_matches('/')
             .to_owned();
-        state.requests.push(path.clone());
+        let label = if request.method.as_str() == "GET" {
+            path.clone()
+        } else {
+            format!("{} {path}", request.method)
+        };
+        state.requests.push(label);
 
         if let Some(fault) = state.faults.pop_front() {
             return match fault {
@@ -368,6 +420,23 @@ impl Respond for Responder {
             .and_then(|v| v.to_str().ok())
             .and_then(|v| v.strip_prefix("Bearer "))
             .map(str::to_owned);
+        // App access token `app_id|app_secret`: only `GET /{app_id}`.
+        if let Some((app_id, secret)) = bearer.as_deref().and_then(|b| b.split_once('|')) {
+            let known = state.apps.get(app_id).is_some_and(|s| s == secret);
+            if !known {
+                return graph_error(
+                    400,
+                    190,
+                    None,
+                    "Invalid OAuth access token signature (fake)",
+                );
+            }
+            if path != app_id {
+                return graph_error(400, 100, Some(33), "Unsupported get request (fake)");
+            }
+            return ResponseTemplate::new(200)
+                .set_body_json(json!({ "id": app_id, "name": "Fake App" }));
+        }
         let Some(token) = bearer.and_then(|b| state.tokens.get(&b).cloned()) else {
             return graph_error(400, 190, None, "Invalid OAuth access token (fake)");
         };
@@ -391,7 +460,7 @@ impl Respond for Responder {
                 })
                 .collect();
             return ResponseTemplate::new(200).set_body_json(json!({ "data": {
-                "app_id": "fake-app",
+                "app_id": info.app_id,
                 "type": "SYSTEM_USER",
                 "application": "Fake App",
                 "is_valid": info.valid,
@@ -424,6 +493,16 @@ impl Respond for Responder {
             })),
             Some("phone_numbers") => paged(request, &waba.phone_numbers, state.page_size),
             Some("message_templates") => paged(request, &waba.templates, state.page_size),
+            Some("subscribed_apps") if request.method.as_str() == "POST" => {
+                if !token.can_subscribe {
+                    return graph_error(400, 200, None, "Permissions error (fake)");
+                }
+                let apps = state.subscriptions.entry(waba.id.clone()).or_default();
+                if !apps.contains(&token.app_id) {
+                    apps.push(token.app_id.clone());
+                }
+                ResponseTemplate::new(200).set_body_json(json!({ "success": true }))
+            }
             Some(_) => graph_error(400, 100, None, "Unknown edge (fake)"),
         }
     }

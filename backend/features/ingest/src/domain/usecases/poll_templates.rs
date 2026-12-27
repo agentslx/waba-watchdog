@@ -13,17 +13,21 @@
 //! `templates` ignores a state it already holds. A WABA that fails (token
 //! revoked, Meta throttling or down) is counted and skipped; the next run
 //! retries. Workspaces with the `template_monitoring` flag off are skipped
-//! (no Meta call).
+//! (no Meta call). Each polled WABA records connection health (ticket 21):
+//! a success is the last poll, a Meta error an issue.
 
 use sha2::{Digest, Sha256};
 use shared_entities::flag_catalog::TEMPLATE_MONITORING;
 use shared_entities::observation::{Observation, TemplateRef, TemplateState};
 
 use crate::domain::entities::connection::Template;
+use crate::domain::entities::connection_health::{HealthIssue, HealthScope, IssueCode, Signal};
 use crate::domain::entities::observation_scope::ObservationScope;
 use crate::domain::repositories::{
-    FeatureFlags, MetaGraph, ObservationPublisher, ObservationRepository, PollTargets,
+    FeatureFlags, GraphError, HealthRecorder, MetaGraph, ObservationPublisher,
+    ObservationRepository, PollTargets,
 };
+use crate::domain::usecases::manage_connections::note;
 use crate::domain::usecases::record_observations::{RecordError, RecordReport};
 
 /// Daily run (never skipped).
@@ -131,6 +135,17 @@ pub struct PollPorts<'a> {
     pub observations: &'a dyn ObservationRepository,
     pub publisher: &'a dyn ObservationPublisher,
     pub flags: &'a dyn FeatureFlags,
+    pub health: &'a dyn HealthRecorder,
+}
+
+/// The health issue a failed Graph call stands for.
+pub fn issue_of(e: &GraphError) -> IssueCode {
+    match e {
+        GraphError::InvalidToken => IssueCode::TokenRejected,
+        GraphError::NoAccess => IssueCode::WabaNotAccessible,
+        GraphError::RateLimited { .. } => IssueCode::MetaRateLimited,
+        GraphError::Unavailable(_) => IssueCode::MetaUnavailable,
+    }
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -161,14 +176,33 @@ pub async fn poll_templates(ports: &PollPorts<'_>, now: i64) -> Result<PollRepor
                 report.skipped += 1;
                 continue;
             }
+            let scope = HealthScope::Waba(target.waba_id.clone());
             let templates = match ports.graph.templates(&target.token, &target.waba_id).await {
                 Ok(t) => t,
                 Err(e) => {
                     tracing::warn!(waba_id = %target.waba_id, error = %e, "Template poll failed");
                     report.failed += 1;
+                    let issue = HealthIssue {
+                        code: issue_of(&e),
+                        at: now,
+                    };
+                    note(
+                        ports.health,
+                        &target.connection_id,
+                        scope,
+                        Signal::Issue(issue),
+                    )
+                    .await;
                     continue;
                 }
             };
+            note(
+                ports.health,
+                &target.connection_id,
+                scope,
+                Signal::Poll { at: now },
+            )
+            .await;
             let scope = ObservationScope {
                 workspace_id: target.workspace_id.clone(),
                 connection_id: target.connection_id.clone(),

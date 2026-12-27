@@ -15,14 +15,18 @@ use uuid::Uuid;
 
 use crate::data::datasources::db_datasource::{
     ALL_WABAS, ALL_WABAS_PARTITION, CONNECTIONS_BY_WORKSPACE, ConnectedWabaRow,
-    MetaAppConnectionRow, WabaClaimRow, WabaPhoneNumberRow, connection_key,
+    ConnectionHealthRow, MetaAppConnectionRow, WabaClaimRow, WabaPhoneNumberRow, connection_key,
 };
+use crate::data::health_impl::{DbHealthStore, waba_health};
 use crate::data::repository_impl::{
-    DbConnectionRepository, SYSTEM_USER_TOKEN_FIELD, aad, repo_err,
+    APP_SECRET_FIELD, DbConnectionRepository, SYSTEM_USER_TOKEN_FIELD, aad, new_verify_token,
+    repo_err,
 };
 use crate::domain::entities::connection::{
-    ConnectedWaba, ConnectionView, DataMode, DiscoveredWaba, PhoneNumber, SystemUserToken,
+    AppSecret, ConnectedWaba, ConnectionView, DataMode, DiscoveredWaba, PhoneNumber,
+    SystemUserToken, WebhookSetup,
 };
+use crate::domain::entities::meta_app_connection::hash_verify_token;
 use crate::domain::repositories::{
     ClaimError, ConnectionAdmin, PollTarget, PollTargets, RepositoryError,
 };
@@ -64,11 +68,15 @@ impl DbConnectionRepository {
     async fn view(&self, row: MetaAppConnectionRow) -> Result<ConnectionView, RepositoryError> {
         let waba_rows: Vec<ConnectedWabaRow> =
             all(&self.db, Query::partition(&row.connection_id)).await?;
+        let health = DbHealthStore::new(self.db.clone())
+            .rows(&row.connection_id)
+            .await?;
         let mut wabas = Vec::with_capacity(waba_rows.len());
         for w in waba_rows {
             let phones: Vec<WabaPhoneNumberRow> =
                 all(&self.db, Query::partition(&w.waba_id)).await?;
             wabas.push(ConnectedWaba {
+                health: waba_health(&health, &w.waba_id),
                 phone_numbers: phones.into_iter().map(phone).collect(),
                 waba_id: w.waba_id,
                 name: w.name,
@@ -78,7 +86,13 @@ impl DbConnectionRepository {
                 discovered_at: w.discovered_at,
             });
         }
+        let webhook =
+            (row.app_secret.is_some() && row.verify_token_sha256.is_some()).then(|| WebhookSetup {
+                app_id: row.app_id.clone(),
+                configured_at: row.webhook_configured_at.or(Some(row.created_at)),
+            });
         Ok(ConnectionView {
+            webhook,
             data_mode: DataMode::parse(&row.data_mode)
                 .ok_or_else(|| RepositoryError("stored data mode is invalid".to_owned()))?,
             connection_id: row.connection_id,
@@ -124,6 +138,35 @@ impl DbConnectionRepository {
             .await
             .map_err(repo_err)?;
         Ok(())
+    }
+
+    /// Read-modify-write of the Workspace's connection row with a version
+    /// check (retried when another write won the race).
+    async fn update_row(
+        &self,
+        workspace_id: &str,
+        connection_id: &str,
+        change: impl Fn(&mut MetaAppConnectionRow) -> Result<(), RepositoryError>,
+    ) -> Result<(), RepositoryError> {
+        let table = self.db.table::<MetaAppConnectionRow>();
+        for _ in 0..VERSION_RETRIES {
+            let current = table
+                .get_versioned(&connection_key(connection_id))
+                .await
+                .map_err(repo_err)?
+                .filter(|v| v.item.workspace_id == workspace_id)
+                .ok_or_else(|| RepositoryError("connection missing".to_owned()))?;
+            let mut row = current.item.clone();
+            change(&mut row)?;
+            match table.put_if_version(&row, &current.version).await {
+                Ok(_) => return Ok(()),
+                Err(DbError::ConditionFailed) => continue,
+                Err(e) => return Err(repo_err(e)),
+            }
+        }
+        Err(RepositoryError(
+            "connection update kept conflicting".to_owned(),
+        ))
     }
 
     async fn delete_assets(&self, waba_id: &str) -> Result<(), RepositoryError> {
@@ -184,6 +227,7 @@ impl ConnectionAdmin for DbConnectionRepository {
             verify_token_sha256: None,
             created_at: now,
             token_updated_at: None,
+            webhook_configured_at: None,
         };
         let mut tx = Transaction::new().put_if_absent(&row);
         for waba in wabas {
@@ -247,7 +291,6 @@ impl ConnectionAdmin for DbConnectionRepository {
         token: &SystemUserToken,
         now: i64,
     ) -> Result<(), RepositoryError> {
-        let table = self.db.table::<MetaAppConnectionRow>();
         let sealed = self
             .cipher
             .seal(
@@ -255,26 +298,99 @@ impl ConnectionAdmin for DbConnectionRepository {
                 &aad(workspace_id, connection_id, SYSTEM_USER_TOKEN_FIELD),
             )
             .map_err(repo_err)?;
-        for _ in 0..VERSION_RETRIES {
-            let current = table
-                .get_versioned(&connection_key(connection_id))
-                .await
-                .map_err(repo_err)?
-                .filter(|v| v.item.workspace_id == workspace_id)
-                .ok_or_else(|| RepositoryError("connection missing".to_owned()))?;
-            let mut row = current.item.clone();
+        self.update_row(workspace_id, connection_id, |row| {
             row.system_user_token = Some(sealed.clone());
             row.token_hint = Some(token.hint());
             row.token_updated_at = Some(now);
-            match table.put_if_version(&row, &current.version).await {
-                Ok(_) => return Ok(()),
-                Err(DbError::ConditionFailed) => continue,
-                Err(e) => return Err(repo_err(e)),
+            Ok(())
+        })
+        .await
+    }
+
+    async fn token(
+        &self,
+        workspace_id: &str,
+        connection_id: &str,
+    ) -> Result<Option<SystemUserToken>, RepositoryError> {
+        let Some(row) = self.row_in_workspace(workspace_id, connection_id).await? else {
+            return Ok(None);
+        };
+        let Some(sealed) = &row.system_user_token else {
+            return Ok(None);
+        };
+        let plain = self
+            .cipher
+            .open(
+                sealed,
+                &aad(workspace_id, connection_id, SYSTEM_USER_TOKEN_FIELD),
+            )
+            .map_err(repo_err)?;
+        let plain = String::from_utf8(plain).map_err(repo_err)?;
+        Ok(SystemUserToken::parse(&plain))
+    }
+
+    async fn enable_webhook(
+        &self,
+        workspace_id: &str,
+        connection_id: &str,
+        app_id: &str,
+        secret: &AppSecret,
+        now: i64,
+    ) -> Result<String, RepositoryError> {
+        let sealed = self
+            .cipher
+            .seal(
+                secret.expose().as_bytes(),
+                &aad(workspace_id, connection_id, APP_SECRET_FIELD),
+            )
+            .map_err(repo_err)?;
+        let verify_token = new_verify_token();
+        let verify_hash = hash_verify_token(&verify_token);
+        self.update_row(workspace_id, connection_id, |row| {
+            row.data_mode = DataMode::Webhook.as_str().to_owned();
+            row.app_id = Some(app_id.to_owned());
+            row.app_secret = Some(sealed.clone());
+            row.verify_token_sha256 = Some(verify_hash.clone());
+            row.webhook_configured_at = Some(now);
+            Ok(())
+        })
+        .await?;
+        Ok(verify_token)
+    }
+
+    async fn rotate_verify_token(
+        &self,
+        workspace_id: &str,
+        connection_id: &str,
+        now: i64,
+    ) -> Result<String, RepositoryError> {
+        let verify_token = new_verify_token();
+        let verify_hash = hash_verify_token(&verify_token);
+        self.update_row(workspace_id, connection_id, |row| {
+            if row.app_secret.is_none() {
+                return Err(RepositoryError("connection is not in webhook mode".into()));
             }
-        }
-        Err(RepositoryError(
-            "connection update kept conflicting".to_owned(),
-        ))
+            row.verify_token_sha256 = Some(verify_hash.clone());
+            row.webhook_configured_at = Some(now);
+            Ok(())
+        })
+        .await?;
+        Ok(verify_token)
+    }
+
+    async fn disable_webhook(
+        &self,
+        workspace_id: &str,
+        connection_id: &str,
+    ) -> Result<(), RepositoryError> {
+        self.update_row(workspace_id, connection_id, |row| {
+            row.data_mode = DataMode::Polling.as_str().to_owned();
+            row.app_secret = None;
+            row.verify_token_sha256 = None;
+            row.webhook_configured_at = None;
+            Ok(())
+        })
+        .await
     }
 
     async fn remove(&self, workspace_id: &str, connection_id: &str) -> Result<(), RepositoryError> {
@@ -285,6 +401,20 @@ impl ConnectionAdmin for DbConnectionRepository {
         for waba in &wabas {
             self.delete_assets(&waba.waba_id).await?;
         }
+        let health = DbHealthStore::new(self.db.clone())
+            .rows(connection_id)
+            .await?;
+        stream::iter(health)
+            .map(|row| async move {
+                self.db
+                    .table::<ConnectionHealthRow>()
+                    .delete(&row.key())
+                    .await
+            })
+            .buffer_unordered(WRITE_CONCURRENCY)
+            .try_collect::<Vec<_>>()
+            .await
+            .map_err(repo_err)?;
         let mut tx = Transaction::new().delete::<MetaAppConnectionRow>(&row.key());
         for waba in &wabas {
             tx = tx

@@ -178,6 +178,36 @@ async fn a_failing_waba_is_counted_and_the_others_still_polled() {
     assert_eq!(today.count(counters::POLL_ERROR), 1);
 }
 
+/// The Template poll's WABA health (ticket 21): `health` of Ann's first WABA.
+async fn waba_health(app: &ConnectionsApp) -> serde_json::Value {
+    let res = app.list(ANN).await;
+    assert_eq!(res.status, 200, "{}", res.raw);
+    res.body["connections"][0]["wabas"][0]["health"].clone()
+}
+
+#[tokio::test]
+async fn each_poll_records_the_waba_health() {
+    let app = ConnectionsApp::new().await;
+    app.workspace_of(ANN).await;
+    app.connect(ANN, META_TOKEN).await;
+
+    app.clock.advance(DAY);
+    run(&app, "poll-templates").await;
+    let health = waba_health(&app).await;
+    assert_eq!(health["last_poll_at"], T0 + DAY);
+    assert_eq!(health["last_error"], serde_json::Value::Null);
+    assert_eq!(health["state"], "healthy");
+
+    app.clock.advance(DAY);
+    app.meta.revoke_token(META_TOKEN);
+    run(&app, "poll-templates").await;
+    let health = waba_health(&app).await;
+    assert_eq!(health["last_poll_at"], T0 + DAY, "a failed poll is no poll");
+    assert_eq!(health["last_error"]["code"], "token_rejected");
+    assert_eq!(health["last_error"]["at"], T0 + 2 * DAY);
+    assert_eq!(health["state"], "failing");
+}
+
 #[tokio::test]
 async fn unknown_jobs_are_ignored() {
     let app = ConnectionsApp::new().await;

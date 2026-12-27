@@ -1,6 +1,9 @@
 //! `ingest` Lambda: data acquisition for every Data Mode (ADR-0005).
 //! - Webhook: receives Meta webhooks per Meta App Connection (no user
 //!   auth; trust comes from the verify token and `X-Hub-Signature-256`).
+//! - Webhook mode: owners switch a connection to Webhook mode with their
+//!   own Meta app (App ID + App Secret); we subscribe the app to the WABAs.
+//!   Connection health per WABA (last event, last poll, last error).
 //! - Polling: owners connect WABAs with a read-only system user token
 //!   (`/connections`, user auth); WABAs, Phone Numbers and Templates are
 //!   discovered over the Graph API (`infra-meta-graph`). Templates are
@@ -29,6 +32,7 @@ use infra_meta_graph::GraphClient;
 
 use crate::data::datasources::meta_graph_datasource::GraphMetaApi;
 use crate::data::feature_flags::SharedFeatureFlags;
+use crate::data::health_impl::DbHealthStore;
 use crate::data::repository_impl::{
     BusObservationPublisher, DbConnectionRepository, DbObservationRepository, DbPayloadRepository,
 };
@@ -76,6 +80,7 @@ pub fn jobs(infra: &Infra) -> Arc<dyn infra_runtime::ScheduleHandler> {
         publisher: Arc::new(BusObservationPublisher::new(infra.bus.clone())),
         flags: Arc::new(SharedFeatureFlags::new(infra.flags.clone())),
         health: HealthCounters::new(infra.db.clone(), infra.clock.clone()),
+        signals: Arc::new(DbHealthStore::new(infra.db.clone())),
         clock: infra.clock.clone(),
     })
 }
@@ -83,7 +88,10 @@ pub fn jobs(infra: &Infra) -> Arc<dyn infra_runtime::ScheduleHandler> {
 /// Composition root: wires data impls into the use cases and returns the
 /// router. Used by `main.rs` and by Seam-1 tests.
 pub fn app(infra: Infra) -> Router {
+    // One store per router: its write memo throttles webhook health writes.
+    let health = Arc::new(DbHealthStore::new(infra.db.clone()));
     let state = AppState {
+        health_signals: health.clone(),
         connections: Arc::new(infra.connections()),
         payloads: Arc::new(DbPayloadRepository::new(infra.db.clone())),
         observations: Arc::new(DbObservationRepository::new(infra.db.clone())),
@@ -102,6 +110,7 @@ pub fn app(infra: Infra) -> Router {
         observations: Arc::new(DbObservationRepository::new(infra.db.clone())),
         publisher: Arc::new(BusObservationPublisher::new(infra.bus.clone())),
         flags: Arc::new(SharedFeatureFlags::new(infra.flags.clone())),
+        health,
         verifier: infra.verifier.clone(),
         clock: infra.clock.clone(),
     };

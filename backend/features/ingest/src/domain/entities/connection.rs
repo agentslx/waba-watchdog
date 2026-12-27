@@ -2,6 +2,8 @@
 //! system user token (Polling), and the WABAs, Phone Numbers and Templates
 //! discovered with it.
 
+use crate::domain::entities::connection_health::WabaHealth;
+
 /// How we get data for a WABA (ADR-0005).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DataMode {
@@ -20,6 +22,12 @@ impl DataMode {
             DataMode::Webhook => "webhook",
             DataMode::TechProvider => "tech_provider",
         }
+    }
+
+    /// Meta pushes events to us (no system user token needed for that
+    /// path; Polling still runs as the Safety Poll when a token exists).
+    pub fn receives_push(self) -> bool {
+        matches!(self, DataMode::Webhook | DataMode::TechProvider)
     }
 
     pub fn parse(s: &str) -> Option<Self> {
@@ -60,6 +68,23 @@ impl SystemUserToken {
     }
 }
 
+/// The App Secret of the user's Meta app (HMAC key of webhooks). No
+/// `Debug`, no `Display`: it must never be logged or returned.
+pub struct AppSecret(String);
+
+impl AppSecret {
+    /// Trimmed, 16..=128 visible ASCII characters (Meta's are 32 hex).
+    pub fn parse(raw: &str) -> Option<Self> {
+        let secret = raw.trim();
+        let ok = (16..=128).contains(&secret.len()) && secret.bytes().all(|b| b.is_ascii_graphic());
+        ok.then(|| AppSecret(secret.to_owned()))
+    }
+
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+}
+
 /// Last 4 characters of a token.
 pub fn token_hint(token: &str) -> String {
     let chars: Vec<char> = token.chars().collect();
@@ -83,6 +108,8 @@ pub struct TokenScope {
     pub can_read: bool,
     /// Has `whatsapp_business_messaging` (can send: not read-only).
     pub can_send: bool,
+    /// The Meta app the token was created in.
+    pub app_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -132,6 +159,17 @@ pub struct ConnectedWaba {
     pub template_count: u32,
     /// Unix seconds.
     pub discovered_at: i64,
+    /// Signals of the WABA, connection-wide issues merged in.
+    pub health: WabaHealth,
+}
+
+/// Webhook Data Mode setup of a connection (never the App Secret or the
+/// verify token: both are shown once, at setup).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WebhookSetup {
+    pub app_id: Option<String>,
+    /// Unix seconds of the last setup (App Secret or verify token change).
+    pub configured_at: Option<i64>,
 }
 
 /// A Meta App Connection as its Workspace sees it. Never holds a secret.
@@ -144,6 +182,8 @@ pub struct ConnectionView {
     pub token_hint: Option<String>,
     pub created_at: i64,
     pub token_updated_at: Option<i64>,
+    /// Set while the connection receives webhooks.
+    pub webhook: Option<WebhookSetup>,
     pub wabas: Vec<ConnectedWaba>,
 }
 

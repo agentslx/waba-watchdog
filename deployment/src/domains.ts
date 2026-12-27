@@ -227,13 +227,15 @@ export const domains: DomainSpec[] = [
       webhook_dedupe: "readwrite",
       webhook_payload: "readwrite",
       observation_dedupe: "readwrite",
+      // Connection health per WABA (ticket 21: last event, poll, error).
+      connection_health: "readwrite",
       // Webhook health counters (`infra-health`), read by admin.
       [HEALTH_COUNTER]: "readwrite",
       // The caller's Workspace (`workspace::directory` read model).
       user_profile: "read",
       workspace: "read",
       member: "read",
-      // Feature flag `waba_connections` gates `/connections`.
+      // Feature flags `waba_connections` / `webhook_mode` gate `/connections`.
       [FEATURE_FLAG]: "read",
     },
     // Template polling (ticket 22, spec): daily, plus every 6 h in the last
