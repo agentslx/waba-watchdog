@@ -291,6 +291,21 @@ export const domains: DomainSpec[] = [
     smoke: { method: "GET", path: "/admin/me", expectStatus: 401 },
   },
   {
+    // Product-only (ADR-0008): Rate Card versions and the pricing engine
+    // (ticket 28); later Estimated Spend, FX, Budgets. Seeds the repo Rate
+    // Card CSVs at cold start; operators upload new versions (audited).
+    name: "spend",
+    secrets: ["auth_verification_keys"],
+    tables: {
+      rate_card_version: "readwrite",
+      [AUDIT_ENTRY]: "readwrite",
+    },
+    env: authEnv,
+    routes: [{ prefix: "/spend/admin/", access: true }],
+    // No token: 401 from the Lambda (cold start read the verification keys).
+    smoke: { method: "GET", path: "/spend/admin/rate-cards", expectStatus: 401 },
+  },
+  {
     // Own auth (ADR-0009): email code login, Google (OIDC), TOTP two-step
     // verification (ticket 46), access tokens, refresh cookies. Verification
     // keys check our own tokens on the TOTP settings routes; the cipher keys
