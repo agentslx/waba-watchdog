@@ -30,6 +30,7 @@ use crate::data::feature_flags::SharedFeatureFlags;
 use crate::data::repository_impl::{
     BusObservationPublisher, DbConnectionRepository, DbObservationRepository, DbPayloadRepository,
 };
+use crate::data::billing_impl::BusBandCountryReports;
 use crate::data::workspace_impl::{BusCurrencySuggestions, DirectoryMemberships};
 use crate::domain::entities::recipient::PhoneHashKey;
 use crate::presentation::connections_handler::{self, ConnectionsState};
@@ -83,6 +84,7 @@ pub fn app(infra: Infra) -> Router {
         connections: Arc::new(infra.connections()),
         graph: Arc::new(GraphMetaApi::new(infra.graph.clone())),
         suggestions: Arc::new(BusCurrencySuggestions::new(infra.bus.clone())),
+        band_countries: Arc::new(BusBandCountryReports::new(infra.bus.clone())),
         flags: Arc::new(SharedFeatureFlags::new(infra.flags.clone())),
         verifier: infra.verifier.clone(),
         clock: infra.clock.clone(),

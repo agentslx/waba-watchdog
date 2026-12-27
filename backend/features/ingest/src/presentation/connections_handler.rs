@@ -34,7 +34,7 @@ use infra_runtime::http::{error_response as error, json_body};
 use shared_entities::flag_catalog::WABA_CONNECTIONS;
 
 use crate::domain::repositories::{
-    ConnectionAdmin, CurrencySuggestions, FeatureFlags, Memberships, MetaGraph,
+    BandCountryReports, ConnectionAdmin, CurrencySuggestions, FeatureFlags, Memberships, MetaGraph,
 };
 use crate::domain::usecases::manage_connections::{
     ConnectRequest, ConnectionError, Ports, connect_polling, list_connections, remove_connection,
@@ -50,6 +50,7 @@ pub struct ConnectionsState {
     pub connections: Arc<dyn ConnectionAdmin>,
     pub graph: Arc<dyn MetaGraph>,
     pub suggestions: Arc<dyn CurrencySuggestions>,
+    pub band_countries: Arc<dyn BandCountryReports>,
     pub flags: Arc<dyn FeatureFlags>,
     pub verifier: SharedVerifier,
     pub clock: SharedClock,
@@ -68,6 +69,7 @@ impl ConnectionsState {
             connections: self.connections.as_ref(),
             graph: self.graph.as_ref(),
             suggestions: self.suggestions.as_ref(),
+            band_countries: self.band_countries.as_ref(),
         }
     }
 }
@@ -198,7 +200,7 @@ async fn remove(
     if let Err(res) = gate(&state, user.id.as_str()).await {
         return res;
     }
-    match remove_connection(&state.ports(), user.id.as_str(), &id).await {
+    match remove_connection(&state.ports(), user.id.as_str(), &id, state.clock.now()).await {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => failure(e),
     }

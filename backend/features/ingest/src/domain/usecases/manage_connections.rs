@@ -6,8 +6,9 @@ use crate::domain::entities::connection::{
     ConnectionView, DiscoveredWaba, MAX_WABAS_PER_CONNECTION, SystemUserToken, TokenScope,
     is_meta_id,
 };
+use crate::domain::usecases::report_band_countries::report_band_countries;
 use crate::domain::repositories::{
-    ClaimError, ConnectionAdmin, CurrencySuggestions, GraphError, Memberships, MetaGraph,
+    BandCountryReports, ClaimError, ConnectionAdmin, CurrencySuggestions, GraphError, Memberships, MetaGraph,
     RepositoryError,
 };
 
@@ -16,6 +17,8 @@ pub struct Ports<'a> {
     pub connections: &'a dyn ConnectionAdmin,
     pub graph: &'a dyn MetaGraph,
     pub suggestions: &'a dyn CurrencySuggestions,
+    /// Countries of the monitored Phone Numbers, to `billing`.
+    pub band_countries: &'a dyn BandCountryReports,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -177,6 +180,7 @@ pub async fn connect_polling(
     {
         tracing::warn!(error = %e, "currency suggestion not published");
     }
+    report_band_countries(ports.connections, ports.band_countries, &workspace_id, now).await;
 
     Ok(Connected {
         connection,
@@ -230,6 +234,7 @@ pub async fn remove_connection(
     ports: &Ports<'_>,
     user_id: &str,
     connection_id: &str,
+    now: i64,
 ) -> Result<(), ConnectionError> {
     let workspace_id = managed_workspace(ports, user_id).await?;
     ports
@@ -241,5 +246,6 @@ pub async fn remove_connection(
         .connections
         .remove(&workspace_id, connection_id)
         .await?;
+    report_band_countries(ports.connections, ports.band_countries, &workspace_id, now).await;
     Ok(())
 }

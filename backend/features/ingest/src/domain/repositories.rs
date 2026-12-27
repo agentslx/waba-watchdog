@@ -1,5 +1,6 @@
 use async_trait::async_trait;
 use shared_entities::observation::Observation;
+use shared_entities::regional_band::BandCountries;
 
 use crate::domain::entities::connection::{
     ConnectionView, DiscoveredWaba, SystemUserToken, TokenScope,
@@ -178,4 +179,11 @@ pub trait CurrencySuggestions: Send + Sync {
         currency: &str,
         now: i64,
     ) -> Result<(), PublishError>;
+}
+
+/// Tells `billing` the countries of a Workspace's monitored Phone Numbers
+/// (event bus, `regional_band.countries`).
+#[async_trait]
+pub trait BandCountryReports: Send + Sync {
+    async fn report(&self, countries: &BandCountries) -> Result<(), PublishError>;
 }
