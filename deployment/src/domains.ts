@@ -240,9 +240,18 @@ export const domains: DomainSpec[] = [
     smoke: { method: "GET", path: "/admin/me", expectStatus: 401 },
   },
   {
-    // Own auth (ADR-0009): email code login, Google (OIDC), access tokens, refresh cookies.
+    // Own auth (ADR-0009): email code login, Google (OIDC), TOTP two-step
+    // verification (ticket 46), access tokens, refresh cookies. Verification
+    // keys check our own tokens on the TOTP settings routes; the cipher keys
+    // seal TOTP secrets.
     name: "auth",
-    secrets: ["auth_signing_key", "auth_code_key", "oidc_google_client_secret"],
+    secrets: [
+      "auth_signing_key",
+      "auth_code_key",
+      "auth_verification_keys",
+      "cipher_master_keys",
+      "oidc_google_client_secret",
+    ],
     sendsEmail: true,
     env: (ctx) => ({
       AUTH_ISSUER: ctx.authIssuer,
