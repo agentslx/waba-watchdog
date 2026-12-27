@@ -159,6 +159,9 @@ fe-e2e: export NEXT_PUBLIC_PADDLE_CLIENT_TOKEN ?= test_e2e_fake_token
 # "Continue with Google" against the MSW fake (MockAuthApi.googleOutcome).
 fe-e2e: export NEXT_PUBLIC_AUTH_PROVIDERS ?= google
 fe-e2e: export VITE_AUTH_PROVIDERS ?= google
+# Meta Embedded Signup (Tech Provider): fake ids; e2e replaces the Facebook JS SDK with a stub.
+fe-e2e: export NEXT_PUBLIC_META_APP_ID ?= 1234567890
+fe-e2e: export NEXT_PUBLIC_META_CONFIG_ID ?= 9876543210
 
 fe-install:
 	$(PNPM) install --frozen-lockfile

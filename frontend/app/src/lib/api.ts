@@ -250,6 +250,9 @@ export const API_ERROR_CODES = [
   "app_id_invalid",
   "app_secret_invalid",
   "webhook_not_enabled",
+  "signup_code_invalid",
+  "tech_provider_connection",
+  "tech_provider_unavailable",
   "meta_rate_limited",
   "meta_unavailable",
   "network",
@@ -398,3 +401,27 @@ export const newWebhookVerifyToken = (token: string, id: string) =>
 /** Back to Polling mode: webhooks for the connection are refused from now on. */
 export const disableWebhook = async (token: string, id: string) =>
   (await request("DELETE", webhookPath(id), token, undefined, config.ingestApiUrl, decodeConnectionOnly)).connection;
+
+/** Meta Embedded Signup result (Tech Provider): the authorization code and the session info ids. */
+export interface TechProviderSignup {
+  code: string;
+  waba_id: string;
+  phone_number_id?: string;
+}
+
+/** Tech Provider Data Mode: the backend exchanges the code for a business token (never returned). */
+export const connectTechProvider = async (token: string, body: TechProviderSignup) =>
+  (await request("POST", "/connections/tech-provider", token, body, config.ingestApiUrl, decodeConnectionOnly)).connection;
+
+/** Subscribes the product's Meta app to the connection's WABAs again. */
+export const retryTechProviderSubscription = async (token: string, id: string) =>
+  (
+    await request(
+      "POST",
+      `/connections/${encodeURIComponent(id)}/tech-provider/subscribe`,
+      token,
+      {},
+      config.ingestApiUrl,
+      decodeConnectionOnly,
+    )
+  ).connection;

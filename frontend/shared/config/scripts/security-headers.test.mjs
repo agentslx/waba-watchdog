@@ -58,6 +58,16 @@ describe("app", () => {
     assert.deepEqual(directive(h, "frame-src"), ["https://buy.paddle.com", "https://sandbox-buy.paddle.com"]);
   });
 
+  it("loads the Facebook JS SDK only when Embedded Signup is configured", () => {
+    const off = securityHeaders("app", {});
+    assert.ok(!csp(off).includes("facebook"));
+    const on = securityHeaders("app", { NEXT_PUBLIC_META_APP_ID: "1234567890" });
+    assert.ok(directive(on, "script-src").includes("https://connect.facebook.net"));
+    assert.ok(directive(on, "frame-src").includes("https://www.facebook.com"));
+    assert.ok(directive(on, "connect-src").includes("https://graph.facebook.com"));
+    assert.ok(!csp(securityHeaders("landing", { PUBLIC_META_APP_ID: "1234567890" })).includes("facebook"));
+  });
+
   it("allows analytics hosts only for configured providers", () => {
     const none = securityHeaders("app", {});
     assert.ok(!csp(none).includes("googletagmanager") && !csp(none).includes("clarity") && !csp(none).includes("posthog"));

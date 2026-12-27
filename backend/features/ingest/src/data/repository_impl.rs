@@ -10,7 +10,8 @@ use shared_entities::observation::{self, Observation};
 use uuid::Uuid;
 
 use crate::data::datasources::db_datasource::{
-    MetaAppConnectionRow, ObservationDedupeRow, WebhookDedupeRow, WebhookPayloadRow, connection_key,
+    MetaAppConnectionRow, ObservationDedupeRow, WabaClaimRow, WebhookDedupeRow, WebhookPayloadRow,
+    connection_key,
 };
 use crate::domain::entities::connection::{DataMode, token_hint};
 use crate::domain::entities::meta_app_connection::{MetaAppConnection, hash_verify_token};
@@ -22,7 +23,7 @@ use crate::domain::entities::raw_payload::{
 };
 use crate::domain::repositories::{
     ConnectionRepository, ObservationPublisher, ObservationRepository, PayloadRepository,
-    PublishError, RepositoryError,
+    PublishError, RepositoryError, RoutedConnection,
 };
 
 pub(crate) const APP_SECRET_FIELD: &str = "app_secret";
@@ -146,6 +147,33 @@ impl ConnectionRepository for DbConnectionRepository {
             workspace_id: row.workspace_id,
             verify_token_sha256: verify_token_sha256.clone(),
         }))
+    }
+
+    async fn tech_provider_route(
+        &self,
+        waba_id: &str,
+    ) -> Result<Option<RoutedConnection>, RepositoryError> {
+        let Some(claim) = self
+            .db
+            .table::<WabaClaimRow>()
+            .get(&WabaClaimRow::key_of(waba_id))
+            .await
+            .map_err(repo_err)?
+        else {
+            return Ok(None);
+        };
+        let row = self
+            .db
+            .table::<MetaAppConnectionRow>()
+            .get(&connection_key(&claim.connection_id))
+            .await
+            .map_err(repo_err)?;
+        Ok(row
+            .filter(|r| r.data_mode == DataMode::TechProvider.as_str())
+            .map(|r| RoutedConnection {
+                connection_id: r.connection_id,
+                workspace_id: r.workspace_id,
+            }))
     }
 }
 

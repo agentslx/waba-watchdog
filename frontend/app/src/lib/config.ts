@@ -17,6 +17,9 @@
 // Landing site: NEXT_PUBLIC_SITE_URL (default https://waba-watchdog.pages.dev).
 // Paddle.js checkout: NEXT_PUBLIC_PADDLE_CLIENT_TOKEN (client-side token, test_... / live_...;
 // unset = checkout unavailable) and NEXT_PUBLIC_PADDLE_ENV (sandbox, the default, or production).
+// Meta Embedded Signup (Tech Provider Data Mode, docs/runbooks/meta-tech-provider.md):
+// NEXT_PUBLIC_META_APP_ID (the product's Meta app) and NEXT_PUBLIC_META_CONFIG_ID (the
+// Embedded Signup configuration); both public, both needed, else the option is hidden.
 
 import { type OidcProvider, parseOidcProviders } from "@waba/auth";
 
@@ -41,6 +44,8 @@ export interface AppConfig {
   /** Paddle.js client-side token; undefined = checkout unavailable. */
   paddleClientToken?: string;
   paddleEnvironment: "sandbox" | "production";
+  /** Meta Embedded Signup (Tech Provider); undefined = not configured. */
+  metaSignup?: { appId: string; configId: string };
 }
 
 const PROD_ENVS = ["prod", "production"];
@@ -65,7 +70,25 @@ export function resolveConfig(env: Record<string, string | undefined>): AppConfi
   const paddleClientToken = env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN?.trim() || undefined;
   const paddleEnvironment = env.NEXT_PUBLIC_PADDLE_ENV?.trim().toLowerCase() === "production" ? "production" : "sandbox";
   const authProviders = parseOidcProviders(env.NEXT_PUBLIC_AUTH_PROVIDERS);
-  return { authMode, apiUrl, billingApiUrl, templatesApiUrl, authApiUrl, ingestApiUrl, authProviders, siteUrl, paddleClientToken, paddleEnvironment };
+  const metaAppId = env.NEXT_PUBLIC_META_APP_ID?.trim();
+  const metaConfigId = env.NEXT_PUBLIC_META_CONFIG_ID?.trim();
+  const metaSignup =
+    metaAppId && metaConfigId && /^\d+$/.test(metaAppId) && /^\d+$/.test(metaConfigId)
+      ? { appId: metaAppId, configId: metaConfigId }
+      : undefined;
+  return {
+    authMode,
+    apiUrl,
+    billingApiUrl,
+    templatesApiUrl,
+    authApiUrl,
+    ingestApiUrl,
+    authProviders,
+    siteUrl,
+    paddleClientToken,
+    paddleEnvironment,
+    metaSignup,
+  };
 }
 
 // Each NEXT_PUBLIC_* must be referenced literally for Next.js to inline it.
@@ -81,4 +104,6 @@ export const config: AppConfig = resolveConfig({
   NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
   NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN,
   NEXT_PUBLIC_PADDLE_ENV: process.env.NEXT_PUBLIC_PADDLE_ENV,
+  NEXT_PUBLIC_META_APP_ID: process.env.NEXT_PUBLIC_META_APP_ID,
+  NEXT_PUBLIC_META_CONFIG_ID: process.env.NEXT_PUBLIC_META_CONFIG_ID,
 });

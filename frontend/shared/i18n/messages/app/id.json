@@ -308,7 +308,10 @@
     "invalid_query": "Permintaan tidak dapat diproses. Muat ulang halaman, lalu coba lagi.",
     "app_id_invalid": "Masukkan App ID (hanya angka) dari Pengaturan aplikasi > Dasar.",
     "app_secret_invalid": "Meta tidak menerima App Secret ini untuk App ID tersebut. Salin keduanya lagi dari Pengaturan aplikasi > Dasar.",
-    "webhook_not_enabled": "Mode Webhook belum aktif untuk koneksi ini."
+    "webhook_not_enabled": "Mode Webhook belum aktif untuk koneksi ini.",
+    "signup_code_invalid": "Pendaftaran Meta sudah kedaluwarsa atau sudah digunakan. Mulai lagi koneksi dengan Meta.",
+    "tech_provider_connection": "Tindakan ini tidak tersedia untuk koneksi yang dibuat melalui pendaftaran sekali klik Meta.",
+    "tech_provider_unavailable": "Koneksi sekali klik dengan Meta sedang tidak tersedia. Silakan hubungkan dengan token pengguna sistem."
   },
   "onboarding": {
     "title": "Siapkan ruang kerja Anda",
@@ -705,7 +708,8 @@
     "removing": "Menghapus…",
     "removed": "Koneksi Aplikasi Meta telah dihapus.",
     "loadFailed": "Kami tidak dapat memuat Koneksi Aplikasi Meta Anda.",
-    "retry": "Coba lagi"
+    "retry": "Coba lagi",
+    "orToken": "Atau hubungkan dengan token pengguna sistem:"
   },
   "webhook": {
     "setUp": "Siapkan mode Webhook",
@@ -790,5 +794,21 @@
       "meta_unavailable": "Meta tidak dapat dijangkau. Kami akan mencoba lagi pada jadwal berikutnya.",
       "unknown": "Terjadi kesalahan saat membaca data."
     }
+  },
+  "techProvider": {
+    "title": "Hubungkan dengan sekali klik melalui Meta",
+    "body": "Masuk dengan Facebook dan pilih WABA yang ingin dipantau. Meta memberikan akses ke WABA Watchdog, dan data real-time langsung mulai masuk.",
+    "point1": "Tidak perlu membuat atau menyalin token: Meta yang mengatur aksesnya.",
+    "point2": "Event real-time melalui aplikasi Meta milik WABA Watchdog, ditambah Safety Poll harian.",
+    "point3": "WABA Watchdog hanya membaca data. Kami tidak pernah mengirim pesan atau mengubah pengaturan Anda.",
+    "start": "Hubungkan dengan Meta",
+    "waiting": "Menunggu Meta…",
+    "connecting": "Menghubungkan WABA Anda…",
+    "cancelled": "Jendela Meta ditutup sebelum penyiapan selesai. Anda dapat memulai lagi kapan saja.",
+    "signupFailed": "Meta tidak dapat menyelesaikan penyiapan. Coba lagi, atau hubungkan dengan token pengguna sistem.",
+    "notSubscribedTitle": "Kami belum menerima event real-time untuk {waba}",
+    "notSubscribedBody": "Meta tidak mengizinkan kami berlangganan webhook WABA ini. Pastikan di Pengaturan bisnis bahwa WABA Watchdog masih memiliki akses ke WABA tersebut, lalu coba lagi. Sementara itu, Polling tetap berjalan.",
+    "retry": "Coba lagi",
+    "retrying": "Mencoba lagi…"
   }
 }

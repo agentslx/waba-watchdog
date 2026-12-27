@@ -30,6 +30,16 @@ describe("resolveConfig", () => {
     ).toBe("https://billing.example.com");
   });
 
+  it("offers Meta Embedded Signup only with both the App ID and the configuration id", () => {
+    expect(resolveConfig({}).metaSignup).toBeUndefined();
+    expect(resolveConfig({ NEXT_PUBLIC_META_APP_ID: "1234" }).metaSignup).toBeUndefined();
+    expect(resolveConfig({ NEXT_PUBLIC_META_APP_ID: "abc", NEXT_PUBLIC_META_CONFIG_ID: "99" }).metaSignup).toBeUndefined();
+    expect(resolveConfig({ NEXT_PUBLIC_META_APP_ID: " 1234 ", NEXT_PUBLIC_META_CONFIG_ID: "99" }).metaSignup).toEqual({
+      appId: "1234",
+      configId: "99",
+    });
+  });
+
   it("sends Lint calls to the local templates server unless an API origin is set", () => {
     expect(resolveConfig({}).templatesApiUrl).toBe("http://localhost:8087");
     expect(resolveConfig({ NEXT_PUBLIC_API_URL: "https://api.example.com" }).templatesApiUrl).toBe("https://api.example.com");

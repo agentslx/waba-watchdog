@@ -284,3 +284,62 @@ async fn check_app_secret_accepts_only_the_apps_own_secret() {
         Err(Error::InvalidToken)
     ));
 }
+
+#[tokio::test]
+async fn exchange_code_returns_the_business_token_once() {
+    let (meta, graph) = setup().await;
+    meta.add_app("4001", "fake-product-app-secret");
+    meta.add_token(
+        "fake-business-token-0001",
+        FakeToken::read_only(&["1001"]).for_app("4001"),
+    );
+    meta.add_signup_code("fake-code-1", "4001", "fake-business-token-0001");
+
+    let token = graph
+        .exchange_code("4001", "fake-product-app-secret", "fake-code-1")
+        .await
+        .unwrap();
+    assert_eq!(token, "fake-business-token-0001");
+    assert_eq!(meta.requests()[0], "oauth/access_token");
+    // Codes are single use.
+    assert!(matches!(
+        graph
+            .exchange_code("4001", "fake-product-app-secret", "fake-code-1")
+            .await,
+        Err(Error::InvalidCode)
+    ));
+}
+
+#[tokio::test]
+async fn exchange_code_refuses_a_wrong_secret_app_or_code() {
+    let (meta, graph) = setup().await;
+    meta.add_app("4001", "fake-product-app-secret");
+    meta.add_app("4002", "fake-other-app-secret");
+    meta.add_token("fake-business-token-0002", FakeToken::read_only(&["1001"]));
+    meta.add_signup_code("fake-code-2", "4001", "fake-business-token-0002");
+
+    assert!(matches!(
+        graph
+            .exchange_code("4001", "wrong-secret", "fake-code-2")
+            .await,
+        Err(Error::InvalidToken)
+    ));
+    // A code issued to another app.
+    assert!(matches!(
+        graph
+            .exchange_code("4002", "fake-other-app-secret", "fake-code-2")
+            .await,
+        Err(Error::InvalidCode)
+    ));
+    let err = graph
+        .exchange_code("4001", "fake-product-app-secret", "unknown")
+        .await
+        .unwrap_err();
+    assert!(matches!(err, Error::InvalidCode));
+    assert!(!err.to_string().contains("fake-product-app-secret"));
+    // The code was not used up by the failed tries.
+    graph
+        .exchange_code("4001", "fake-product-app-secret", "fake-code-2")
+        .await
+        .unwrap();
+}

@@ -14,10 +14,12 @@ use infra_health::{HealthCounters, counters};
 
 use crate::domain::entities::raw_payload::StoreOutcome;
 use crate::domain::entities::recipient::PhoneHashKey;
+use crate::domain::entities::tech_provider::ProductApp;
 use crate::domain::repositories::{
     ConnectionRepository, HealthRecorder, ObservationPublisher, ObservationRepository,
     PayloadRepository,
 };
+use crate::domain::usecases::receive_app_webhook::{ReceivedAppWebhook, receive_app_webhook};
 use crate::domain::usecases::receive_webhook::{
     Ports, ReceiveError, ReceivedWebhook, receive_webhook,
 };
@@ -38,12 +40,39 @@ pub struct AppState {
     pub health: HealthCounters,
     /// Connection health per WABA (last event, webhook errors).
     pub health_signals: Arc<dyn HealthRecorder>,
+    /// The product's own Meta app (Tech Provider); `None` = not configured.
+    pub product_app: Option<Arc<ProductApp>>,
 }
 
 const SIGNATURE_HEADER: &str = "x-hub-signature-256";
 
+impl AppState {
+    fn ports(&self) -> Ports<'_> {
+        Ports {
+            connections: self.connections.as_ref(),
+            payloads: self.payloads.as_ref(),
+            observations: self.observations.as_ref(),
+            publisher: self.publisher.as_ref(),
+            phone_hash_key: &self.phone_hash_key,
+            health: self.health_signals.as_ref(),
+        }
+    }
+}
+
+fn signature(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get(SIGNATURE_HEADER)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_owned)
+}
+
 pub fn router(state: AppState) -> Router {
     Router::new()
+        // Static segment: wins over `{connection_id}` (ids are UUIDs).
+        .route(
+            "/webhooks/meta/tech-provider",
+            get(verify_app_webhook).post(receive_app),
+        )
         .route(
             "/webhooks/meta/{connection_id}",
             get(verify_webhook).post(receive),
@@ -85,22 +114,11 @@ async fn receive(
 ) -> Response {
     let webhook = ReceivedWebhook {
         connection_id,
-        signature: headers
-            .get(SIGNATURE_HEADER)
-            .and_then(|v| v.to_str().ok())
-            .map(str::to_owned),
+        signature: signature(&headers),
         body: body.to_vec(),
         received_at: state.clock.now(),
     };
-    let ports = Ports {
-        connections: state.connections.as_ref(),
-        payloads: state.payloads.as_ref(),
-        observations: state.observations.as_ref(),
-        publisher: state.publisher.as_ref(),
-        phone_hash_key: &state.phone_hash_key,
-        health: state.health_signals.as_ref(),
-    };
-    match receive_webhook(webhook, ports).await {
+    match receive_webhook(webhook, state.ports()).await {
         Ok(StoreOutcome::Stored) => StatusCode::OK.into_response(),
         Ok(StoreOutcome::Duplicate) => {
             tracing::info!("duplicate webhook payload ignored");
@@ -121,6 +139,63 @@ async fn receive(
         Err(ReceiveError::Processing(err)) => {
             // Not all Observations published, nothing marked: Meta retries.
             tracing::error!(error = %err, "webhook observations not published");
+            state.health.incr(counters::EVENT_ERROR, 1).await;
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+    }
+}
+
+/// Meta's handshake for the product app's webhook (Tech Provider): echo the
+/// challenge for the product verify token. 404 while not configured.
+async fn verify_app_webhook(
+    State(state): State<AppState>,
+    Query(query): Query<VerifyQuery>,
+) -> Response {
+    let Some(app) = state.product_app.as_deref() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    match (query.mode, query.verify_token, query.challenge) {
+        (Some(mode), Some(token), Some(challenge))
+            if mode == "subscribe" && app.verify_token_matches(&token) =>
+        {
+            challenge.into_response()
+        }
+        _ => {
+            tracing::warn!("app webhook verification rejected");
+            StatusCode::FORBIDDEN.into_response()
+        }
+    }
+}
+
+/// Webhooks of the product's own Meta app, routed by WABA. Never flag-gated.
+async fn receive_app(State(state): State<AppState>, headers: HeaderMap, body: Bytes) -> Response {
+    let Some(app) = state.product_app.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let webhook = ReceivedAppWebhook {
+        signature: signature(&headers),
+        body: body.to_vec(),
+        received_at: state.clock.now(),
+    };
+    match receive_app_webhook(webhook, &app, state.ports()).await {
+        Ok(outcome) => {
+            if outcome.unrouted > 0 {
+                tracing::info!(
+                    entries = outcome.unrouted,
+                    "app webhook entries for unknown WABAs dropped"
+                );
+            }
+            StatusCode::OK.into_response()
+        }
+        Err(ReceiveError::BadSignature) => {
+            tracing::warn!("app webhook signature rejected");
+            StatusCode::UNAUTHORIZED.into_response()
+        }
+        Err(ReceiveError::NotUtf8) => StatusCode::BAD_REQUEST.into_response(),
+        Err(ReceiveError::UnknownConnection) => StatusCode::OK.into_response(),
+        Err(e @ (ReceiveError::Repository(_) | ReceiveError::Processing(_))) => {
+            // 5xx makes Meta retry; parts already stored are deduped then.
+            tracing::error!(error = %e, "app webhook not fully processed");
             state.health.incr(counters::EVENT_ERROR, 1).await;
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
         }

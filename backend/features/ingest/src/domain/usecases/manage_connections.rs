@@ -3,8 +3,8 @@
 //! Templates), list, rotate the token, remove. Only Workspace owners.
 
 use crate::domain::entities::connection::{
-    ConnectionView, DiscoveredWaba, MAX_WABAS_PER_CONNECTION, SystemUserToken, TokenScope,
-    is_meta_id,
+    ConnectionView, DataMode, DiscoveredWaba, MAX_WABAS_PER_CONNECTION, SystemUserToken,
+    TokenScope, is_meta_id,
 };
 use crate::domain::entities::connection_health::{HealthScope, Signal};
 use crate::domain::entities::observation_scope::ObservationScope;
@@ -29,6 +29,42 @@ pub struct Ports<'a> {
     pub health: &'a dyn HealthRecorder,
     /// Countries of the monitored Phone Numbers, to `billing`.
     pub band_countries: &'a dyn BandCountryReports,
+}
+
+/// Best effort, after a connect: tells `billing` the Phone Number countries
+/// (Regional Band) and makes the Templates just read `templates`' first
+/// state (a failure is caught up by the next report or poll). Every Data
+/// Mode that discovers WABAs calls it.
+pub(crate) async fn after_discovery(
+    ports: &Ports<'_>,
+    workspace_id: &str,
+    connection_id: &str,
+    wabas: &[DiscoveredWaba],
+    now: i64,
+) {
+    report_band_countries(ports.connections, ports.band_countries, workspace_id, now).await;
+
+    if !ports.flags.enabled(TEMPLATE_MONITORING, workspace_id).await {
+        return;
+    }
+    let scope = ObservationScope {
+        workspace_id: workspace_id.to_owned(),
+        connection_id: connection_id.to_owned(),
+        received_at: now,
+    };
+    for waba in wabas {
+        if let Err(e) = record_templates(
+            &scope,
+            &waba.waba_id,
+            &waba.templates,
+            ports.observations,
+            ports.publisher,
+        )
+        .await
+        {
+            tracing::warn!(error = %e, "discovered Templates not published");
+        }
+    }
 }
 
 /// Records a health signal, best effort (a failure is logged only).
@@ -78,6 +114,17 @@ pub enum ConnectionError {
     /// The connection is not in Webhook mode.
     #[error("webhook not enabled")]
     WebhookNotEnabled,
+    /// Embedded Signup code malformed, used, expired or of another app.
+    #[error("signup code invalid")]
+    SignupCodeInvalid,
+    /// The product's Meta app is not configured (Tech Provider off).
+    #[error("tech provider unavailable")]
+    TechProviderUnavailable,
+    /// The route does not apply to a Tech Provider connection (its token
+    /// and webhooks come from Embedded Signup and the product's app), or
+    /// only applies to one.
+    #[error("tech provider connection")]
+    TechProviderConnection,
 
     #[error("rate limited by Meta")]
     RateLimited { retry_after_secs: Option<u64> },
@@ -96,6 +143,7 @@ impl From<GraphError> for ConnectionError {
                 ConnectionError::RateLimited { retry_after_secs }
             }
             GraphError::Unavailable(m) => ConnectionError::MetaUnavailable(m),
+            GraphError::InvalidCode => ConnectionError::SignupCodeInvalid,
         }
     }
 }
@@ -231,34 +279,7 @@ pub async fn connect_polling(
     {
         tracing::warn!(error = %e, "currency suggestion not published");
     }
-    report_band_countries(ports.connections, ports.band_countries, &workspace_id, now).await;
-
-    // Best effort: the Templates just read become `templates`' first
-    // state now; a failure here is caught up by the next poll.
-    if ports
-        .flags
-        .enabled(TEMPLATE_MONITORING, &workspace_id)
-        .await
-    {
-        let scope = ObservationScope {
-            workspace_id: workspace_id.clone(),
-            connection_id: connection.connection_id.clone(),
-            received_at: now,
-        };
-        for waba in &wabas {
-            if let Err(e) = record_templates(
-                &scope,
-                &waba.waba_id,
-                &waba.templates,
-                ports.observations,
-                ports.publisher,
-            )
-            .await
-            {
-                tracing::warn!(error = %e, "discovered Templates not published");
-            }
-        }
-    }
+    after_discovery(ports, &workspace_id, &connection.connection_id, &wabas, now).await;
 
     Ok(Connected {
         connection,
@@ -289,6 +310,9 @@ pub async fn rotate_token(
         .find_in_workspace(&workspace_id, connection_id)
         .await?
         .ok_or(ConnectionError::NotFound)?;
+    if current.data_mode == DataMode::TechProvider {
+        return Err(ConnectionError::TechProviderConnection);
+    }
     let (token, scope) = inspect(ports, raw_token).await?;
     for waba in &current.wabas {
         ports.graph.check_waba(&token, &waba.waba_id).await?;

@@ -7,7 +7,8 @@
 //
 // CSP per site:
 // - script-src: self + third parties the site loads at run time (Paddle.js in the
-//   app; GA4 / Clarity / PostHog only when configured, they load after consent).
+//   app; GA4 / Clarity / PostHog only when configured, they load after consent;
+//   the Facebook JS SDK for Meta Embedded Signup only when NEXT_PUBLIC_META_APP_ID is set).
 //   Inline scripts: the app (Next static export) streams per-page RSC payloads in
 //   inline scripts, which no static host can nonce, so it needs 'unsafe-inline';
 //   admin and landing get the sha256 of each inline script found in the build.
@@ -53,6 +54,16 @@ const PADDLE = {
   connect: ["https://*.paddle.com"],
   img: ["https://*.paddle.com"],
   frame: ["https://buy.paddle.com", "https://sandbox-buy.paddle.com"],
+};
+
+// Facebook JS SDK for Meta Embedded Signup (Tech Provider Data Mode, app only, when
+// NEXT_PUBLIC_META_APP_ID is set): the SDK script, its cross-domain frames and the
+// signup popup's calls back to facebook.com and the Graph API.
+const FACEBOOK = {
+  script: ["https://connect.facebook.net"],
+  connect: ["https://www.facebook.com", "https://graph.facebook.com"],
+  img: ["https://www.facebook.com"],
+  frame: ["https://www.facebook.com", "https://web.facebook.com", "https://staticxx.facebook.com"],
 };
 
 /** Cloudflare Pages limit for one header value. */
@@ -160,6 +171,12 @@ export function securityHeaders(site, env, inlineHashes = []) {
     connect.push(...PADDLE.connect);
     img.push(...PADDLE.img);
     frame.push(...PADDLE.frame);
+    if (get("META_APP_ID")) {
+      script.push(...FACEBOOK.script);
+      connect.push(...FACEBOOK.connect);
+      img.push(...FACEBOOK.img);
+      frame.push(...FACEBOOK.frame);
+    }
   }
 
   const unique = (list) => [...new Set(list)].join(" ");

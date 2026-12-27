@@ -145,6 +145,8 @@ pub fn issue_of(e: &GraphError) -> IssueCode {
         GraphError::NoAccess => IssueCode::WabaNotAccessible,
         GraphError::RateLimited { .. } => IssueCode::MetaRateLimited,
         GraphError::Unavailable(_) => IssueCode::MetaUnavailable,
+        // Only the Embedded Signup code exchange answers this, never a poll.
+        GraphError::InvalidCode => IssueCode::MetaUnavailable,
     }
 }
 

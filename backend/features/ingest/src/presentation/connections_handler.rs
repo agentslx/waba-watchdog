@@ -10,6 +10,8 @@
 //! | `POST .../webhook/subscribe`       | retry `subscribed_apps` for every WABA        |
 //! | `POST .../webhook/verify-token`    | new verify token (shown once)                 |
 //! | `DELETE /connections/{id}/webhook` | back to Polling mode                          |
+//! | `POST /connections/tech-provider`  | Embedded Signup: code + WABA id (201)         |
+//! | `POST .../tech-provider/subscribe` | retry `subscribed_apps` (Tech Provider)       |
 //!
 //! Every connection carries `webhook` (`path`, `app_id`; Webhook mode only)
 //! and per WABA `health` (`state`, `last_event_at`, `last_poll_at`,
@@ -21,8 +23,9 @@
 //! Feature flag `waba_connections` (`shared_entities::flag_catalog`): when
 //! off for the caller's Workspace, every route answers 403
 //! `feature_disabled` (checked after auth, before any other work). The
-//! `/webhook` routes also need `webhook_mode`. Webhook delivery itself is
-//! never gated (turning the flag off must not drop data).
+//! `/webhook` routes also need `webhook_mode`, the `tech-provider` routes
+//! `tech_provider` (default off). Webhook delivery itself is never gated
+//! (turning the flag off must not drop data).
 //!
 //! Errors: 401 `unauthorized`; 403 `workspace_required` | `forbidden` |
 //! `feature_disabled`;
@@ -30,6 +33,10 @@
 //! `waba_id_required` | `waba_not_accessible` | `too_many_wabas`;
 //! 409 `waba_already_connected` | `waba_already_in_workspace`;
 //! 422 `app_id_invalid` | `app_secret_invalid`; 409 `webhook_not_enabled`;
+//! 422 `signup_code_invalid`; 409 `tech_provider_connection` (token and
+//! webhook routes on a Tech Provider connection, or the Tech Provider retry
+//! on another one); 503 `tech_provider_unavailable` (product app not
+//! configured);
 //! 404 `connection_not_found`; 503 `meta_rate_limited` (+ `Retry-After`);
 //! 502 `meta_unavailable`; 500 `internal`.
 
@@ -45,8 +52,9 @@ use infra_auth::{AuthUser, SharedVerifier};
 use infra_clock::SharedClock;
 use infra_runtime::http::{error_response as error, json_body};
 
-use shared_entities::flag_catalog::{WABA_CONNECTIONS, WEBHOOK_MODE};
+use shared_entities::flag_catalog::{TECH_PROVIDER, WABA_CONNECTIONS, WEBHOOK_MODE};
 
+use crate::domain::entities::tech_provider::ProductApp;
 use crate::domain::repositories::{
     BandCountryReports, ConnectionAdmin, CurrencySuggestions, FeatureFlags, HealthRecorder,
     Memberships, MetaGraph, ObservationPublisher, ObservationRepository,
@@ -55,12 +63,15 @@ use crate::domain::usecases::manage_connections::{
     ConnectRequest, ConnectionError, Ports, connect_polling, list_connections, remove_connection,
     rotate_token,
 };
+use crate::domain::usecases::tech_provider::{
+    SignupRequest, connect_tech_provider, retry_tech_provider_subscription,
+};
 use crate::domain::usecases::webhook_mode::{
     WebhookRequest, disable_webhook, enable_webhook, new_verify_token, retry_subscription,
 };
 use crate::presentation::connection_schemas::{
-    ConnectBody, ConnectedOut, ConnectionOnlyOut, ConnectionOut, ConnectionsOut, TokenBody,
-    WebhookBody, WebhookEnabledOut,
+    ConnectBody, ConnectedOut, ConnectionOnlyOut, ConnectionOut, ConnectionsOut, TechProviderBody,
+    TokenBody, WebhookBody, WebhookEnabledOut,
 };
 
 #[derive(Clone)]
@@ -76,6 +87,8 @@ pub struct ConnectionsState {
     pub health: Arc<dyn HealthRecorder>,
     pub verifier: SharedVerifier,
     pub clock: SharedClock,
+    /// The product's Meta app (Tech Provider); `None` = not configured.
+    pub product_app: Option<Arc<ProductApp>>,
 }
 
 impl FromRef<ConnectionsState> for SharedVerifier {
@@ -117,6 +130,11 @@ pub fn router(state: ConnectionsState) -> Router {
             "/connections/{id}/webhook/verify-token",
             post(webhook_verify_token),
         )
+        .route("/connections/tech-provider", post(tech_provider_connect))
+        .route(
+            "/connections/{id}/tech-provider/subscribe",
+            post(tech_provider_subscribe),
+        )
         .with_state(state)
 }
 
@@ -129,6 +147,11 @@ async fn gate(state: &ConnectionsState, user_id: &str) -> Result<(), Response> {
 /// As [`gate`], for the Webhook mode routes (`webhook_mode` too).
 async fn gate_webhook(state: &ConnectionsState, user_id: &str) -> Result<(), Response> {
     gate_all(state, user_id, &[WABA_CONNECTIONS, WEBHOOK_MODE]).await
+}
+
+/// As [`gate`], for the Tech Provider routes (`tech_provider` too).
+async fn gate_tech_provider(state: &ConnectionsState, user_id: &str) -> Result<(), Response> {
+    gate_all(state, user_id, &[WABA_CONNECTIONS, TECH_PROVIDER]).await
 }
 
 async fn gate_all(state: &ConnectionsState, user_id: &str, flags: &[&str]) -> Result<(), Response> {
@@ -163,6 +186,11 @@ fn failure(e: ConnectionError) -> Response {
         E::AppIdInvalid => error(unprocessable, "app_id_invalid"),
         E::AppSecretInvalid => error(unprocessable, "app_secret_invalid"),
         E::WebhookNotEnabled => error(StatusCode::CONFLICT, "webhook_not_enabled"),
+        E::SignupCodeInvalid => error(unprocessable, "signup_code_invalid"),
+        E::TechProviderConnection => error(StatusCode::CONFLICT, "tech_provider_connection"),
+        E::TechProviderUnavailable => {
+            error(StatusCode::SERVICE_UNAVAILABLE, "tech_provider_unavailable")
+        }
         E::RateLimited { retry_after_secs } => {
             tracing::warn!("Meta Graph API rate limit reached");
             let mut res = error(StatusCode::SERVICE_UNAVAILABLE, "meta_rate_limited");
@@ -330,6 +358,55 @@ async fn webhook_disable(
     }
     let now = state.clock.now();
     match disable_webhook(&state.ports(), user.id.as_str(), &id).await {
+        Ok(c) => Json(ConnectionOnlyOut {
+            connection: ConnectionOut::new(&c, now),
+        })
+        .into_response(),
+        Err(e) => failure(e),
+    }
+}
+
+async fn tech_provider_connect(
+    State(state): State<ConnectionsState>,
+    AuthUser(user): AuthUser,
+    payload: Result<Json<TechProviderBody>, JsonRejection>,
+) -> Response {
+    if let Err(res) = gate_tech_provider(&state, user.id.as_str()).await {
+        return res;
+    }
+    let body = match json_body(payload) {
+        Ok(b) => b,
+        Err(res) => return res,
+    };
+    let request = SignupRequest {
+        code: body.code,
+        waba_id: body.waba_id,
+    };
+    let now = state.clock.now();
+    let app = state.product_app.as_deref();
+    match connect_tech_provider(&state.ports(), app, user.id.as_str(), request, now).await {
+        Ok(c) => (
+            StatusCode::CREATED,
+            Json(ConnectionOnlyOut {
+                connection: ConnectionOut::new(&c, now),
+            }),
+        )
+            .into_response(),
+        Err(e) => failure(e),
+    }
+}
+
+async fn tech_provider_subscribe(
+    State(state): State<ConnectionsState>,
+    AuthUser(user): AuthUser,
+    Path(id): Path<String>,
+) -> Response {
+    if let Err(res) = gate_tech_provider(&state, user.id.as_str()).await {
+        return res;
+    }
+    let now = state.clock.now();
+    let app = state.product_app.as_deref();
+    match retry_tech_provider_subscription(&state.ports(), app, user.id.as_str(), &id, now).await {
         Ok(c) => Json(ConnectionOnlyOut {
             connection: ConnectionOut::new(&c, now),
         })

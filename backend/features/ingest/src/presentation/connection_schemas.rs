@@ -27,6 +27,20 @@ pub struct TokenBody {
     pub system_user_token: String,
 }
 
+/// `POST /connections/tech-provider` (Embedded Signup result).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TechProviderBody {
+    /// Authorization code from `FB.login`.
+    pub code: String,
+    /// From Meta's session info message.
+    pub waba_id: String,
+    /// From Meta's session info message; not needed (all Phone Numbers of
+    /// the WABA are discovered), accepted so the app can send it as is.
+    #[serde(default)]
+    pub phone_number_id: Option<String>,
+}
+
 /// `PUT /connections/{id}/webhook`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -105,7 +119,7 @@ pub struct HealthOut {
     pub last_event_at: Option<i64>,
     pub last_poll_at: Option<i64>,
     pub last_error: Option<IssueOut>,
-    /// Webhook mode only.
+    /// Webhook and Tech Provider modes only.
     pub subscription: Option<SubscriptionOut>,
 }
 
@@ -150,7 +164,7 @@ fn health_out(mode: DataMode, h: &WabaHealth, now: i64) -> HealthOut {
         }),
         subscription: h
             .subscription
-            .filter(|_| mode == DataMode::Webhook)
+            .filter(|_| mode.receives_push())
             .map(|(status, at)| SubscriptionOut {
                 status: status.as_str(),
                 at,

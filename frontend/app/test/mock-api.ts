@@ -41,6 +41,9 @@
 // Webhook mode (`PUT /connections/:id/webhook`): App ID `MOCK_APP.id` with `MOCK_APP.secret`
 // is valid (subscribed unless `setSubscriptionOutcome` says otherwise); `MOCK_APP.otherId`
 // with the same secret is valid but the token belongs to another app.
+// Tech Provider (`POST /connections/tech-provider`, flag `tech_provider`, off by default):
+// code `MOCK_SIGNUP.code` with WABA `MOCK_SIGNUP.wabaId` connects WABA 1001 (single use);
+// any other code is `signup_code_invalid`. Subscription as in Webhook mode.
 import { isDisposable, MockAuthApi, type TokenClaims } from "@waba/auth/testing";
 import { APP_LOCALES } from "@waba/i18n";
 
@@ -166,6 +169,9 @@ export const MOCK_WABA_2: ConnectedWaba = {
 
 /** The user's own Meta app (Webhook mode). Fake values. */
 export const MOCK_APP = { id: "4000", secret: "fake-meta-app-secret-0001", otherId: "4777" } as const;
+
+/** Meta Embedded Signup result the fake backend accepts (Tech Provider). Fake values. */
+export const MOCK_SIGNUP = { code: "fake-signup-code-0001", wabaId: "1001", phoneNumberId: "2001" } as const;
 
 /** Fake system user tokens (test only). */
 export const META_TOKENS = {
@@ -505,6 +511,8 @@ export class MockApi {
     return this.addConnection(profile.workspace.id, META_TOKENS.readOnly, [MOCK_WABA]);
   }
 
+  private readonly usedSignupCodes = new Set<string>();
+
   private addConnection(workspaceId: string, token: string, wabas: ConnectedWaba[]): MetaConnection {
     this.connectionSeq += 1;
     const connection: MetaConnection = {
@@ -646,6 +654,32 @@ export class MockApi {
           return error(409, "waba_already_in_workspace");
         const connection = this.addConnection(profile.workspace.id, token, wabas);
         return HttpResponse.json({ connection, read_only: token !== META_TOKENS.messaging }, { status: 201 });
+      }),
+      http.post("*/connections/tech-provider", async ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        if (!this.features.waba_connections || !this.features.tech_provider) return error(403, "feature_disabled");
+        const body = (await request.json()) as { code?: string; waba_id?: string };
+        if (body.code !== MOCK_SIGNUP.code || this.usedSignupCodes.has(body.code)) return error(422, "signup_code_invalid");
+        if (body.waba_id !== MOCK_SIGNUP.wabaId) return error(422, "waba_not_accessible");
+        const mine = this.connections.get(profile.workspace.id) ?? [];
+        if (mine.some((c) => c.wabas.some((w) => w.id === MOCK_WABA.id))) return error(409, "waba_already_in_workspace");
+        this.usedSignupCodes.add(body.code);
+        const connection = this.addConnection(profile.workspace.id, "", [MOCK_WABA]);
+        connection.data_mode = "tech_provider";
+        connection.token_last4 = null;
+        this.subscribe(connection, false);
+        return HttpResponse.json({ connection }, { status: 201 });
+      }),
+      http.post("*/connections/:id/tech-provider/subscribe", ({ request, params }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        if (!this.features.waba_connections || !this.features.tech_provider) return error(403, "feature_disabled");
+        const connection = (this.connections.get(profile.workspace.id) ?? []).find((c) => c.id === params.id);
+        if (!connection) return error(404, "connection_not_found");
+        if (connection.data_mode !== "tech_provider") return error(409, "tech_provider_connection");
+        this.subscribe(connection, false);
+        return HttpResponse.json({ connection });
       }),
       http.put("*/connections/:id/token", async ({ request, params }) => {
         const profile = this.authed(request);

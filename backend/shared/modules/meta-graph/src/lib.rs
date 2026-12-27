@@ -23,6 +23,8 @@
 //!   [`GraphClient::check_app_secret`] (App ID + App Secret as an app
 //!   access token). These are the only writes; they set up our own data
 //!   feed and never change the customer's messaging.
+//! - Tech Provider Data Mode (Embedded Signup): [`GraphClient::exchange_code`]
+//!   turns the signup's authorization code into a business token.
 //! - Tests: feature `fake` ([`fake::FakeMeta`], a wiremock Graph server).
 
 pub mod throttle;
@@ -81,6 +83,10 @@ pub enum Error {
     },
     #[error("unexpected Graph API response: {0}")]
     Decode(String),
+    /// [`GraphClient::exchange_code`]: the code is unknown, used, expired
+    /// or was issued to another app.
+    #[error("authorization code is invalid, used or expired")]
+    InvalidCode,
 }
 
 /// `GET /debug_token`: what a token is and what it may read.
@@ -312,6 +318,39 @@ impl GraphClient {
         Ok(())
     }
 
+    /// Embedded Signup (Tech Provider): exchanges the authorization `code`
+    /// that `FB.login` returned for a business integration system user
+    /// access token (`GET /oauth/access_token` with the product app's App ID
+    /// and App Secret). Meta's codes are single use and short lived; an
+    /// unknown, used or foreign code is [`Error::InvalidCode`], a wrong App
+    /// Secret [`Error::InvalidToken`]. Meta wants the secret and the code as
+    /// query values: errors never carry URLs and nothing here logs them.
+    pub async fn exchange_code(
+        &self,
+        app_id: &str,
+        app_secret: &str,
+        code: &str,
+    ) -> Result<String, Error> {
+        #[derive(Deserialize)]
+        struct AccessToken {
+            access_token: String,
+        }
+        let query = [
+            ("client_id", app_id),
+            ("client_secret", app_secret),
+            ("code", code),
+        ];
+        let answer: Result<AccessToken, Error> = self
+            .send_as(Method::GET, None, "oauth/access_token", &query)
+            .await;
+        match answer {
+            Ok(a) if !a.access_token.is_empty() => Ok(a.access_token),
+            Ok(_) => Err(Error::Decode("empty access_token".into())),
+            Err(Error::Api { code: 100, .. } | Error::NotFound) => Err(Error::InvalidCode),
+            Err(e) => Err(e),
+        }
+    }
+
     /// Follows cursor paging (`paging.cursors.after` while `paging.next` is
     /// set), at most [`MAX_PAGES`] pages.
     async fn get_all<T: DeserializeOwned>(
@@ -367,8 +406,6 @@ impl GraphClient {
         self.send(Method::GET, token, path, query).await
     }
 
-    /// One call with retries for throttled and transient answers (only
-    /// idempotent calls go through here).
     async fn send<T: DeserializeOwned>(
         &self,
         method: Method,
@@ -376,12 +413,27 @@ impl GraphClient {
         path: &str,
         query: &[(&str, &str)],
     ) -> Result<T, Error> {
+        self.send_as(method, Some(token), path, query).await
+    }
+
+    /// One call with retries for throttled and transient answers (only
+    /// idempotent calls go through here). `token` = bearer, if any.
+    async fn send_as<T: DeserializeOwned>(
+        &self,
+        method: Method,
+        token: Option<&str>,
+        path: &str,
+        query: &[(&str, &str)],
+    ) -> Result<T, Error> {
         let url = self.url(path, query)?;
         let mut attempt = 0;
         loop {
             attempt += 1;
-            let request = self.http.request(method.clone(), url.clone());
-            let response = match request.bearer_auth(token).send().await {
+            let mut request = self.http.request(method.clone(), url.clone());
+            if let Some(token) = token {
+                request = request.bearer_auth(token);
+            }
+            let response = match request.send().await {
                 Ok(r) => r,
                 Err(e) => {
                     let retryable = e.is_timeout() || e.is_connect();

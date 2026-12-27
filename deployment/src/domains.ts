@@ -45,6 +45,13 @@ export interface DomainContext {
    * The key is the SSM secret `llm_api_key`.
    */
   llm?: { baseUrl: string; model: string; jsonSchema: boolean };
+  /**
+   * The product's own Meta app (Tech Provider Data Mode, ticket 41,
+   * docs/runbooks/meta-tech-provider.md): `META_APP_ID` of `ingest`. Unset =
+   * Tech Provider unavailable. Needs the secrets `meta_app_secret` and
+   * `meta_webhook_verify_token`.
+   */
+  metaAppId?: string;
 }
 
 export type PaddleEnvironment = "sandbox" | "production";
@@ -187,6 +194,17 @@ export const secrets = {
     required: false,
     description: "API key of the OpenAI-compatible LLM provider (templates only, AI Lint)",
   },
+  // Optional: only read when `metaAppId` is set (index.ts checks all three).
+  meta_app_secret: {
+    config: "metaAppSecret",
+    required: false,
+    description: "App Secret of the product's Meta app (ingest only, Tech Provider: code exchange, webhook signatures)",
+  },
+  meta_webhook_verify_token: {
+    config: "metaWebhookVerifyToken",
+    required: false,
+    description: "Verify token of the product Meta app's webhook (ingest only, Tech Provider)",
+  },
   // Optional: only read when `googleClientId` is set (index.ts checks both).
   oidc_google_client_secret: {
     config: "oidcGoogleClientSecret",
@@ -218,7 +236,14 @@ export const domains: DomainSpec[] = [
     timeoutSeconds: 300,
     // Observations, `workspace.currency_suggested`, `regional_band.countries`.
     publishes: true,
-    secrets: ["cipher_master_keys", "phone_hash_key", "auth_verification_keys"],
+    // `meta_*`: Tech Provider (ticket 41), read only when `metaAppId` is set.
+    secrets: [
+      "cipher_master_keys",
+      "phone_hash_key",
+      "auth_verification_keys",
+      "meta_app_secret",
+      "meta_webhook_verify_token",
+    ],
     tables: {
       meta_app_connection: "readwrite",
       waba_claim: "readwrite",
@@ -235,7 +260,7 @@ export const domains: DomainSpec[] = [
       user_profile: "read",
       workspace: "read",
       member: "read",
-      // Feature flags `waba_connections` / `webhook_mode` gate `/connections`.
+      // Feature flags `waba_connections` / `webhook_mode` / `tech_provider` gate `/connections`.
       [FEATURE_FLAG]: "read",
     },
     // Template polling (ticket 22, spec): daily, plus every 6 h in the last
@@ -246,7 +271,11 @@ export const domains: DomainSpec[] = [
       { name: "poll-templates", expression: "cron(0 3 * * ? *)" },
       { name: "poll-templates-month-end", expression: "cron(0 0/6 24-31 * ? *)" },
     ],
-    env: authEnv,
+    env: (ctx) => ({
+      ...authEnv(ctx),
+      // Tech Provider (Embedded Signup); its webhooks: `/webhooks/meta/tech-provider`.
+      ...(ctx.metaAppId ? { META_APP_ID: ctx.metaAppId } : {}),
+    }),
     routes: [{ prefix: "/webhooks/meta/" }, { prefix: "/connections" }],
     // Unknown connection: 404 from the Lambda (cold start read SSM keys).
     smoke: { method: "GET", path: "/webhooks/meta/smoke-test-unknown", expectStatus: 404 },

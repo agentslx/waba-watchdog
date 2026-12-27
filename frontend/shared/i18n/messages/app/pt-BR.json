@@ -308,7 +308,10 @@
     "invalid_query": "Não foi possível processar a solicitação. Recarregue a página e tente novamente.",
     "app_id_invalid": "Informe o App ID (somente dígitos) que aparece em Configurações do app > Básico.",
     "app_secret_invalid": "A Meta não aceita este App Secret para este App ID. Copie os dois novamente em Configurações do app > Básico.",
-    "webhook_not_enabled": "O modo Webhook não está ativado nesta conexão."
+    "webhook_not_enabled": "O modo Webhook não está ativado nesta conexão.",
+    "signup_code_invalid": "O cadastro com a Meta expirou ou já foi usado. Inicie a conexão com a Meta novamente.",
+    "tech_provider_connection": "Esta ação não está disponível para uma conexão feita pelo cadastro em um clique da Meta.",
+    "tech_provider_unavailable": "A conexão em um clique com a Meta não está disponível no momento. Conecte com um token de usuário do sistema."
   },
   "onboarding": {
     "title": "Configure seu espaço de trabalho",
@@ -705,7 +708,8 @@
     "removing": "Removendo…",
     "removed": "A conexão de app da Meta foi removida.",
     "loadFailed": "Não conseguimos carregar suas conexões de apps da Meta.",
-    "retry": "Tentar novamente"
+    "retry": "Tentar novamente",
+    "orToken": "Ou conecte com um token de usuário do sistema:"
   },
   "webhook": {
     "setUp": "Configurar o modo Webhook",
@@ -790,5 +794,21 @@
       "meta_unavailable": "A Meta estava indisponível. Tentaremos de novo na próxima execução.",
       "unknown": "Algo deu errado ao ler os dados."
     }
+  },
+  "techProvider": {
+    "title": "Conecte em um clique com a Meta",
+    "body": "Entre com o Facebook e escolha a WABA que deseja monitorar. A Meta concede acesso ao WABA Watchdog e os dados em tempo real começam na hora.",
+    "point1": "Nenhum token para criar ou copiar: a Meta cuida do acesso.",
+    "point2": "Eventos em tempo real pelo app da Meta do WABA Watchdog, além de um Safety Poll diário.",
+    "point3": "O WABA Watchdog apenas lê dados. Ele nunca envia mensagens nem altera sua configuração.",
+    "start": "Conectar com a Meta",
+    "waiting": "Aguardando a Meta…",
+    "connecting": "Conectando sua WABA…",
+    "cancelled": "A janela da Meta foi fechada antes de concluir a configuração. Você pode começar de novo quando quiser.",
+    "signupFailed": "A Meta não conseguiu concluir a configuração. Tente novamente ou conecte com um token de usuário do sistema.",
+    "notSubscribedTitle": "Ainda não estamos recebendo eventos em tempo real de {waba}",
+    "notSubscribedBody": "A Meta não permitiu que assinássemos os webhooks desta WABA. Confira nas configurações do negócio se o WABA Watchdog ainda tem acesso à WABA e tente novamente. Enquanto isso, o Polling continua rodando.",
+    "retry": "Tentar novamente",
+    "retrying": "Tentando novamente…"
   }
 }
