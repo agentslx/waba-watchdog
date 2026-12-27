@@ -3,7 +3,15 @@
 //! | route                  | does                                                          |
 //! |------------------------|---------------------------------------------------------------|
 //! | `GET /templates/lint`  | Lint languages + this month's usage of the monthly Lint Entitlement |
-//! | `POST /templates/lint` | `{language, draft: {header?, body, footer?, buttons?}, samples?}` -> findings, verdict, usage |
+//! | `POST /templates/lint` | `{language, draft: {header?, body, footer?, buttons?}, samples?, ai?}` -> findings, verdict, usage, `ai` |
+//! | `GET /templates/lint/reviews/{id}` | AI Lint review: `pending` / `running` / `done` (merged report) / `failed` + AI usage |
+//!
+//! AI Lint (`ai: true`): the rules answer at once; the LLM review runs as
+//! an async job and the app polls the review. `ai.state` says why there is
+//! none (`unavailable`: no model configured; `not_in_plan`;
+//! `limit_reached`), never failing the rule Lint. Counted against the
+//! monthly AI Lint Entitlement; a failed review is given back. 404
+//! `lint_review_not_found`.
 //!
 //! Errors: 400 `invalid_body`; 404 `workspace_not_found` (call `GET
 //! /workspace` first); 422 `lint_language_unsupported`, `lint_draft_invalid`;
@@ -14,7 +22,7 @@
 use std::sync::Arc;
 
 use axum::extract::rejection::JsonRejection;
-use axum::extract::{FromRef, State};
+use axum::extract::{FromRef, Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
@@ -23,19 +31,30 @@ use infra_auth::{AuthUser, SharedVerifier};
 use infra_clock::SharedClock;
 use infra_runtime::http::{error_response as error, json_body};
 
-use crate::domain::entities::lint::LintLanguage;
+use crate::domain::entities::lint::{LintLanguage, TemplateDraft};
+use crate::domain::entities::review::ReviewStatus;
 use crate::domain::repositories::{
-    EntitlementsRepository, LintRuleRepository, LintUsageRepository, StoreError, WorkspaceLookup,
+    AiLintUsageReporter, EntitlementsRepository, LintReviewRepository, LintRuleRepository,
+    LintUsageRepository, LlmReviewer, ReviewQueue, StoreError, WorkspaceLookup,
 };
+use crate::domain::usecases::ai_review::{AiDeps, AiStart, ai_review, ai_usage, start_ai_review};
 use crate::domain::usecases::lint_template::{LintDeps, LintError, lint_template, lint_usage};
 use crate::presentation::schemas::{
-    LintInfoResponse, LintRequest, LintResponse, RefusedJson, UsageJson,
+    AiInfoJson, AiJson, LintInfoResponse, LintRequest, LintResponse, RefusedJson, ReviewResponse,
+    UsageJson,
 };
 
 #[derive(Clone)]
 pub struct AppState {
     pub rules: Arc<dyn LintRuleRepository>,
     pub usage: Arc<dyn LintUsageRepository>,
+    /// AI Lints per Workspace and month.
+    pub ai_usage: Arc<dyn LintUsageRepository>,
+    pub reviews: Arc<dyn LintReviewRepository>,
+    /// `None`: no model configured (AI Lint unavailable).
+    pub reviewer: Option<Arc<dyn LlmReviewer>>,
+    pub queue: Arc<dyn ReviewQueue>,
+    pub reporter: Arc<dyn AiLintUsageReporter>,
     pub entitlements: Arc<dyn EntitlementsRepository>,
     pub workspaces: Arc<dyn WorkspaceLookup>,
     pub verifier: SharedVerifier,
@@ -56,11 +75,24 @@ impl AppState {
             entitlements: self.entitlements.as_ref(),
         }
     }
+
+    pub(crate) fn ai_deps(&self) -> AiDeps<'_> {
+        AiDeps {
+            rules: self.rules.as_ref(),
+            usage: self.ai_usage.as_ref(),
+            entitlements: self.entitlements.as_ref(),
+            reviews: self.reviews.as_ref(),
+            reviewer: self.reviewer.as_deref(),
+            queue: self.queue.as_ref(),
+            reporter: self.reporter.as_ref(),
+        }
+    }
 }
 
 pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/templates/lint", get(get_lint).post(post_lint))
+        .route("/templates/lint/reviews/{id}", get(get_review))
         .with_state(state)
 }
 
@@ -82,14 +114,24 @@ async fn get_lint(State(state): State<AppState>, AuthUser(user): AuthUser) -> Re
         Ok(ws) => ws,
         Err(r) => return r,
     };
-    match lint_usage(&state.deps(), &ws, state.clock.now()).await {
-        Ok(usage) => Json(LintInfoResponse {
-            languages: LintLanguage::ALL.iter().map(|l| l.as_str()).collect(),
-            usage: UsageJson::from(&usage),
-        })
-        .into_response(),
-        Err(e) => internal(e),
-    }
+    let now = state.clock.now();
+    let usage = match lint_usage(&state.deps(), &ws, now).await {
+        Ok(u) => u,
+        Err(e) => return internal(e),
+    };
+    let ai = match ai_usage(&state.ai_deps(), &ws, now).await {
+        Ok(u) => u,
+        Err(e) => return internal(e),
+    };
+    Json(LintInfoResponse {
+        languages: LintLanguage::ALL.iter().map(|l| l.as_str()).collect(),
+        usage: UsageJson::from(&usage),
+        ai: AiInfoJson {
+            available: state.reviewer.is_some(),
+            usage: UsageJson::from(&ai),
+        },
+    })
+    .into_response()
 }
 
 async fn post_lint(
@@ -111,6 +153,7 @@ async fn post_lint(
         Ok(ws) => ws,
         Err(r) => return r,
     };
+    let wants_ai = request.ai;
     let draft = request.into_draft();
     let refused = |status: StatusCode, code: &'static str, usage| {
         (
@@ -123,7 +166,10 @@ async fn post_lint(
             .into_response()
     };
     match lint_template(&state.deps(), &ws, language, &draft, state.clock.now()).await {
-        Ok((report, usage)) => Json(LintResponse::new(report, &usage)).into_response(),
+        Ok((report, usage)) => match ai_part(&state, &ws, wants_ai, language, &draft).await {
+            Ok(ai) => Json(LintResponse::new(report, &usage, ai)).into_response(),
+            Err(e) => internal(e),
+        },
         Err(LintError::InvalidDraft(_)) => {
             error(StatusCode::UNPROCESSABLE_ENTITY, "lint_draft_invalid")
         }
@@ -134,5 +180,57 @@ async fn post_lint(
             refused(StatusCode::TOO_MANY_REQUESTS, "lint_limit_reached", usage)
         }
         Err(LintError::Storage(e)) => internal(StoreError::Storage(e)),
+    }
+}
+
+/// Starts the AI Lint review when asked (after the rule Lint passed).
+async fn ai_part(
+    state: &AppState,
+    ws: &str,
+    wants_ai: bool,
+    language: LintLanguage,
+    draft: &TemplateDraft,
+) -> Result<AiJson, StoreError> {
+    let deps = state.ai_deps();
+    let now = state.clock.now();
+    let json = |state: &'static str, review_id: Option<String>, usage| AiJson {
+        state,
+        review_id,
+        usage: UsageJson::from(&usage),
+    };
+    if !wants_ai {
+        return Ok(json("off", None, ai_usage(&deps, ws, now).await?));
+    }
+    let id = uuid::Uuid::new_v4().to_string();
+    Ok(
+        match start_ai_review(&deps, ws, id, language, draft, now).await? {
+            AiStart::Unavailable(u) => json("unavailable", None, u),
+            AiStart::NotInPlan(u) => json("not_in_plan", None, u),
+            AiStart::LimitReached(u) => json("limit_reached", None, u),
+            AiStart::Started(review, u) => {
+                let state = if review.status == ReviewStatus::Failed {
+                    "failed"
+                } else {
+                    "pending"
+                };
+                json(state, Some(review.id), u)
+            }
+        },
+    )
+}
+
+async fn get_review(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+    Path(id): Path<String>,
+) -> Response {
+    let ws = match workspace_of(&state, user.id.as_str()).await {
+        Ok(ws) => ws,
+        Err(r) => return r,
+    };
+    match ai_review(&state.ai_deps(), &ws, &id, state.clock.now()).await {
+        Ok(Some((review, usage))) => Json(ReviewResponse::new(review, &usage)).into_response(),
+        Ok(None) => error(StatusCode::NOT_FOUND, "lint_review_not_found"),
+        Err(e) => internal(e),
     }
 }

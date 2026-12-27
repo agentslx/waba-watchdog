@@ -12,7 +12,7 @@ import { artifactPath } from "./src/artifacts.js";
 import { createBackend } from "./src/backend.js";
 import { edgeBundlePath, readWranglerConfig } from "./src/edge-bundle.js";
 import { createEdge, EDGE_BINDINGS, edgeApiUrl, mergeOrigins } from "./src/edge.js";
-import { accessPrefixes, domains, PADDLE_ENVIRONMENTS, type PaddleEnvironment, secrets, type SecretName } from "./src/domains.js";
+import { accessPrefixes, DEFAULT_LLM_MODEL, domains, PADDLE_ENVIRONMENTS, type PaddleEnvironment, secrets, type SecretName } from "./src/domains.js";
 import {
   createPages,
   defaultProjectNames,
@@ -107,6 +107,20 @@ if (googleClientId && !apiUrl) {
   throw new Error("googleClientId needs the public API URL (edge) for the redirect URI: set apiUrl");
 }
 
+// AI Lint model (ticket 36): base URL + model + secret key together. Unset =
+// AI Lint unavailable, rule Lint still works.
+const llmBaseUrl = config.get("llmBaseUrl");
+if (llmBaseUrl && !secretValues.llm_api_key) {
+  throw new Error("llmBaseUrl is set: pulumi config set --secret llmApiKey <value>");
+}
+const llm = llmBaseUrl
+  ? {
+      baseUrl: llmBaseUrl,
+      model: config.get("llmModel") ?? DEFAULT_LLM_MODEL,
+      jsonSchema: config.getBoolean("llmJsonSchema") ?? true,
+    }
+  : undefined;
+
 const backend = createBackend({
   prefix,
   ssmPrefix: `/waba-watchdog/${stack}`,
@@ -130,6 +144,7 @@ const backend = createBackend({
       environment: paddleEnvironment as PaddleEnvironment,
       priceIds: config.require("paddlePriceIds"),
     },
+    llm,
   },
   domains,
   artifact: (domain) => new pulumi.asset.FileArchive(artifactPath(domain)),

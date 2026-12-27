@@ -213,7 +213,8 @@
     "lint_language_unsupported": "Lint belum mendukung bahasa ini.",
     "lint_draft_invalid": "Periksa draf Anda: isi pesan wajib diisi, dan setiap bagian harus sesuai batas Meta (header dan footer 60 karakter, isi pesan 1.024, tombol 25).",
     "lint_not_in_plan": "Paket Anda saat ini tidak mencakup Lint. Upgrade paket untuk memeriksa draf template Anda.",
-    "lint_limit_reached": "Kuota Lint di paket Anda untuk bulan ini sudah habis. Upgrade paket untuk menambah kuota, atau tunggu hingga bulan depan."
+    "lint_limit_reached": "Kuota Lint di paket Anda untuk bulan ini sudah habis. Upgrade paket untuk menambah kuota, atau tunggu hingga bulan depan.",
+    "lint_review_not_found": "Tinjauan AI ini tidak ditemukan."
   },
   "onboarding": {
     "title": "Siapkan ruang kerja Anda",
@@ -489,6 +490,38 @@
         "title": "Kuota Lint bulan ini sudah habis"
       },
       "upgrade": "Bandingkan paket"
+    },
+    "ai": {
+      "toggleLabel": "Tambahkan tinjauan AI",
+      "toggleHint": "Model AI meninjau kata-kata selain aturan. Memakai satu Lint dengan AI.",
+      "usage": {
+        "remaining": "Sisa {remaining} dari {limit} Lint dengan AI bulan ini",
+        "unlimited": "Lint dengan AI bulan ini: {used}.",
+        "notIncluded": "Paket Anda tidak mencakup tinjauan AI."
+      },
+      "unavailable": "Tinjauan AI sedang tidak tersedia. Aturan tetap berjalan seperti biasa.",
+      "running": "Tinjauan AI sedang berjalan…",
+      "runningBody": "Temuan dari aturan ditampilkan di bawah. Temuan AI ditambahkan setelah tinjauan selesai, biasanya dalam satu menit.",
+      "doneTitle": "Tinjauan AI selesai",
+      "doneBody": "{count, plural, =0 {Tinjauan AI tidak menemukan hal lain di luar temuan aturan.} other {Tinjauan AI menambahkan # temuan.}}",
+      "badge": "AI",
+      "failed": {
+        "title": "Tinjauan AI tidak dapat diselesaikan",
+        "timed_out": "Tinjauan AI memakan waktu terlalu lama.",
+        "provider_error": "Layanan AI tidak merespons.",
+        "invalid_output": "Tinjauan AI memberikan hasil yang tidak dapat kami gunakan.",
+        "notCounted": "Tinjauan ini tidak dihitung dalam kuota Lint dengan AI Anda. Temuan aturan di bawah sudah lengkap; silakan coba lagi nanti."
+      },
+      "refused": {
+        "not_in_plan": {
+          "title": "Paket Anda tidak mencakup tinjauan AI",
+          "body": "Upgrade paket untuk mendapatkan tinjauan AI selain aturan. Temuan aturan di bawah sudah lengkap."
+        },
+        "limit_reached": {
+          "title": "Kuota Lint dengan AI bulan ini sudah habis",
+          "body": "Kuota Lint dengan AI di paket Anda untuk bulan ini sudah habis. Temuan aturan di bawah sudah lengkap; upgrade paket untuk menambah kuota."
+        }
+      }
     }
   }
 }

@@ -352,7 +352,8 @@ describe("domain list", () => {
     expect(by("workspace").publishes).toBe(true);
     const billing = by("billing");
     expect(billing.publishes).toBe(true);
-    expect(billing.subscribes).toEqual(["workspace.created"]);
+    // + AI Lints counted by templates (36) for the usage view.
+    expect(billing.subscribes).toEqual(["workspace.created", "lint.ai_usage"]);
     expect(billing.secrets).toEqual([
       "checkout_binding_key",
       "auth_verification_keys",
@@ -433,6 +434,42 @@ describe("domain list", () => {
       AUTH_PUBLIC_URL: "https://api.example",
       AUTH_ALLOWED_ORIGINS: "https://app.example,https://admin.example",
     });
+  });
+
+  it("wires the AI Lint model (36) into templates only when configured", async () => {
+    const { domains, secrets, DEFAULT_LLM_MODEL } = await import("../src/domains.js");
+    const ctx = {
+      stack: "dev",
+      appEnv: "dev",
+      authIssuer: "https://i",
+      authAudience: "waba-watchdog",
+      authCookieSameSite: "Strict",
+      sesFromAddress: "login@example.invalid",
+      corsAllowedOrigins: "https://c",
+      paddle: { environment: "sandbox" as const, priceIds: "starter_monthly=pri_1" },
+    };
+    const templates = domains.find((d) => d.name === "templates")!;
+    expect(secrets.llm_api_key).toMatchObject({ config: "llmApiKey", required: false });
+    expect(domains.filter((d) => d.secrets?.includes("llm_api_key")).map((d) => d.name)).toEqual(["templates"]);
+    // The review job: own event, run on the same Lambda, room for the model call.
+    expect(templates.publishes).toBe(true);
+    expect(templates.subscribes).toEqual(["entitlements.changed", "lint.review_requested"]);
+    expect(templates.timeoutSeconds).toBe(60);
+    expect(templates.tables).toMatchObject({ ai_lint_usage: "readwrite", lint_review: "readwrite" });
+    const off = templates.env!(ctx);
+    expect(off.LLM_BASE_URL).toBeUndefined();
+    expect(off.AUTH_MODE).toBe("jwt");
+    const on = templates.env!({
+      ...ctx,
+      llm: { baseUrl: "https://llm.example/v1", model: DEFAULT_LLM_MODEL, jsonSchema: false },
+    });
+    expect(on).toMatchObject({
+      LLM_BASE_URL: "https://llm.example/v1",
+      LLM_MODEL: "gemini-2.5-flash-lite",
+      LLM_JSON_SCHEMA: "false",
+    });
+    // The key comes from SSM, never from env.
+    expect(on).not.toHaveProperty("LLM_API_KEY");
   });
 
   it("gives only ingest the required Recipient Hash key", async () => {

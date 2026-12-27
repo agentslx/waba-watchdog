@@ -6,6 +6,9 @@
 //!   seeded, so deleted rules stay deleted.
 //! - `lint_usage`: Lints per Workspace and month, key `<workspace id>` /
 //!   `<YYYY-MM>`, atomic add; expires about a year after the month.
+//! - `ai_lint_usage`: AI Lints per Workspace and month, same shape.
+//! - `lint_review`: AI Lint review jobs, key `<workspace id>` / `<review
+//!   id>`; the draft only until the review finished; expire after 7 days.
 //! - `templates_entitlements`: local copy of billing's Entitlements per
 //!   Workspace (`entitlements.changed`, latest `changed_at` wins).
 
@@ -14,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use shared_entities::entitlements::Entitlements;
 
 use crate::domain::entities::lint::LintRule;
+use crate::domain::entities::review::LintReview;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LintRuleRow {
@@ -57,6 +61,46 @@ impl Entity for LintUsageRow {
     const TABLE: &'static str = "lint_usage";
     fn key(&self) -> Key {
         Key::new(&self.workspace_id, &self.period)
+    }
+    fn expires_at(&self) -> Option<i64> {
+        Some(self.expires_at)
+    }
+}
+
+/// AI Lints per Workspace and month (same shape as `lint_usage`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AiLintUsageRow {
+    pub workspace_id: String,
+    /// `YYYY-MM` (UTC).
+    pub period: String,
+    pub lints: i64,
+    /// Unix seconds (TTL).
+    pub expires_at: i64,
+}
+
+impl Entity for AiLintUsageRow {
+    const TABLE: &'static str = "ai_lint_usage";
+    fn key(&self) -> Key {
+        Key::new(&self.workspace_id, &self.period)
+    }
+    fn expires_at(&self) -> Option<i64> {
+        Some(self.expires_at)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LintReviewRow {
+    pub workspace_id: String,
+    pub id: String,
+    pub review: LintReview,
+    /// Unix seconds (TTL).
+    pub expires_at: i64,
+}
+
+impl Entity for LintReviewRow {
+    const TABLE: &'static str = "lint_review";
+    fn key(&self) -> Key {
+        Key::new(&self.workspace_id, &self.id)
     }
     fn expires_at(&self) -> Option<i64> {
         Some(self.expires_at)

@@ -339,6 +339,35 @@ impl UsageRepository for DbUsageRepository {
                 .unwrap_or(0),
         })
     }
+
+    async fn add_llm_lints(
+        &self,
+        workspace_id: &str,
+        period: &str,
+        delta: i64,
+        event_id: &str,
+        now: i64,
+    ) -> Result<bool, StorageError> {
+        // Same dedupe table as provider webhooks; the prefix keeps the ids apart.
+        let marker = WebhookEventRow {
+            event_id: format!("lint:{event_id}"),
+            received_at: now,
+        };
+        let seed = MonthlyUsageRow {
+            workspace_id: workspace_id.to_owned(),
+            period: period.to_owned(),
+            monitored_spend_usd_micros: 0,
+            llm_lints: 0,
+        };
+        let tx = Transaction::new()
+            .put_if_absent(&marker)
+            .add(&seed, "llm_lints", delta);
+        match self.db.transact(tx).await {
+            Ok(()) => Ok(true),
+            Err(DbError::ConditionFailed) => Ok(false),
+            Err(e) => Err(storage(e)),
+        }
+    }
 }
 
 pub struct DbProcessedEvents {

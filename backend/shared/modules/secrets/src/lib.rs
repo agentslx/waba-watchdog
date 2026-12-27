@@ -45,6 +45,8 @@ pub mod names {
     pub const PADDLE_API_KEY: &str = "paddle_api_key";
     /// Secret of the Paddle notification destination (`pdl_ntfset_...`).
     pub const PADDLE_WEBHOOK_SECRET: &str = "paddle_webhook_secret";
+    /// API key of the OpenAI-compatible LLM provider (`templates`: AI Lint).
+    pub const LLM_API_KEY: &str = "llm_api_key";
 }
 
 #[async_trait]

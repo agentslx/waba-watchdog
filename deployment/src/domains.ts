@@ -39,9 +39,18 @@ export interface DomainContext {
    * webhook secret are SSM secrets.
    */
   paddle: { environment: PaddleEnvironment; priceIds: string };
+  /**
+   * AI Lint model (ticket 36, ADR-0007): any OpenAI-compatible Chat
+   * Completions API. Unset = AI Lint unavailable (rule Lint still works).
+   * The key is the SSM secret `llm_api_key`.
+   */
+  llm?: { baseUrl: string; model: string; jsonSchema: boolean };
 }
 
 export type PaddleEnvironment = "sandbox" | "production";
+
+/** Cheap default model (same as the backend's `DEFAULT_LLM_MODEL`). */
+export const DEFAULT_LLM_MODEL = "gemini-2.5-flash-lite";
 
 export const PADDLE_ENVIRONMENTS: readonly PaddleEnvironment[] = ["sandbox", "production"];
 
@@ -172,6 +181,12 @@ export const secrets = {
     required: true,
     description: "Paddle notification destination secret, pdl_ntfset_... (billing only)",
   },
+  // Optional: only read when `llmBaseUrl` is set (index.ts checks both).
+  llm_api_key: {
+    config: "llmApiKey",
+    required: false,
+    description: "API key of the OpenAI-compatible LLM provider (templates only, AI Lint)",
+  },
   // Optional: only read when `googleClientId` is set (index.ts checks both).
   oidc_google_client_secret: {
     config: "oidcGoogleClientSecret",
@@ -227,7 +242,8 @@ export const domains: DomainSpec[] = [
     // `entitlements.changed`.
     publishes: true,
     secrets: ["checkout_binding_key", "auth_verification_keys", "paddle_api_key", "paddle_webhook_secret"],
-    subscribes: ["workspace.created"],
+    // `lint.ai_usage`: AI Lints counted by `templates` (usage view).
+    subscribes: ["workspace.created", "lint.ai_usage"],
     tables: {
       billing_webhook_event: "readwrite",
       billing_plan: "readwrite",
@@ -311,8 +327,14 @@ export const domains: DomainSpec[] = [
     // from a local copy of billing's `entitlements.changed`. Template state,
     // Reclassification and Appeal Pack join later (tickets 22, 37).
     name: "templates",
-    secrets: ["auth_verification_keys"],
-    subscribes: ["entitlements.changed"],
+    // AI Lint (ticket 36): the review job runs on this Lambda (it publishes
+    // and consumes `lint.review_requested`) and calls the model for up to
+    // `LLM_TIMEOUT_SECS` (40 s default, at most 50).
+    timeoutSeconds: 60,
+    // `lint.review_requested` (own job), `lint.ai_usage` (to billing).
+    publishes: true,
+    secrets: ["auth_verification_keys", "llm_api_key"],
+    subscribes: ["entitlements.changed", "lint.review_requested"],
     tables: {
       // The caller's Workspace (`workspace::directory`, Members by user).
       user_profile: "read",
@@ -321,11 +343,22 @@ export const domains: DomainSpec[] = [
       lint_rule: "readwrite",
       lint_rule_seed: "readwrite",
       lint_usage: "readwrite",
+      ai_lint_usage: "readwrite",
+      lint_review: "readwrite",
       templates_entitlements: "readwrite",
       // Lint rule edits are audited.
       [AUDIT_ENTRY]: "readwrite",
     },
-    env: authEnv,
+    env: (ctx) => ({
+      ...authEnv(ctx),
+      ...(ctx.llm
+        ? {
+            LLM_BASE_URL: ctx.llm.baseUrl,
+            LLM_MODEL: ctx.llm.model,
+            LLM_JSON_SCHEMA: String(ctx.llm.jsonSchema),
+          }
+        : {}),
+    }),
     routes: [
       { prefix: "/templates" },
       // Lint rule editor (`AdminUser`).

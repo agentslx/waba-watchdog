@@ -213,7 +213,8 @@
     "lint_language_unsupported": "O Lint ainda não é compatível com este idioma.",
     "lint_draft_invalid": "Revise o rascunho: o corpo é obrigatório e cada parte precisa respeitar os limites da Meta (cabeçalho e rodapé, 60 caracteres; corpo, 1.024; botões, 25).",
     "lint_not_in_plan": "Seu plano atual não inclui o Lint. Faça upgrade para revisar seus rascunhos de modelos.",
-    "lint_limit_reached": "Você já usou todas as revisões Lint do seu plano neste mês. Faça upgrade para ter mais ou aguarde o próximo mês."
+    "lint_limit_reached": "Você já usou todas as revisões Lint do seu plano neste mês. Faça upgrade para ter mais ou aguarde o próximo mês.",
+    "lint_review_not_found": "Não encontramos esta revisão por IA."
   },
   "onboarding": {
     "title": "Configure seu espaço de trabalho",
@@ -489,6 +490,38 @@
         "title": "Revisões Lint do mês esgotadas"
       },
       "upgrade": "Comparar planos"
+    },
+    "ai": {
+      "toggleLabel": "Incluir revisão por IA",
+      "toggleHint": "Um modelo de IA revisa o texto além das regras. Usa uma revisão Lint com IA.",
+      "usage": {
+        "remaining": "Restam {remaining} de {limit} revisões Lint com IA neste mês",
+        "unlimited": "Revisões Lint com IA neste mês: {used}.",
+        "notIncluded": "Seu plano não inclui a revisão por IA."
+      },
+      "unavailable": "A revisão por IA não está disponível no momento. As regras continuam funcionando normalmente.",
+      "running": "Revisão por IA em andamento…",
+      "runningBody": "Os apontamentos das regras estão abaixo. Os apontamentos da IA são adicionados quando a revisão terminar, normalmente em menos de um minuto.",
+      "doneTitle": "Revisão por IA concluída",
+      "doneBody": "{count, plural, =0 {A revisão por IA não encontrou nada além das regras.} one {A revisão por IA adicionou # apontamento.} other {A revisão por IA adicionou # apontamentos.}}",
+      "badge": "IA",
+      "failed": {
+        "title": "Não foi possível concluir a revisão por IA",
+        "timed_out": "A revisão por IA demorou demais.",
+        "provider_error": "O serviço de IA não respondeu.",
+        "invalid_output": "A revisão por IA retornou um resultado que não conseguimos usar.",
+        "notCounted": "Ela não foi descontada das suas revisões Lint com IA. Os apontamentos das regras estão completos; tente novamente mais tarde."
+      },
+      "refused": {
+        "not_in_plan": {
+          "title": "Seu plano não inclui a revisão por IA",
+          "body": "Faça upgrade para ter a revisão por IA além das regras. Os apontamentos das regras estão completos."
+        },
+        "limit_reached": {
+          "title": "Revisões Lint com IA do mês esgotadas",
+          "body": "Você já usou todas as revisões Lint com IA do seu plano neste mês. Os apontamentos das regras estão completos; faça upgrade para ter mais."
+        }
+      }
     }
   }
 }

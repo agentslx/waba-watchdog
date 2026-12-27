@@ -213,7 +213,8 @@
     "lint_language_unsupported": "Lint chưa hỗ trợ ngôn ngữ này.",
     "lint_draft_invalid": "Vui lòng kiểm tra bản nháp: phần nội dung là bắt buộc và mỗi phần phải nằm trong giới hạn của Meta (tiêu đề và chân trang 60 ký tự, nội dung 1.024 ký tự, nút 25 ký tự).",
     "lint_not_in_plan": "Gói dịch vụ hiện tại của bạn không bao gồm Lint. Hãy nâng cấp gói để kiểm tra bản nháp mẫu tin nhắn.",
-    "lint_limit_reached": "Bạn đã dùng hết lượt Lint của gói trong tháng này. Hãy nâng cấp gói để có thêm lượt hoặc chờ sang tháng sau."
+    "lint_limit_reached": "Bạn đã dùng hết lượt Lint của gói trong tháng này. Hãy nâng cấp gói để có thêm lượt hoặc chờ sang tháng sau.",
+    "lint_review_not_found": "Không tìm thấy lượt rà soát bằng AI này."
   },
   "onboarding": {
     "title": "Thiết lập không gian làm việc",
@@ -489,6 +490,38 @@
         "title": "Đã hết lượt Lint trong tháng"
       },
       "upgrade": "So sánh các gói"
+    },
+    "ai": {
+      "toggleLabel": "Thêm rà soát bằng AI",
+      "toggleHint": "Mô hình AI rà soát câu chữ, bổ sung cho bộ quy tắc. Dùng một lượt Lint bằng AI.",
+      "usage": {
+        "remaining": "Còn {remaining}/{limit} lượt Lint bằng AI trong tháng này",
+        "unlimited": "Lượt Lint bằng AI trong tháng: {used}.",
+        "notIncluded": "Gói dịch vụ của bạn không bao gồm rà soát bằng AI."
+      },
+      "unavailable": "Tính năng rà soát bằng AI tạm thời chưa khả dụng. Bộ quy tắc vẫn chạy bình thường.",
+      "running": "Đang rà soát bằng AI…",
+      "runningBody": "Các vấn đề do bộ quy tắc phát hiện hiển thị bên dưới. Vấn đề do AI phát hiện sẽ được bổ sung khi rà soát xong, thường trong vòng một phút.",
+      "doneTitle": "Đã rà soát xong bằng AI",
+      "doneBody": "{count, plural, =0 {AI không phát hiện thêm vấn đề nào ngoài bộ quy tắc.} other {AI đã bổ sung # vấn đề.}}",
+      "badge": "AI",
+      "failed": {
+        "title": "Không thể hoàn tất rà soát bằng AI",
+        "timed_out": "Quá trình rà soát bằng AI mất quá nhiều thời gian.",
+        "provider_error": "Dịch vụ AI không phản hồi.",
+        "invalid_output": "Kết quả rà soát bằng AI không sử dụng được.",
+        "notCounted": "Lượt này không bị trừ vào số lượt Lint bằng AI của bạn. Kết quả từ bộ quy tắc bên dưới vẫn đầy đủ; vui lòng thử lại sau."
+      },
+      "refused": {
+        "not_in_plan": {
+          "title": "Gói của bạn không bao gồm rà soát bằng AI",
+          "body": "Nâng cấp gói để được AI rà soát thêm ngoài bộ quy tắc. Kết quả từ bộ quy tắc bên dưới vẫn đầy đủ."
+        },
+        "limit_reached": {
+          "title": "Đã hết lượt Lint bằng AI trong tháng",
+          "body": "Bạn đã dùng hết lượt Lint bằng AI của gói trong tháng này. Kết quả từ bộ quy tắc bên dưới vẫn đầy đủ; hãy nâng cấp gói để có thêm lượt."
+        }
+      }
     }
   }
 }

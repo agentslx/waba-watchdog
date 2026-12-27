@@ -5,6 +5,7 @@
 #![allow(dead_code)]
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::Router;
 use axum::body::Body;
@@ -13,11 +14,14 @@ use infra_auth::testing::FakeTokenVerifier;
 use infra_auth::{User, UserId};
 use infra_clock::FakeClock;
 use infra_db::Db;
+use infra_event_bus::{Filter, MemoryBus};
 use infra_runtime::testing::send;
 use serde_json::{Value, json};
 use shared_entities::entitlements::{
     self as e, ChangeReason, Entitlements, EntitlementsChanged, Feature, Limit, Limits, PlanId,
 };
+use shared_entities::lint;
+use templates::data::datasources::llm_datasource::LlmSettings;
 
 /// Signed-in customer (signs up in tests that need a Workspace).
 pub const CUSTOMER: &str = "token-customer";
@@ -33,6 +37,9 @@ pub const T0: i64 = 1_800_007_200;
 pub struct TestApp {
     pub db: Db,
     pub clock: FakeClock,
+    /// Every published event; runs the AI Lint jobs inline unless built
+    /// with `run_jobs: false`.
+    pub bus: MemoryBus,
     router: Router,
     events: Arc<dyn infra_event_bus::EventHandler>,
 }
@@ -47,6 +54,24 @@ fn customer() -> User {
 }
 
 pub fn app() -> TestApp {
+    app_with(None, true)
+}
+
+/// The fake model's settings: an OpenAI-compatible server at `base_url`.
+pub fn llm(base_url: &str) -> LlmSettings {
+    LlmSettings {
+        base_url: base_url.to_owned(),
+        model: "fake-cheap-model".to_owned(),
+        api_key: "fake-llm-key".to_owned(),
+        json_schema: true,
+        timeout: Duration::from_secs(2),
+        max_tokens: 800,
+    }
+}
+
+/// `llm`: the model (None = AI Lint unavailable). `run_jobs`: deliver the
+/// AI Lint job events inline (as SNS would, later).
+pub fn app_with(llm: Option<LlmSettings>, run_jobs: bool) -> TestApp {
     let verifier = FakeTokenVerifier::new()
         .with(CUSTOMER, customer())
         .with(
@@ -71,16 +96,27 @@ pub fn app() -> TestApp {
         );
     let clock = FakeClock::at(T0);
     let db = Db::memory().with_clock(Arc::new(clock.clone()));
+    let bus = MemoryBus::new();
     let infra = templates::Infra {
         db: db.clone(),
         verifier: Arc::new(verifier),
         clock: Arc::new(clock.clone()),
+        bus: Arc::new(bus.clone()),
+        llm,
+        http: infra_http::client(Duration::from_secs(5)),
     };
     let events = templates::events(&infra);
+    if run_jobs {
+        bus.subscribe(
+            Filter::event_types([lint::event_types::LINT_REVIEW_REQUESTED]),
+            events.clone(),
+        );
+    }
     TestApp {
         router: templates::app(infra),
         db,
         clock,
+        bus,
         events,
     }
 }
@@ -110,15 +146,20 @@ async fn call(
     }
 }
 
-/// Plan-like Entitlements: `lint` on or off.
+/// Plan-like Entitlements: `lint` on or off, no AI Lints.
 pub fn entitlements(lint: bool) -> Entitlements {
+    entitlements_with_ai(lint, Limit::Count(0))
+}
+
+/// Plan-like Entitlements with `llm_lints_per_month`.
+pub fn entitlements_with_ai(lint: bool, ai: Limit) -> Entitlements {
     Entitlements {
         limits: Limits {
             wabas: Limit::Count(1),
             phone_numbers: Limit::Count(1),
             monitored_spend_usd: Limit::Count(300),
             history_days: Limit::Count(7),
-            llm_lints_per_month: Limit::Count(0),
+            llm_lints_per_month: ai,
             members: Limit::Count(1),
         },
         features: if lint { vec![Feature::Lint] } else { vec![] },
@@ -154,6 +195,17 @@ impl TestApp {
         let res = call(&router, "GET", "/workspace", Some(CUSTOMER), None).await;
         assert_eq!(res.status, 200, "sign-up failed: {}", res.body);
         res.body["workspace"]["id"].as_str().unwrap().to_owned()
+    }
+
+    /// Delivers the queued AI Lint jobs again (an SNS redelivery, or the
+    /// first delivery when built with `run_jobs: false`).
+    pub async fn deliver_jobs(&self) {
+        for e in self
+            .bus
+            .published_of(lint::event_types::LINT_REVIEW_REQUESTED)
+        {
+            self.events.handle(e).await.unwrap();
+        }
     }
 
     /// Delivers billing's `entitlements.changed` for `workspace_id`.
