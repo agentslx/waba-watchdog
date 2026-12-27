@@ -64,7 +64,7 @@ fn is_reserved(attr: &str) -> bool {
 /// Reads AWS config from the environment (region, credentials, and
 /// `AWS_ENDPOINT_URL_DYNAMODB` for DynamoDB Local) and uses `table_name`.
 pub async fn from_env(table_name: impl Into<String>) -> Db {
-    let config = aws_config::load_defaults(aws_config::BehaviorVersion::latest()).await;
+    let config = infra_aws::sdk_config().await;
     from_client(Client::new(&config), table_name)
 }
 
@@ -86,6 +86,8 @@ pub async fn local(endpoint: &str, table_name: &str) -> Result<Db, Error> {
         .credentials_provider(aws_sdk_dynamodb::config::Credentials::new(
             "local", "local", None, None, "static",
         ))
+        .timeout_config(infra_aws::timeouts())
+        .retry_config(infra_aws::retries())
         .build();
     let client = Client::from_conf(config);
     create_table(&client, table_name).await?;

@@ -1,0 +1,15 @@
+[package]
+name = "infra-aws"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# One AWS SDK config per process (region, credentials, timeouts, retries),
+# shared by every AWS-backed module impl (db, secrets, event bus, SES).
+[dependencies]
+aws-config.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+
+[dev-dependencies]
+tokio.workspace = true

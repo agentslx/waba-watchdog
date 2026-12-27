@@ -2231,6 +2231,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "infra-aws"
+version = "0.1.0"
+dependencies = [
+ "aws-config",
+ "tokio",
+]
+
+[[package]]
 name = "infra-cipher"
 version = "0.1.0"
 dependencies = [
@@ -2250,8 +2258,8 @@ name = "infra-db"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "aws-config",
  "aws-sdk-dynamodb",
+ "infra-aws",
  "infra-clock",
  "infra-env",
  "serde",
@@ -2271,8 +2279,8 @@ name = "infra-event-bus"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "aws-config",
  "aws-sdk-sns",
+ "infra-aws",
  "serde",
  "serde_json",
  "serde_urlencoded",
@@ -2332,8 +2340,8 @@ name = "infra-notifier"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "aws-config",
  "aws-sdk-sesv2",
+ "infra-aws",
  "infra-env",
  "infra-http",
  "reqwest",
@@ -2398,8 +2406,8 @@ name = "infra-secrets"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "aws-config",
  "aws-sdk-ssm",
+ "infra-aws",
  "infra-env",
  "serde_json",
  "thiserror 2.0.24",

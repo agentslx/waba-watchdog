@@ -24,7 +24,7 @@ pub struct SsmSecrets {
 impl SsmSecrets {
     /// Client from the default AWS config chain.
     pub async fn from_env(prefix: impl Into<String>) -> Self {
-        let config = aws_config::load_defaults(aws_config::BehaviorVersion::latest()).await;
+        let config = infra_aws::sdk_config().await;
         Self::from_client(Client::new(&config), prefix)
     }
 
