@@ -36,14 +36,22 @@ export function createConfig({ ignores = [] } = {}) {
       },
     },
     {
+      // Hooks live in .ts files too (use-load.ts, ...). Both rules fail lint:
+      // a missing dependency is a bug unless suppressed with a written reason.
+      files: ["**/*.{ts,tsx,js,jsx}"],
+      plugins: { "react-hooks": reactHooks },
+      rules: {
+        "react-hooks/rules-of-hooks": "error",
+        "react-hooks/exhaustive-deps": "error",
+      },
+    },
+    {
       files: ["**/*.{tsx,jsx}"],
-      plugins: { react, "react-hooks": reactHooks, i18next },
+      plugins: { react, i18next },
       settings: { react: { version: "detect" } },
       rules: {
         ...react.configs.flat.recommended.rules,
         ...react.configs.flat["jsx-runtime"].rules,
-        "react-hooks/rules-of-hooks": "error",
-        "react-hooks/exhaustive-deps": "warn",
         // Literal UI text in JSX children and in user-facing attributes
         // (title, alt, aria-label, placeholder, ...) is an error.
         "i18next/no-literal-string": [
@@ -64,6 +72,11 @@ export function createConfig({ ignores = [] } = {}) {
       // Tests and scripts may use literals freely.
       files: ["**/*.test.{ts,tsx}", "**/e2e/**", "**/scripts/**"],
       rules: { "i18next/no-literal-string": "off" },
+    },
+    {
+      // Playwright fixtures call `use()`, which is not a React hook.
+      files: ["**/e2e/**"],
+      rules: { "react-hooks/rules-of-hooks": "off" },
     },
   );
 }

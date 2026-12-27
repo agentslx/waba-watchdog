@@ -9,7 +9,7 @@
     "./fonts.css": "./src/fonts.css"
   },
   "scripts": {
-    "lint": "eslint . && check-logical-css src",
+    "lint": "eslint . --max-warnings 0 && check-logical-css src",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

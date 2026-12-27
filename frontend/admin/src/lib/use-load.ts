@@ -22,7 +22,8 @@ export function useLoad<T>(load: (token: string | null) => Promise<T>, key: stri
     return () => {
       live = false;
     };
-    // `load` is keyed by `key`.
+    // Callers pass a new `load` closure on every render; `key` names what it loads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, attempt, auth]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
   return { ...state, reload };

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "serve": "serve dist -s -l 4330",
-    "lint": "eslint . && check-logical-css src",
+    "lint": "eslint . --max-warnings 0 && check-logical-css src",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "e2e": "playwright test"
