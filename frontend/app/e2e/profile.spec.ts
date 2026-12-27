@@ -82,7 +82,7 @@ test("the Profile language choice is saved and switches the app", async ({ page,
   const m = APP_MESSAGES.en;
   await signIn("lang@acme.example");
   await page.goto("/en/profile/");
-  await page.getByLabel(m.languageSwitcher.label, { exact: true }).selectOption("vi");
+  await page.getByRole("combobox", { name: m.languageSwitcher.label }).selectOption("vi");
   await expect(page).toHaveURL("/vi/profile/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(APP_MESSAGES.vi.profile.title);
   expect(api.profile("lang@acme.example")!.user.language).toBe("vi");

@@ -76,7 +76,7 @@ test("an existing user signs in with a code, the session survives a reload, sign
 
   // Sign out lives on the Profile page (bottom of the navigation rail).
   await page.getByRole("link", { name: new RegExp(m.nav.profile) }).click();
-  await page.getByRole("button", { name: m.profile.signOut }).click();
+  await page.getByRole("button", { name: m.profile.signOut, exact: true }).click();
   await expect(page).toHaveURL("/en/sign-in/");
   expect(api.auth.calls.logout).toBe(1);
   await page.goto("/en/alerts/");

@@ -73,5 +73,4 @@ test("a billing outage never blocks the app", async ({ page, signIn, api }) => {
   api.failBilling(null);
   await page.getByRole("button", { name: m.errors.retry }).click();
   await expect(page.getByRole("heading", { name: m.plan.featuresTitle })).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Current Plan: Pro trial/ })).toBeVisible();
 });

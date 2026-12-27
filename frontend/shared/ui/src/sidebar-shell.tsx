@@ -1,3 +1,5 @@
+"use client";
+
 // App frame shared by the customer app and the admin portal: a navigation rail
 // (main items at the top, the Profile entry pinned at the bottom), and on small
 // screens a top bar with the menu button that opens the rail as a modal drawer.
@@ -193,7 +195,7 @@ export function SidebarShell({
           {compactBrand ? <span className="min-w-0 text-foreground">{compactBrand}</span> : null}
         </header>
 
-        {banners}
+        {banners ? <div className="w-full">{banners}</div> : null}
 
         <main id="main" tabIndex={-1} className="mx-auto w-full max-w-content flex-1 px-4 py-6 outline-none lg:px-8">
           {children}

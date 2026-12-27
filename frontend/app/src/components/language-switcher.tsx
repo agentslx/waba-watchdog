@@ -54,7 +54,7 @@ export function LanguageSwitcher({ variant = "compact", hint }: { variant?: "com
 
   if (variant === "field") {
     return (
-      <Field id="profile-language" label={t("label")} hint={hint} error={message}>
+      <Field id="profile-language" label={t("label")} hint={hint} error={message} hideLabel>
         <Select
           id="profile-language"
           name="language"

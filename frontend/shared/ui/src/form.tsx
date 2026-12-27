@@ -20,18 +20,21 @@ export function Field({
   label,
   hint,
   error,
+  hideLabel = false,
   children,
 }: {
   id: string;
   label: string;
   hint?: string;
   error?: string;
+  /** Label for screen readers only (a visible heading already names the field). */
+  hideLabel?: boolean;
   children: ReactNode;
 }) {
   const ids = fieldIds(id);
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium text-foreground">
+      <label htmlFor={id} className={hideLabel ? "sr-only" : "block text-sm font-medium text-foreground"}>
         {label}
       </label>
       {children}

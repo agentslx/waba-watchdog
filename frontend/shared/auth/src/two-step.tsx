@@ -363,7 +363,7 @@ function CodeAction({
       </div>
       <form className="space-y-4" onSubmit={(e) => void submit(e)} noValidate>
         <SecondFactorField id={id} label={codeLabel} value={code} onChange={setCode} error={error ? errorMessage(error) : undefined} />
-        <Button type="submit" variant="secondary" disabled={busy} className={danger ? "text-danger" : undefined}>
+        <Button type="submit" variant="secondary" disabled={busy} className={danger ? "text-danger!" : undefined}>
           {busy ? busyLabel : action}
         </Button>
       </form>

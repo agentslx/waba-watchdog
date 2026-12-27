@@ -18,7 +18,7 @@ export function LanguageSwitcher({ variant = "compact" }: { variant?: "compact" 
 
   if (variant === "field") {
     return (
-      <Field id="profile-language" label={t("languageSwitcher.label")}>
+      <Field id="profile-language" label={t("languageSwitcher.label")} hideLabel>
         <Select
           id="profile-language"
           name="language"

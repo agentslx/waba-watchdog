@@ -75,7 +75,7 @@ function Sessions() {
           <LogOut aria-hidden="true" className="size-4 rtl:-scale-x-100" />
           {t("signOut")}
         </Button>
-        <Button variant="ghost" disabled={busy !== null} className="text-danger" onClick={() => void run("all")}>
+        <Button variant="ghost" disabled={busy !== null} className="text-danger!" onClick={() => void run("all")}>
           {busy === "all" ? t("signingOutEverywhere") : t("signOutEverywhere")}
         </Button>
       </div>
