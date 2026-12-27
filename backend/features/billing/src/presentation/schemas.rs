@@ -41,7 +41,7 @@ pub struct OverLimitBody {
     pub members: bool,
 }
 
-/// `GET /billing` and the internal read.
+/// `GET /billing`.
 #[derive(Serialize)]
 pub struct PlanResponse {
     pub workspace_id: String,
@@ -118,9 +118,12 @@ pub struct CheckoutItemBody {
     pub quantity: u32,
 }
 
+/// Paddle custom data, passed on unchanged by the app. `workspace_token`
+/// binds the checkout to `workspace_id` (checked on every webhook).
 #[derive(Serialize)]
 pub struct CustomDataBody {
     pub workspace_id: String,
+    pub workspace_token: String,
 }
 
 #[derive(Serialize)]
@@ -157,6 +160,7 @@ impl From<CheckoutSession> for CheckoutResponse {
                 .collect(),
             custom_data: CustomDataBody {
                 workspace_id: c.workspace_id,
+                workspace_token: c.workspace_token,
             },
             customer: match c.payer {
                 Payer::CustomerId(id) => CustomerBody::Id { id },

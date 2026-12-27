@@ -11,9 +11,9 @@
 //!   in-memory bus.
 //! - `WORKSPACE_API_URL`: base URL of the `workspace` API (default
 //!   `http://localhost:8082`).
-//! - Secret `internal_api_token` (env `INTERNAL_API_TOKEN`, or SSM
-//!   `<SSM_PREFIX>/internal_api_token`): enables the internal read; unset
-//!   disables it.
+//! - Secret `checkout_binding_key` (env `CHECKOUT_BINDING_KEY`, or SSM):
+//!   `<key>[,<older key>...]`, each 32+ chars; signs the checkout's
+//!   `workspace_token` (`data::checkout_binding`). Required.
 //! - `APP_URL`: app origin for the checkout success URL (default
 //!   `http://localhost:3000`).
 //! - `PAYMENTS_PROVIDER`: `paddle`, or `memory` (default; in-memory fake,
@@ -37,6 +37,7 @@ use infra_payments::paddle::{
 use infra_payments::{MemoryPayments, PaymentProvider};
 
 use crate::Infra;
+use crate::data::checkout_binding::HmacCheckoutBinding;
 use crate::domain::entities::plan::{AGENCY_BULK_FROM, AGENCY_INCLUDED_WABAS};
 
 pub struct Config {
@@ -132,14 +133,15 @@ impl Infra {
             None => Arc::new(MemoryBus::new()),
         };
         let secrets = infra_secrets::from_env().await;
-        let internal_token = match secrets.get(infra_secrets::names::INTERNAL_API_TOKEN).await {
-            Ok(t) => Some(t),
-            Err(infra_secrets::Error::NotFound(_)) => {
-                tracing::warn!("no internal_api_token: internal read disabled");
-                None
-            }
-            Err(e) => return Err(e.into()),
-        };
+        let checkout_binding = Arc::new(
+            HmacCheckoutBinding::parse(
+                &secrets
+                    .get(infra_secrets::names::CHECKOUT_BINDING_KEY)
+                    .await
+                    .map_err(|e| format!("checkout_binding_key: {e}"))?,
+            )
+            .map_err(|e| e.to_string())?,
+        );
         let clock: SharedClock = Arc::new(SystemClock);
         let http = infra_http::client(infra_http::DEFAULT_TIMEOUT);
         let payments: Arc<dyn PaymentProvider> = match &config.payments {
@@ -182,7 +184,7 @@ impl Infra {
             clock,
             http,
             workspace_api_url: config.workspace_api_url.clone(),
-            internal_token,
+            checkout_binding,
             payments,
             app_url: config.app_url.clone(),
         })

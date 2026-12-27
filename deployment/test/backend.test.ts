@@ -292,7 +292,7 @@ describe("domain list", () => {
     expect(billing.publishes).toBe(true);
     expect(billing.subscribes).toEqual(["workspace.created"]);
     expect(billing.secrets).toEqual([
-      "internal_api_token",
+      "checkout_binding_key",
       "auth_verification_keys",
       "paddle_api_key",
       "paddle_webhook_secret",
@@ -320,14 +320,14 @@ describe("domain list", () => {
     expect(billing.routes).toEqual([
       { prefix: "/billing" },
       { prefix: "/billing/checkout", rateLimit: true },
-      { prefix: "/billing/admin/" },
+      { prefix: "/billing/admin/", access: true },
       { prefix: "/billing/webhooks/paddle" },
     ]);
     const admin = by("admin");
     // Writes feature flags and the audit log (12).
     expect(admin.table ?? "readwrite").toBe("readwrite");
     expect(admin.publishes).toBeFalsy();
-    expect(admin.routes).toEqual([{ prefix: "/admin" }]);
+    expect(admin.routes).toEqual([{ prefix: "/admin", access: true }]);
     expect(admin.secrets).toEqual(["auth_verification_keys"]);
     expect(admin.env!(ctx)).toMatchObject({ AUTH_MODE: "jwt", AUTH_ISSUER: "https://i", AUTH_AUDIENCE: "waba-watchdog" });
     // CORS lives only at the edge: no Lambda gets CORS env.
@@ -374,9 +374,14 @@ describe("domain list", () => {
     expect(users).toEqual(["ingest"]);
   });
 
-  it("requires the internal token (a placeholder would be a valid token)", async () => {
+  it("requires the checkout binding key (a placeholder would let anyone sign a Workspace)", async () => {
     const { secrets } = await import("../src/domains.js");
-    expect(secrets.internal_api_token.required).toBe(true);
+    expect(secrets.checkout_binding_key).toMatchObject({ config: "checkoutBindingKey", required: true });
+  });
+
+  it("puts only the admin API routes behind Cloudflare Access", async () => {
+    const { accessPrefixes, domains } = await import("../src/domains.js");
+    expect(accessPrefixes(domains).sort()).toEqual(["/admin", "/billing/admin/"]);
   });
 
   it("requires the Paddle secrets (a placeholder webhook secret could sign webhooks)", async () => {

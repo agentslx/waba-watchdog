@@ -10,7 +10,8 @@
     "address_id": "add_01jfakeaddressann000000000",
     "business_id": null,
     "custom_data": {
-      "workspace_id": "ws_ann"
+      "workspace_id": "ws_ann",
+      "workspace_token": "<signed>"
     },
     "origin": "web",
     "collection_mode": "automatic",

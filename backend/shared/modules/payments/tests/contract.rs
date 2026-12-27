@@ -194,6 +194,7 @@ async fn harnesses() -> Vec<(&'static str, Box<dyn Harness>)> {
 fn checkout_request() -> CheckoutRequest {
     CheckoutRequest {
         workspace_id: "ws_1".to_owned(),
+        workspace_token: "tok_ws_1".to_owned(),
         plan: "pro".to_owned(),
         cycle: BillingCycle::Annual,
         quantity: 1,
@@ -211,6 +212,7 @@ fn subscription() -> Subscription {
         id: SubscriptionId::new("sub_1"),
         customer_id: CustomerId::new("ctm_1"),
         workspace_id: Some("ws_1".to_owned()),
+        workspace_token: Some("tok_ws_1".to_owned()),
         plan: "pro".to_owned(),
         cycle: BillingCycle::Monthly,
         status: SubscriptionStatus::Active,
@@ -238,6 +240,7 @@ async fn checkout_prices_the_plan_and_carries_the_workspace() {
         assert_eq!(c.items[0].quantity, 1, "{name}");
         assert!(!c.items[0].price_id.is_empty(), "{name}");
         assert_eq!(c.workspace_id, "ws_1", "{name}");
+        assert_eq!(c.workspace_token, "tok_ws_1", "{name}");
         assert_eq!(
             c.customer,
             CheckoutCustomer::Email("ann@acme.example".to_owned()),

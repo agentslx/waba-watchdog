@@ -145,6 +145,7 @@
     "invalid_query": "The search or page is no longer valid. Start the search again.",
     "auth_unavailable": "Sign-in cannot be checked right now. Try again in a minute.",
     "network": "Cannot reach the server. Check your connection and try again.",
+    "access_required": "Your Cloudflare Access sign-in has ended. Reload the page to sign in again.",
     "generic": "Something went wrong. Try again.",
     "invalid_body": "The request could not be processed. Reload the page and try again.",
     "invalid_email": "Enter a valid email address, for example name@company.com.",

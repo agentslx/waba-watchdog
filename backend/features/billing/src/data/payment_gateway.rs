@@ -153,6 +153,7 @@ impl PaymentGateway for ProviderGateway {
             .provider
             .create_checkout(&CheckoutRequest {
                 workspace_id: order.workspace_id.clone(),
+                workspace_token: order.workspace_token.clone(),
                 plan: order.plan.as_str().to_owned(),
                 cycle: cycle(order.cycle),
                 quantity: order.wabas,
@@ -174,6 +175,7 @@ impl PaymentGateway for ProviderGateway {
                 })
                 .collect(),
             workspace_id: c.workspace_id,
+            workspace_token: c.workspace_token,
             payer: match c.customer {
                 CheckoutCustomer::Id(id) => Payer::CustomerId(id.as_str().to_owned()),
                 CheckoutCustomer::Email(e) => Payer::Email(e),
@@ -231,6 +233,7 @@ impl PaymentGateway for ProviderGateway {
         let subscription = match e.subscription {
             Some(s) => Some(SubscriptionEvent {
                 workspace_id: s.workspace_id.clone(),
+                workspace_token: s.workspace_token.clone(),
                 discount_id: s.discount_id.as_ref().map(|d| d.as_str().to_owned()),
                 subscription: subscription(s, e.occurred_at_ms)?,
             }),

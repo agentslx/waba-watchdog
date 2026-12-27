@@ -16,7 +16,7 @@ export function edgeBundlePath(): string {
 
 export interface WranglerConfig {
   compatibility_date: string;
-  vars: { ROUTES: { prefix: string; domain: string; origin: string; rateLimit?: boolean }[] };
+  vars: { ROUTES: { prefix: string; domain: string; origin: string; rateLimit?: boolean; access?: boolean }[] };
   ratelimits: { name: string; namespace_id: string; simple: { limit: number; period: number } }[];
 }
 

@@ -14,10 +14,10 @@ use crate::data::datasources::db_datasource::{
 };
 use crate::domain::entities::meta_app_connection::{MetaAppConnection, hash_verify_token};
 use crate::domain::entities::observation_scope::{
-    OBSERVATION_DEDUPE_RETENTION_SECS, ObservationScope, RecordOutcome,
+    OBSERVATION_DEDUPE_RETENTION_SECS, ObservationScope,
 };
 use crate::domain::entities::raw_payload::{
-    DEDUPE_RETENTION_SECS, RAW_PAYLOAD_RETENTION_SECS, RawPayload, StoreOutcome,
+    DEDUPE_RETENTION_SECS, RAW_PAYLOAD_RETENTION_SECS, RawPayload,
 };
 use crate::domain::repositories::{
     ConnectionRepository, ObservationPublisher, ObservationRepository, PayloadRepository,
@@ -131,8 +131,8 @@ impl ConnectionRepository for DbConnectionRepository {
     }
 }
 
-/// Raw payloads + dedupe keys, written in one transaction: the dedupe key
-/// with put-if-absent (first writer wins), the payload with it.
+/// Raw payloads + dedupe keys, written in one transaction after publishing:
+/// the dedupe key with put-if-absent (first mark wins), the payload with it.
 #[derive(Clone)]
 pub struct DbPayloadRepository {
     db: Db,
@@ -146,7 +146,21 @@ impl DbPayloadRepository {
 
 #[async_trait]
 impl PayloadRepository for DbPayloadRepository {
-    async fn store_once(&self, payload: RawPayload) -> Result<StoreOutcome, RepositoryError> {
+    async fn is_processed(
+        &self,
+        connection_id: &str,
+        sha256: &str,
+    ) -> Result<bool, RepositoryError> {
+        Ok(self
+            .db
+            .table::<WebhookDedupeRow>()
+            .get(&Key::new(connection_id, sha256))
+            .await
+            .map_err(repo_err)?
+            .is_some())
+    }
+
+    async fn mark_processed(&self, payload: RawPayload) -> Result<(), RepositoryError> {
         let dedupe = WebhookDedupeRow {
             connection_id: payload.connection_id.clone(),
             sha256: payload.sha256.clone(),
@@ -166,18 +180,10 @@ impl PayloadRepository for DbPayloadRepository {
             .transact(Transaction::new().put_if_absent(&dedupe).put(&row))
             .await
         {
-            Ok(()) => Ok(StoreOutcome::Stored),
-            Err(infra_db::Error::ConditionFailed) => Ok(StoreOutcome::Duplicate),
+            // A concurrent delivery of the same body was marked first.
+            Ok(()) | Err(infra_db::Error::ConditionFailed) => Ok(()),
             Err(err) => Err(repo_err(err)),
         }
-    }
-
-    async fn release(&self, connection_id: &str, sha256: &str) -> Result<(), RepositoryError> {
-        self.db
-            .table::<WebhookDedupeRow>()
-            .delete(&Key::new(connection_id, sha256))
-            .await
-            .map_err(repo_err)
     }
 }
 
@@ -195,11 +201,25 @@ impl DbObservationRepository {
 
 #[async_trait]
 impl ObservationRepository for DbObservationRepository {
-    async fn record_once(
+    async fn is_published(
         &self,
         scope: &ObservationScope,
         observation: &Observation,
-    ) -> Result<RecordOutcome, RepositoryError> {
+    ) -> Result<bool, RepositoryError> {
+        Ok(self
+            .db
+            .table::<ObservationDedupeRow>()
+            .get(&Key::new(&scope.workspace_id, observation.natural_key()))
+            .await
+            .map_err(repo_err)?
+            .is_some())
+    }
+
+    async fn mark_published(
+        &self,
+        scope: &ObservationScope,
+        observation: &Observation,
+    ) -> Result<(), RepositoryError> {
         let row = ObservationDedupeRow {
             workspace_id: scope.workspace_id.clone(),
             natural_key: observation.natural_key(),
@@ -215,22 +235,10 @@ impl ObservationRepository for DbObservationRepository {
             .put_if_absent(&row)
             .await
         {
-            Ok(_) => Ok(RecordOutcome::New),
-            Err(infra_db::Error::ConditionFailed) => Ok(RecordOutcome::Duplicate),
+            // First mark wins (keeps the first `received_at`).
+            Ok(_) | Err(infra_db::Error::ConditionFailed) => Ok(()),
             Err(err) => Err(repo_err(err)),
         }
-    }
-
-    async fn forget(
-        &self,
-        scope: &ObservationScope,
-        observation: &Observation,
-    ) -> Result<(), RepositoryError> {
-        self.db
-            .table::<ObservationDedupeRow>()
-            .delete(&Key::new(&scope.workspace_id, observation.natural_key()))
-            .await
-            .map_err(repo_err)
     }
 }
 

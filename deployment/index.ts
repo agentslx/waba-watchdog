@@ -12,7 +12,7 @@ import { artifactPath } from "./src/artifacts.js";
 import { createBackend } from "./src/backend.js";
 import { edgeBundlePath, readWranglerConfig } from "./src/edge-bundle.js";
 import { createEdge, EDGE_BINDINGS, edgeApiUrl, mergeOrigins } from "./src/edge.js";
-import { domains, PADDLE_ENVIRONMENTS, type PaddleEnvironment, secrets, type SecretName } from "./src/domains.js";
+import { accessPrefixes, domains, PADDLE_ENVIRONMENTS, type PaddleEnvironment, secrets, type SecretName } from "./src/domains.js";
 import {
   createPages,
   defaultProjectNames,
@@ -78,6 +78,8 @@ if (cloudflareAccountId) {
     access: {
       adminEmails: config.require("adminEmails").split(","),
       createOtpLogin: config.getBoolean("accessCreateOtpLogin") ?? false,
+      // Admin API paths on the edge (routes with `access`).
+      api: apiUrl ? { host: new URL(apiUrl).host, paths: accessPrefixes(domains) } : undefined,
     },
   });
 }
@@ -172,6 +174,9 @@ if (cloudflareAccountId) {
     customDomain: edgeHostname
       ? { hostname: edgeHostname, zoneId: config.require("cloudflareZoneId") }
       : undefined,
+    access: pagesOutputs?.apiAccess
+      ? { teamDomain: pagesOutputs.apiAccess.teamDomain, aud: pagesOutputs.apiAccess.aud }
+      : undefined,
   });
 } else {
   pulumi.log.warn("cloudflareAccountId not set: edge Worker and Pages not deployed (deployment/README.md)");
@@ -191,6 +196,7 @@ const buildEnv = pagesOutputs
       release,
       apiUrl,
       authProviders: googleClientId ? "google" : undefined,
+      adminApiAccess: pagesOutputs.apiAccess !== undefined,
       urls: pagesOutputs.urls,
       sentryDsn: {
         app: config.get("sentryDsnApp"),
@@ -228,6 +234,7 @@ export const pages =
       }
     : undefined;
 export const adminAccessApplicationId = pagesOutputs?.accessApplicationId;
+export const adminApiAccessApplicationId = pagesOutputs?.apiAccess?.applicationId;
 
 function gitRelease(): string | undefined {
   try {

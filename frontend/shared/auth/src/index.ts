@@ -3,3 +3,4 @@
 export * from "./client.ts";
 export * from "./session.ts";
 export * from "./oidc.ts";
+export * from "./tabs.ts";

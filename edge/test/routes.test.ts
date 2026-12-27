@@ -30,7 +30,9 @@ describe("validateRoutes", () => {
   it("normalizes origins and the rateLimit flag", () => {
     expect(
       validateRoutes([{ prefix: "/a", domain: "a", origin: "https://x.lambda-url.us-east-1.on.aws/" }]),
-    ).toEqual([{ prefix: "/a", domain: "a", origin: "https://x.lambda-url.us-east-1.on.aws", rateLimit: false }]);
+    ).toEqual([
+      { prefix: "/a", domain: "a", origin: "https://x.lambda-url.us-east-1.on.aws", rateLimit: false, access: false },
+    ]);
   });
 
   it.each([

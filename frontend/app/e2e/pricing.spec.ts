@@ -75,7 +75,7 @@ for (const locale of APP_LOCALES) {
     expect(state.opened[0]).toEqual({
       items: [{ priceId: "pri_pro_annual", quantity: 1 }],
       customer: { email: EMAIL },
-      customData: { workspace_id: "ws_1" },
+      customData: { workspace_id: "ws_1", workspace_token: "v1.fake-ws_1" },
       settings: PADDLE_LOCALE[locale] ? { ...settings, locale: PADDLE_LOCALE[locale] } : settings,
     });
 

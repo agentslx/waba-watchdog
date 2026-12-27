@@ -2,10 +2,12 @@
 //! Secret (`X-Hub-Signature-256` = `sha256=<hex HMAC-SHA256(body)>`) before
 //! anything reads it, strip message content and replace recipient phone
 //! numbers by country + Recipient Hash (`sanitize_webhook`; the number
-//! stays in request memory only), then
-//! store it once (dedupe by sha256 of the original body, so Meta retries
-//! still dedupe), then turn a newly stored body into Observations
-//! (`record_observations`).
+//! stays in request memory only), then skip it if the same body was already
+//! processed (dedupe by sha256 of the original body, so Meta retries still
+//! dedupe), else publish its Observations (`record_observations`) and only
+//! then store it with its dedupe marker. At-least-once: a crash before the
+//! marker means Meta's retry publishes again; consumers dedupe by the
+//! stable event id.
 
 use hmac::{Hmac, Mac};
 use sha2::{Digest, Sha256};
@@ -39,8 +41,8 @@ pub enum ReceiveError {
     NotUtf8,
     #[error(transparent)]
     Repository(#[from] RepositoryError),
-    /// Stored but not fully published: the payload dedupe key was released,
-    /// so Meta's retry is processed again.
+    /// Not fully published: no dedupe marker was written, so Meta's retry
+    /// is processed again.
     #[error(transparent)]
     Processing(#[from] RecordError),
 }
@@ -92,15 +94,16 @@ pub async fn receive_webhook(
         body,
         received_at: webhook.received_at,
     };
-    if payloads.store_once(payload.clone()).await? == StoreOutcome::Duplicate {
+    if payloads
+        .is_processed(&payload.connection_id, &payload.sha256)
+        .await?
+    {
         return Ok(StoreOutcome::Duplicate);
     }
-    if let Err(err) = record_observations(&payload, observations, publisher).await {
-        payloads
-            .release(&payload.connection_id, &payload.sha256)
-            .await?;
-        return Err(err.into());
-    }
+    // Publish first, mark after: on any failure (or crash) before the mark,
+    // Meta gets no 2xx and its retry is processed again.
+    record_observations(&payload, observations, publisher).await?;
+    payloads.mark_processed(payload).await?;
     Ok(StoreOutcome::Stored)
 }
 

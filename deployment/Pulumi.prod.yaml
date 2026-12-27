@@ -51,8 +51,8 @@ config:
   # waba-watchdog:appBuildEnv: {NEXT_PUBLIC_AUTH_API_URL: https://api.<domain>}
   # waba-watchdog:adminBuildEnv: {VITE_AUTH_API_URL: https://api.<domain>}
   # waba-watchdog:landingBuildEnv: {}
-  # billing internal read token (secret, required):
-  # waba-watchdog:internalApiToken: <pulumi config set --secret internalApiToken "$(openssl rand -hex 32)">
+  # billing checkout binding key (secret, required; HMAC of the Workspace id in checkout custom_data):
+  # waba-watchdog:checkoutBindingKey: <pulumi config set --secret checkoutBindingKey "$(openssl rand -hex 32)">
   # ---- Paddle (docs/runbooks/paddle-setup.md; live account).
   waba-watchdog:paddleEnvironment: production
   # waba-watchdog:paddlePriceIds: starter_monthly=pri_...,starter_annual=pri_...,... (all ten)

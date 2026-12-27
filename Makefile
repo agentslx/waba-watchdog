@@ -5,6 +5,8 @@ FEATURE ?= ingest
 # Local-only fake cipher keyring (`<version>:<base64 32 bytes>`). Real keys
 # come from SSM (`SSM_PREFIX`), never from code.
 export CIPHER_MASTER_KEYS ?= 1:QkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkI=
+# Local-only fake checkout binding key (billing, `docs/runbooks/paddle-setup.md`).
+export CHECKOUT_BINDING_KEY ?= fake-local-checkout-binding-key-0000000000
 
 # Local-only fake Recipient Hash key (`<version>:<base64 32 bytes>`), ingest.
 # Real key: SSM `phone_hash_key` (docs/runbooks/phone-hash-key.md).

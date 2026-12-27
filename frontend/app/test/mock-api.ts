@@ -282,7 +282,7 @@ export class MockApi {
         const founding = code === null && order.cycle === "annual" && this.foundingOffer.available;
         const session: CheckoutSession = {
           items: priceItems(order),
-          custom_data: { workspace_id: id },
+          custom_data: { workspace_id: id, workspace_token: `v1.fake-${id}` },
           customer: { email: profile.user.email },
           discount_code: code,
           discount_id: founding ? FOUNDING_DISCOUNT_ID : null,

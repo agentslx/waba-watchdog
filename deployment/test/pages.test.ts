@@ -1,5 +1,5 @@
 // Pulumi mock tests for frontend hosting: Pages projects, Cloudflare Access
-// on the admin project only, and the build env of each site. No Cloudflare calls.
+// on the admin project and the admin API paths, and the build env of each site. No Cloudflare calls.
 
 import * as pulumi from "@pulumi/pulumi";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -28,6 +28,9 @@ pulumi.runtime.setMocks(
       };
     },
     call(args) {
+      if (args.token === "cloudflare:index/getZeroTrustOrganization:getZeroTrustOrganization") {
+        return { ...args.inputs, authDomain: "waba-test.cloudflareaccess.com" };
+      }
       return args.inputs;
     },
   },
@@ -72,15 +75,21 @@ const OTP = "cloudflare:index/zeroTrustAccessIdentityProvider:ZeroTrustAccessIde
 const output = <T>(o: pulumi.Output<T>) => new Promise<T>((resolve) => o.apply(resolve));
 
 let urls: Record<string, string>;
+let apiAccess: { aud: string; teamDomain: string } | undefined;
 
 beforeAll(async () => {
   const { createPages } = await import("../src/pages.js");
-  const out = createPages(pagesArgs());
+  const out = createPages(
+    pagesArgs({ api: { host: "waba-watchdog-dev-edge.acme.workers.dev", paths: ["/billing/admin/", "/admin"] } }),
+  );
   urls = {
     app: await output(out.urls.app),
     admin: await output(out.urls.admin),
     landing: await output(out.urls.landing),
   };
+  apiAccess = out.apiAccess
+    ? { aud: await output(out.apiAccess.aud), teamDomain: await output(out.apiAccess.teamDomain) }
+    : undefined;
   await settle();
 });
 
@@ -120,9 +129,8 @@ describe("Pages projects", () => {
 
 describe("Cloudflare Access", () => {
   it("protects only the admin project, production and previews", () => {
-    const apps = ofType(ACCESS_APP);
-    expect(apps).toHaveLength(1);
-    const a = apps[0]!.inputs;
+    expect(ofType(ACCESS_APP).map((a) => a.name).sort()).toEqual(["admin-access", "admin-api-access"]);
+    const a = one(ACCESS_APP, "admin-access").inputs;
     expect(a.type).toBe("self_hosted");
     expect(a.destinations).toEqual([
       { type: "public", uri: "waba-watchdog-dev-admin-x1.pages.dev" },
@@ -140,9 +148,36 @@ describe("Cloudflare Access", () => {
     expect(p.includes).toEqual([{ email: { email: "ops@example.com" } }, { email: { email: "b@example.org" } }]);
     const otp = one(OTP, "access-otp").inputs;
     expect(otp.type).toBe("onetimepin");
-    const app = ofType(ACCESS_APP)[0]!.inputs;
+    const app = one(ACCESS_APP, "admin-access").inputs;
     expect(app.allowedIdps).toEqual(["access-otp-id"]);
     expect(app.autoRedirectToIdentity).toBe(true);
+  });
+
+  it("protects the admin API paths on the edge with the same policy (cross-origin cookie)", () => {
+    const a = one(ACCESS_APP, "admin-api-access").inputs;
+    expect(a.type).toBe("self_hosted");
+    expect(a.destinations).toEqual([
+      { type: "public", uri: "waba-watchdog-dev-edge.acme.workers.dev/billing/admin/*" },
+      { type: "public", uri: "waba-watchdog-dev-edge.acme.workers.dev/admin" },
+      { type: "public", uri: "waba-watchdog-dev-edge.acme.workers.dev/admin/*" },
+    ]);
+    expect(a.policies).toEqual([{ id: "admin-access-policy-id", precedence: 1 }]);
+    expect(a.allowedIdps).toEqual(["access-otp-id"]);
+    expect(a.sameSiteCookieAttribute).toBe("none");
+    expect(a.httpOnlyCookieAttribute).toBe(true);
+    expect(a.optionsPreflightBypass).toBe(true);
+    // The Worker checks the JWT against this app's audience and the team domain.
+    expect(apiAccess?.teamDomain).toBe("waba-test.cloudflareaccess.com");
+    expect(apiAccess).toHaveProperty("aud");
+  });
+
+  it("lists Access destinations on a segment boundary", async () => {
+    const { accessDestinations } = await import("../src/pages.js");
+    expect(accessDestinations("https://api.example.com/", ["/admin", "/billing/admin/"])).toEqual([
+      "api.example.com/admin",
+      "api.example.com/admin/*",
+      "api.example.com/billing/admin/*",
+    ]);
   });
 
   it("refuses an empty or malformed admin list", async () => {
@@ -190,6 +225,18 @@ describe("build env", () => {
       VITE_AUTH_PROVIDERS: "google",
       VITE_EXTRA: "x",
     });
+    const behindAccess = pagesBuildEnv({
+      appEnv: "dev",
+      release: "r",
+      apiUrl: "https://e.workers.dev",
+      adminApiAccess: true,
+      urls: { app: "https://a.pages.dev", admin: "https://ad.pages.dev", landing: "https://l.pages.dev" },
+      sentryDsn: {},
+      analytics: {},
+      paddle: { environment: "sandbox" },
+      extra: {},
+    });
+    expect(await output(behindAccess.admin)).toMatchObject({ VITE_API_ACCESS: "cloudflare" });
     expect(await output(env.landing)).toEqual({
       PUBLIC_SITE_URL: "https://l.pages.dev",
       PUBLIC_APP_URL: "https://a.pages.dev",

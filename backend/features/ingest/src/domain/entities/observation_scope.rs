@@ -11,10 +11,3 @@ pub struct ObservationScope {
     /// Unix seconds the webhook arrived.
     pub received_at: i64,
 }
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RecordOutcome {
-    New,
-    /// Same natural key already recorded in this Workspace.
-    Duplicate,
-}

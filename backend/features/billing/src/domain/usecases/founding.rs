@@ -4,7 +4,7 @@
 
 use serde_json::{Value, json};
 
-use crate::domain::entities::founding::{FOUNDING_LIMIT, FoundingOffer, founding_terms};
+use crate::domain::entities::founding::{FOUNDING_LIMIT, FoundingOffer, SeatClaim, founding_terms};
 use crate::domain::entities::subscription::{Cycle, PaidSubscription};
 use crate::domain::repositories::{FoundingRepository, PaymentGateway, StorageError};
 use crate::domain::usecases::discounts::{AdminAction, DiscountError, terms_json};
@@ -96,18 +96,16 @@ pub async fn claim_founding_seat(
     if offer.discount_id != discount_id || !sub.grants_access() {
         return Ok(());
     }
-    if repo.claim(workspace_id, &sub.id, now).await? {
-        tracing::info!(
+    match repo.claim(workspace_id, &sub.id, now).await? {
+        SeatClaim::Claimed => tracing::info!(workspace_id, "founding seat claimed"),
+        // Paid with the discount after the last seat went (concurrent
+        // checkouts): the operator decides (docs/runbooks/paddle-setup.md).
+        SeatClaim::Full => tracing::error!(
             workspace_id,
-            claimed = offer.claimed + 1,
-            "founding seat claimed"
-        );
-        if offer.claimed + 1 > offer.limit {
-            tracing::warn!(
-                workspace_id,
-                "founding seats over the limit (concurrent checkouts)"
-            );
-        }
+            subscription_id = %sub.id,
+            "founding discount used after all seats were taken: no seat"
+        ),
+        SeatClaim::AlreadyMember | SeatClaim::NoOffer => {}
     }
     Ok(())
 }

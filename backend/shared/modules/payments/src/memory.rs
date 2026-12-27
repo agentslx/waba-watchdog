@@ -119,6 +119,7 @@ impl PaymentProvider for MemoryPayments {
                 quantity: request.quantity,
             }],
             workspace_id: request.workspace_id.clone(),
+            workspace_token: request.workspace_token.clone(),
             customer: match &request.customer_id {
                 Some(id) => CheckoutCustomer::Id(id.clone()),
                 None => CheckoutCustomer::Email(request.customer_email.clone()),

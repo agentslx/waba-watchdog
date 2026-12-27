@@ -7,7 +7,7 @@
 //! cases, ports) <- `data` (tables, bus, workspace API).
 //!
 //! Entry points: HTTP (`GET /billing`, checkout, Plan change, portal, Paddle
-//! webhooks, internal read), SNS
+//! webhooks), SNS
 //! `workspace.created`, schedule `end-expired-trials`. Publishes
 //! `entitlements.changed`.
 
@@ -25,6 +25,7 @@ use infra_db::Db;
 use infra_event_bus::EventBus;
 use infra_payments::PaymentProvider;
 
+use crate::data::checkout_binding::HmacCheckoutBinding;
 use crate::data::datasources::workspace_api_datasource::WorkspaceApi;
 use crate::data::event_publisher::BusEntitlementsPublisher;
 use crate::data::payment_gateway::ProviderGateway;
@@ -81,8 +82,8 @@ pub struct Infra {
     /// The shared outbound client (`infra_http::client`).
     pub http: infra_http::Client,
     pub workspace_api_url: String,
-    /// `internal_api_token`; `None` disables the internal read.
-    pub internal_token: Option<String>,
+    /// Signs and checks the checkout's `workspace_token`.
+    pub checkout_binding: Arc<HmacCheckoutBinding>,
     pub payments: Arc<dyn PaymentProvider>,
     /// App origin (no trailing slash).
     pub app_url: String,
@@ -104,7 +105,7 @@ pub fn app(infra: Infra) -> Billing {
         directory: Arc::new(WorkspaceApi::new(infra.workspace_api_url, infra.http)),
         verifier: infra.verifier,
         clock: infra.clock,
-        internal_token: infra.internal_token.map(Arc::from),
+        binding: infra.checkout_binding,
     };
     Billing {
         router: lambda_handler::router(state.clone())

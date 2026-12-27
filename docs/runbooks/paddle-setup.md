@@ -6,9 +6,9 @@ Local work does not need Paddle: without `PAYMENTS_PROVIDER=paddle` the `billing
 
 ## How it fits together
 
-1. The pricing page (`/<locale>/plan/pricing/`) calls `POST /billing/checkout`. The backend checks the Plan, picks the Paddle price ids from `PADDLE_PRICE_IDS`, and returns the Paddle.js arguments: items, `customData.workspace_id`, customer email (or the existing Paddle customer id), checkout locale, success URL.
+1. The pricing page (`/<locale>/plan/pricing/`) calls `POST /billing/checkout`. The backend checks the Plan, picks the Paddle price ids from `PADDLE_PRICE_IDS`, and returns the Paddle.js arguments: items, `customData` (`workspace_id` + `workspace_token`, section 6a), customer email (or the existing Paddle customer id), checkout locale, success URL.
 2. The app opens the Paddle.js overlay with those arguments (client-side token).
-3. Paddle sends webhooks to `POST /billing/webhooks/paddle`. The backend checks `Paddle-Signature`, drops redeliveries by event id, keeps the newest Subscription snapshot by `occurred_at`, sets the Plan and Entitlements, and publishes `entitlements.changed`.
+3. Paddle sends webhooks to `POST /billing/webhooks/paddle`. The backend checks `Paddle-Signature`, drops redeliveries by event id (marked only after the event was applied and announced, so a crash or bus outage means Paddle's retry applies it), checks the checkout binding (section 6a), keeps the newest Subscription snapshot by `occurred_at`, sets the Plan and Entitlements, and publishes `entitlements.changed`.
 4. Plan changes of a live Subscription go through `POST /billing/subscription` (Paddle API `PATCH /subscriptions/{id}`, prorated immediately). Cancel, payment method and invoices are in the Paddle customer portal (`POST /billing/portal`).
 
 Status mapping: `active` / `trialing` = the Subscription's Plan; `past_due` = Plan kept, banner "payment failed"; scheduled cancel = Plan kept until the period end; `canceled` / `paused` = Free. A purchase ends a running trial.
@@ -81,13 +81,22 @@ Backend (`billing` Lambda; Pulumi sets these from stack config `paddleEnvironmen
 | `APP_URL` | env | app origin, for the checkout success URL `/<locale>/plan/?checkout=success` |
 | `paddle_api_key` | secret | SSM `<SSM_PREFIX>/paddle_api_key` (env `PADDLE_API_KEY` locally) |
 | `paddle_webhook_secret` | secret | SSM `<SSM_PREFIX>/paddle_webhook_secret` (env `PADDLE_WEBHOOK_SECRET` locally) |
+| `checkout_binding_key` | secret | SSM `<SSM_PREFIX>/checkout_binding_key` (env `CHECKOUT_BINDING_KEY` locally; `make` exports a fake one). Section 6a. |
 
 App (build time): `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN` (section 4), `NEXT_PUBLIC_PADDLE_ENV` (`sandbox` default, or `production`). Without a token the pricing page shows "Checkout is not available".
+
+## 6a. Checkout binding (`checkout_binding_key`)
+
+`customData` is set in the browser, so a user could edit `workspace_id` and make a Subscription land on another Workspace. The checkout therefore also returns `workspace_token = "v1." + hex(HMAC-SHA256(key, "workspace:" + workspace_id))`. Paddle copies `custom_data` onto the Subscription, and the webhook applies a Subscription to a Workspace only when the token matches that Workspace, or when the Workspace already holds this Subscription (later updates, also after a key rotation). Anything else is answered `{"status":"ignored"}` and logged as a warning.
+
+- Create: `pulumi config set --secret checkoutBindingKey "$(openssl rand -hex 32)" -s <stack>` (32+ characters, different per stack; required).
+- Rotate: set `"<new>,<old>"` (comma list; new tokens use the first key, any key verifies), `pulumi up`; after a day (open checkouts are done) set `"<new>"` only. Subscriptions already bound keep working.
+- Leaked key: replace it at once. Only an unbound Subscription with a forged token could be misplaced; check the warnings in the logs.
 
 ## 7. Test in the sandbox
 
 1. Run `make dev-workspace` and, in another shell:
-   `PAYMENTS_PROVIDER=paddle PADDLE_ENV=sandbox PADDLE_PRICE_IDS=... PADDLE_API_KEY=... PADDLE_WEBHOOK_SECRET=... make dev-billing`.
+   `PAYMENTS_PROVIDER=paddle PADDLE_ENV=sandbox PADDLE_PRICE_IDS=... PADDLE_API_KEY=... PADDLE_WEBHOOK_SECRET=... make dev-billing` (`CHECKOUT_BINDING_KEY` comes from `make`).
 2. Expose `:8083` for webhooks, for example `cloudflared tunnel --url http://localhost:8083`, and point a sandbox notification destination at `<tunnel>/billing/webhooks/paddle`.
 3. `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN=test_... make fe-dev`, open `/en/plan/pricing/`, buy Pro with a Paddle test card (`4242 4242 4242 4242`, any future expiry, CVC `100`; `4000 0027 6000 3184` asks for 3-D Secure).
 4. Check: the Plan badge shows Pro, `/plan` shows the Subscription and "Manage billing" opens the portal. In the portal, cancel: the Plan stays until the period end. Use **Developer tools -> Simulations** to send `subscription.past_due` and `subscription.canceled`.
@@ -98,7 +107,14 @@ App (build time): `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN` (section 4), `NEXT_PUBLIC_PA
 - Discount Codes are made in the admin portal (`/discounts`), never in the Paddle dashboard: the portal writes them to Paddle (source of truth) and keeps a copy for its list. A code made in the dashboard still works at checkout but does not show in the portal list.
 - Paddle cannot restrict a discount by country. The "regions" field is an internal note only (kept in the discount's custom data); regional prices are ticket 34.
 - Founding-member offer: in the admin portal, `/discounts` -> **Set up in Paddle** (once per Paddle account, so once in sandbox and once in live). It creates one discount: 40% off, every renewal, annual prices of Starter, Pro and Agency, usage limit 100, no typed code. Checkout applies it by id to annual purchases while fewer than 100 Workspaces hold a seat; the portal shows claimed and remaining seats.
-- Do not edit or archive the founding discount in the dashboard. Checkouts opened before the 100th seat is taken can still finish, so the counter may end slightly above 100; Paddle's usage limit is the second cap.
+- Do not edit or archive the founding discount in the dashboard.
+- Seat counter: a webhook Subscription with the discount claims a seat in one conditional transaction (member row `put_if_absent` + counter `put_if_version`, only while `claimed < 100`). Two webhooks racing for the last seat: one wins, the other retries, sees 100 and gets no seat. The counter never goes above 100.
+- Paddle `usage_limit` (research, [create a discount](https://developer.paddle.com/api-reference/discounts/create-discount), Dec 2026):
+  - It is the total number of redemptions for the whole discount, not per customer. `times_used` goes up when a transaction **completes**, not when the discount is applied to a checkout.
+  - A redemption is a checkout, a transaction, or the first application to a Subscription. Renewals, midcycle changes and one-time charges of a Subscription do not count.
+  - The limit is checked when the discount is applied, against the current `times_used`, so several checkouts open at the same time can all pass. Paddle says a discount "may be redeemed more times than this limit allows".
+  - So Paddle's cap is not hard either. Our counter is the hard cap for seats. We keep `usage_limit` = 100 only as an abuse bound (the discount id is visible in the browser). A Workspace that buys again with the discount uses one more Paddle redemption but no new seat.
+- Overflow (rare: checkouts opened before the 100th seat, finished after it): the customer paid the founding price but gets no seat. The webhook still applies the Plan and logs an error "founding discount used after all seats were taken: no seat" (Sentry) with the Workspace and Subscription ids. Operator action: decide case by case, either honor it (leave the price, note it) or change the Subscription to the full price in the Paddle dashboard and tell the customer. Never raise the seat limit in code for this.
 - Sandbox check: set up the offer, buy Pro annual with a test card, and check that the Paddle checkout shows 40% off, the webhook claims a seat (portal counter 1), and a replayed webhook does not count it again.
 
 ## 8. Going live

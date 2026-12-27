@@ -1,10 +1,10 @@
-//! Seam 1: the Plan read API (user and internal), usage vs Entitlements and
+//! Seam 1: the Plan read API, usage vs Entitlements and
 //! "over limit" flags. Going over never blocks anything.
 
 mod common;
 
 use billing::data::datasources::db_datasource::{MonthlyUsageRow, UsageGaugesRow};
-use common::{ANN, BEN, INTERNAL_TOKEN, T0, app};
+use common::{ANN, BEN, T0, app};
 use infra_clock::DAY;
 use infra_event_bus::Envelope;
 use infra_runtime::testing::sns_event;
@@ -127,44 +127,20 @@ async fn monthly_usage_restarts_each_month() {
 }
 
 #[tokio::test]
-async fn internal_read_needs_the_internal_token() {
+async fn there_is_no_internal_read_of_other_workspaces() {
     let app = app().await;
     app.deliver_workspace_created(WS, T0).await;
 
-    assert_eq!(app.internal(WS, None).await.status, 401);
-    assert_eq!(app.internal(WS, Some("wrong")).await.status, 401);
-    // A user token is not an internal token.
-    let res = app
-        .get(
-            &format!("/billing/internal/workspaces/{WS}"),
-            &[("authorization", &format!("Bearer {ANN}"))],
-        )
-        .await;
-    assert_eq!(res.status, 401);
-}
-
-#[tokio::test]
-async fn internal_read_returns_plan_entitlements_and_flags() {
-    let app = app().await;
-    app.deliver_workspace_created(WS, T0).await;
-    app.clock.set(T0 + 15 * DAY);
-    set_usage(&app, 3, 1, 0, 0).await;
-
-    let res = app.internal(WS, Some(INTERNAL_TOKEN)).await;
-
-    assert_eq!(res.status, 200);
-    assert_eq!(res.body["workspace_id"], WS);
-    assert_eq!(res.body["plan"], "free");
-    assert_eq!(res.body["entitlements"]["limits"]["wabas"], 1);
-    assert_eq!(res.body["over_limit"]["wabas"], true);
-}
-
-#[tokio::test]
-async fn internal_read_of_unknown_workspace_is_404() {
-    let app = app().await;
-    let res = app.internal("ws_nope", Some(INTERNAL_TOKEN)).await;
-    assert_eq!(res.status, 404);
-    assert_eq!(res.body["code"], "not_found");
+    // Other domains keep a copy from `entitlements.changed` instead.
+    for headers in [
+        vec![("x-internal-token", "anything")],
+        vec![("authorization", "Bearer token-ann")],
+    ] {
+        let res = app
+            .get(&format!("/billing/internal/workspaces/{WS}"), &headers)
+            .await;
+        assert_eq!(res.status, 404);
+    }
 }
 
 #[tokio::test]

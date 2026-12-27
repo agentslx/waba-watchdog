@@ -33,8 +33,8 @@ pub mod names {
     /// Recipient Hash key, `"<version>:<base64 >= 32 bytes>"` (`ingest` only;
     /// `docs/runbooks/phone-hash-key.md`).
     pub const PHONE_HASH_KEY: &str = "phone_hash_key";
-    /// Shared token for service-to-service reads (`x-internal-token`).
-    pub const INTERNAL_API_TOKEN: &str = "internal_api_token";
+    /// HMAC key(s) binding a Paddle checkout to its Workspace (`billing` only).
+    pub const CHECKOUT_BINDING_KEY: &str = "checkout_binding_key";
     /// Access token signing key, `"<kid>:<base64 PKCS#8 DER Ed25519>"` (`auth` feature only).
     pub const AUTH_SIGNING_KEY: &str = "auth_signing_key";
     /// Access token public keys, `"<kid>:<base64 32 bytes>,..."` (every verifier).

@@ -81,6 +81,11 @@ pub const SELF_SERVE_PLANS: [&str; 3] = ["starter", "pro", "agency"];
 pub struct CheckoutRequest {
     /// Passed through as custom data; comes back on the Subscription.
     pub workspace_id: String,
+    /// Opaque proof made by the caller that it opened this checkout for
+    /// `workspace_id` (custom data `workspace_token`; comes back on the
+    /// Subscription). The browser can set any custom data, so the caller
+    /// checks it on every webhook.
+    pub workspace_token: String,
     /// Our Plan id (`starter`, `pro`, `agency`).
     pub plan: String,
     pub cycle: BillingCycle,
@@ -119,8 +124,9 @@ pub enum CheckoutCustomer {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Checkout {
     pub items: Vec<CheckoutItem>,
-    /// Custom data of the checkout (`workspace_id`).
+    /// Custom data of the checkout (`workspace_id`, `workspace_token`).
     pub workspace_id: String,
+    pub workspace_token: String,
     pub customer: CheckoutCustomer,
     pub discount_code: Option<String>,
     /// Paddle.js `discountId`.
@@ -160,8 +166,12 @@ pub enum SubscriptionStatus {
 pub struct Subscription {
     pub id: SubscriptionId,
     pub customer_id: CustomerId,
-    /// From the checkout's custom data.
+    /// From the checkout's custom data (set by the browser: not trusted
+    /// until `workspace_token` is checked).
     pub workspace_id: Option<String>,
+    /// From the checkout's custom data ([`CheckoutRequest::workspace_token`]).
+    #[serde(default)]
+    pub workspace_token: Option<String>,
     /// Our Plan id.
     pub plan: String,
     pub cycle: BillingCycle,
