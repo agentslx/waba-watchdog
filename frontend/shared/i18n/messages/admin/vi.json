@@ -23,6 +23,7 @@
     "audit": "Nhật ký thay đổi",
     "health": "Tình trạng hệ thống",
     "discounts": "Mã giảm giá",
+    "rate-cards": "Bảng giá Meta",
     "profile": "Hồ sơ"
   },
   "languageSwitcher": {
@@ -177,7 +178,10 @@
     "mfa_expired": "Bước đăng nhập này đã hết hạn. Vui lòng đăng nhập lại.",
     "mfa_already_enabled": "Xác minh hai bước đã được bật.",
     "mfa_not_enabled": "Xác minh hai bước chưa được bật.",
-    "mfa_enrollment_expired": "Phiên thiết lập đã hết hạn. Hãy bắt đầu lại để nhận mã QR mới."
+    "mfa_enrollment_expired": "Phiên thiết lập đã hết hạn. Hãy bắt đầu lại để nhận mã QR mới.",
+    "invalid_effective_date": "Vui lòng nhập ngày hiệu lực hợp lệ (YYYY-MM-DD, từ năm 2020 trở đi).",
+    "invalid_rate_card": "Không đọc được tệp CSV. Vui lòng kiểm tra định dạng rồi thử lại.",
+    "version_exists": "Một phiên bản cùng ngày vừa được tải lên. Vui lòng đợi một giây rồi tải lên lại."
   },
   "flags": {
     "title": "Cờ tính năng",
@@ -243,7 +247,8 @@
       "discountCreated": "Tạo mã giảm giá",
       "discountUpdated": "Sửa mã giảm giá",
       "discountExpired": "Mã giảm giá hết hiệu lực",
-      "foundingSetUp": "Thiết lập ưu đãi thành viên sáng lập"
+      "foundingSetUp": "Thiết lập ưu đãi thành viên sáng lập",
+      "rateCardUploaded": "Tải lên phiên bản bảng giá"
     },
     "system": "Hệ thống (tự động)",
     "allWorkspaces": "Tất cả không gian làm việc",
@@ -435,6 +440,84 @@
     "setUp": "Thiết lập trên Paddle",
     "setUpDone": "Đã tạo mã giảm giá thành viên sáng lập trên Paddle.",
     "discountId": "ID mã giảm giá trên Paddle"
+  },
+  "rateCards": {
+    "title": "Bảng giá Meta",
+    "description": "Giá niêm yết của Meta theo Thị trường và Category, theo ngày hiệu lực. Chi tiêu ước tính tính giá mỗi tin nhắn theo phiên bản có hiệu lực vào thời điểm gửi.",
+    "upload": "Tải lên phiên bản",
+    "tableLabel": "Các phiên bản bảng giá",
+    "columns": {
+      "effectiveFrom": "Hiệu lực từ",
+      "status": "Trạng thái",
+      "source": "Nguồn",
+      "markets": "Thị trường",
+      "uploaded": "Thêm lúc"
+    },
+    "status": {
+      "active": "Đang áp dụng",
+      "scheduled": "Đã lên lịch",
+      "superseded": "Đã thay thế (cùng ngày)",
+      "past": "Đã hết hiệu lực"
+    },
+    "source": {
+      "repo": "Có sẵn (khi triển khai)",
+      "upload": "Tải lên"
+    },
+    "marketsCount": "{markets, plural, other {# Thị trường}}, {countries, plural, other {# quốc gia}}",
+    "openDetail": "Mở phiên bản bảng giá hiệu lực từ {date}",
+    "emptyTitle": "Chưa có bảng giá",
+    "emptyBody": "Phiên bản có sẵn được thêm khi dịch vụ chi tiêu khởi động sau mỗi lần triển khai. Bạn cũng có thể tải lên một phiên bản ngay bây giờ.",
+    "rulesTitle": "Cách tính giá tin nhắn",
+    "rulesBody": "Mỗi tin nhắn được tính theo Thị trường của quốc gia người nhận. Ô giá để trống nghĩa là \"chưa có giá\", hệ thống không bao giờ tự đoán. Service không có cột riêng: 1.000 tin nhắn Service đầu tiên mỗi tháng của mỗi số điện thoại được miễn phí, sau đó áp dụng giá Utility. Không áp dụng bậc giá theo sản lượng (chỉ dùng giá niêm yết).",
+    "detailTitle": "Phiên bản bảng giá",
+    "uploadTitle": "Tải lên phiên bản bảng giá",
+    "fields": {
+      "effectiveFrom": "Hiệu lực từ",
+      "status": "Trạng thái",
+      "source": "Nguồn",
+      "uploadedAt": "Thêm lúc",
+      "uploadedBy": "Người thêm",
+      "reason": "Lý do",
+      "markets": "Thị trường",
+      "currencies": "Tiền tệ",
+      "system": "Triển khai"
+    },
+    "ratesLabel": "Giá theo Thị trường",
+    "rateColumns": {
+      "market": "Thị trường",
+      "countries": "Quốc gia",
+      "marketing": "Marketing",
+      "utility": "Utility",
+      "authentication": "Authentication",
+      "authenticationInternational": "Authentication (quốc tế)"
+    },
+    "everyOtherCountry": "Tất cả quốc gia còn lại",
+    "noRate": "Chưa có giá",
+    "dateLabel": "Hiệu lực từ (UTC)",
+    "dateHint": "Phiên bản áp dụng cho tin nhắn gửi từ 00:00 UTC ngày này. Nếu chọn ngày đã qua, phiên bản này sẽ thay thế phiên bản của ngày đó.",
+    "fileLabel": "Tệp CSV",
+    "fileHint": "Các cột: market, countries (mã ISO cách nhau bằng dấu cách, * cho tất cả quốc gia còn lại), currency, marketing, utility, authentication, authentication_international. Để trống ô giá nếu Meta không niêm yết.",
+    "reasonLabel": "Lý do (không bắt buộc)",
+    "reasonHint": "Hiển thị trong nhật ký thay đổi, ví dụ thông báo của Meta.",
+    "submit": "Tải lên",
+    "dateRequired": "Vui lòng chọn ngày hiệu lực.",
+    "fileRequired": "Vui lòng chọn tệp CSV.",
+    "csvLine": "Dòng {line}: {problem}",
+    "problems": {
+      "too_large": "Tệp lớn hơn 128 KB.",
+      "header": "Dòng tiêu đề phải là: market,countries,currency,marketing,utility,authentication,authentication_international.",
+      "columns": "Mỗi dòng phải có đúng 7 trường.",
+      "market": "Tên Thị trường bị thiếu hoặc quá dài.",
+      "duplicate_market": "Thị trường này xuất hiện hai lần.",
+      "country": "Quốc gia phải là mã ISO 2 chữ cái, cách nhau bằng dấu cách, hoặc *.",
+      "duplicate_country": "Một quốc gia (hoặc *) thuộc nhiều hơn một Thị trường.",
+      "currency": "Tiền tệ phải là mã ISO 3 chữ cái, ví dụ USD.",
+      "rate": "Giá phải để trống hoặc là số thập phân như 0.0625 (tối đa 6 chữ số thập phân).",
+      "no_markets": "Tệp không có dòng Thị trường nào.",
+      "too_many_markets": "Tệp có quá nhiều Thị trường (tối đa 300)."
+    },
+    "uploaded": "Đã tải lên phiên bản hiệu lực từ {date}.",
+    "timesInUtc": "Ngày hiệu lực tính theo ngày UTC; giờ hiển thị theo UTC."
   },
   "mfa": {
     "challengeTitle": "Xác minh hai bước",

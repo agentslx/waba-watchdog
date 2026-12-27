@@ -95,6 +95,8 @@ export class JsonApiError<Code extends string = string> extends Error {
   constructor(
     readonly status: number,
     readonly code: Code,
+    /** The parsed error body, for codes that carry more fields (e.g. a CSV line). */
+    readonly body?: unknown,
   ) {
     super(`API ${status}: ${code}`);
   }
@@ -106,7 +108,7 @@ export class JsonApiError<Code extends string = string> extends Error {
  */
 export function createJsonApi<Code extends string>(
   codes: readonly Code[],
-  ApiError: new (status: number, code: Code) => JsonApiError<Code>,
+  ApiError: new (status: number, code: Code, body?: unknown) => JsonApiError<Code>,
   options: JsonApiOptions<Code> = {},
 ) {
   const NETWORK = "network" as Code;
@@ -134,7 +136,7 @@ export function createJsonApi<Code extends string>(
     if (!res.ok) {
       const code = errorCode(res.data, codes);
       if (code) options.onErrorCode?.(code);
-      throw new ApiError(res.status, code ?? GENERIC);
+      throw new ApiError(res.status, code ?? GENERIC, res.data);
     }
     if (!decode) return res.data as T;
     try {

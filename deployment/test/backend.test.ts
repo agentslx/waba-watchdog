@@ -392,6 +392,10 @@ describe("domain list", () => {
     expect(admin.routes).toEqual([{ prefix: "/admin", access: true }]);
     expect(admin.secrets).toEqual(["auth_verification_keys"]);
     expect(admin.env!(ctx)).toMatchObject({ AUTH_MODE: "jwt", AUTH_ISSUER: "https://i", AUTH_AUDIENCE: "waba-watchdog" });
+    // Rate Card admin routes (28): product-only, so in `spend`, not in the generic admin.
+    const spend = by("spend");
+    expect(spend.routes).toEqual([{ prefix: "/spend/admin/", access: true }]);
+    expect(spend.tables).toEqual({ rate_card_version: "readwrite", audit_entry: "readwrite" });
     // CORS lives only at the edge: no Lambda gets CORS env.
     for (const d of domains) expect(d.env?.(ctx) ?? {}).not.toHaveProperty("CORS_ALLOWED_ORIGINS");
     // Every token verifier gets the public keys.
@@ -445,7 +449,7 @@ describe("domain list", () => {
 
   it("puts only the admin API routes behind Cloudflare Access", async () => {
     const { accessPrefixes, domains } = await import("../src/domains.js");
-    expect(accessPrefixes(domains).sort()).toEqual(["/admin", "/billing/admin/"]);
+    expect(accessPrefixes(domains).sort()).toEqual(["/admin", "/billing/admin/", "/spend/admin/"]);
   });
 
   it("requires the Paddle secrets (a placeholder webhook secret could sign webhooks)", async () => {

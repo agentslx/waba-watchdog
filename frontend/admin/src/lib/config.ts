@@ -8,6 +8,8 @@
 // VITE_AUTH_API_URL: base URL of the `auth` Lambda (routes start with /auth, default http://localhost:8085).
 // VITE_BILLING_API_URL: base URL of the `billing` Lambda (Plan overrides live
 // there: /billing/admin/..., default http://localhost:8083).
+// VITE_SPEND_API_URL: base URL of the `spend` Lambda (Rate Card versions live
+// there: /spend/admin/..., default http://localhost:8086).
 // Behind the edge all are the same API origin.
 // VITE_AUTH_PROVIDERS: sign-in providers next to the email code (`google`; default none).
 // VITE_API_ACCESS: `cloudflare` when the admin API paths are behind Cloudflare
@@ -22,6 +24,7 @@ export interface AdminConfig {
   apiUrl: string;
   authApiUrl: string;
   billingApiUrl: string;
+  spendApiUrl: string;
   /** "Continue with Google" etc. (shown in the email auth mode only). */
   authProviders: OidcProvider[];
   /** Admin API behind Cloudflare Access (lib/access.ts). */
@@ -42,9 +45,10 @@ export function resolveConfig(env: Record<string, string | undefined>): AdminCon
   const apiUrl = stripSlash(env.VITE_API_URL?.trim() || "http://localhost:8084");
   const authApiUrl = stripSlash(env.VITE_AUTH_API_URL?.trim() || "http://localhost:8085");
   const billingApiUrl = stripSlash(env.VITE_BILLING_API_URL?.trim() || "http://localhost:8083");
+  const spendApiUrl = stripSlash(env.VITE_SPEND_API_URL?.trim() || "http://localhost:8086");
   const authProviders = parseOidcProviders(env.VITE_AUTH_PROVIDERS);
   const apiAccess = env.VITE_API_ACCESS?.trim() === "cloudflare";
-  return { authMode, apiUrl, authApiUrl, billingApiUrl, authProviders, apiAccess };
+  return { authMode, apiUrl, authApiUrl, billingApiUrl, spendApiUrl, authProviders, apiAccess };
 }
 
 export const config: AdminConfig = resolveConfig({
@@ -53,6 +57,7 @@ export const config: AdminConfig = resolveConfig({
   VITE_API_URL: import.meta.env.VITE_API_URL,
   VITE_AUTH_API_URL: import.meta.env.VITE_AUTH_API_URL,
   VITE_BILLING_API_URL: import.meta.env.VITE_BILLING_API_URL,
+  VITE_SPEND_API_URL: import.meta.env.VITE_SPEND_API_URL,
   VITE_AUTH_PROVIDERS: import.meta.env.VITE_AUTH_PROVIDERS,
   VITE_API_ACCESS: import.meta.env.VITE_API_ACCESS,
 });

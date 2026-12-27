@@ -40,6 +40,11 @@ describe("JSON API client", () => {
     expect((await failure(api.request("https://api.test/x", "GET", null)))?.code).toBe("network");
   });
 
+  it("keeps the error body for codes that carry more fields", async () => {
+    respond(400, { code: "not_found", line: 3 });
+    expect((await failure(api.request("https://api.test/x", "GET", null)))?.body).toEqual({ code: "not_found", line: 3 });
+  });
+
   it("retries once with a fresh token after a 401", async () => {
     const fetchMock = vi
       .fn()

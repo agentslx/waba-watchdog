@@ -1,7 +1,8 @@
 // Client for the `admin` API (backend/features/admin; contract in
 // .scratch/waba-watchdog-mvp/issues/08-admin-portal-shell.md, Comments) and
 // the `billing` admin routes (Plan overrides; ticket 12, Discount Codes and the
-// founding-member offer; ticket 11, Comments).
+// founding-member offer; ticket 11, Comments), and the `spend` admin routes
+// (Rate Card versions; ticket 28).
 // Errors carry a stable `code` that the UI translates under `errors.*`.
 import { createJsonApi, type Decoder, JsonApiError } from "@waba/auth";
 import type { Auth } from "./auth/context";
@@ -100,6 +101,10 @@ export const API_ERROR_CODES = [
   "invalid_usage_limit",
   "code_exists",
   "payments_unavailable",
+  // Rate Card versions (`spend`). `invalid_rate_card` carries `line` and `problem` (RateCardCsvError).
+  "invalid_effective_date",
+  "invalid_rate_card",
+  "version_exists",
   // Cloudflare Access in front of the admin API (edge Worker).
   "access_required",
   "network",
@@ -390,3 +395,81 @@ export const getFounding = (token: string | null) => billing<FoundingOffer>("GET
 
 export const setUpFounding = (token: string | null, reason: string | null) =>
   billing<FoundingOffer>("POST", "/billing/admin/founding", token, reason ? { reason } : {});
+
+// ---- Rate Card versions (`spend` Lambda, product-only) ----
+
+export type RateCardStatus = "active" | "scheduled" | "superseded" | "past";
+export type RateCardSource = "repo" | "upload";
+
+export interface RateCardVersion {
+  id: string;
+  /** `YYYY-MM-DD`: the version starts at 00:00 UTC that day. */
+  effective_from: string;
+  source: RateCardSource;
+  status: RateCardStatus;
+  uploaded_at: number;
+  /** `null` for a repo version (seeded at deploy). */
+  uploaded_by: { id: string; email: string } | null;
+  reason: string | null;
+  markets: number;
+  /** Countries listed by name (the every-other-country Market not counted). */
+  countries: number;
+  currencies: string[];
+}
+
+export interface MarketRate {
+  market: string;
+  /** ISO 3166 alpha-2; empty with `every_other_country`. */
+  countries: string[];
+  every_other_country: boolean;
+  currency: string;
+  /** Decimal strings (`"0.0625"`); `null` = no rate, such messages stay unpriced. */
+  marketing: string | null;
+  utility: string | null;
+  authentication: string | null;
+  authentication_international: string | null;
+}
+
+export interface RateCardDetail extends RateCardVersion {
+  rates: MarketRate[];
+}
+
+export interface RateCardUpload {
+  effective_from: string;
+  csv: string;
+  reason?: string | null;
+}
+
+export const RATE_CARD_PROBLEMS = [
+  "too_large",
+  "header",
+  "columns",
+  "market",
+  "duplicate_market",
+  "country",
+  "duplicate_country",
+  "currency",
+  "rate",
+  "no_markets",
+  "too_many_markets",
+] as const;
+export type RateCardProblem = (typeof RATE_CARD_PROBLEMS)[number];
+
+/** Line (1-based; 0 = whole file) and problem of a refused CSV (`invalid_rate_card`), if the error has them. */
+export function rateCardCsvError(e: unknown): { line: number; problem: RateCardProblem } | null {
+  if (!(e instanceof ApiError) || e.code !== "invalid_rate_card") return null;
+  const body = e.body as { line?: unknown; problem?: unknown } | null | undefined;
+  const problem = (RATE_CARD_PROBLEMS as readonly string[]).includes(String(body?.problem)) ? (body!.problem as RateCardProblem) : null;
+  return typeof body?.line === "number" && problem ? { line: body.line, problem } : null;
+}
+
+const spend = <T,>(method: "GET" | "POST", path: string, token: string | null, body?: unknown) =>
+  request<T>(config.spendApiUrl, method, path, token, body);
+
+export const listRateCards = (token: string | null) => spend<{ items: RateCardVersion[] }>("GET", "/spend/admin/rate-cards", token);
+
+export const getRateCard = (token: string | null, id: string) =>
+  spend<RateCardDetail>("GET", `/spend/admin/rate-cards/${encodeURIComponent(id)}`, token);
+
+export const uploadRateCard = (token: string | null, upload: RateCardUpload) =>
+  spend<RateCardVersion>("POST", "/spend/admin/rate-cards", token, upload);

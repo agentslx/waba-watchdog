@@ -1,0 +1,125 @@
+//! Wire types of the Rate Card admin routes. Rates are decimal strings
+//! (`"0.0625"`), never floats.
+
+use serde::{Deserialize, Serialize};
+
+use crate::domain::entities::rate_card::{Countries, RateCard, VersionStatus, format_micros};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UploadBody {
+    /// `YYYY-MM-DD` (UTC day the version starts).
+    pub effective_from: String,
+    /// The Rate Card CSV text.
+    pub csv: String,
+    #[serde(default)]
+    pub reason: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct OperatorJson {
+    pub id: String,
+    pub email: String,
+}
+
+#[derive(Serialize)]
+pub struct VersionJson {
+    pub id: String,
+    pub effective_from: String,
+    /// `repo` | `upload`.
+    pub source: &'static str,
+    /// `active` | `scheduled` | `superseded` | `past`.
+    pub status: &'static str,
+    pub uploaded_at: i64,
+    pub uploaded_by: Option<OperatorJson>,
+    pub reason: Option<String>,
+    pub markets: usize,
+    /// Countries listed by name (the every-other-country Market not counted).
+    pub countries: usize,
+    pub currencies: Vec<String>,
+}
+
+impl VersionJson {
+    pub fn new(c: &RateCard, status: VersionStatus) -> Self {
+        let mut currencies: Vec<String> = c.markets.iter().map(|m| m.currency.clone()).collect();
+        currencies.sort();
+        currencies.dedup();
+        Self {
+            id: c.id.clone(),
+            effective_from: c.effective_from.as_str(),
+            source: c.source.as_str(),
+            status: status.as_str(),
+            uploaded_at: c.uploaded_at,
+            uploaded_by: c.uploaded_by.as_ref().map(|o| OperatorJson {
+                id: o.id.clone(),
+                email: o.email.clone(),
+            }),
+            reason: c.reason.clone(),
+            markets: c.markets.len(),
+            countries: c.listed_countries(),
+            currencies,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct VersionList {
+    pub items: Vec<VersionJson>,
+}
+
+#[derive(Serialize)]
+pub struct MarketJson {
+    pub market: String,
+    pub countries: Vec<String>,
+    pub every_other_country: bool,
+    pub currency: String,
+    pub marketing: Option<String>,
+    pub utility: Option<String>,
+    pub authentication: Option<String>,
+    pub authentication_international: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct VersionDetail {
+    #[serde(flatten)]
+    pub version: VersionJson,
+    pub rates: Vec<MarketJson>,
+}
+
+impl VersionDetail {
+    pub fn new(c: &RateCard, status: VersionStatus) -> Self {
+        let rate = |r: Option<i64>| r.map(format_micros);
+        Self {
+            version: VersionJson::new(c, status),
+            rates: c
+                .markets
+                .iter()
+                .map(|m| {
+                    let (countries, every_other_country) = match &m.countries {
+                        Countries::Listed(l) => (l.clone(), false),
+                        Countries::EveryOther => (vec![], true),
+                    };
+                    MarketJson {
+                        market: m.market.clone(),
+                        countries,
+                        every_other_country,
+                        currency: m.currency.clone(),
+                        marketing: rate(m.rates.marketing),
+                        utility: rate(m.rates.utility),
+                        authentication: rate(m.rates.authentication),
+                        authentication_international: rate(m.rates.authentication_international),
+                    }
+                })
+                .collect(),
+        }
+    }
+}
+
+/// 400 body of a refused CSV.
+#[derive(Serialize)]
+pub struct CsvErrorJson {
+    pub code: &'static str,
+    /// 1-based line; 0 = the whole file.
+    pub line: usize,
+    pub problem: &'static str,
+}

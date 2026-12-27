@@ -4518,6 +4518,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "spend"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "infra-audit",
+ "infra-auth",
+ "infra-clock",
+ "infra-db",
+ "infra-observability",
+ "infra-runtime",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "spin"
 version = "0.9.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -234,6 +234,8 @@ export function pagesBuildEnv(input: BuildEnvInput): Record<SiteName, pulumi.Out
         VITE_API_URL: input.apiUrl,
         // Plan overrides are `billing` admin routes, same edge origin.
         VITE_BILLING_API_URL: input.apiUrl,
+        // Rate Card versions are `spend` admin routes (product-only), same edge origin.
+        VITE_SPEND_API_URL: input.apiUrl,
         VITE_AUTH_PROVIDERS: input.authProviders,
         // The admin API is behind Cloudflare Access: send its cookie, log in on demand.
         VITE_API_ACCESS: input.adminApiAccess ? "cloudflare" : undefined,

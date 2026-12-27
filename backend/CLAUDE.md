@@ -24,7 +24,7 @@ Feature wiring (one style for every feature):
 - `app(infra)` (`lib.rs`): wires `Infra` into repositories / state and returns the router. No env reads, no I/O.
 - Tests build `Infra { .. }` directly with in-memory impls (`Db::memory()`, `MemoryBus`, `FakeClock`, `FakeTokenVerifier`, wiremock URLs) and call `app(infra)`.
 
-Local ports (`PORT` overrides): ingest 8081, workspace 8082, billing 8083, admin 8084, auth 8085. Next features take 8086, 8087, ...
+Local ports (`PORT` overrides): ingest 8081, workspace 8082, billing 8083, admin 8084, auth 8085, spend 8086. Next features take 8087, 8088, ...
 
 CORS: only the edge Worker sets CORS headers (`edge/src/cors.ts`); Lambdas never add a CORS layer. Locally `infra_runtime::App::run` adds one dev-only layer when `DEV_CORS_ORIGINS` is set (comma separated exact origins; one invalid origin fails the start; refused with `APP_ENV=prod` and on Lambda). The `make dev*` targets set it to the app and admin dev origins, so the frontends can call the local servers directly (or go through `make edge-dev`).
 
@@ -223,6 +223,23 @@ db.transact(audit.stage(Transaction::new().put_if_version(&row, &v), &entry)).aw
 - Well-known counters: `delivery_failed`, `dead_letter`, `job_error`, `poll_error`, `event_error` (`counters::ALL`). Count per UTC day; rows expire after 90 days. Shown on admin `/health`.
 - Flags are toggled in the admin portal (`PUT /admin/flags/{name}`); names `[a-z][a-z0-9_.-]{0,63}`.
 - Plan/Entitlement overrides belong to `billing` (it owns Entitlements): `GET /billing/admin/workspaces/{id}`, `POST .../overrides` (`AdminUser`). Billing applies them on top of the Plan, publishes `entitlements.changed` (reason `override_changed` / `override_expired`) and audits in the same transaction. Schedule `end-expired-overrides` (hourly) removes expired ones; reads already ignore them.
+
+## Rate Card and pricing (`spend`, ticket 28)
+
+Product-only (ADR-0008): lives in `spend`, never in the generic `admin`. Spec rules in `domain/usecases/price_message.rs`.
+
+```rust
+let book = spend::load_rate_cards(&infra).await?;             // RateCardBook: every version (one partition query)
+let price = price_message(&book, &MessageToPrice {
+    at, recipient_country: status.recipient_country.as_deref(),  // ISO alpha-2 from ingest
+    category: pricing.category.as_deref(),                       // Meta's string, any spelling
+    service_sent_before,                                         // Service msgs of this Phone Number earlier in service_month(at)
+});
+match price { Price::Priced(p) => p.amount.micros, Price::Free { .. } => 0, Price::Unpriced(reason) => .. }
+```
+
+- Version effective at `at` (00:00 UTC of its date; same date: upload beats repo, later upload wins). Country -> Market by that version's map (`*` = every other country). Empty cell, unknown country/category/Market -> `Unpriced`, never guessed. Service: first 1,000 per Phone Number per UTC calendar month free, then the Utility rate. Billability (first `delivered`/`read`, free entry points) is the caller's job.
+- Versions: CSVs in `features/spend/rate_cards/<date>.csv` (format: `domain/entities/rate_card.rs`), listed in `data/builtin_rate_cards.rs`, seeded at cold start (`seed_rate_cards`, idempotent). Operators upload in the admin portal (`/spend/admin/rate-cards`, audited `spend.rate_card.uploaded`).
 
 ## Tests
 

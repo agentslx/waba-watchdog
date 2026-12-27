@@ -6,7 +6,8 @@
 // refresh cookie as mock state); dev tokens work too (dev mode).
 // Also fakes the operator tools (flags, audit, health) and the `billing`
 // admin routes (Plan overrides, Discount Codes saved in a fake Paddle, the
-// founding-member offer) with the same rules as the backend.
+// founding-member offer) with the same rules as the backend, and the `spend`
+// admin routes (Rate Card versions: history, detail, CSV upload).
 import { MockAuthApi, type TokenClaims } from "@waba/auth/testing";
 import { http, HttpResponse } from "msw";
 import type {
@@ -22,6 +23,8 @@ import type {
   Override,
   PlanId,
   PlanView,
+  RateCardDetail,
+  RateCardUpload,
   UserRow,
   WorkspaceRow,
 } from "../src/lib/api";
@@ -131,6 +134,8 @@ export class MockApi {
   readonly discounts: Discount[] = [];
   /** Founding-member offer: `null` until set up. */
   founding: { discount_id: string; claimed: number } | null = null;
+  /** Rate Card versions (`spend`), any order; listed like the backend. */
+  readonly rateCards: RateCardDetail[] = [];
   /** Clock of the fake (Unix seconds), moves 60 s per change. */
   now = 1798800000;
 
@@ -202,6 +207,77 @@ export class MockApi {
       recurring_intervals: body.recur ? (body.recurring_intervals ?? null) : null,
       regions_note: body.regions_note?.trim() || null,
     };
+  }
+
+  /** Adds a Rate Card version as if seeded at deploy (`repo`) or uploaded. */
+  seedRateCard(effective_from: string, overrides: Partial<RateCardDetail> = {}): RateCardDetail {
+    const rates = overrides.rates ?? [
+      { market: "Brazil", countries: ["BR"], every_other_country: false, currency: "USD", marketing: "0.0625", utility: "0.0068", authentication: "0.0068", authentication_international: null },
+      { market: "North America", countries: ["US", "CA"], every_other_country: false, currency: "USD", marketing: "0.025", utility: "0.0034", authentication: null, authentication_international: null },
+      { market: "Other", countries: [], every_other_country: true, currency: "USD", marketing: null, utility: null, authentication: null, authentication_international: null },
+    ];
+    const c: RateCardDetail = {
+      id: `${effective_from}.repo`,
+      effective_from,
+      source: "repo",
+      status: "active",
+      uploaded_at: this.now,
+      uploaded_by: null,
+      reason: null,
+      markets: rates.length,
+      countries: rates.reduce((n, m) => n + m.countries.length, 0),
+      currencies: [...new Set(rates.map((m) => m.currency))].sort(),
+      ...overrides,
+      rates,
+    };
+    this.rateCards.push(c);
+    return c;
+  }
+
+  /** Versions newest date first (same date: upload over repo, later first) with their status now. */
+  private rateCardHistory(): RateCardDetail[] {
+    const rank = (c: RateCardDetail) => `${c.effective_from}|${c.source === "upload" ? 1 : 0}|${String(c.uploaded_at).padStart(12, "0")}`;
+    const sorted = [...this.rateCards].sort((a, b) => rank(b).localeCompare(rank(a)));
+    const today = new Date(this.now * 1000).toISOString().slice(0, 10);
+    const active = sorted.find((c) => c.effective_from <= today);
+    const seen = new Set<string>();
+    return sorted.map((c) => {
+      const status = seen.has(c.effective_from)
+        ? "superseded"
+        : c.effective_from > today
+          ? "scheduled"
+          : c === active
+            ? "active"
+            : "past";
+      seen.add(c.effective_from);
+      return { ...c, status };
+    });
+  }
+
+  /** CSV rules of the backend (subset): header, 7 fields, decimal rates, ISO countries and currency. */
+  private parseRateCard(csv: string): { line: number; problem: string } | RateCardDetail["rates"] {
+    if (csv.length > 128 * 1024) return { line: 0, problem: "too_large" };
+    const lines = csv.split(/\r?\n/).map((l, i) => ({ n: i + 1, l })).filter(({ l }) => l.trim() && !l.trim().startsWith("#"));
+    const header = "market,countries,currency,marketing,utility,authentication,authentication_international";
+    if (!lines[0] || lines[0].l.trim().toLowerCase() !== header) return { line: lines[0]?.n ?? 1, problem: "header" };
+    const rates: RateCardDetail["rates"] = [];
+    for (const { n, l } of lines.slice(1)) {
+      const cells = l.split(",").map((x) => x.trim());
+      if (cells.length !== 7) return { line: n, problem: "columns" };
+      const f = (i: number) => cells[i] ?? "";
+      if (!f(0)) return { line: n, problem: "market" };
+      const every = f(1) === "*";
+      const countries = every ? [] : f(1).split(/\s+/).filter(Boolean).map((c) => c.toUpperCase());
+      if (!every && (countries.length === 0 || countries.some((c) => !/^[A-Z]{2}$/.test(c)))) return { line: n, problem: "country" };
+      if (!/^[A-Za-z]{3}$/.test(f(2))) return { line: n, problem: "currency" };
+      const rate = (x: string) => (x === "" ? null : /^\d{1,6}(\.\d{1,6})?$/.test(x) ? x : undefined);
+      const r = cells.slice(3).map(rate);
+      if (r.includes(undefined)) return { line: n, problem: "rate" };
+      const at = (i: number) => r[i] ?? null;
+      rates.push({ market: f(0), countries, every_other_country: every, currency: f(2).toUpperCase(), marketing: at(0), utility: at(1), authentication: at(2), authentication_international: at(3) });
+    }
+    if (rates.length === 0) return { line: lines[0].n, problem: "no_markets" };
+    return rates;
   }
 
   /** Gives a seeded Workspace a Plan (`pro` trial by default). */
@@ -458,9 +534,57 @@ export class MockApi {
     ];
   }
 
+  // `spend` admin routes (Rate Card versions).
+  private spendHandlers() {
+    const op = { id: "user_op", email: "op@watchdog.example" };
+    const summary = (c: RateCardDetail): Omit<RateCardDetail, "rates"> => {
+      const v: Partial<RateCardDetail> = { ...c };
+      delete v.rates;
+      return v as Omit<RateCardDetail, "rates">;
+    };
+    return [
+      http.get("*/spend/admin/rate-cards", ({ request }) => {
+        const denied = this.guard(request);
+        if (denied) return denied;
+        return HttpResponse.json({ items: this.rateCardHistory().map(summary) });
+      }),
+      http.get("*/spend/admin/rate-cards/:id", ({ request, params }) => {
+        const denied = this.guard(request);
+        if (denied) return denied;
+        const c = this.rateCardHistory().find((x) => x.id === params.id);
+        return c ? HttpResponse.json(c) : error(404, "not_found");
+      }),
+      http.post("*/spend/admin/rate-cards", async ({ request }) => {
+        const denied = this.guard(request);
+        if (denied) return denied;
+        let body: RateCardUpload | null = null;
+        try {
+          body = (await request.json()) as RateCardUpload;
+        } catch {
+          body = null;
+        }
+        if (!body || typeof body.csv !== "string" || typeof body.effective_from !== "string") return error(400, "invalid_body");
+        const date = body.effective_from.trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`)) || date < "2020-01-01") {
+          return error(400, "invalid_effective_date");
+        }
+        const reason = body.reason?.trim() || null;
+        if ((reason ?? "").length > 500) return error(400, "reason_too_long");
+        const rates = this.parseRateCard(body.csv);
+        if (!Array.isArray(rates)) return HttpResponse.json({ code: "invalid_rate_card", ...rates }, { status: 400 });
+        this.now += 60;
+        const c = this.seedRateCard(date, { id: `${date}.${this.now}`, source: "upload", uploaded_by: op, reason, rates });
+        this.record({ actor: op, action: "spend.rate_card.uploaded", target: `rate_card.${date}`, workspace_id: null, before: null, after: { id: c.id, effective_from: date, markets: rates.length }, reason });
+        const created = this.rateCardHistory().find((x) => x.id === c.id)!;
+        return HttpResponse.json(summary(created), { status: 201 });
+      }),
+    ];
+  }
+
   handlers() {
     return [
       ...this.auth.handlers(),
+      ...this.spendHandlers(),
       ...this.billingHandlers(),
       http.get("*/admin/me", ({ request }) => {
         const denied = this.guard(request);

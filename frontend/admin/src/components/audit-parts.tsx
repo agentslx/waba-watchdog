@@ -14,6 +14,7 @@ const ACTION_KEYS = {
   "billing.discount.updated": "discountUpdated",
   "billing.discount.expired": "discountExpired",
   "billing.founding.set_up": "foundingSetUp",
+  "spend.rate_card.uploaded": "rateCardUploaded",
 } as const;
 
 export function ActionName({ action }: { action: string }) {
