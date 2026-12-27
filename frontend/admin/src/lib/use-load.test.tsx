@@ -10,6 +10,7 @@ const auth: Auth = {
   status: "signedIn",
   email: "op@watchdog.example",
   mfaPending: false,
+  signOutEverywhere: async () => undefined,
   getToken: async () => "token",
   signOut: async () => undefined,
   store: null,
