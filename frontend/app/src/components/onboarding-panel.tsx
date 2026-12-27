@@ -75,9 +75,9 @@ function OnboardingSteps() {
     <>
       {heading}
       <ConnectWabaForm
-        onConnected={(c) => {
+        onConnected={(connection) => {
           setConnected(true);
-          setWabaCurrency(c.connection.wabas.find((w) => w.currency)?.currency ?? undefined);
+          setWabaCurrency(connection.wabas.find((w) => w.currency)?.currency ?? undefined);
         }}
       />
       <div className="mt-6 flex justify-end border-t border-border pt-4">

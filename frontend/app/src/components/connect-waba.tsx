@@ -4,7 +4,7 @@ import { Button, Callout, describedBy, Field, Input } from "@waba/ui";
 import { CircleAlert, CircleCheck, ExternalLink, Info, TriangleAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useState } from "react";
-import { ApiError, type ApiErrorCode, authorized, type Connected, createConnection } from "@/lib/api";
+import { ApiError, type ApiErrorCode, authorized, createConnection, type MetaConnection } from "@/lib/api";
 import { useAuth } from "@/lib/auth/context";
 import {
   MESSAGING_SETUPS,
@@ -13,6 +13,7 @@ import {
   READ_ONLY_SCOPE,
   recommendDataMode,
 } from "@/lib/data-mode";
+import { TechProviderConnect, useTechProviderAvailable } from "./tech-provider-connect";
 import { WabaSummary } from "./waba-summary";
 
 /** Errors shown next to the WABA ID field (and that make it appear). */
@@ -23,9 +24,10 @@ const TOKEN_ERRORS: ApiErrorCode[] = ["token_invalid", "token_missing_scope"];
  * Connects a WABA in Polling mode: one question picks the Data Mode, then
  * step-by-step guidance for a read-only system user token and the token field.
  * Meta checks the token before anything is saved; the result lists the
- * discovered WABAs, Phone Numbers and Templates.
+ * discovered WABAs, Phone Numbers and Templates. With the `tech_provider` flag on
+ * (and the app's Meta app configured), Meta's one-click signup comes first.
  */
-export function ConnectWabaForm({ onConnected }: { onConnected?: (connected: Connected) => void }) {
+export function ConnectWabaForm({ onConnected }: { onConnected?: (connection: MetaConnection) => void }) {
   const t = useTranslations("connections");
   const te = useTranslations("errors");
   const auth = useAuth();
@@ -35,7 +37,8 @@ export function ConnectWabaForm({ onConnected }: { onConnected?: (connected: Con
   const [askWabaId, setAskWabaId] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorCode | null>(null);
-  const [result, setResult] = useState<Connected | null>(null);
+  const [result, setResult] = useState<{ connection: MetaConnection; readOnly: boolean } | null>(null);
+  const techProvider = useTechProviderAvailable();
 
   const advice = setup ? recommendDataMode(setup) : null;
   const tokenError = error && TOKEN_ERRORS.includes(error) ? te(error) : undefined;
@@ -49,9 +52,9 @@ export function ConnectWabaForm({ onConnected }: { onConnected?: (connected: Con
     try {
       const body = { system_user_token: token, ...(askWabaId && wabaId.trim() ? { waba_id: wabaId.trim() } : {}) };
       const connected = await authorized(auth, (t) => createConnection(t, body));
-      setResult(connected);
+      setResult({ connection: connected.connection, readOnly: connected.read_only });
       setToken("");
-      onConnected?.(connected);
+      onConnected?.(connected.connection);
     } catch (e) {
       const code = e instanceof ApiError ? e.code : "generic";
       if (WABA_ID_ERRORS.includes(code)) setAskWabaId(true);
@@ -67,7 +70,7 @@ export function ConnectWabaForm({ onConnected }: { onConnected?: (connected: Con
         <Callout tone="success" role="status" icon={<CircleCheck className="size-5" />} title={t("connectedTitle")}>
           {t("connectedBody", { count: result.connection.wabas.length })}
         </Callout>
-        {result.read_only ? null : (
+        {result.readOnly ? null : (
           <Callout tone="warning" icon={<TriangleAlert className="size-5" />} title={t("notReadOnlyTitle")}>
             {t("notReadOnlyBody", { scope: READ_ONLY_SCOPE })}
           </Callout>
@@ -85,6 +88,17 @@ export function ConnectWabaForm({ onConnected }: { onConnected?: (connected: Con
 
   return (
     <div className="space-y-6">
+      {techProvider ? (
+        <>
+          <TechProviderConnect
+            onConnected={(connection) => {
+              setResult({ connection, readOnly: true });
+              onConnected?.(connection);
+            }}
+          />
+          <p className="text-sm font-medium text-muted-foreground">{t("orToken")}</p>
+        </>
+      ) : null}
       <fieldset className="space-y-2">
         <legend className="text-sm font-medium text-foreground">{t("setupQuestion")}</legend>
         <p className="text-xs text-muted-foreground">{t("setupHint")}</p>

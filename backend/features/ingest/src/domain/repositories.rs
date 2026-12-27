@@ -8,16 +8,30 @@ use crate::domain::entities::connection_health::{HealthScope, Signal};
 use crate::domain::entities::meta_app_connection::MetaAppConnection;
 use crate::domain::entities::observation_scope::ObservationScope;
 use crate::domain::entities::raw_payload::RawPayload;
+use crate::domain::entities::tech_provider::{ProductApp, SignupCode};
 
 #[derive(Debug, thiserror::Error)]
 #[error("repository error: {0}")]
 pub struct RepositoryError(pub String);
+
+/// A Tech Provider connection that receives a WABA's app webhooks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoutedConnection {
+    pub connection_id: String,
+    pub workspace_id: String,
+}
 
 /// Direct lookup of Meta App Connections by id (webhook routing).
 #[async_trait]
 pub trait ConnectionRepository: Send + Sync {
     async fn find(&self, connection_id: &str)
     -> Result<Option<MetaAppConnection>, RepositoryError>;
+
+    /// The Tech Provider connection holding the WABA (its claim), if any.
+    async fn tech_provider_route(
+        &self,
+        waba_id: &str,
+    ) -> Result<Option<RoutedConnection>, RepositoryError>;
 }
 
 /// Accepted raw webhook payloads. The dedupe marker is written only after
@@ -103,6 +117,9 @@ pub enum GraphError {
     RateLimited { retry_after_secs: Option<u64> },
     #[error("Meta unavailable: {0}")]
     Unavailable(String),
+    /// Embedded Signup code unknown, used, expired or of another app.
+    #[error("signup code invalid")]
+    InvalidCode,
 }
 
 /// Read-only Graph API calls with the user's token (Polling Data Mode).
@@ -127,6 +144,14 @@ pub trait MetaGraph: Send + Sync {
     /// (`NoAccess` when Meta refuses the permission).
     async fn subscribe_app(&self, token: &SystemUserToken, waba_id: &str)
     -> Result<(), GraphError>;
+
+    /// Embedded Signup: the business token for the signup's code, issued to
+    /// the product's app (`InvalidCode`; `InvalidToken` = wrong App Secret).
+    async fn exchange_code(
+        &self,
+        app: &ProductApp,
+        code: &SignupCode,
+    ) -> Result<SystemUserToken, GraphError>;
 }
 
 /// Connection health signals (last event, last poll, last error,
@@ -163,6 +188,17 @@ pub trait ConnectionAdmin: Send + Sync {
     async fn create_polling(
         &self,
         workspace_id: &str,
+        token: &SystemUserToken,
+        wabas: &[DiscoveredWaba],
+        now: i64,
+    ) -> Result<ConnectionView, ClaimError>;
+
+    /// Stores a Tech Provider connection (Embedded Signup): the business
+    /// token sealed, the product's App ID, the WABAs claimed atomically.
+    async fn create_tech_provider(
+        &self,
+        workspace_id: &str,
+        app_id: &str,
         token: &SystemUserToken,
         wabas: &[DiscoveredWaba],
         now: i64,

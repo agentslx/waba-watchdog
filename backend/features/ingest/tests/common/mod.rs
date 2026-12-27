@@ -57,6 +57,7 @@ impl Harness {
                 "http://127.0.0.1:9",
             ),
             flags: Arc::new(infra_flags::Flags::new(db.clone(), &[])),
+            tech_provider: None,
         };
         let created = infra
             .connections()

@@ -13,6 +13,10 @@
 //!   `infra_meta_graph::DEFAULT_BASE_URL`); must be https when deployed.
 //! - Secrets `cipher_master_keys` and `phone_hash_key` (env locally, SSM
 //!   when `SSM_PREFIX` is set; `docs/runbooks/phone-hash-key.md`).
+//! - `META_APP_ID`: App ID of the product's own Meta app (Tech Provider
+//!   Data Mode, Embedded Signup). Unset = Tech Provider unavailable. When
+//!   set, the secrets `meta_app_secret` and `meta_webhook_verify_token` are
+//!   read too (`docs/runbooks/meta-tech-provider.md`).
 
 use std::sync::Arc;
 
@@ -23,12 +27,26 @@ use infra_meta_graph::GraphClient;
 pub use infra_db::DbConfig;
 
 use crate::Infra;
+use crate::domain::entities::connection::is_meta_id;
 use crate::domain::entities::recipient::PhoneHashKey;
+use crate::domain::entities::tech_provider::ProductApp;
 
 pub struct Config {
     pub db: DbConfig,
     pub event_bus_topic_arn: Option<String>,
     pub meta_graph_url: String,
+    /// Product Meta app (Tech Provider); `None` = off.
+    pub meta_app_id: Option<String>,
+}
+
+/// `META_APP_ID` from any variable source (tests): digits only, or unset.
+pub fn meta_app_id_in(var: impl Fn(&str) -> Option<String>) -> Result<Option<String>, String> {
+    match var("META_APP_ID").map(|v| v.trim().to_owned()) {
+        None => Ok(None),
+        Some(v) if v.is_empty() => Ok(None),
+        Some(v) if is_meta_id(&v) => Ok(Some(v)),
+        Some(_) => Err("META_APP_ID must be a Meta App ID (digits only)".into()),
+    }
 }
 
 /// `META_GRAPH_URL` from any variable source (tests).
@@ -60,6 +78,7 @@ impl Config {
                 .ok()
                 .filter(|v| !v.is_empty()),
             meta_graph_url: meta_graph_url_in(|k| std::env::var(k).ok(), infra_env::deployed())?,
+            meta_app_id: meta_app_id_in(|k| std::env::var(k).ok())?,
         })
     }
 }
@@ -77,6 +96,16 @@ impl Infra {
             None => Arc::new(MemoryBus::new()),
         };
         let http = infra_http::client(infra_http::DEFAULT_TIMEOUT);
+        let tech_provider = match &config.meta_app_id {
+            Some(app_id) => {
+                let secret = secrets.get(infra_secrets::names::META_APP_SECRET).await?;
+                let verify = secrets
+                    .get(infra_secrets::names::META_WEBHOOK_VERIFY_TOKEN)
+                    .await?;
+                Some(Arc::new(ProductApp::new(app_id, &secret, &verify)))
+            }
+            None => None,
+        };
         let db = config.db.connect().await?;
         Ok(Self {
             flags: Arc::new(infra_flags::Flags::new(
@@ -90,6 +119,7 @@ impl Infra {
             clock: Arc::new(infra_clock::SystemClock),
             verifier: infra_auth::from_env().await?,
             graph: GraphClient::new(http, &config.meta_graph_url),
+            tech_provider,
         })
     }
 }

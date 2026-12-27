@@ -229,7 +229,10 @@
     "meta_unavailable": "暂时无法连接 Meta，请稍后重试。",
     "app_id_invalid": "请输入“应用设置 > 基本”中的 App ID（仅限数字）。",
     "app_secret_invalid": "Meta 不接受此 App ID 对应的这个 App Secret。请在“应用设置 > 基本”中重新复制两者。",
-    "webhook_not_enabled": "此连接尚未开启 Webhook 模式。"
+    "webhook_not_enabled": "此连接尚未开启 Webhook 模式。",
+    "signup_code_invalid": "Meta 注册已过期或已被使用。请重新通过 Meta 发起连接。",
+    "tech_provider_connection": "通过 Meta 一键注册创建的连接不支持此操作。",
+    "tech_provider_unavailable": "Meta 一键连接暂不可用。请改用系统用户令牌连接。"
   },
   "onboarding": {
     "title": "设置您的工作区",
@@ -617,7 +620,8 @@
     "removing": "正在移除…",
     "removed": "Meta 应用连接已移除。",
     "loadFailed": "无法加载您的 Meta 应用连接。",
-    "retry": "重试"
+    "retry": "重试",
+    "orToken": "或使用系统用户令牌连接："
   },
   "webhook": {
     "setUp": "设置 Webhook 模式",
@@ -702,5 +706,21 @@
       "meta_unavailable": "无法连接 Meta。我们会在下次运行时重试。",
       "unknown": "读取数据时出现问题。"
     }
+  },
+  "techProvider": {
+    "title": "通过 Meta 一键连接",
+    "body": "使用 Facebook 登录并选择要监控的 WABA。Meta 会为 WABA Watchdog 授予访问权限，实时数据随即开始接入。",
+    "point1": "无需创建或复制令牌：访问权限由 Meta 管理。",
+    "point2": "通过 WABA Watchdog 的 Meta 应用接收实时事件，并每日执行 Safety Poll。",
+    "point3": "WABA Watchdog 只读取数据，绝不会发送消息或更改您的配置。",
+    "start": "使用 Meta 连接",
+    "waiting": "正在等待 Meta…",
+    "connecting": "正在连接您的 WABA…",
+    "cancelled": "Meta 窗口在设置完成前已关闭。您可以随时重新开始。",
+    "signupFailed": "Meta 未能完成设置。请重试，或改用系统用户令牌连接。",
+    "notSubscribedTitle": "尚未收到 {waba} 的实时事件",
+    "notSubscribedBody": "Meta 未允许我们订阅该 WABA 的 Webhook。请在业务设置中确认 WABA Watchdog 仍有该 WABA 的访问权限，然后重试。在此期间 Polling 会继续运行。",
+    "retry": "重试",
+    "retrying": "正在重试…"
   }
 }

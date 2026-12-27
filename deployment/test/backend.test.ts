@@ -436,6 +436,32 @@ describe("domain list", () => {
     });
   });
 
+  it("wires Tech Provider (41) into ingest only when the product Meta app is configured", async () => {
+    const { domains, secrets } = await import("../src/domains.js");
+    const ctx = {
+      stack: "dev",
+      appEnv: "dev",
+      authIssuer: "https://i",
+      authAudience: "waba-watchdog",
+      authCookieSameSite: "Strict",
+      sesFromAddress: "login@example.invalid",
+      corsAllowedOrigins: "https://c",
+      paddle: { environment: "sandbox" as const, priceIds: "starter_monthly=pri_1" },
+    };
+    const ingest = domains.find((d) => d.name === "ingest")!;
+    expect(secrets.meta_app_secret).toMatchObject({ config: "metaAppSecret", required: false });
+    expect(secrets.meta_webhook_verify_token).toMatchObject({ config: "metaWebhookVerifyToken", required: false });
+    for (const name of ["meta_app_secret", "meta_webhook_verify_token"] as const) {
+      expect(domains.filter((d) => d.secrets?.includes(name)).map((d) => d.name)).toEqual(["ingest"]);
+    }
+    // Its app webhooks arrive under the existing /webhooks/meta/ prefix.
+    expect(ingest.routes).toContainEqual({ prefix: "/webhooks/meta/" });
+    const off = ingest.env!(ctx);
+    expect(off.META_APP_ID).toBeUndefined();
+    expect(off.AUTH_MODE).toBe("jwt");
+    expect(ingest.env!({ ...ctx, metaAppId: "1234567890" })).toMatchObject({ META_APP_ID: "1234567890", AUTH_MODE: "jwt" });
+  });
+
   it("wires the AI Lint model (36) into templates only when configured", async () => {
     const { domains, secrets, DEFAULT_LLM_MODEL } = await import("../src/domains.js");
     const ctx = {

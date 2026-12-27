@@ -5,7 +5,9 @@
 //! recorded status tells the app which guidance to show. Owners only. The
 //! system user token stays: it keeps the Safety Poll running.
 
-use crate::domain::entities::connection::{AppSecret, ConnectionView, SystemUserToken, is_meta_id};
+use crate::domain::entities::connection::{
+    AppSecret, ConnectionView, DataMode, SystemUserToken, is_meta_id,
+};
 use crate::domain::entities::connection_health::{HealthScope, Signal, SubscriptionStatus};
 use crate::domain::repositories::GraphError;
 use crate::domain::usecases::manage_connections::{
@@ -39,14 +41,15 @@ pub fn subscription_status(
         Some(Ok(())) => SubscriptionStatus::Subscribed,
         Some(Err(GraphError::NoAccess)) => SubscriptionStatus::NotPermitted,
         Some(Err(GraphError::InvalidToken)) => SubscriptionStatus::TokenRejected,
-        Some(Err(GraphError::RateLimited { .. } | GraphError::Unavailable(_))) | None => {
-            SubscriptionStatus::Failed
-        }
+        Some(Err(
+            GraphError::RateLimited { .. } | GraphError::Unavailable(_) | GraphError::InvalidCode,
+        ))
+        | None => SubscriptionStatus::Failed,
     }
 }
 
 /// The Workspace's connection, or `NotFound`.
-async fn connection_of(
+pub(crate) async fn connection_of(
     ports: &Ports<'_>,
     workspace_id: &str,
     connection_id: &str,
@@ -60,7 +63,7 @@ async fn connection_of(
 
 /// Tries `subscribed_apps` for every WABA of the connection and records
 /// the status per WABA. Never fails: problems become statuses.
-async fn subscribe_all(
+pub(crate) async fn subscribe_all(
     ports: &Ports<'_>,
     connection: &ConnectionView,
     token: Option<&SystemUserToken>,
@@ -114,6 +117,9 @@ pub async fn enable_webhook(
 ) -> Result<WebhookEnabled, ConnectionError> {
     let workspace_id = managed_workspace(ports, user_id).await?;
     let current = connection_of(ports, &workspace_id, connection_id).await?;
+    if current.data_mode == DataMode::TechProvider {
+        return Err(ConnectionError::TechProviderConnection);
+    }
     let app_id = request.app_id.trim();
     if !is_meta_id(app_id) {
         return Err(ConnectionError::AppIdInvalid);

@@ -84,7 +84,7 @@ All three Data Modes are built:
 
 - **Polling** (base, works for BSP users): user's own system user token, `whatsapp_business_management` only. Templates daily (every 6h in last 5 days of month), phone quality hourly, `pricing_analytics` every 30 min. Well under Meta's 200 calls/h per app per WABA.
 - **Webhook** (direct Cloud API users): URL `/webhooks/meta/{connection_id}`; per-connection verify token stored hashed; subscribe `messages`, `template_category_update`, `phone_number_quality_update`, `message_template_quality_update`. Must live-test whether BSP-sent message statuses reach a second app.
-- **Tech Provider**: Meta one-click signup. Start Meta business verification early; roll out after Meta's H1 2027 changes.
+- **Tech Provider**: Meta one-click signup (Embedded Signup) with the product's own Meta app (ticket 41, flag `tech_provider`, runbook `docs/runbooks/meta-tech-provider.md`). The app sends the signup code + WABA id to `POST /connections/tech-provider`; `ingest` exchanges the code for a business token (sealed, never returned), claims and discovers the WABA, subscribes our app. Webhooks of our app arrive on one URL `/webhooks/meta/tech-provider` (our App Secret) and are routed to the connection holding each `entry[].id` WABA's claim. Start Meta business verification early; roll out after Meta's H1 2027 changes.
 
 Idempotency and avoiding redundant fetches:
 - Every input becomes an **Observation** with a natural key. Examples: message status `(wamid, status)`; template change `(template_id, category, correct_category)`; whole payload `sha256(body)`.

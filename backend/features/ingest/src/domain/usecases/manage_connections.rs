@@ -3,8 +3,8 @@
 //! Templates), list, rotate the token, remove. Only Workspace owners.
 
 use crate::domain::entities::connection::{
-    ConnectionView, DiscoveredWaba, MAX_WABAS_PER_CONNECTION, SystemUserToken, TokenScope,
-    is_meta_id,
+    ConnectionView, DataMode, DiscoveredWaba, MAX_WABAS_PER_CONNECTION, SystemUserToken,
+    TokenScope, is_meta_id,
 };
 use crate::domain::entities::connection_health::{HealthScope, Signal};
 use crate::domain::repositories::{
@@ -67,6 +67,17 @@ pub enum ConnectionError {
     /// The connection is not in Webhook mode.
     #[error("webhook not enabled")]
     WebhookNotEnabled,
+    /// Embedded Signup code malformed, used, expired or of another app.
+    #[error("signup code invalid")]
+    SignupCodeInvalid,
+    /// The product's Meta app is not configured (Tech Provider off).
+    #[error("tech provider unavailable")]
+    TechProviderUnavailable,
+    /// The route does not apply to a Tech Provider connection (its token
+    /// and webhooks come from Embedded Signup and the product's app), or
+    /// only applies to one.
+    #[error("tech provider connection")]
+    TechProviderConnection,
 
     #[error("rate limited by Meta")]
     RateLimited { retry_after_secs: Option<u64> },
@@ -85,6 +96,7 @@ impl From<GraphError> for ConnectionError {
                 ConnectionError::RateLimited { retry_after_secs }
             }
             GraphError::Unavailable(m) => ConnectionError::MetaUnavailable(m),
+            GraphError::InvalidCode => ConnectionError::SignupCodeInvalid,
         }
     }
 }
@@ -250,6 +262,9 @@ pub async fn rotate_token(
         .find_in_workspace(&workspace_id, connection_id)
         .await?
         .ok_or(ConnectionError::NotFound)?;
+    if current.data_mode == DataMode::TechProvider {
+        return Err(ConnectionError::TechProviderConnection);
+    }
     let (token, scope) = inspect(ports, raw_token).await?;
     for waba in &current.wabas {
         ports.graph.check_waba(&token, &waba.waba_id).await?;

@@ -7,6 +7,7 @@ use infra_meta_graph::{Error, GraphClient, SCOPE_MANAGEMENT, SCOPE_MESSAGING};
 use crate::domain::entities::connection::{
     AppSecret, DiscoveredWaba, PhoneNumber, SystemUserToken, Template, TokenScope,
 };
+use crate::domain::entities::tech_provider::{ProductApp, SignupCode};
 use crate::domain::repositories::{GraphError, MetaGraph};
 
 pub struct GraphMetaApi {
@@ -22,6 +23,7 @@ impl GraphMetaApi {
 fn graph_error(e: Error) -> GraphError {
     match e {
         Error::InvalidToken => GraphError::InvalidToken,
+        Error::InvalidCode => GraphError::InvalidCode,
         Error::NotFound | Error::PermissionDenied { .. } => GraphError::NoAccess,
         Error::RateLimited { retry_after } => GraphError::RateLimited {
             retry_after_secs: retry_after.map(|d| d.as_secs()),
@@ -119,5 +121,19 @@ impl MetaGraph for GraphMetaApi {
             .subscribe_app(token.expose(), waba_id)
             .await
             .map_err(graph_error)
+    }
+
+    async fn exchange_code(
+        &self,
+        app: &ProductApp,
+        code: &SignupCode,
+    ) -> Result<SystemUserToken, GraphError> {
+        let token = self
+            .graph
+            .exchange_code(&app.app_id, &app.app_secret, code.expose())
+            .await
+            .map_err(graph_error)?;
+        SystemUserToken::parse(&token)
+            .ok_or_else(|| GraphError::Unavailable("unexpected access token from Meta".into()))
     }
 }

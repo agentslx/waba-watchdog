@@ -185,6 +185,70 @@ impl DbConnectionRepository {
         ))
     }
 
+    /// A new connection: the token sealed, every WABA claimed (put-if-absent)
+    /// in one transaction with the connection and WABA rows.
+    async fn create_with(
+        &self,
+        workspace_id: &str,
+        mode: DataMode,
+        app_id: Option<&str>,
+        token: &SystemUserToken,
+        wabas: &[DiscoveredWaba],
+        now: i64,
+    ) -> Result<ConnectionView, ClaimError> {
+        let connection_id = Uuid::new_v4().to_string();
+        let sealed = self
+            .cipher
+            .seal(
+                token.expose().as_bytes(),
+                &aad(workspace_id, &connection_id, SYSTEM_USER_TOKEN_FIELD),
+            )
+            .map_err(repo_err)?;
+        for waba in wabas {
+            self.put_assets(waba, now).await?;
+        }
+        let row = MetaAppConnectionRow {
+            connection_id: connection_id.clone(),
+            workspace_id: workspace_id.to_owned(),
+            data_mode: mode.as_str().to_owned(),
+            app_id: app_id.map(str::to_owned),
+            app_secret: None,
+            system_user_token: Some(sealed),
+            // A Tech Provider token is never shown, not even its last 4.
+            token_hint: (mode == DataMode::Polling).then(|| token.hint()),
+            verify_token_sha256: None,
+            created_at: now,
+            token_updated_at: None,
+            webhook_configured_at: None,
+        };
+        let mut tx = Transaction::new().put_if_absent(&row);
+        for waba in wabas {
+            tx = tx
+                .put_if_absent(&WabaClaimRow {
+                    waba_id: waba.waba_id.clone(),
+                    workspace_id: workspace_id.to_owned(),
+                    connection_id: connection_id.clone(),
+                    claimed_at: now,
+                })
+                .put(&ConnectedWabaRow {
+                    connection_id: connection_id.clone(),
+                    waba_id: waba.waba_id.clone(),
+                    workspace_id: workspace_id.to_owned(),
+                    name: waba.name.clone(),
+                    currency: waba.currency.clone(),
+                    timezone_id: waba.timezone_id.clone(),
+                    template_count: u32::try_from(waba.templates.len()).unwrap_or(u32::MAX),
+                    discovered_at: now,
+                });
+        }
+        match self.db.transact(tx).await {
+            Ok(()) => {}
+            Err(DbError::ConditionFailed) => return Err(ClaimError::WabaTaken),
+            Err(e) => return Err(ClaimError::Repository(repo_err(e))),
+        }
+        Ok(self.view(row).await?)
+    }
+
     async fn delete_assets(&self, waba_id: &str) -> Result<(), RepositoryError> {
         let phones: Vec<WabaPhoneNumberRow> = all(&self.db, Query::partition(waba_id)).await?;
         stream::iter(phones)
@@ -228,56 +292,21 @@ impl ConnectionAdmin for DbConnectionRepository {
         wabas: &[DiscoveredWaba],
         now: i64,
     ) -> Result<ConnectionView, ClaimError> {
-        let connection_id = Uuid::new_v4().to_string();
-        let sealed = self
-            .cipher
-            .seal(
-                token.expose().as_bytes(),
-                &aad(workspace_id, &connection_id, SYSTEM_USER_TOKEN_FIELD),
-            )
-            .map_err(repo_err)?;
-        for waba in wabas {
-            self.put_assets(waba, now).await?;
-        }
-        let row = MetaAppConnectionRow {
-            connection_id: connection_id.clone(),
-            workspace_id: workspace_id.to_owned(),
-            data_mode: DataMode::Polling.as_str().to_owned(),
-            app_id: None,
-            app_secret: None,
-            system_user_token: Some(sealed),
-            token_hint: Some(token.hint()),
-            verify_token_sha256: None,
-            created_at: now,
-            token_updated_at: None,
-            webhook_configured_at: None,
-        };
-        let mut tx = Transaction::new().put_if_absent(&row);
-        for waba in wabas {
-            tx = tx
-                .put_if_absent(&WabaClaimRow {
-                    waba_id: waba.waba_id.clone(),
-                    workspace_id: workspace_id.to_owned(),
-                    connection_id: connection_id.clone(),
-                    claimed_at: now,
-                })
-                .put(&ConnectedWabaRow {
-                    connection_id: connection_id.clone(),
-                    waba_id: waba.waba_id.clone(),
-                    workspace_id: workspace_id.to_owned(),
-                    name: waba.name.clone(),
-                    currency: waba.currency.clone(),
-                    timezone_id: waba.timezone_id.clone(),
-                    template_count: u32::try_from(waba.templates.len()).unwrap_or(u32::MAX),
-                    discovered_at: now,
-                });
-        }
-        match self.db.transact(tx).await {
-            Ok(()) => {}
-            Err(DbError::ConditionFailed) => return Err(ClaimError::WabaTaken),
-            Err(e) => return Err(ClaimError::Repository(repo_err(e))),
-        }
-        Ok(self.view(row).await?)
+        self.create_with(workspace_id, DataMode::Polling, None, token, wabas, now)
+            .await
+    }
+
+    async fn create_tech_provider(
+        &self,
+        workspace_id: &str,
+        app_id: &str,
+        token: &SystemUserToken,
+        wabas: &[DiscoveredWaba],
+        now: i64,
+    ) -> Result<ConnectionView, ClaimError> {
+        let mode = DataMode::TechProvider;
+        self.create_with(workspace_id, mode, Some(app_id), token, wabas, now)
+            .await
     }
 
     async fn list(&self, workspace_id: &str) -> Result<Vec<ConnectionView>, RepositoryError> {

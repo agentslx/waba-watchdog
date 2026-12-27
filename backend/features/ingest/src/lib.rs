@@ -4,6 +4,9 @@
 //! - Webhook mode: owners switch a connection to Webhook mode with their
 //!   own Meta app (App ID + App Secret); we subscribe the app to the WABAs.
 //!   Connection health per WABA (last event, last poll, last error).
+//! - Tech Provider: owners connect through Meta's Embedded Signup with the
+//!   product's own Meta app (`/connections/tech-provider`); its webhooks
+//!   arrive on `/webhooks/meta/tech-provider` and are routed by WABA id.
 //! - Polling: owners connect WABAs with a read-only system user token
 //!   (`/connections`, user auth); WABAs, Phone Numbers and Templates are
 //!   discovered over the Graph API (`infra-meta-graph`).
@@ -36,6 +39,7 @@ use crate::data::repository_impl::{
 };
 use crate::data::workspace_impl::{BusCurrencySuggestions, DirectoryMemberships};
 use crate::domain::entities::recipient::PhoneHashKey;
+use crate::domain::entities::tech_provider::ProductApp;
 use crate::presentation::connections_handler::{self, ConnectionsState};
 use crate::presentation::lambda_handler::{self, AppState};
 
@@ -59,6 +63,9 @@ pub struct Infra {
     pub graph: GraphClient,
     /// Feature flags (`waba_connections` gates `/connections`).
     pub flags: Arc<infra_flags::Flags>,
+    /// The product's own Meta app (Tech Provider Data Mode); `None` when
+    /// `META_APP_ID` is not set.
+    pub tech_provider: Option<Arc<ProductApp>>,
 }
 
 impl Infra {
@@ -82,6 +89,7 @@ pub fn app(infra: Infra) -> Router {
         phone_hash_key: infra.phone_hash_key.clone(),
         health: HealthCounters::new(infra.db.clone(), infra.clock.clone()),
         clock: infra.clock.clone(),
+        product_app: infra.tech_provider.clone(),
     };
     let connections = ConnectionsState {
         memberships: Arc::new(DirectoryMemberships::new(
@@ -94,6 +102,7 @@ pub fn app(infra: Infra) -> Router {
         health,
         verifier: infra.verifier.clone(),
         clock: infra.clock.clone(),
+        product_app: infra.tech_provider.clone(),
     };
     lambda_handler::router(state).merge(connections_handler::router(connections))
 }

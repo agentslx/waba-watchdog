@@ -229,7 +229,10 @@
     "meta_unavailable": "We couldn't reach Meta. Please try again shortly.",
     "app_id_invalid": "Enter the App ID (digits only) from App settings > Basic.",
     "app_secret_invalid": "Meta doesn't accept this App Secret for this App ID. Copy both again from App settings > Basic.",
-    "webhook_not_enabled": "Webhook mode is not on for this connection."
+    "webhook_not_enabled": "Webhook mode is not on for this connection.",
+    "signup_code_invalid": "The Meta signup expired or was already used. Start the connection with Meta again.",
+    "tech_provider_connection": "This action isn't available for a connection made with Meta's one-click signup.",
+    "tech_provider_unavailable": "One-click connection with Meta isn't available right now. Connect with a system user token instead."
   },
   "onboarding": {
     "title": "Set up your Workspace",
@@ -617,7 +620,8 @@
     "removing": "Removing…",
     "removed": "The Meta App Connection was removed.",
     "loadFailed": "We couldn't load your Meta App Connections.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "orToken": "Or connect with a system user token:"
   },
   "webhook": {
     "setUp": "Set up Webhook mode",
@@ -702,5 +706,21 @@
       "meta_unavailable": "Meta was unreachable. We try again on the next run.",
       "unknown": "Something went wrong while reading data."
     }
+  },
+  "techProvider": {
+    "title": "Connect in one click with Meta",
+    "body": "Sign in with Facebook and choose the WABA to monitor. Meta grants WABA Watchdog access, and real-time data starts right away.",
+    "point1": "No token to create or copy: Meta handles the access.",
+    "point2": "Real-time events through WABA Watchdog's Meta app, plus a daily Safety Poll.",
+    "point3": "WABA Watchdog only reads data. It never sends messages or changes your setup.",
+    "start": "Connect with Meta",
+    "waiting": "Waiting for Meta…",
+    "connecting": "Connecting your WABA…",
+    "cancelled": "The Meta window was closed before the setup finished. You can start again at any time.",
+    "signupFailed": "Meta couldn't complete the setup. Try again, or connect with a system user token instead.",
+    "notSubscribedTitle": "We aren't receiving real-time events for {waba} yet",
+    "notSubscribedBody": "Meta didn't allow us to subscribe to this WABA's webhooks. Check in Business settings that WABA Watchdog still has access to the WABA, then try again. Polling keeps running meanwhile.",
+    "retry": "Try again",
+    "retrying": "Trying again…"
   }
 }

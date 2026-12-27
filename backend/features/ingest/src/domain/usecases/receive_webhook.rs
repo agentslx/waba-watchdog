@@ -107,15 +107,8 @@ async fn process(
     webhook: ReceivedWebhook,
     ports: Ports<'_>,
 ) -> Result<(StoreOutcome, Vec<String>), ReceiveError> {
-    let Ports {
-        connections,
-        payloads,
-        observations,
-        publisher,
-        phone_hash_key,
-        health: _,
-    } = ports;
-    let connection = connections
+    let connection = ports
+        .connections
         .find(&webhook.connection_id)
         .await?
         .ok_or(ReceiveError::UnknownConnection)?;
@@ -127,22 +120,46 @@ async fn process(
 
     let sha256 = hex::encode(Sha256::digest(&webhook.body));
     let body = std::str::from_utf8(&webhook.body).map_err(|_| ReceiveError::NotUtf8)?;
+    let target = Target {
+        connection_id: connection.connection_id,
+        workspace_id: connection.workspace_id,
+    };
+    store(&target, sha256, body, webhook.received_at, &ports).await
+}
+
+/// Where an authenticated payload belongs.
+pub(crate) struct Target {
+    pub connection_id: String,
+    pub workspace_id: String,
+}
+
+/// Sanitizes, dedupes (by `sha256` of the signed bytes, per connection),
+/// publishes the Observations and only then marks the payload processed.
+/// Returns the WABA ids of the body (health signals).
+pub(crate) async fn store(
+    target: &Target,
+    sha256: String,
+    body: &str,
+    received_at: i64,
+    ports: &Ports<'_>,
+) -> Result<(StoreOutcome, Vec<String>), ReceiveError> {
     let waba_ids = waba_ids_in_payload(body);
     let body = sanitize(
         body,
         &Pseudonymize {
-            key: phone_hash_key,
-            workspace_id: &connection.workspace_id,
+            key: ports.phone_hash_key,
+            workspace_id: &target.workspace_id,
         },
     );
     let payload = RawPayload {
-        connection_id: connection.connection_id,
-        workspace_id: connection.workspace_id,
+        connection_id: target.connection_id.clone(),
+        workspace_id: target.workspace_id.clone(),
         sha256,
         body,
-        received_at: webhook.received_at,
+        received_at,
     };
-    if payloads
+    if ports
+        .payloads
         .is_processed(&payload.connection_id, &payload.sha256)
         .await?
     {
@@ -150,13 +167,13 @@ async fn process(
     }
     // Publish first, mark after: on any failure (or crash) before the mark,
     // Meta gets no 2xx and its retry is processed again.
-    record_observations(&payload, observations, publisher).await?;
-    payloads.mark_processed(payload).await?;
+    record_observations(&payload, ports.observations, ports.publisher).await?;
+    ports.payloads.mark_processed(payload).await?;
     Ok((StoreOutcome::Stored, waba_ids))
 }
 
 /// Constant-time HMAC check (`Mac::verify_slice`).
-fn signature_is_valid(app_secret: &str, body: &[u8], header: &str) -> bool {
+pub(crate) fn signature_is_valid(app_secret: &str, body: &[u8], header: &str) -> bool {
     let Some(expected) = header
         .strip_prefix("sha256=")
         .and_then(|h| hex::decode(h).ok())

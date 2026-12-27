@@ -186,6 +186,8 @@ export interface BuildEnvInput {
   };
   /** Paddle.js in the app: client-side token (public, `test_...` / `live_...`) and environment. */
   paddle: { clientToken?: string; environment: string };
+  /** Meta Embedded Signup in the app (Tech Provider): App ID and configuration id (public). */
+  metaSignup?: { appId: string; configId: string };
   /** Extra public env per site (e.g. the auth client key), applied last. */
   extra: Partial<Record<SiteName, Record<string, string>>>;
 }
@@ -224,6 +226,9 @@ export function pagesBuildEnv(input: BuildEnvInput): Record<SiteName, pulumi.Out
         NEXT_PUBLIC_CLARITY_PROJECT_ID: a.clarityProjectId,
         NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: input.paddle.clientToken,
         NEXT_PUBLIC_PADDLE_ENV: input.paddle.environment,
+        // Also adds the Facebook JS SDK hosts to the app CSP (security-headers.mjs).
+        NEXT_PUBLIC_META_APP_ID: input.metaSignup?.appId,
+        NEXT_PUBLIC_META_CONFIG_ID: input.metaSignup?.configId,
         ...sentry("NEXT_PUBLIC_", "app"),
       },
       input.extra.app,

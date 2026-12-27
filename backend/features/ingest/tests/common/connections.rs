@@ -17,6 +17,7 @@ use infra_meta_graph::fake::{DEFAULT_APP_ID, FakeMeta, FakeToken, FakeWaba};
 use infra_meta_graph::{GraphClient, RetryPolicy};
 use infra_runtime::testing::send;
 use ingest::Infra;
+use ingest::domain::entities::tech_provider::ProductApp;
 use serde_json::{Value, json};
 use shared_entities::flag_catalog::CATALOG;
 
@@ -39,6 +40,12 @@ pub const BEN_META_TOKEN: &str = "EAAFakeSystemUserTokenBen0001qrst";
 /// Ann's Meta app (her tokens are created in it) and its fake App Secret.
 pub const META_APP_ID: &str = DEFAULT_APP_ID;
 pub const META_APP_SECRET: &str = "fake-meta-app-secret-0001";
+
+/// The product's own Meta app (Tech Provider): App ID, fake App Secret and
+/// webhook verify token (test only).
+pub const PRODUCT_APP_ID: &str = "5001";
+pub const PRODUCT_APP_SECRET: &str = "fake-product-app-secret-0001";
+pub const PRODUCT_VERIFY_TOKEN: &str = "fake-product-verify-token-0001";
 
 /// WABA 1001 (EUR): 2 Phone Numbers, 3 Templates. WABA 1002 (BRL): 1 Phone Number.
 pub const WABA: &str = "1001";
@@ -83,6 +90,7 @@ impl ConnectionsApp {
             "GREEN",
         ));
         meta.add_app(META_APP_ID, META_APP_SECRET);
+        meta.add_app(PRODUCT_APP_ID, PRODUCT_APP_SECRET);
         meta.add_token(META_TOKEN, FakeToken::read_only(&[WABA]));
         meta.add_token(META_TOKEN_2, FakeToken::read_only(&[WABA]));
         meta.add_token(BEN_META_TOKEN, FakeToken::read_only(&[WABA, WABA_2]));
@@ -117,6 +125,12 @@ impl ConnectionsApp {
             graph: GraphClient::new(http, meta.base_url()).with_retry(RetryPolicy::fast()),
             // The product catalog (`waba_connections` on), uncached.
             flags: Arc::new(infra_flags::Flags::new(db.clone(), CATALOG).with_ttl(Duration::ZERO)),
+            // The product's own Meta app (Tech Provider, Embedded Signup).
+            tech_provider: Some(Arc::new(ProductApp::new(
+                PRODUCT_APP_ID,
+                PRODUCT_APP_SECRET,
+                PRODUCT_VERIFY_TOKEN,
+            ))),
         };
         let workspace = workspace::app(workspace::Infra {
             db: db.clone(),
@@ -212,11 +226,22 @@ impl ConnectionsApp {
     /// POSTs a webhook body signed with `app_secret` (Meta's
     /// `X-Hub-Signature-256`).
     pub async fn post_webhook(&self, connection_id: &str, body: &str, app_secret: &str) -> u16 {
+        self.post_signed(&format!("/webhooks/meta/{connection_id}"), body, app_secret)
+            .await
+    }
+
+    /// POSTs a webhook of the product's own Meta app (Tech Provider).
+    pub async fn post_app_webhook(&self, body: &str, app_secret: &str) -> u16 {
+        self.post_signed("/webhooks/meta/tech-provider", body, app_secret)
+            .await
+    }
+
+    async fn post_signed(&self, path: &str, body: &str, app_secret: &str) -> u16 {
         use hmac::{Hmac, Mac};
         let mut mac = Hmac::<sha2::Sha256>::new_from_slice(app_secret.as_bytes()).unwrap();
         mac.update(body.as_bytes());
         let signature = format!("sha256={}", hex::encode(mac.finalize().into_bytes()));
-        let req = Request::post(format!("/webhooks/meta/{connection_id}"))
+        let req = Request::post(path)
             .header("x-hub-signature-256", signature)
             .header("content-type", "application/json")
             .body(Body::from(body.to_owned()))

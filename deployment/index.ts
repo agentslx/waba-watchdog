@@ -121,6 +121,22 @@ const llm = llmBaseUrl
     }
   : undefined;
 
+// Tech Provider Data Mode (ticket 41, docs/runbooks/meta-tech-provider.md): the
+// product's Meta app id + Embedded Signup configuration id (both public) and two
+// secrets, all together. Unset = the option stays hidden and unavailable.
+const metaAppId = config.get("metaAppId");
+const metaConfigId = config.get("metaConfigId");
+if (metaAppId && !/^\d+$/.test(metaAppId)) throw new Error("metaAppId must be the Meta App ID (digits only)");
+if (metaConfigId && !/^\d+$/.test(metaConfigId)) throw new Error("metaConfigId must be the Embedded Signup configuration id (digits only)");
+if (metaAppId && !metaConfigId) throw new Error("metaAppId is set: pulumi config set metaConfigId <Embedded Signup configuration id>");
+if (metaConfigId && !metaAppId) throw new Error("metaConfigId is set: pulumi config set metaAppId <Meta App ID>");
+if (metaAppId && !secretValues.meta_app_secret) {
+  throw new Error("metaAppId is set: pulumi config set --secret metaAppSecret <value>");
+}
+if (metaAppId && !secretValues.meta_webhook_verify_token) {
+  throw new Error('metaAppId is set: pulumi config set --secret metaWebhookVerifyToken "$(openssl rand -hex 32)"');
+}
+
 const backend = createBackend({
   prefix,
   ssmPrefix: `/waba-watchdog/${stack}`,
@@ -145,6 +161,7 @@ const backend = createBackend({
       priceIds: config.require("paddlePriceIds"),
     },
     llm,
+    metaAppId,
   },
   domains,
   artifact: (domain) => new pulumi.asset.FileArchive(artifactPath(domain)),
@@ -245,6 +262,7 @@ const buildEnv = pagesOutputs
         googleSiteVerification: config.get("googleSiteVerification"),
       },
       paddle: { clientToken: config.get("paddleClientToken"), environment: paddleEnvironment },
+      metaSignup: metaAppId && metaConfigId ? { appId: metaAppId, configId: metaConfigId } : undefined,
       extra: { app: extraEnv("app"), admin: extraEnv("admin"), landing: extraEnv("landing") },
     })
   : undefined;

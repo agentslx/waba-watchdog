@@ -227,6 +227,20 @@ describe("build env", () => {
       VITE_AUTH_PROVIDERS: "google",
       VITE_EXTRA: "x",
     });
+    const withSignup = pagesBuildEnv({
+      appEnv: "prod",
+      urls: { app: "https://a.pages.dev", admin: "https://ad.pages.dev", landing: "https://l.pages.dev" },
+      sentryDsn: {},
+      analytics: {},
+      paddle: { environment: "production" },
+      metaSignup: { appId: "1234567890", configId: "9876543210" },
+      extra: {},
+    });
+    expect(await output(withSignup.app)).toMatchObject({
+      NEXT_PUBLIC_META_APP_ID: "1234567890",
+      NEXT_PUBLIC_META_CONFIG_ID: "9876543210",
+    });
+    expect(await output(withSignup.admin)).not.toHaveProperty("VITE_META_APP_ID");
     const behindAccess = pagesBuildEnv({
       appEnv: "dev",
       release: "r",

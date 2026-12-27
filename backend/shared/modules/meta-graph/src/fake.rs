@@ -7,6 +7,7 @@
 //! meta.add_waba(FakeWaba::new("1001", "Acme", "EUR").phone("2001", "+1 555 0100", "Acme", "GREEN"));
 //! meta.add_token("fake-token", FakeToken::read_only(&["1001"]));
 //! meta.add_app("4001", "fake-app-secret");              // App ID + App Secret (webhook mode)
+//! meta.add_signup_code("code-1", "4001", "fake-token");   // Embedded Signup code -> token (single use)
 //! meta.throttle_next(1, 80008, Some(1));                  // next answer: throttled
 //! let graph = GraphClient::new(http, meta.base_url()).with_retry(RetryPolicy::fast());
 //! ```
@@ -188,6 +189,8 @@ struct State {
     wabas: HashMap<String, FakeWaba>,
     /// App id -> App Secret.
     apps: HashMap<String, String>,
+    /// Embedded Signup code -> (app id it was issued to, token it gives).
+    signup_codes: HashMap<String, (String, String)>,
     /// WABA id -> app ids subscribed to its webhooks.
     subscriptions: HashMap<String, Vec<String>>,
     faults: VecDeque<Fault>,
@@ -244,6 +247,15 @@ impl FakeMeta {
         self.state()
             .apps
             .insert(app_id.to_owned(), app_secret.to_owned());
+    }
+
+    /// An Embedded Signup authorization code issued to `app_id`: `GET
+    /// /oauth/access_token` with that app's id + secret exchanges it once
+    /// for `token` (add the token with [`FakeMeta::add_token`]).
+    pub fn add_signup_code(&self, code: &str, app_id: &str, token: &str) {
+        self.state()
+            .signup_codes
+            .insert(code.to_owned(), (app_id.to_owned(), token.to_owned()));
     }
 
     /// App ids subscribed to the WABA's webhooks (`subscribed_apps`).
@@ -387,6 +399,29 @@ impl Respond for Responder {
                     ResponseTemplate::new(status).set_body_string("fake failure")
                 }
             };
+        }
+
+        if path == "oauth/access_token" {
+            let app_id = query(request, "client_id").unwrap_or_default();
+            let secret = query(request, "client_secret").unwrap_or_default();
+            if state.apps.get(&app_id).is_none_or(|s| *s != secret) {
+                return graph_error(400, 190, None, "Error validating client secret (fake)");
+            }
+            let code = query(request, "code").unwrap_or_default();
+            let issued = state
+                .signup_codes
+                .get(&code)
+                .is_some_and(|(app, _)| *app == app_id);
+            if !issued {
+                return graph_error(400, 100, None, "Invalid verification code format (fake)");
+            }
+            let token = state
+                .signup_codes
+                .remove(&code)
+                .map(|(_, token)| token)
+                .unwrap_or_default();
+            return ResponseTemplate::new(200)
+                .set_body_json(json!({ "access_token": token, "token_type": "bearer" }));
         }
 
         let bearer = request

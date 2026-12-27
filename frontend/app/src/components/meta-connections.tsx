@@ -17,6 +17,7 @@ import { useAuth } from "@/lib/auth/context";
 import { READ_ONLY_SCOPE } from "@/lib/data-mode";
 import { useFeature } from "@/lib/features";
 import { ConnectWabaForm } from "./connect-waba";
+import { TechProviderSubscriptions } from "./tech-provider-connect";
 import { WabaSummary } from "./waba-summary";
 import { WebhookDetails, WebhookSetupForm } from "./webhook-setup";
 
@@ -95,8 +96,8 @@ export function MetaConnections() {
         {adding ? (
           <div className="rounded-md border border-border p-4">
             <ConnectWabaForm
-              onConnected={(connected) => {
-                setConnections((list) => [...(list ?? []), connected.connection]);
+              onConnected={(connection) => {
+                setConnections((list) => [...(list ?? []), connection]);
               }}
             />
             <div className="mt-4 flex justify-end">
@@ -152,6 +153,8 @@ function ConnectionCard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiErrorCode | null>(null);
   const [readOnlyWarning, setReadOnlyWarning] = useState(false);
+  // Embedded Signup owns the token and the product's app the webhooks: no rotate, no Webhook mode.
+  const techProvider = connection.data_mode === "tech_provider";
   const fieldId = `new-token-${connection.id}`;
   const titleId = `connection-${connection.id}-title`;
 
@@ -222,6 +225,10 @@ function ConnectionCard({
         </ul>
       ) : null}
 
+      {techProvider ? (
+        <TechProviderSubscriptions connection={connection} onChanged={(next) => onChanged(next, null)} />
+      ) : null}
+
       {connection.webhook && webhookFeature !== false ? (
         <WebhookDetails
           connection={connection}
@@ -287,14 +294,16 @@ function ConnectionCard({
         </div>
       ) : (
         <div className="flex flex-wrap justify-end gap-2">
-          {!connection.webhook && !settingUpWebhook && webhookFeature !== false ? (
+          {!techProvider && !connection.webhook && !settingUpWebhook && webhookFeature !== false ? (
             <Button variant="secondary" onClick={() => setSettingUpWebhook(true)}>
               {setUpLabel}
             </Button>
           ) : null}
-          <Button variant="secondary" onClick={() => open("rotate")}>
-            {t("rotate")}
-          </Button>
+          {techProvider ? null : (
+            <Button variant="secondary" onClick={() => open("rotate")}>
+              {t("rotate")}
+            </Button>
+          )}
           <Button variant="ghost" onClick={() => open("remove")}>
             {t("remove")}
           </Button>

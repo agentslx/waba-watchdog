@@ -47,6 +47,11 @@ pub mod names {
     pub const PADDLE_WEBHOOK_SECRET: &str = "paddle_webhook_secret";
     /// API key of the OpenAI-compatible LLM provider (`templates`: AI Lint).
     pub const LLM_API_KEY: &str = "llm_api_key";
+    /// App Secret of the product's own Meta app (`ingest`, Tech Provider;
+    /// `docs/runbooks/meta-tech-provider.md`).
+    pub const META_APP_SECRET: &str = "meta_app_secret";
+    /// Verify token of the product app's webhook (`ingest`, Tech Provider).
+    pub const META_WEBHOOK_VERIFY_TOKEN: &str = "meta_webhook_verify_token";
 }
 
 #[async_trait]

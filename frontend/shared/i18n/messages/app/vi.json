@@ -229,7 +229,10 @@
     "meta_unavailable": "Không kết nối được với Meta. Vui lòng thử lại sau ít phút.",
     "app_id_invalid": "Hãy nhập App ID (chỉ gồm chữ số) trong Cài đặt ứng dụng > Thông tin cơ bản.",
     "app_secret_invalid": "Meta không chấp nhận App Secret này cho App ID đã nhập. Hãy sao chép lại cả hai trong Cài đặt ứng dụng > Thông tin cơ bản.",
-    "webhook_not_enabled": "Kết nối này chưa bật chế độ Webhook."
+    "webhook_not_enabled": "Kết nối này chưa bật chế độ Webhook.",
+    "signup_code_invalid": "Phiên đăng ký với Meta đã hết hạn hoặc đã được dùng. Vui lòng bắt đầu kết nối với Meta lại.",
+    "tech_provider_connection": "Thao tác này không áp dụng cho kết nối tạo bằng đăng ký một cú nhấp của Meta.",
+    "tech_provider_unavailable": "Hiện chưa thể kết nối một cú nhấp với Meta. Vui lòng kết nối bằng token người dùng hệ thống."
   },
   "onboarding": {
     "title": "Thiết lập không gian làm việc",
@@ -617,7 +620,8 @@
     "removing": "Đang gỡ bỏ…",
     "removed": "Đã gỡ bỏ kết nối ứng dụng Meta.",
     "loadFailed": "Không tải được các kết nối ứng dụng Meta của bạn.",
-    "retry": "Thử lại"
+    "retry": "Thử lại",
+    "orToken": "Hoặc kết nối bằng token người dùng hệ thống:"
   },
   "webhook": {
     "setUp": "Thiết lập chế độ Webhook",
@@ -702,5 +706,21 @@
       "meta_unavailable": "Không kết nối được tới Meta. Chúng tôi sẽ thử lại ở lần chạy tiếp theo.",
       "unknown": "Đã xảy ra lỗi khi đọc dữ liệu."
     }
+  },
+  "techProvider": {
+    "title": "Kết nối bằng một cú nhấp với Meta",
+    "body": "Đăng nhập bằng Facebook và chọn WABA cần giám sát. Meta cấp quyền truy cập cho WABA Watchdog và dữ liệu thời gian thực bắt đầu ngay.",
+    "point1": "Không cần tạo hay sao chép token: Meta quản lý quyền truy cập.",
+    "point2": "Sự kiện thời gian thực qua ứng dụng Meta của WABA Watchdog, cùng Safety Poll hằng ngày.",
+    "point3": "WABA Watchdog chỉ đọc dữ liệu. Chúng tôi không bao giờ gửi tin nhắn hay thay đổi thiết lập của bạn.",
+    "start": "Kết nối với Meta",
+    "waiting": "Đang chờ Meta…",
+    "connecting": "Đang kết nối WABA của bạn…",
+    "cancelled": "Cửa sổ Meta đã đóng trước khi thiết lập xong. Bạn có thể bắt đầu lại bất cứ lúc nào.",
+    "signupFailed": "Meta chưa thể hoàn tất thiết lập. Vui lòng thử lại, hoặc kết nối bằng token người dùng hệ thống.",
+    "notSubscribedTitle": "Chưa nhận được sự kiện thời gian thực của {waba}",
+    "notSubscribedBody": "Meta chưa cho phép chúng tôi đăng ký webhook của WABA này. Hãy kiểm tra trong Cài đặt doanh nghiệp rằng WABA Watchdog vẫn có quyền truy cập WABA, rồi thử lại. Trong lúc đó, Polling vẫn tiếp tục chạy.",
+    "retry": "Thử lại",
+    "retrying": "Đang thử lại…"
   }
 }

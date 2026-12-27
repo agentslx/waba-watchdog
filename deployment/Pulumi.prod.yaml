@@ -67,3 +67,7 @@ config:
   # waba-watchdog:paddlePriceIds: starter_monthly=pri_...,starter_annual=pri_...,... (all ten)
   # waba-watchdog:paddleApiKey / paddleWebhookSecret: <--secret>
   # waba-watchdog:paddleClientToken: live_... (public, app build)
+  # ---- Tech Provider: Meta Embedded Signup (docs/runbooks/meta-tech-provider.md); unset = off.
+  # waba-watchdog:metaAppId: <App ID of the product's Meta app> (public)
+  # waba-watchdog:metaConfigId: <Embedded Signup configuration id> (public, app build)
+  # waba-watchdog:metaAppSecret / metaWebhookVerifyToken: <--secret>
