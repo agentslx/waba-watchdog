@@ -23,9 +23,17 @@ const FIELD_OF: Partial<Record<ApiErrorCode, FieldName>> = {
  * is on the Profile page). `onboarding` completes onboarding on submit.
  * At onboarding the time zone starts at the browser's (when it is a known zone,
  * else UTC) and the language at the UI locale; both stay changeable. In settings
- * the fields start at the saved values.
+ * the fields start at the saved values. `initialCurrency` (a connected WABA's Meta
+ * currency) preselects the Workspace Currency at onboarding.
  */
-export function WorkspaceSettingsForm({ variant }: { variant: "onboarding" | "settings" }) {
+export function WorkspaceSettingsForm({
+  variant,
+  initialCurrency,
+}: {
+  variant: "onboarding" | "settings";
+  /** Onboarding: the first connected WABA's Meta currency, preselected. */
+  initialCurrency?: string;
+}) {
   const t = useTranslations("workspaceSettings");
   const te = useTranslations("errors");
   const locale = useLocale();
@@ -35,14 +43,17 @@ export function WorkspaceSettingsForm({ variant }: { variant: "onboarding" | "se
 
   const onboarding = variant === "onboarding";
   const [timezone, setTimezone] = useState(() => (onboarding ? browserTimeZone() : canonicalTimeZone(ws.timezone)));
-  const [currency, setCurrency] = useState(ws.currency);
+  const [currency, setCurrency] = useState(initialCurrency ?? ws.currency);
   const [language, setLanguage] = useState<AppLocale>(profile.user.language ?? locale);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<ApiErrorCode | null>(null);
 
   const zones = useMemo(() => timeZoneOptions(locale, [timezone, ws.timezone]), [locale, timezone, ws.timezone]);
-  const currencies = useMemo(() => currencyOptions(locale, [ws.currency]), [locale, ws.currency]);
+  const currencies = useMemo(
+    () => currencyOptions(locale, initialCurrency ? [ws.currency, initialCurrency] : [ws.currency]),
+    [locale, ws.currency, initialCurrency],
+  );
   const errorField = error ? FIELD_OF[error] : undefined;
   const fieldError = (name: FieldName) => (errorField === name ? te(error!) : undefined);
 
@@ -74,7 +85,7 @@ export function WorkspaceSettingsForm({ variant }: { variant: "onboarding" | "se
 
   const hints = {
     timezone: t("timezoneHint"),
-    currency: t("currencyHint"),
+    currency: initialCurrency && currency === initialCurrency ? t("currencyFromWaba") : t("currencyHint"),
     language: t("languageHint"),
   };
 

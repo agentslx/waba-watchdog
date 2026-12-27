@@ -1,0 +1,67 @@
+// Connect a WABA in Polling mode (onboarding wizard step, every locale) and manage
+// Meta App Connections in Workspace settings, against the MSW-mocked ingest API.
+import { APP_LOCALES, APP_MESSAGES } from "@waba/i18n";
+import { META_TOKENS } from "../test/mock-api";
+import { expect, test } from "./fixtures";
+
+for (const locale of APP_LOCALES) {
+  const m = APP_MESSAGES[locale];
+
+  test(`onboarding connects a WABA and preselects its currency (${locale})`, async ({ page, signIn, api }) => {
+    const email = `wizard-${locale.toLowerCase()}@acme.example`;
+    await signIn(email, { onboarded: false });
+    await page.goto(`/${locale}/onboarding/`);
+    await expect(page.getByRole("heading", { level: 2, name: m.onboarding.connectTitle })).toBeVisible();
+
+    await page.getByLabel(m.connections.setup.bsp).check();
+    await expect(page.getByText(m.connections.adviceTitle)).toBeVisible();
+    await expect(page.getByRole("heading", { name: m.connections.guideTitle })).toBeVisible();
+    await page.getByLabel(m.connections.tokenLabel, { exact: true }).fill(META_TOKENS.readOnly);
+    await page.getByRole("button", { name: m.connections.connect, exact: true }).click();
+    await expect(page.getByText(m.connections.connectedTitle)).toBeVisible();
+    await expect(page.getByText("Acme Support")).toBeVisible();
+    await expect(page.getByText(META_TOKENS.readOnly)).toHaveCount(0);
+
+    await page.getByRole("button", { name: m.onboarding.continue }).click();
+    await expect(page.getByLabel(m.workspaceSettings.currencyLabel, { exact: true })).toHaveValue("EUR");
+    await page.getByRole("button", { name: m.workspaceSettings.submitOnboarding }).click();
+    await expect(page).toHaveURL(`/${locale}/`);
+    const profile = api.profile(email)!;
+    expect(profile.workspace).toMatchObject({ currency: "EUR", onboarding_completed: true });
+    expect(api.connections.get(profile.workspace.id)).toHaveLength(1);
+  });
+}
+
+test("settings: add a connection, rotate its token, remove it", async ({ page, signIn, api }) => {
+  const m = APP_MESSAGES.en;
+  const c = m.connections;
+  await signIn("settings@acme.example");
+  await page.goto("/en/settings/");
+  const section = page.getByRole("region", { name: c.sectionTitle });
+  await expect(section.getByText(c.empty)).toBeVisible();
+
+  await section.getByRole("button", { name: c.add }).click();
+  await section.getByLabel(c.setup.direct).check();
+  await expect(section.getByText(c.adviceWebhookLater)).toBeVisible();
+  await section.getByLabel(c.tokenLabel, { exact: true }).fill(META_TOKENS.taken);
+  await section.getByRole("button", { name: c.connect, exact: true }).click();
+  await expect(section.getByRole("alert").filter({ hasText: m.errors.waba_already_connected })).toBeVisible();
+  await section.getByLabel(c.tokenLabel, { exact: true }).fill(META_TOKENS.readOnly);
+  await section.getByRole("button", { name: c.connect, exact: true }).click();
+  await expect(section.getByText(c.connectedTitle)).toBeVisible();
+  await section.getByRole("button", { name: c.cancel }).click();
+
+  const card = section.getByRole("listitem", { name: c.connectionTitle });
+  await expect(card.getByText("Token ending in 0001")).toBeVisible();
+  await card.getByRole("button", { name: c.rotate }).click();
+  await card.getByLabel(c.newTokenLabel).fill(META_TOKENS.readOnly2);
+  await card.getByRole("button", { name: c.saveToken }).click();
+  await expect(section.getByText(c.rotated)).toBeVisible();
+  await expect(card.getByText("Token ending in 0002")).toBeVisible();
+
+  await card.getByRole("button", { name: c.remove, exact: true }).click();
+  await card.getByRole("button", { name: c.removeConfirm }).click();
+  await expect(section.getByText(c.removed)).toBeVisible();
+  await expect(section.getByText(c.empty)).toBeVisible();
+  expect(api.connections.get(api.profile("settings@acme.example")!.workspace.id)).toEqual([]);
+});

@@ -66,7 +66,7 @@
     "title": "Configurações do espaço de trabalho",
     "description": "Gerencie seu espaço de trabalho, as conexões de apps da Meta, os canais e os orçamentos.",
     "emptyTitle": "Mais configurações em breve",
-    "emptyBody": "Conexões de apps da Meta, canais e orçamentos estarão disponíveis em uma próxima versão.",
+    "emptyBody": "Canais e orçamentos estarão disponíveis em uma próxima versão.",
     "workspaceTitle": "Espaço de trabalho",
     "workspaceDescription": "Fuso horário e moeda do espaço de trabalho."
   },
@@ -215,11 +215,28 @@
     "lint_not_in_plan": "Seu plano atual não inclui o Lint. Faça upgrade para revisar seus rascunhos de modelos.",
     "lint_limit_reached": "Você já usou todas as revisões Lint do seu plano neste mês. Faça upgrade para ter mais ou aguarde o próximo mês.",
     "lint_review_not_found": "Não encontramos esta revisão por IA.",
-    "feature_disabled": "Este recurso não está disponível para o seu espaço de trabalho no momento."
+    "feature_disabled": "Este recurso não está disponível para o seu espaço de trabalho no momento.",
+    "workspace_required": "Seu espaço de trabalho ainda não está pronto. Recarregue a página e tente novamente.",
+    "token_invalid": "A Meta não aceita este token. Verifique se você copiou o token completo e se ele não expirou nem foi revogado.",
+    "token_missing_scope": "Este token não tem a permissão whatsapp_business_management. Gere um novo token com essa permissão.",
+    "waba_id_required": "A Meta não informa nenhuma WABA para este token. Digite o ID da WABA que você deseja monitorar.",
+    "waba_not_accessible": "Este token não consegue ler essa WABA. Atribua a WABA ao usuário do sistema nas Configurações do negócio e tente novamente.",
+    "too_many_wabas": "Este token dá acesso a mais de 40 WABAs. Digite o ID de uma WABA para conectá-la.",
+    "waba_already_connected": "Esta WABA já é monitorada por outro espaço de trabalho. Uma WABA só pode pertencer a um espaço de trabalho.",
+    "waba_already_in_workspace": "Esta WABA já está conectada ao seu espaço de trabalho. Para usar um novo token, substitua o token da conexão dela.",
+    "connection_not_found": "Esta conexão de app da Meta não existe mais. Recarregue a página.",
+    "meta_rate_limited": "A Meta está limitando as solicitações no momento. Tente novamente em alguns minutos.",
+    "meta_unavailable": "Não conseguimos nos comunicar com a Meta. Tente novamente em instantes."
   },
   "onboarding": {
     "title": "Configure seu espaço de trabalho",
-    "description": "Escolha como datas e valores são exibidos. Você pode alterar isso depois em Configurações do espaço de trabalho."
+    "description": "Conecte sua WABA e depois escolha como datas e valores são exibidos. Você pode alterar tudo depois em Configurações do espaço de trabalho.",
+    "stepOf": "Etapa {current} de {total}",
+    "connectTitle": "Conecte sua WABA",
+    "connectDescription": "Encontramos automaticamente suas WABAs, números de telefone e modelos. Você também pode conectar depois em Configurações do espaço de trabalho.",
+    "settingsTitle": "Fuso horário, moeda e idioma",
+    "skip": "Pular por enquanto",
+    "continue": "Continuar"
   },
   "workspaceSettings": {
     "timezoneLabel": "Fuso horário",
@@ -231,7 +248,8 @@
     "submitOnboarding": "Salvar e continuar",
     "submitSettings": "Salvar alterações",
     "saving": "Salvando…",
-    "saved": "Suas alterações foram salvas."
+    "saved": "Suas alterações foram salvas.",
+    "currencyFromWaba": "Pré-selecionada com base na moeda da Meta da sua WABA."
   },
   "consent": {
     "bannerTitle": "Sua privacidade é importante para nós",
@@ -528,5 +546,73 @@
       "title": "O Lint não está disponível",
       "body": "No momento, o Lint está desativado para o seu espaço de trabalho. Volte mais tarde."
     }
+  },
+  "connections": {
+    "setupQuestion": "Como você envia mensagens do WhatsApp hoje?",
+    "setupHint": "Sua resposta define como lemos seus dados.",
+    "setup": {
+      "bsp": "Por meio de um BSP (provedor de soluções empresariais)",
+      "direct": "Diretamente pela API de Nuvem da Meta, com nosso próprio app da Meta",
+      "unsure": "Não tenho certeza"
+    },
+    "adviceTitle": "Modo de dados recomendado: Polling",
+    "adviceBody": "Lemos suas WABAs, números de telefone e modelos com um token somente leitura da sua própria conta empresarial da Meta. Funciona com qualquer BSP e nada muda na sua configuração atual.",
+    "adviceWebhookLater": "Como você usa seu próprio app da Meta, pode adicionar o modo Webhook depois para receber dados em tempo real. O Polling continua ativo como garantia.",
+    "guideTitle": "Crie um token de usuário do sistema somente leitura",
+    "guideIntro": "Você faz isso uma única vez, na sua própria conta empresarial da Meta. Leva cerca de cinco minutos.",
+    "guideStep1": "Abra as Configurações do negócio no Meta Business Suite e acesse Usuários > Usuários do sistema.",
+    "guideStep2": "Clique em Adicionar, dê um nome ao usuário do sistema (por exemplo, WABA Watchdog) e escolha a função Funcionário.",
+    "guideStep3": "Clique em Atribuir ativos, escolha Contas do WhatsApp, selecione cada WABA que deseja monitorar e dê acesso ao usuário do sistema.",
+    "guideStep4": "Clique em Gerar novo token, selecione um app da sua empresa, defina a expiração como Nunca e selecione somente a permissão {scope}.",
+    "guideStep5": "Copie o token e cole abaixo. Nós o armazenamos criptografado e só exibimos os últimos 4 caracteres.",
+    "guideLink": "Abrir Configurações do negócio",
+    "guideReadOnly": "Com essa permissão, o token só consegue ler dados. O WABA Watchdog nunca envia mensagens nem altera nada na sua conta da Meta.",
+    "tokenLabel": "Token de usuário do sistema",
+    "tokenHint": "Verificamos o token com a Meta antes de salvá-lo.",
+    "wabaIdLabel": "ID da WABA",
+    "wabaIdHint": "Em Configurações do negócio > Contas > Contas do WhatsApp você encontra o ID de cada WABA.",
+    "connect": "Conectar",
+    "connecting": "Verificando com a Meta…",
+    "connectedTitle": "WABA conectada",
+    "connectedBody": "{count, plural, one {Encontramos # WABA. O monitoramento começa agora.} other {Encontramos # WABAs. O monitoramento começa agora.}}",
+    "notReadOnlyTitle": "Este token também pode enviar mensagens",
+    "notReadOnlyBody": "O monitoramento funciona, mas recomendamos um token somente com a permissão {scope}. Crie um novo token e substitua o atual.",
+    "wabaId": "ID da WABA {id}",
+    "currency": "Moeda da Meta: {currency}",
+    "phoneNumbers": "{count, plural, =0 {Nenhum número de telefone} one {# número de telefone} other {# números de telefone}}",
+    "templates": "{count, plural, =0 {Nenhum modelo} one {# modelo} other {# modelos}}",
+    "quality": {
+      "GREEN": "Qualidade alta",
+      "YELLOW": "Qualidade média",
+      "RED": "Qualidade baixa",
+      "UNKNOWN": "Qualidade não avaliada"
+    },
+    "dataMode": {
+      "polling": "Polling",
+      "webhook": "Webhook",
+      "tech_provider": "Tech Provider"
+    },
+    "sectionTitle": "Conexões de apps da Meta",
+    "sectionDescription": "Os tokens que usamos para ler suas WABAs. Substitua um token se ele pode ter vazado.",
+    "loading": "Carregando as conexões de apps da Meta…",
+    "empty": "Ainda não há conexões de apps da Meta. Conecte uma WABA para começar o monitoramento.",
+    "connectionTitle": "Conexão de app da Meta",
+    "tokenEnding": "Token terminado em {last4}",
+    "add": "Adicionar uma conexão de app da Meta",
+    "cancel": "Cancelar",
+    "rotate": "Substituir token",
+    "rotateHint": "Verificamos se o novo token consegue ler todas as WABAs desta conexão antes de substituir o anterior.",
+    "newTokenLabel": "Novo token de usuário do sistema",
+    "saveToken": "Substituir token",
+    "saving": "Verificando com a Meta…",
+    "rotated": "Token substituído. Revogue o token anterior nas Configurações do negócio da Meta.",
+    "remove": "Remover",
+    "removeConfirmTitle": "Remover esta conexão de app da Meta?",
+    "removeConfirmBody": "O monitoramento das WABAs dela é interrompido e o token armazenado é excluído. Depois, essas WABAs podem ser conectadas de novo.",
+    "removeConfirm": "Remover conexão",
+    "removing": "Removendo…",
+    "removed": "A conexão de app da Meta foi removida.",
+    "loadFailed": "Não conseguimos carregar suas conexões de apps da Meta.",
+    "retry": "Tentar novamente"
   }
 }

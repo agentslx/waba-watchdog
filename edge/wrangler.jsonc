@@ -13,6 +13,7 @@
     // deployment/src/domains.ts (a deployment test checks it).
     "ROUTES": [
       { "prefix": "/webhooks/meta/", "domain": "ingest", "origin": "http://localhost:8081" },
+      { "prefix": "/connections", "domain": "ingest", "origin": "http://localhost:8081" },
       { "prefix": "/workspace", "domain": "workspace", "origin": "http://localhost:8082" },
       { "prefix": "/billing", "domain": "billing", "origin": "http://localhost:8083" },
       { "prefix": "/billing/checkout", "domain": "billing", "origin": "http://localhost:8083", "rateLimit": true },

@@ -1,3 +1,4 @@
+pub mod manage_connections;
 pub mod normalize_webhook;
 pub mod receive_webhook;
 pub mod record_observations;

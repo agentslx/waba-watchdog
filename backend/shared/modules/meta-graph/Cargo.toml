@@ -1,0 +1,30 @@
+[package]
+name = "infra-meta-graph"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# Meta Graph API client (WhatsApp Business Management API). Product only
+# (ADR-0008): stays out of the saas-template.
+[features]
+# Fake Meta Graph server (wiremock) for tests: tokens, WABAs, Phone Numbers,
+# Templates, throttling.
+fake = ["dep:wiremock"]
+
+[dependencies]
+infra-http.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["time"] }
+tracing.workspace = true
+wiremock = { workspace = true, optional = true }
+
+[dev-dependencies]
+tokio.workspace = true
+
+[[test]]
+name = "client"
+required-features = ["fake"]

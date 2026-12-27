@@ -26,6 +26,10 @@
 // expired, `USEDUP` used up, `ANNUALONLY` valid on annual only; anything else is
 // `discount_code_invalid`. The founding-member offer is off unless a test calls
 // `setFoundingOffer`; then annual checkouts without a code get `FOUNDING_DISCOUNT_ID`.
+//
+// Meta App Connections (the `ingest` API, /connections): fake system user tokens in
+// `META_TOKENS` (anything else is `token_invalid`); each connects WABA 1001 (EUR) unless
+// noted. Rotation accepts any known token that reads the connection's WABAs.
 import { isDisposable, MockAuthApi, type TokenClaims } from "@waba/auth/testing";
 import { APP_LOCALES } from "@waba/i18n";
 
@@ -41,8 +45,54 @@ function knownZone(zone: string): boolean {
 }
 import { type BillingCycle, getPlan, type PlanId, TRIAL_DAYS, TRIAL_PLAN } from "@waba/plans";
 import { http, HttpResponse } from "msw";
-import type { Profile, Billing, CheckoutOrder, CheckoutSession, FoundingOffer, PlanOrder, Subscription } from "../src/lib/api";
+import type {
+  Billing,
+  CheckoutOrder,
+  CheckoutSession,
+  ConnectedWaba,
+  FoundingOffer,
+  MetaConnection,
+  PlanOrder,
+  Profile,
+  Subscription,
+} from "../src/lib/api";
 import type { Finding, LintRequest, LintResult, LintReview, LintUsage, ReviewFailure } from "../src/lib/lint-api";
+
+/** WABA 1001 as the fake Meta discovers it. */
+export const MOCK_WABA: ConnectedWaba = {
+  id: "1001",
+  name: "Acme Support",
+  currency: "EUR",
+  phone_numbers: [
+    { id: "2001", display_phone_number: "+1 555-0100", verified_name: "Acme", quality_rating: "GREEN" },
+    { id: "2002", display_phone_number: "+1 555-0101", verified_name: "Acme Sales", quality_rating: "YELLOW" },
+  ],
+  template_count: 3,
+  discovered_at: 1798300000,
+};
+
+/** WABA 1002, only reachable by naming it (`META_TOKENS.noTargets`). */
+export const MOCK_WABA_2: ConnectedWaba = {
+  id: "1002",
+  name: "Acme Brasil",
+  currency: "BRL",
+  phone_numbers: [{ id: "2003", display_phone_number: "+55 11 5555-0100", verified_name: "Acme BR", quality_rating: "GREEN" }],
+  template_count: 0,
+  discovered_at: 1798300000,
+};
+
+/** Fake system user tokens (test only). */
+export const META_TOKENS = {
+  readOnly: "EAAFakeTokenReadOnly0001",
+  /** Another read-only token for WABA 1001 (rotation). */
+  readOnly2: "EAAFakeTokenReadOnly0002",
+  /** Can also send messages: `read_only: false`. */
+  messaging: "EAAFakeTokenMessaging0001",
+  /** Meta lists no WABA: `waba_id_required` unless `waba_id` 1002 is sent. */
+  noTargets: "EAAFakeTokenNoTargets0001",
+  /** Its WABA belongs to another Workspace. */
+  taken: "EAAFakeTokenTakenWaba0001",
+} as const;
 
 /**
  * Lint fake (`templates` API): a few phrases per language instead of the backend rule set.
@@ -309,6 +359,31 @@ export class MockApi {
     return { period: "2026-12", used, limit, remaining };
   }
 
+  /** Meta App Connections per Workspace id. */
+  readonly connections = new Map<string, MetaConnection[]>();
+  private connectionSeq = 0;
+
+  /** Pre-connects WABA 1001 for `email`'s Workspace (token ending `0001`). */
+  seedConnection(email: string): MetaConnection {
+    const profile = this.profile(email);
+    if (!profile) throw new Error(`seed ${email} first`);
+    return this.addConnection(profile.workspace.id, META_TOKENS.readOnly, [MOCK_WABA]);
+  }
+
+  private addConnection(workspaceId: string, token: string, wabas: ConnectedWaba[]): MetaConnection {
+    this.connectionSeq += 1;
+    const connection: MetaConnection = {
+      id: `conn-${this.connectionSeq}`,
+      data_mode: "polling",
+      token_last4: token.slice(-4),
+      created_at: 1798300000,
+      token_updated_at: null,
+      wabas: structuredClone(wabas),
+    };
+    this.connections.set(workspaceId, [...(this.connections.get(workspaceId) ?? []), connection]);
+    return connection;
+  }
+
   /** Sets the billing state of `email`'s Workspace (default: `trialBilling`). */
   setBilling(email: string, billing: (workspaceId: string) => Billing): void {
     const profile = this.profile(email);
@@ -401,6 +476,55 @@ export class MockApi {
         if (!locale) return error(422, "invalid_language");
         profile.user.language = locale;
         return HttpResponse.json(profile);
+      }),
+      http.get("*/connections", ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        return HttpResponse.json({ connections: this.connections.get(profile.workspace.id) ?? [] });
+      }),
+      http.post("*/connections", async ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        const body = (await request.json()) as { system_user_token?: string; waba_id?: string };
+        const token = body.system_user_token?.trim() ?? "";
+        const known = Object.values(META_TOKENS) as string[];
+        if (!known.includes(token)) return error(422, "token_invalid");
+        if (token === META_TOKENS.taken) return error(409, "waba_already_connected");
+        let wabas = [MOCK_WABA];
+        if (token === META_TOKENS.noTargets) {
+          if (!body.waba_id) return error(422, "waba_id_required");
+          if (body.waba_id !== MOCK_WABA_2.id) return error(422, "waba_not_accessible");
+          wabas = [MOCK_WABA_2];
+        }
+        const mine = this.connections.get(profile.workspace.id) ?? [];
+        if (mine.some((c) => c.wabas.some((w) => wabas.some((x) => x.id === w.id))))
+          return error(409, "waba_already_in_workspace");
+        const connection = this.addConnection(profile.workspace.id, token, wabas);
+        return HttpResponse.json({ connection, read_only: token !== META_TOKENS.messaging }, { status: 201 });
+      }),
+      http.put("*/connections/:id/token", async ({ request, params }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        const connection = (this.connections.get(profile.workspace.id) ?? []).find((c) => c.id === params.id);
+        if (!connection) return error(404, "connection_not_found");
+        const { system_user_token: token = "" } = (await request.json()) as { system_user_token?: string };
+        const readers: string[] = [META_TOKENS.readOnly, META_TOKENS.readOnly2, META_TOKENS.messaging];
+        if (!(Object.values(META_TOKENS) as string[]).includes(token)) return error(422, "token_invalid");
+        if (!readers.includes(token)) return error(422, "waba_not_accessible");
+        connection.token_last4 = token.slice(-4);
+        connection.token_updated_at = 1798400000;
+        return HttpResponse.json({ connection, read_only: token !== META_TOKENS.messaging });
+      }),
+      http.delete("*/connections/:id", ({ request, params }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        const list = this.connections.get(profile.workspace.id) ?? [];
+        if (!list.some((c) => c.id === params.id)) return error(404, "connection_not_found");
+        this.connections.set(
+          profile.workspace.id,
+          list.filter((c) => c.id !== params.id),
+        );
+        return new HttpResponse(null, { status: 204 });
       }),
       http.get("*/billing", ({ request }) => {
         const profile = this.authed(request);

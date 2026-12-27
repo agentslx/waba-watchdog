@@ -1,0 +1,385 @@
+//! Meta Graph API client for the WhatsApp Business Management API: token
+//! inspection, WABAs, Phone Numbers, Templates. Product only (ADR-0008).
+//!
+//! ```ignore
+//! let graph = GraphClient::new(infra.http.clone(), &config.meta_graph_url); // Infra::from_config
+//! let token = graph.debug_token(user_token).await?;     // scopes + WABA ids the token may read
+//! let waba = graph.waba(user_token, "102290129340398").await?;
+//! let phones = graph.phone_numbers(user_token, &waba.id).await?;   // all pages
+//! ```
+//!
+//! - Rate limits: throttled answers (codes 4, 17, 32, 613, 80004, 80008,
+//!   130429, HTTP 429) and transient ones (codes 1, 2, `is_transient`, 5xx)
+//!   are retried with backoff, honoring `Retry-After` and
+//!   `X-Business-Use-Case-Usage` (`estimated_time_to_regain_access`). A wait
+//!   longer than [`RetryPolicy::max_wait`] is not slept: the call fails with
+//!   [`Error::RateLimited`] (see `throttle.rs`).
+//! - Tokens travel in the `Authorization` header, never in a logged URL.
+//!   `debug_token` needs the token as a query value too: errors never carry
+//!   URLs (`reqwest::Error::without_url`), and nothing here logs requests.
+//! - Meta ids are strings end to end.
+//! - Tests: feature `fake` ([`fake::FakeMeta`], a wiremock Graph server).
+
+pub mod throttle;
+
+#[cfg(feature = "fake")]
+pub mod fake;
+
+use std::time::Duration;
+
+use reqwest::{Client, Url};
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+
+pub use throttle::RetryPolicy;
+use throttle::{Class, classify, parse_error, wait_hint};
+
+/// Graph API version we call. Bump with Meta's version lifecycle.
+pub const GRAPH_API_VERSION: &str = "v24.0";
+
+/// Production base URL (`META_GRAPH_URL` overrides it, e.g. a fake server).
+pub const DEFAULT_BASE_URL: &str = "https://graph.facebook.com/v24.0";
+
+/// The scope a read-only connection needs.
+pub const SCOPE_MANAGEMENT: &str = "whatsapp_business_management";
+/// The scope that allows sending messages (not needed, not wanted).
+pub const SCOPE_MESSAGING: &str = "whatsapp_business_messaging";
+
+/// Stop following `paging.next` after this many pages (guards a loop).
+const MAX_PAGES: usize = 50;
+const PAGE_SIZE: &str = "100";
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("access token is invalid, expired or revoked")]
+    InvalidToken,
+    #[error("the token lacks a permission for this call (code {code})")]
+    PermissionDenied { code: i64 },
+    #[error("object does not exist or is not visible to the token")]
+    NotFound,
+    /// Throttled and Meta's wait is longer than we sleep. `retry_after` is
+    /// Meta's hint, when it gave one.
+    #[error("rate limited by Meta")]
+    RateLimited { retry_after: Option<Duration> },
+    /// Transport failure or a transient Meta error that outlived retries.
+    #[error("Meta Graph API unavailable: {0}")]
+    Unavailable(String),
+    #[error("Graph API error (HTTP {status}, code {code}): {message}")]
+    Api {
+        status: u16,
+        code: i64,
+        message: String,
+    },
+    #[error("unexpected Graph API response: {0}")]
+    Decode(String),
+}
+
+/// `GET /debug_token`: what a token is and what it may read.
+#[derive(Debug, Clone, Deserialize)]
+pub struct TokenInfo {
+    #[serde(default)]
+    pub is_valid: bool,
+    #[serde(default)]
+    pub app_id: Option<String>,
+    /// `SYSTEM_USER`, `USER`, ...
+    #[serde(default, rename = "type")]
+    pub token_type: Option<String>,
+    #[serde(default)]
+    pub scopes: Vec<String>,
+    #[serde(default)]
+    pub granular_scopes: Vec<GranularScope>,
+    /// Unix seconds; 0 = never.
+    #[serde(default)]
+    pub expires_at: Option<i64>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct GranularScope {
+    pub scope: String,
+    /// Asset ids (WABA ids for the WhatsApp scopes). `None` = all assets the
+    /// token's user can reach (Meta does not list them).
+    #[serde(default)]
+    pub target_ids: Option<Vec<String>>,
+}
+
+impl TokenInfo {
+    pub fn has_scope(&self, scope: &str) -> bool {
+        self.scopes.iter().any(|s| s == scope)
+    }
+
+    /// WABA ids listed for `whatsapp_business_management`; empty when Meta
+    /// does not list targets.
+    pub fn waba_ids(&self) -> Vec<String> {
+        let mut ids: Vec<String> = self
+            .granular_scopes
+            .iter()
+            .filter(|g| g.scope == SCOPE_MANAGEMENT)
+            .filter_map(|g| g.target_ids.clone())
+            .flatten()
+            .collect();
+        ids.sort();
+        ids.dedup();
+        ids
+    }
+}
+
+/// A WhatsApp Business Account.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Waba {
+    pub id: String,
+    #[serde(default)]
+    pub name: Option<String>,
+    /// ISO 4217, Meta's billing currency of the WABA.
+    #[serde(default)]
+    pub currency: Option<String>,
+    /// Meta's numeric time zone id, as a string.
+    #[serde(default)]
+    pub timezone_id: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct PhoneNumber {
+    pub id: String,
+    #[serde(default)]
+    pub display_phone_number: Option<String>,
+    #[serde(default)]
+    pub verified_name: Option<String>,
+    /// `GREEN`, `YELLOW`, `RED`, `UNKNOWN`.
+    #[serde(default)]
+    pub quality_rating: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct MessageTemplate {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub language: Option<String>,
+    #[serde(default)]
+    pub status: Option<String>,
+    /// `MARKETING`, `UTILITY`, `AUTHENTICATION`.
+    #[serde(default)]
+    pub category: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct DataEnvelope<T> {
+    data: T,
+}
+
+#[derive(Deserialize)]
+struct Page<T> {
+    #[serde(default = "Vec::new")]
+    data: Vec<T>,
+    #[serde(default)]
+    paging: Option<Paging>,
+}
+
+#[derive(Deserialize)]
+struct Paging {
+    #[serde(default)]
+    cursors: Option<Cursors>,
+    #[serde(default)]
+    next: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Cursors {
+    #[serde(default)]
+    after: Option<String>,
+}
+
+/// Graph API client over the shared `infra_http` client. Cheap to clone.
+#[derive(Clone)]
+pub struct GraphClient {
+    http: Client,
+    base_url: String,
+    retry: RetryPolicy,
+}
+
+impl GraphClient {
+    /// `base_url` = [`DEFAULT_BASE_URL`] in production (version included).
+    pub fn new(http: Client, base_url: impl Into<String>) -> Self {
+        GraphClient {
+            http,
+            base_url: base_url.into().trim_end_matches('/').to_owned(),
+            retry: RetryPolicy::default(),
+        }
+    }
+
+    pub fn with_retry(mut self, retry: RetryPolicy) -> Self {
+        self.retry = retry;
+        self
+    }
+
+    /// What `token` is: validity, scopes, WABA ids it may read.
+    pub async fn debug_token(&self, token: &str) -> Result<TokenInfo, Error> {
+        let page: DataEnvelope<TokenInfo> = self
+            .get(token, "debug_token", &[("input_token", token)])
+            .await?;
+        Ok(page.data)
+    }
+
+    pub async fn waba(&self, token: &str, waba_id: &str) -> Result<Waba, Error> {
+        self.get(
+            token,
+            waba_id,
+            &[("fields", "id,name,currency,timezone_id")],
+        )
+        .await
+    }
+
+    /// Every Phone Number of the WABA (all pages).
+    pub async fn phone_numbers(
+        &self,
+        token: &str,
+        waba_id: &str,
+    ) -> Result<Vec<PhoneNumber>, Error> {
+        self.get_all(
+            token,
+            &format!("{waba_id}/phone_numbers"),
+            "id,display_phone_number,verified_name,quality_rating",
+        )
+        .await
+    }
+
+    /// Every Template of the WABA (all pages).
+    pub async fn message_templates(
+        &self,
+        token: &str,
+        waba_id: &str,
+    ) -> Result<Vec<MessageTemplate>, Error> {
+        self.get_all(
+            token,
+            &format!("{waba_id}/message_templates"),
+            "id,name,language,status,category",
+        )
+        .await
+    }
+
+    /// Follows cursor paging (`paging.cursors.after` while `paging.next` is
+    /// set), at most [`MAX_PAGES`] pages.
+    async fn get_all<T: DeserializeOwned>(
+        &self,
+        token: &str,
+        path: &str,
+        fields: &str,
+    ) -> Result<Vec<T>, Error> {
+        let mut items = Vec::new();
+        let mut after: Option<String> = None;
+        for _ in 0..MAX_PAGES {
+            let mut query = vec![("fields", fields), ("limit", PAGE_SIZE)];
+            if let Some(cursor) = after.as_deref() {
+                query.push(("after", cursor));
+            }
+            let page: Page<T> = self.get(token, path, &query).await?;
+            items.extend(page.data);
+            after = page
+                .paging
+                .filter(|p| p.next.is_some())
+                .and_then(|p| p.cursors)
+                .and_then(|c| c.after);
+            if after.is_none() {
+                return Ok(items);
+            }
+        }
+        tracing::warn!(
+            pages = MAX_PAGES,
+            "Graph API paging stopped at the page limit"
+        );
+        Ok(items)
+    }
+
+    fn url(&self, path: &str, query: &[(&str, &str)]) -> Result<Url, Error> {
+        let mut url = Url::parse(&format!(
+            "{}/{}",
+            self.base_url,
+            path.trim_start_matches('/')
+        ))
+        .map_err(|e| Error::Decode(format!("bad Graph URL: {e}")))?;
+        if !query.is_empty() {
+            url.query_pairs_mut().extend_pairs(query);
+        }
+        Ok(url)
+    }
+
+    /// One GET with retries for throttled and transient answers.
+    async fn get<T: DeserializeOwned>(
+        &self,
+        token: &str,
+        path: &str,
+        query: &[(&str, &str)],
+    ) -> Result<T, Error> {
+        let url = self.url(path, query)?;
+        let mut attempt = 0;
+        loop {
+            attempt += 1;
+            let response = match self.http.get(url.clone()).bearer_auth(token).send().await {
+                Ok(r) => r,
+                Err(e) => {
+                    let retryable = e.is_timeout() || e.is_connect();
+                    let message = e.without_url().to_string();
+                    if retryable && let Some(wait) = self.retry.next_wait(attempt, None) {
+                        tracing::warn!(attempt, "Graph API request failed, retrying");
+                        tokio::time::sleep(wait).await;
+                        continue;
+                    }
+                    return Err(Error::Unavailable(message));
+                }
+            };
+            let status = response.status().as_u16();
+            let header = |name: &str| {
+                response
+                    .headers()
+                    .get(name)
+                    .and_then(|v| v.to_str().ok())
+                    .map(str::to_owned)
+            };
+            let hint = wait_hint(
+                header("retry-after").as_deref(),
+                header("x-business-use-case-usage").as_deref(),
+            );
+            let body = response
+                .bytes()
+                .await
+                .map_err(|e| Error::Unavailable(e.without_url().to_string()))?;
+            if (200..300).contains(&status) {
+                return serde_json::from_slice(&body).map_err(|e| Error::Decode(e.to_string()));
+            }
+            let error = parse_error(&body);
+            let class = classify(status, error.as_ref());
+            let error = error.unwrap_or_default();
+            match class {
+                Class::Throttled | Class::Transient => {
+                    if let Some(wait) = self.retry.next_wait(attempt, hint) {
+                        tracing::warn!(
+                            attempt,
+                            status,
+                            code = error.code,
+                            "Graph API throttled or busy, retrying"
+                        );
+                        tokio::time::sleep(wait).await;
+                        continue;
+                    }
+                    return Err(if class == Class::Throttled {
+                        Error::RateLimited { retry_after: hint }
+                    } else {
+                        Error::Unavailable(format!("HTTP {status}, code {}", error.code))
+                    });
+                }
+                Class::InvalidToken => return Err(Error::InvalidToken),
+                Class::PermissionDenied => {
+                    return Err(Error::PermissionDenied { code: error.code });
+                }
+                Class::NotFound => return Err(Error::NotFound),
+                Class::Other => {
+                    return Err(Error::Api {
+                        status,
+                        code: error.code,
+                        message: error.message,
+                    });
+                }
+            }
+        }
+    }
+}

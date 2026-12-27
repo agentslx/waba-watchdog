@@ -51,6 +51,9 @@ for (const locale of APP_LOCALES) {
 
     await expect(page).toHaveURL(`/${locale}/onboarding/`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.onboarding.title);
+    // Step 1 (connect a WABA) can be skipped; e2e/connections.spec.ts connects.
+    await expect(page.getByRole("heading", { level: 2, name: m.onboarding.connectTitle })).toBeVisible();
+    await page.getByRole("button", { name: m.onboarding.skip }).click();
     // Onboarding preselects the browser's time zone and the UI language; both stay changeable.
     await expect(page.getByLabel(m.workspaceSettings.timezoneLabel, { exact: true })).toHaveValue(BROWSER_ZONE);
     await page.getByLabel(m.workspaceSettings.timezoneLabel, { exact: true }).selectOption("Asia/Jakarta");
@@ -132,6 +135,7 @@ test("language chosen in onboarding becomes the app language", async ({ page, ap
   const m = APP_MESSAGES.en;
   await page.goto("/en/sign-up/");
   await enterWithCode(page, "en", "lan@acme.example");
+  await page.getByRole("button", { name: m.onboarding.skip }).click();
   await page.getByLabel(m.workspaceSettings.languageLabel, { exact: true }).selectOption("vi");
   await page.getByRole("button", { name: m.workspaceSettings.submitOnboarding }).click();
   await expect(page).toHaveURL("/vi/");

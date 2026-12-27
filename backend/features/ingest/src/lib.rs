@@ -1,5 +1,9 @@
-//! `ingest` Lambda: receives Meta webhooks per Meta App Connection (no user
-//! auth; trust comes from the verify token and `X-Hub-Signature-256`).
+//! `ingest` Lambda: data acquisition for every Data Mode (ADR-0005).
+//! - Webhook: receives Meta webhooks per Meta App Connection (no user
+//!   auth; trust comes from the verify token and `X-Hub-Signature-256`).
+//! - Polling: owners connect WABAs with a read-only system user token
+//!   (`/connections`, user auth); WABAs, Phone Numbers and Templates are
+//!   discovered over the Graph API (`infra-meta-graph`).
 //!
 //! Layers: `presentation` (HTTP) -> `domain` (use cases, repository traits)
 //! <- `data` (repository impls). `domain` depends on no infra crate.
@@ -13,31 +17,41 @@ pub mod presentation;
 use std::sync::Arc;
 
 use axum::Router;
+use infra_auth::SharedVerifier;
 use infra_cipher::Cipher;
 use infra_clock::SharedClock;
 use infra_db::Db;
 use infra_event_bus::EventBus;
 use infra_health::HealthCounters;
+use infra_meta_graph::GraphClient;
 
+use crate::data::datasources::meta_graph_datasource::GraphMetaApi;
 use crate::data::repository_impl::{
     BusObservationPublisher, DbConnectionRepository, DbObservationRepository, DbPayloadRepository,
 };
+use crate::data::workspace_impl::{BusCurrencySuggestions, DirectoryMemberships};
 use crate::domain::entities::recipient::PhoneHashKey;
+use crate::presentation::connections_handler::{self, ConnectionsState};
 use crate::presentation::lambda_handler::{self, AppState};
 
 /// Live handles the feature runs on. `main.rs` builds it with
 /// [`Infra::from_config`]; tests build it directly (`Db::memory()`, a test
-/// keyring, a `MemoryBus`, a clock).
+/// keyring, a `MemoryBus`, a clock, a fake verifier, a `GraphClient` on the
+/// fake Meta server).
 #[derive(Clone)]
 pub struct Infra {
     pub db: Db,
     pub cipher: Arc<dyn Cipher>,
-    /// Where new Observations are published.
+    /// Where new Observations and currency suggestions are published.
     pub bus: Arc<dyn EventBus>,
     /// Keys the Recipient Hash that replaces recipient phone numbers.
     pub phone_hash_key: Arc<PhoneHashKey>,
     /// Receive and creation times (tests: `FakeClock`).
     pub clock: SharedClock,
+    /// Our access tokens on the `/connections` routes.
+    pub verifier: SharedVerifier,
+    /// Graph API over the shared HTTP client.
+    pub graph: GraphClient,
 }
 
 impl Infra {
@@ -59,5 +73,15 @@ pub fn app(infra: Infra) -> Router {
         health: HealthCounters::new(infra.db.clone(), infra.clock.clone()),
         clock: infra.clock.clone(),
     };
-    lambda_handler::router(state)
+    let connections = ConnectionsState {
+        memberships: Arc::new(DirectoryMemberships::new(
+            workspace::directory::Directory::new(infra.db.clone()),
+        )),
+        connections: Arc::new(infra.connections()),
+        graph: Arc::new(GraphMetaApi::new(infra.graph.clone())),
+        suggestions: Arc::new(BusCurrencySuggestions::new(infra.bus.clone())),
+        verifier: infra.verifier.clone(),
+        clock: infra.clock.clone(),
+    };
+    lambda_handler::router(state).merge(connections_handler::router(connections))
 }

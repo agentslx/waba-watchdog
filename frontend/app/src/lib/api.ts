@@ -1,4 +1,4 @@
-// Client for the `workspace` and `billing` APIs. Contract: backend/features/workspace (see
+// Client for the `workspace`, `billing` and `ingest` (Meta App Connections) APIs. Contract: backend/features/workspace (see
 // .scratch/waba-watchdog-mvp/issues/07-signup-workspace.md, Comments).
 // Errors carry a stable `code` that the UI translates under `errors.*`.
 import { check, createJsonApi, JsonApiError, type Decoder, decoder } from "@waba/auth";
@@ -103,6 +103,52 @@ export interface CheckoutSession {
   success_url: string;
 }
 
+/** How we get data for a WABA. */
+export type DataMode = "polling" | "webhook" | "tech_provider";
+
+export interface PhoneNumberInfo {
+  /** Meta id, a string. */
+  id: string;
+  display_phone_number: string | null;
+  verified_name: string | null;
+  /** GREEN, YELLOW, RED, UNKNOWN. */
+  quality_rating: string | null;
+}
+
+export interface ConnectedWaba {
+  /** Meta WABA id, a string. */
+  id: string;
+  name: string | null;
+  /** Meta's currency of the WABA (ISO 4217). */
+  currency: string | null;
+  phone_numbers: PhoneNumberInfo[];
+  template_count: number;
+  discovered_at: number;
+}
+
+/** A Meta App Connection. The token never comes back, only its last 4 characters. */
+export interface MetaConnection {
+  id: string;
+  data_mode: DataMode;
+  token_last4: string | null;
+  created_at: number;
+  token_updated_at: number | null;
+  wabas: ConnectedWaba[];
+}
+
+/** `POST /connections` and `PUT /connections/{id}/token`. */
+export interface Connected {
+  connection: MetaConnection;
+  /** False when the token can also send messages. */
+  read_only: boolean;
+}
+
+export interface ConnectRequest {
+  system_user_token: string;
+  /** Only when the backend answers `waba_id_required`. */
+  waba_id?: string;
+}
+
 export interface WorkspacePatch {
   timezone?: string;
   currency?: string;
@@ -140,6 +186,17 @@ export const API_ERROR_CODES = [
   "discount_code_not_applicable",
   // A feature flag is off for this Workspace (any API).
   "feature_disabled",
+  "workspace_required",
+  "token_invalid",
+  "token_missing_scope",
+  "waba_id_required",
+  "waba_not_accessible",
+  "too_many_wabas",
+  "waba_already_connected",
+  "waba_already_in_workspace",
+  "connection_not_found",
+  "meta_rate_limited",
+  "meta_unavailable",
   "network",
   "generic",
 ] as const;
@@ -187,6 +244,24 @@ const decodeCheckout = decoder<CheckoutSession>(
     success_url: check.string,
   }),
 );
+const connectionShape = check.shape({
+  id: check.string,
+  data_mode: check.string,
+  token_last4: check.nullable(check.string),
+  wabas: check.arrayOf(
+    check.shape({
+      id: check.string,
+      currency: check.nullable(check.string),
+      phone_numbers: check.arrayOf(check.shape({ id: check.string })),
+      template_count: check.number,
+    }),
+  ),
+});
+const decodeConnections = decoder<{ connections: MetaConnection[] }>(
+  "connections",
+  check.shape({ connections: check.arrayOf(connectionShape) }),
+);
+const decodeConnected = decoder<Connected>("Connected", check.shape({ connection: connectionShape, read_only: check.boolean }));
 const decodePortal = decoder<{ url: string }>("portal", check.shape({ url: check.string }));
 
 /** Provisions the Workspace on first call. */
@@ -224,3 +299,19 @@ export const changePlan = (token: string, order: PlanOrder) =>
 /** A fresh Paddle customer portal URL (payment method, invoices, cancel). Never cache it. */
 export const openPortal = (token: string) =>
   request("POST", "/billing/portal", token, {}, config.billingApiUrl, decodePortal);
+
+/** Meta App Connections of the Workspace (owner only). */
+export const listConnections = async (token: string) =>
+  (await request("GET", "/connections", token, undefined, config.ingestApiUrl, decodeConnections)).connections;
+
+/** Validates the token against the WABA with Meta, then stores it and discovers WABAs, Phone Numbers, Templates. */
+export const createConnection = (token: string, body: ConnectRequest) =>
+  request("POST", "/connections", token, body, config.ingestApiUrl, decodeConnected);
+
+/** Replaces the system user token after Meta confirms it reads every WABA of the connection. */
+export const rotateConnectionToken = (token: string, id: string, systemUserToken: string) =>
+  request("PUT", `/connections/${encodeURIComponent(id)}/token`, token, { system_user_token: systemUserToken }, config.ingestApiUrl, decodeConnected);
+
+/** Removes the connection; its WABAs stop being monitored. */
+export const removeConnection = (token: string, id: string) =>
+  request<null>("DELETE", `/connections/${encodeURIComponent(id)}`, token, undefined, config.ingestApiUrl);

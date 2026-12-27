@@ -109,10 +109,12 @@ impl Currency {
 }
 
 /// Where the Workspace Currency came from. A `Default` currency is replaced
-/// by the first WABA's Meta currency; a `User` choice is kept.
+/// by the first suggestion (the first WABA's Meta currency); a `Suggested`
+/// or `User` currency is kept.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CurrencySource {
     Default,
+    Suggested,
     User,
 }
 
@@ -144,10 +146,18 @@ pub struct SettingsPatch {
     pub timezone: Option<Timezone>,
     pub currency: Option<Currency>,
     pub onboarding_completed: Option<bool>,
+    /// Replaces the currency only while it is the initial default.
+    pub suggested_currency: Option<Currency>,
 }
 
 impl SettingsPatch {
     pub fn apply(&self, settings: &mut WorkspaceSettings) {
+        if let Some(c) = &self.suggested_currency
+            && settings.currency_source == CurrencySource::Default
+        {
+            settings.currency = c.clone();
+            settings.currency_source = CurrencySource::Suggested;
+        }
         if let Some(tz) = &self.timezone {
             settings.timezone = tz.clone();
         }

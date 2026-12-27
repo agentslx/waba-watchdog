@@ -12,6 +12,7 @@ use uuid::Uuid;
 use crate::data::datasources::db_datasource::{
     MetaAppConnectionRow, ObservationDedupeRow, WebhookDedupeRow, WebhookPayloadRow, connection_key,
 };
+use crate::domain::entities::connection::{DataMode, token_hint};
 use crate::domain::entities::meta_app_connection::{MetaAppConnection, hash_verify_token};
 use crate::domain::entities::observation_scope::{
     OBSERVATION_DEDUPE_RETENTION_SECS, ObservationScope,
@@ -25,13 +26,13 @@ use crate::domain::repositories::{
 };
 
 const APP_SECRET_FIELD: &str = "app_secret";
-const SYSTEM_USER_TOKEN_FIELD: &str = "system_user_token";
+pub(crate) const SYSTEM_USER_TOKEN_FIELD: &str = "system_user_token";
 
-fn aad(workspace_id: &str, connection_id: &str, field: &str) -> Aad {
+pub(crate) fn aad(workspace_id: &str, connection_id: &str, field: &str) -> Aad {
     Aad::new(&[workspace_id, connection_id, field])
 }
 
-fn repo_err(err: impl std::fmt::Display) -> RepositoryError {
+pub(crate) fn repo_err(err: impl std::fmt::Display) -> RepositoryError {
     RepositoryError(err.to_string())
 }
 
@@ -50,11 +51,12 @@ pub struct CreatedConnection {
 }
 
 /// Meta App Connections in the db, secrets sealed with the cipher.
+/// Management (Polling connect, rotate, remove): `connections_impl.rs`.
 #[derive(Clone)]
 pub struct DbConnectionRepository {
-    db: Db,
-    cipher: Arc<dyn Cipher>,
-    clock: SharedClock,
+    pub(crate) db: Db,
+    pub(crate) cipher: Arc<dyn Cipher>,
+    pub(crate) clock: SharedClock,
 }
 
 impl DbConnectionRepository {
@@ -76,17 +78,20 @@ impl DbConnectionRepository {
                 .map_err(repo_err)
         };
         let row = MetaAppConnectionRow {
-            app_secret: seal(APP_SECRET_FIELD, &new.app_secret)?,
+            data_mode: DataMode::Webhook.as_str().to_owned(),
+            app_secret: Some(seal(APP_SECRET_FIELD, &new.app_secret)?),
             system_user_token: new
                 .system_user_token
                 .as_deref()
                 .map(|token| seal(SYSTEM_USER_TOKEN_FIELD, token))
                 .transpose()?,
-            verify_token_sha256: hash_verify_token(&verify_token),
+            token_hint: new.system_user_token.as_deref().map(token_hint),
+            verify_token_sha256: Some(hash_verify_token(&verify_token)),
             created_at: self.clock.now(),
+            token_updated_at: None,
             connection_id: connection_id.clone(),
             workspace_id: new.workspace_id,
-            app_id: new.app_id,
+            app_id: Some(new.app_id),
         };
         self.db
             .table::<MetaAppConnectionRow>()
@@ -115,10 +120,16 @@ impl ConnectionRepository for DbConnectionRepository {
         else {
             return Ok(None);
         };
+        // Polling connections have no webhook (no App Secret, no verify token).
+        let (Some(sealed_secret), Some(verify_token_sha256)) =
+            (&row.app_secret, &row.verify_token_sha256)
+        else {
+            return Ok(None);
+        };
         let app_secret = self
             .cipher
             .open(
-                &row.app_secret,
+                sealed_secret,
                 &aad(&row.workspace_id, &row.connection_id, APP_SECRET_FIELD),
             )
             .map_err(repo_err)?;
@@ -126,7 +137,7 @@ impl ConnectionRepository for DbConnectionRepository {
             app_secret: String::from_utf8(app_secret).map_err(repo_err)?,
             connection_id: row.connection_id,
             workspace_id: row.workspace_id,
-            verify_token_sha256: row.verify_token_sha256,
+            verify_token_sha256: verify_token_sha256.clone(),
         }))
     }
 }
