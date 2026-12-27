@@ -2,6 +2,7 @@ import { Card, EmptyState, PageHeader } from "@waba/ui";
 import { Settings } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { MetaConnections } from "@/components/meta-connections";
 import { WorkspaceSettingsForm } from "@/components/workspace-settings-form";
 import type { LocalePageProps } from "@/lib/page-props";
 
@@ -24,6 +25,9 @@ export default async function SettingsPage({ params }: LocalePageProps) {
         <p className="mt-1 mb-5 text-sm text-muted-foreground">{t("workspaceDescription")}</p>
         <WorkspaceSettingsForm variant="settings" />
       </Card>
+      <div className="mb-6 max-w-2xl">
+        <MetaConnections />
+      </div>
       <EmptyState title={t("emptyTitle")} body={t("emptyBody")} icon={<Settings className="size-6" />} />
     </>
   );

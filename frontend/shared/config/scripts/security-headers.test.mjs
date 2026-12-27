@@ -47,6 +47,8 @@ describe("app", () => {
     assert.ok(directive(set, "connect-src").includes("https://api.watchdog.example"));
     assert.ok(!directive(set, "connect-src").includes("http://localhost:*"));
     assert.ok(directive(securityHeaders("app", {}), "connect-src").includes("http://localhost:*"));
+    // Unset per-Lambda URLs follow NEXT_PUBLIC_API_URL, like the app config.
+    assert.ok(!directive(securityHeaders("app", env), "connect-src").includes("http://localhost:*"));
   });
 
   it("loads Paddle.js and its checkout frame", () => {

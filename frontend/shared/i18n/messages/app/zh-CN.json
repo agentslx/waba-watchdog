@@ -63,7 +63,7 @@
     "title": "工作区设置",
     "description": "管理您的工作区、Meta 应用连接、通知渠道和预算。",
     "emptyTitle": "更多设置即将推出",
-    "emptyBody": "Meta 应用连接、通知渠道和预算将在后续版本中提供。",
+    "emptyBody": "通知渠道和预算将在后续版本中提供。",
     "workspaceTitle": "工作区",
     "workspaceDescription": "时区和工作区货币。"
   },
@@ -205,11 +205,28 @@
     "mfa_expired": "此登录步骤已过期，请重新登录。",
     "mfa_already_enabled": "两步验证已开启。",
     "mfa_not_enabled": "两步验证尚未开启。",
-    "mfa_enrollment_expired": "此设置已过期，请重新开始以获取新的二维码。"
+    "mfa_enrollment_expired": "此设置已过期，请重新开始以获取新的二维码。",
+    "workspace_required": "您的工作区尚未就绪。请刷新页面后重试。",
+    "token_invalid": "Meta 不接受此令牌。请确认已完整复制令牌，且令牌未过期或被撤销。",
+    "token_missing_scope": "此令牌缺少 whatsapp_business_management 权限。请生成具有该权限的新令牌。",
+    "waba_id_required": "Meta 未列出此令牌对应的 WABA。请输入要监控的 WABA 编号。",
+    "waba_not_accessible": "此令牌无法读取该 WABA。请在业务设置中将该 WABA 分配给系统用户，然后重试。",
+    "too_many_wabas": "此令牌可访问的 WABA 超过 40 个。请输入一个 WABA 编号进行连接。",
+    "waba_already_connected": "此 WABA 已由其他工作区监控。一个 WABA 只能属于一个工作区。",
+    "waba_already_in_workspace": "此 WABA 已在您的工作区中连接。如需使用新令牌，请替换其连接的令牌。",
+    "connection_not_found": "此 Meta 应用连接已不存在。请刷新页面。",
+    "meta_rate_limited": "Meta 目前正在限制请求，请几分钟后重试。",
+    "meta_unavailable": "暂时无法连接 Meta，请稍后重试。"
   },
   "onboarding": {
     "title": "设置您的工作区",
-    "description": "选择日期和金额的显示方式。之后可以随时在“工作区设置”中修改。"
+    "description": "先连接您的 WABA，再选择日期和金额的显示方式。之后可以随时在“工作区设置”中修改。",
+    "stepOf": "第 {current} 步，共 {total} 步",
+    "connectTitle": "连接您的 WABA",
+    "connectDescription": "我们会自动发现您的 WABA、电话号码和模板。您也可以稍后在“工作区设置”中连接。",
+    "settingsTitle": "时区、货币和语言",
+    "skip": "暂时跳过",
+    "continue": "继续"
   },
   "workspaceSettings": {
     "timezoneLabel": "时区",
@@ -221,7 +238,8 @@
     "submitOnboarding": "保存并继续",
     "submitSettings": "保存更改",
     "saving": "正在保存…",
-    "saved": "更改已保存。"
+    "saved": "更改已保存。",
+    "currencyFromWaba": "已根据您 WABA 在 Meta 中的货币预先选择。"
   },
   "consent": {
     "bannerTitle": "我们重视您的隐私",
@@ -379,5 +397,73 @@
     "foundingBadge": "创始会员价",
     "foundingNote": "前 100 位年付客户终身享受 {percent} 优惠。",
     "foundingBilledYearly": "按年收取 {amount}，原价 {listAmount}"
+  },
+  "connections": {
+    "setupQuestion": "您目前如何发送 WhatsApp 消息？",
+    "setupHint": "您的回答决定我们读取数据的方式。",
+    "setup": {
+      "bsp": "通过 BSP（解决方案提供商）",
+      "direct": "直接使用 Meta 的云端 API，并使用我们自己的 Meta 应用",
+      "unsure": "不确定"
+    },
+    "adviceTitle": "推荐的数据模式：Polling",
+    "adviceBody": "我们使用您自己 Meta 商务账户中的只读令牌读取您的 WABA、电话号码和模板。适用于所有 BSP，且不会改动您现有的任何设置。",
+    "adviceWebhookLater": "由于您使用自己的 Meta 应用，之后可以添加 Webhook 模式以获取实时数据。Polling 会继续运行作为保障。",
+    "guideTitle": "创建只读的系统用户令牌",
+    "guideIntro": "只需在您自己的 Meta 商务账户中操作一次，大约需要五分钟。",
+    "guideStep1": "在 Meta Business Suite 中打开“业务设置”，进入“用户 > 系统用户”。",
+    "guideStep2": "点击“添加”，为系统用户命名（例如 WABA Watchdog），并选择“员工”角色。",
+    "guideStep3": "点击“分配资产”，选择“WhatsApp 账户”，勾选要监控的每个 WABA，并授予该系统用户访问权限。",
+    "guideStep4": "点击“生成新令牌”，选择您企业的一个应用，将有效期设为“永不过期”，并且只勾选 {scope} 权限。",
+    "guideStep5": "复制令牌并粘贴到下方。我们会加密存储，并且只显示其最后 4 个字符。",
+    "guideLink": "打开业务设置",
+    "guideReadOnly": "具有此权限的令牌只能读取数据。WABA Watchdog 绝不会发送消息，也不会更改您 Meta 账户中的任何内容。",
+    "tokenLabel": "系统用户令牌",
+    "tokenHint": "保存前，我们会先向 Meta 验证该令牌。",
+    "wabaIdLabel": "WABA 编号",
+    "wabaIdHint": "在“业务设置 > 账户 > WhatsApp 账户”中可以查看每个 WABA 的编号。",
+    "connect": "连接",
+    "connecting": "正在向 Meta 验证…",
+    "connectedTitle": "WABA 已连接",
+    "connectedBody": "{count, plural, other {已找到 # 个 WABA，监控现已开始。}}",
+    "notReadOnlyTitle": "此令牌还可以发送消息",
+    "notReadOnlyBody": "监控可以正常运行，但我们建议使用只具有 {scope} 权限的令牌。请创建新令牌并替换当前令牌。",
+    "wabaId": "WABA 编号 {id}",
+    "currency": "Meta 货币：{currency}",
+    "phoneNumbers": "{count, plural, =0 {暂无电话号码} other {# 个电话号码}}",
+    "templates": "{count, plural, =0 {暂无模板} other {# 个模板}}",
+    "quality": {
+      "GREEN": "高质量",
+      "YELLOW": "中等质量",
+      "RED": "低质量",
+      "UNKNOWN": "尚未评级"
+    },
+    "dataMode": {
+      "polling": "Polling",
+      "webhook": "Webhook",
+      "tech_provider": "Tech Provider"
+    },
+    "sectionTitle": "Meta 应用连接",
+    "sectionDescription": "我们用于读取您 WABA 的令牌。如果令牌可能已泄露，请及时替换。",
+    "loading": "正在加载 Meta 应用连接…",
+    "empty": "尚无 Meta 应用连接。连接一个 WABA 即可开始监控。",
+    "connectionTitle": "Meta 应用连接",
+    "tokenEnding": "令牌尾号 {last4}",
+    "add": "添加 Meta 应用连接",
+    "cancel": "取消",
+    "rotate": "替换令牌",
+    "rotateHint": "替换旧令牌前，我们会确认新令牌可以读取此连接下的每个 WABA。",
+    "newTokenLabel": "新的系统用户令牌",
+    "saveToken": "替换令牌",
+    "saving": "正在向 Meta 验证…",
+    "rotated": "令牌已替换。请在 Meta 业务设置中撤销旧令牌。",
+    "remove": "移除",
+    "removeConfirmTitle": "要移除此 Meta 应用连接吗？",
+    "removeConfirmBody": "其下 WABA 的监控将停止，已存储的令牌也会被删除。之后可以重新连接这些 WABA。",
+    "removeConfirm": "移除连接",
+    "removing": "正在移除…",
+    "removed": "Meta 应用连接已移除。",
+    "loadFailed": "无法加载您的 Meta 应用连接。",
+    "retry": "重试"
   }
 }

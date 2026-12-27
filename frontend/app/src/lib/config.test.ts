@@ -36,6 +36,12 @@ describe("resolveConfig", () => {
     expect(resolveConfig({ NEXT_PUBLIC_AUTH_API_URL: "https://auth.example.com/" }).authApiUrl).toBe("https://auth.example.com");
   });
 
+  it("sends Meta App Connection calls to the local ingest server unless an API origin is set", () => {
+    expect(resolveConfig({}).ingestApiUrl).toBe("http://localhost:8081");
+    expect(resolveConfig({ NEXT_PUBLIC_API_URL: "https://api.example.com" }).ingestApiUrl).toBe("https://api.example.com");
+    expect(resolveConfig({ NEXT_PUBLIC_INGEST_API_URL: "http://localhost:9081/" }).ingestApiUrl).toBe("http://localhost:9081");
+  });
+
   it("offers Google sign-in only when configured", () => {
     expect(resolveConfig({}).authProviders).toEqual([]);
     expect(resolveConfig({ NEXT_PUBLIC_AUTH_PROVIDERS: "google, okta" }).authProviders).toEqual(["google"]);

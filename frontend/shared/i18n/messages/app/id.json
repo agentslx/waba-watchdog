@@ -63,7 +63,7 @@
     "title": "Pengaturan ruang kerja",
     "description": "Kelola ruang kerja, Koneksi Aplikasi Meta, kanal, dan anggaran Anda.",
     "emptyTitle": "Pengaturan lainnya segera hadir",
-    "emptyBody": "Koneksi Aplikasi Meta, kanal, dan anggaran akan tersedia dalam rilis mendatang.",
+    "emptyBody": "Kanal dan anggaran akan tersedia dalam rilis mendatang.",
     "workspaceTitle": "Ruang kerja",
     "workspaceDescription": "Zona waktu dan mata uang ruang kerja."
   },
@@ -205,11 +205,28 @@
     "mfa_expired": "Langkah masuk ini sudah kedaluwarsa. Silakan masuk lagi.",
     "mfa_already_enabled": "Verifikasi dua langkah sudah aktif.",
     "mfa_not_enabled": "Verifikasi dua langkah belum diaktifkan.",
-    "mfa_enrollment_expired": "Penyiapan ini sudah kedaluwarsa. Mulai lagi untuk mendapatkan kode QR baru."
+    "mfa_enrollment_expired": "Penyiapan ini sudah kedaluwarsa. Mulai lagi untuk mendapatkan kode QR baru.",
+    "workspace_required": "Ruang kerja Anda belum siap. Muat ulang halaman, lalu coba lagi.",
+    "token_invalid": "Meta tidak menerima token ini. Pastikan Anda menyalin token secara lengkap dan token belum kedaluwarsa atau dicabut.",
+    "token_missing_scope": "Token ini tidak memiliki izin whatsapp_business_management. Buat token baru dengan izin tersebut.",
+    "waba_id_required": "Meta tidak mencantumkan WABA untuk token ini. Masukkan ID WABA yang ingin Anda pantau.",
+    "waba_not_accessible": "Token ini tidak dapat membaca WABA tersebut. Tetapkan WABA ke pengguna sistem di Pengaturan Bisnis, lalu coba lagi.",
+    "too_many_wabas": "Token ini memberi akses ke lebih dari 40 WABA. Masukkan ID satu WABA untuk menghubungkannya.",
+    "waba_already_connected": "WABA ini sudah dipantau oleh ruang kerja lain. Satu WABA hanya dapat dimiliki oleh satu ruang kerja.",
+    "waba_already_in_workspace": "WABA ini sudah terhubung di ruang kerja Anda. Untuk memakai token baru, ganti token pada koneksinya.",
+    "connection_not_found": "Koneksi Aplikasi Meta ini sudah tidak ada. Muat ulang halaman.",
+    "meta_rate_limited": "Meta sedang membatasi permintaan. Silakan coba lagi dalam beberapa menit.",
+    "meta_unavailable": "Kami tidak dapat terhubung ke Meta. Silakan coba lagi sebentar lagi."
   },
   "onboarding": {
     "title": "Siapkan ruang kerja Anda",
-    "description": "Tentukan cara tanggal dan nominal uang ditampilkan. Anda dapat mengubahnya nanti di Pengaturan ruang kerja."
+    "description": "Hubungkan WABA Anda, lalu tentukan cara tanggal dan nominal uang ditampilkan. Anda dapat mengubah semuanya nanti di Pengaturan ruang kerja.",
+    "stepOf": "Langkah {current} dari {total}",
+    "connectTitle": "Hubungkan WABA Anda",
+    "connectDescription": "Kami menemukan WABA, nomor telepon, dan template Anda secara otomatis. Anda juga dapat menghubungkannya nanti di Pengaturan ruang kerja.",
+    "settingsTitle": "Zona waktu, mata uang, dan bahasa",
+    "skip": "Lewati untuk saat ini",
+    "continue": "Lanjutkan"
   },
   "workspaceSettings": {
     "timezoneLabel": "Zona waktu",
@@ -221,7 +238,8 @@
     "submitOnboarding": "Simpan dan lanjutkan",
     "submitSettings": "Simpan perubahan",
     "saving": "Menyimpan…",
-    "saved": "Perubahan Anda telah disimpan."
+    "saved": "Perubahan Anda telah disimpan.",
+    "currencyFromWaba": "Dipilih otomatis sesuai mata uang Meta untuk WABA Anda."
   },
   "consent": {
     "bannerTitle": "Kami menghargai privasi Anda",
@@ -379,5 +397,73 @@
     "foundingBadge": "Harga anggota pendiri",
     "foundingNote": "Diskon {percent} seumur hidup untuk 100 pelanggan tahunan pertama kami.",
     "foundingBilledYearly": "Ditagih {amount} per tahun, bukan {listAmount}"
+  },
+  "connections": {
+    "setupQuestion": "Bagaimana Anda mengirim pesan WhatsApp saat ini?",
+    "setupHint": "Jawaban Anda menentukan cara kami membaca data Anda.",
+    "setup": {
+      "bsp": "Melalui BSP (Business Solution Provider)",
+      "direct": "Langsung melalui Cloud API Meta, dengan aplikasi Meta milik kami sendiri",
+      "unsure": "Saya tidak yakin"
+    },
+    "adviceTitle": "Mode data yang disarankan: Polling",
+    "adviceBody": "Kami membaca WABA, nomor telepon, dan template Anda dengan token hanya-baca dari akun Meta Business milik Anda sendiri. Cara ini berfungsi dengan BSP mana pun, dan tidak ada yang berubah pada pengaturan Anda saat ini.",
+    "adviceWebhookLater": "Karena Anda menggunakan aplikasi Meta sendiri, Anda dapat menambahkan mode Webhook nanti untuk data real-time. Polling tetap berjalan sebagai cadangan.",
+    "guideTitle": "Buat token pengguna sistem hanya-baca",
+    "guideIntro": "Langkah ini cukup dilakukan sekali, di akun Meta Business Anda sendiri. Waktunya sekitar lima menit.",
+    "guideStep1": "Buka Pengaturan Bisnis di Meta Business Suite, lalu masuk ke Pengguna > Pengguna sistem.",
+    "guideStep2": "Klik Tambahkan, beri nama pengguna sistem (misalnya WABA Watchdog), lalu pilih peran Karyawan.",
+    "guideStep3": "Klik Tetapkan aset, pilih Akun WhatsApp, pilih setiap WABA yang ingin dipantau, lalu berikan akses kepada pengguna sistem.",
+    "guideStep4": "Klik Buat token baru, pilih aplikasi milik bisnis Anda, atur masa berlaku ke Tidak pernah, lalu pilih hanya izin {scope}.",
+    "guideStep5": "Salin token dan tempelkan di bawah. Kami menyimpannya dalam bentuk terenkripsi dan hanya menampilkan 4 karakter terakhirnya.",
+    "guideLink": "Buka Pengaturan Bisnis",
+    "guideReadOnly": "Dengan izin ini, token hanya dapat membaca data. WABA Watchdog tidak pernah mengirim pesan atau mengubah apa pun di akun Meta Anda.",
+    "tokenLabel": "Token pengguna sistem",
+    "tokenHint": "Kami memeriksa token ke Meta sebelum menyimpannya.",
+    "wabaIdLabel": "ID WABA",
+    "wabaIdHint": "ID setiap WABA tercantum di Pengaturan Bisnis > Akun > Akun WhatsApp.",
+    "connect": "Hubungkan",
+    "connecting": "Memeriksa ke Meta…",
+    "connectedTitle": "WABA terhubung",
+    "connectedBody": "{count, plural, other {Kami menemukan # WABA. Pemantauan dimulai sekarang.}}",
+    "notReadOnlyTitle": "Token ini juga dapat mengirim pesan",
+    "notReadOnlyBody": "Pemantauan tetap berjalan, tetapi kami menyarankan token yang hanya memiliki izin {scope}. Buat token baru, lalu ganti token ini.",
+    "wabaId": "ID WABA {id}",
+    "currency": "Mata uang Meta: {currency}",
+    "phoneNumbers": "{count, plural, =0 {Tidak ada nomor telepon} other {# nomor telepon}}",
+    "templates": "{count, plural, =0 {Tidak ada template} other {# template}}",
+    "quality": {
+      "GREEN": "Kualitas tinggi",
+      "YELLOW": "Kualitas sedang",
+      "RED": "Kualitas rendah",
+      "UNKNOWN": "Kualitas belum dinilai"
+    },
+    "dataMode": {
+      "polling": "Polling",
+      "webhook": "Webhook",
+      "tech_provider": "Tech Provider"
+    },
+    "sectionTitle": "Koneksi Aplikasi Meta",
+    "sectionDescription": "Token yang kami gunakan untuk membaca WABA Anda. Ganti token jika mungkin telah bocor.",
+    "loading": "Memuat Koneksi Aplikasi Meta…",
+    "empty": "Belum ada Koneksi Aplikasi Meta. Hubungkan WABA untuk mulai memantau.",
+    "connectionTitle": "Koneksi Aplikasi Meta",
+    "tokenEnding": "Token berakhiran {last4}",
+    "add": "Tambahkan Koneksi Aplikasi Meta",
+    "cancel": "Batal",
+    "rotate": "Ganti token",
+    "rotateHint": "Kami memastikan token baru dapat membaca setiap WABA pada koneksi ini sebelum menggantikan token lama.",
+    "newTokenLabel": "Token pengguna sistem baru",
+    "saveToken": "Ganti token",
+    "saving": "Memeriksa ke Meta…",
+    "rotated": "Token telah diganti. Cabut token lama di Pengaturan Bisnis Meta.",
+    "remove": "Hapus",
+    "removeConfirmTitle": "Hapus Koneksi Aplikasi Meta ini?",
+    "removeConfirmBody": "Pemantauan WABA-nya akan berhenti dan token yang tersimpan akan dihapus. Setelah itu, WABA tersebut dapat dihubungkan kembali.",
+    "removeConfirm": "Hapus koneksi",
+    "removing": "Menghapus…",
+    "removed": "Koneksi Aplikasi Meta telah dihapus.",
+    "loadFailed": "Kami tidak dapat memuat Koneksi Aplikasi Meta Anda.",
+    "retry": "Coba lagi"
   }
 }

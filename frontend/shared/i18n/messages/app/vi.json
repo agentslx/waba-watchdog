@@ -63,7 +63,7 @@
     "title": "Cài đặt không gian làm việc",
     "description": "Quản lý không gian làm việc, kết nối ứng dụng Meta, kênh nhận cảnh báo và ngân sách.",
     "emptyTitle": "Các phần cài đặt khác sắp ra mắt",
-    "emptyBody": "Kết nối ứng dụng Meta, kênh nhận cảnh báo và ngân sách sẽ có trong phiên bản sắp tới.",
+    "emptyBody": "Kênh nhận cảnh báo và ngân sách sẽ có trong phiên bản sắp tới.",
     "workspaceTitle": "Không gian làm việc",
     "workspaceDescription": "Múi giờ và đơn vị tiền tệ của không gian làm việc."
   },
@@ -205,11 +205,28 @@
     "mfa_expired": "Bước đăng nhập này đã hết hạn. Vui lòng đăng nhập lại.",
     "mfa_already_enabled": "Xác minh hai bước đã được bật.",
     "mfa_not_enabled": "Xác minh hai bước chưa được bật.",
-    "mfa_enrollment_expired": "Phiên thiết lập đã hết hạn. Hãy bắt đầu lại để nhận mã QR mới."
+    "mfa_enrollment_expired": "Phiên thiết lập đã hết hạn. Hãy bắt đầu lại để nhận mã QR mới.",
+    "workspace_required": "Không gian làm việc của bạn chưa sẵn sàng. Vui lòng tải lại trang và thử lại.",
+    "token_invalid": "Meta không chấp nhận token này. Hãy kiểm tra bạn đã sao chép đầy đủ token và token chưa hết hạn hoặc bị thu hồi.",
+    "token_missing_scope": "Token này thiếu quyền whatsapp_business_management. Hãy tạo token mới có quyền này.",
+    "waba_id_required": "Meta không liệt kê WABA nào cho token này. Hãy nhập ID của WABA bạn muốn giám sát.",
+    "waba_not_accessible": "Token này không đọc được WABA đó. Hãy chỉ định WABA cho người dùng hệ thống trong Cài đặt doanh nghiệp rồi thử lại.",
+    "too_many_wabas": "Token này có quyền truy cập hơn 40 WABA. Hãy nhập ID của một WABA để kết nối.",
+    "waba_already_connected": "WABA này đang được một không gian làm việc khác giám sát. Mỗi WABA chỉ thuộc về một không gian làm việc.",
+    "waba_already_in_workspace": "WABA này đã được kết nối trong không gian làm việc của bạn. Để dùng token mới, hãy thay token của kết nối đó.",
+    "connection_not_found": "Kết nối ứng dụng Meta này không còn tồn tại. Vui lòng tải lại trang.",
+    "meta_rate_limited": "Meta đang giới hạn số yêu cầu. Vui lòng thử lại sau vài phút.",
+    "meta_unavailable": "Không kết nối được với Meta. Vui lòng thử lại sau ít phút."
   },
   "onboarding": {
     "title": "Thiết lập không gian làm việc",
-    "description": "Chọn cách hiển thị ngày giờ và số tiền. Bạn có thể thay đổi sau trong phần Cài đặt không gian làm việc."
+    "description": "Kết nối WABA của bạn, sau đó chọn cách hiển thị ngày giờ và số tiền. Bạn có thể thay đổi mọi thứ sau trong phần Cài đặt không gian làm việc.",
+    "stepOf": "Bước {current}/{total}",
+    "connectTitle": "Kết nối WABA của bạn",
+    "connectDescription": "Chúng tôi tự động tìm các WABA, số điện thoại và mẫu tin nhắn của bạn. Bạn cũng có thể kết nối sau trong phần Cài đặt không gian làm việc.",
+    "settingsTitle": "Múi giờ, đơn vị tiền tệ và ngôn ngữ",
+    "skip": "Bỏ qua lúc này",
+    "continue": "Tiếp tục"
   },
   "workspaceSettings": {
     "timezoneLabel": "Múi giờ",
@@ -221,7 +238,8 @@
     "submitOnboarding": "Lưu và tiếp tục",
     "submitSettings": "Lưu thay đổi",
     "saving": "Đang lưu…",
-    "saved": "Đã lưu thay đổi."
+    "saved": "Đã lưu thay đổi.",
+    "currencyFromWaba": "Được chọn sẵn theo đơn vị tiền tệ Meta của WABA."
   },
   "consent": {
     "bannerTitle": "Chúng tôi tôn trọng quyền riêng tư của bạn",
@@ -379,5 +397,73 @@
     "foundingBadge": "Giá thành viên sáng lập",
     "foundingNote": "Giảm {percent} trọn đời cho 100 khách hàng trả theo năm đầu tiên.",
     "foundingBilledYearly": "Thanh toán {amount} mỗi năm thay vì {listAmount}"
+  },
+  "connections": {
+    "setupQuestion": "Hiện bạn gửi tin nhắn WhatsApp bằng cách nào?",
+    "setupHint": "Câu trả lời quyết định cách chúng tôi đọc dữ liệu của bạn.",
+    "setup": {
+      "bsp": "Qua một BSP (nhà cung cấp giải pháp)",
+      "direct": "Trực tiếp qua Cloud API của Meta, bằng ứng dụng Meta của chính chúng tôi",
+      "unsure": "Tôi không chắc"
+    },
+    "adviceTitle": "Chế độ dữ liệu đề xuất: Polling",
+    "adviceBody": "Chúng tôi đọc WABA, số điện thoại và mẫu tin nhắn của bạn bằng một token chỉ đọc từ chính tài khoản Meta Business của bạn. Cách này dùng được với mọi BSP và không thay đổi gì trong thiết lập hiện tại của bạn.",
+    "adviceWebhookLater": "Vì bạn dùng ứng dụng Meta riêng, sau này bạn có thể thêm chế độ Webhook để nhận dữ liệu theo thời gian thực. Polling vẫn tiếp tục chạy để dự phòng.",
+    "guideTitle": "Tạo token người dùng hệ thống chỉ đọc",
+    "guideIntro": "Bạn chỉ cần làm một lần, trong chính tài khoản Meta Business của bạn. Mất khoảng năm phút.",
+    "guideStep1": "Mở Cài đặt doanh nghiệp trong Meta Business Suite và vào Người dùng > Người dùng hệ thống.",
+    "guideStep2": "Bấm Thêm, đặt tên cho người dùng hệ thống (ví dụ WABA Watchdog) và chọn vai trò Nhân viên.",
+    "guideStep3": "Bấm Chỉ định tài sản, chọn Tài khoản WhatsApp, chọn từng WABA bạn muốn giám sát và cấp quyền truy cập cho người dùng hệ thống.",
+    "guideStep4": "Bấm Tạo token mới, chọn một ứng dụng của doanh nghiệp, đặt thời hạn là Không bao giờ và chỉ chọn quyền {scope}.",
+    "guideStep5": "Sao chép token và dán vào bên dưới. Chúng tôi lưu token ở dạng mã hóa và chỉ hiển thị 4 ký tự cuối.",
+    "guideLink": "Mở Cài đặt doanh nghiệp",
+    "guideReadOnly": "Với quyền này, token chỉ có thể đọc dữ liệu. WABA Watchdog không bao giờ gửi tin nhắn hay thay đổi bất cứ điều gì trong tài khoản Meta của bạn.",
+    "tokenLabel": "Token người dùng hệ thống",
+    "tokenHint": "Chúng tôi kiểm tra token với Meta trước khi lưu.",
+    "wabaIdLabel": "ID WABA",
+    "wabaIdHint": "Bạn xem ID của từng WABA trong Cài đặt doanh nghiệp > Tài khoản > Tài khoản WhatsApp.",
+    "connect": "Kết nối",
+    "connecting": "Đang kiểm tra với Meta…",
+    "connectedTitle": "Đã kết nối WABA",
+    "connectedBody": "{count, plural, other {Đã tìm thấy # WABA. Việc giám sát bắt đầu ngay bây giờ.}}",
+    "notReadOnlyTitle": "Token này còn có thể gửi tin nhắn",
+    "notReadOnlyBody": "Việc giám sát vẫn hoạt động, nhưng chúng tôi khuyên dùng token chỉ có quyền {scope}. Hãy tạo token mới và thay thế token này.",
+    "wabaId": "ID WABA {id}",
+    "currency": "Đơn vị tiền tệ Meta: {currency}",
+    "phoneNumbers": "{count, plural, =0 {Chưa có số điện thoại} other {# số điện thoại}}",
+    "templates": "{count, plural, =0 {Chưa có mẫu tin nhắn} other {# mẫu tin nhắn}}",
+    "quality": {
+      "GREEN": "Chất lượng cao",
+      "YELLOW": "Chất lượng trung bình",
+      "RED": "Chất lượng thấp",
+      "UNKNOWN": "Chưa được xếp hạng chất lượng"
+    },
+    "dataMode": {
+      "polling": "Polling",
+      "webhook": "Webhook",
+      "tech_provider": "Tech Provider"
+    },
+    "sectionTitle": "Kết nối ứng dụng Meta",
+    "sectionDescription": "Các token chúng tôi dùng để đọc WABA của bạn. Hãy thay token nếu nghi ngờ token bị lộ.",
+    "loading": "Đang tải kết nối ứng dụng Meta…",
+    "empty": "Chưa có kết nối ứng dụng Meta nào. Kết nối một WABA để bắt đầu giám sát.",
+    "connectionTitle": "Kết nối ứng dụng Meta",
+    "tokenEnding": "Token kết thúc bằng {last4}",
+    "add": "Thêm kết nối ứng dụng Meta",
+    "cancel": "Hủy",
+    "rotate": "Thay token",
+    "rotateHint": "Chúng tôi kiểm tra để chắc chắn token mới đọc được mọi WABA của kết nối này trước khi thay token cũ.",
+    "newTokenLabel": "Token người dùng hệ thống mới",
+    "saveToken": "Thay token",
+    "saving": "Đang kiểm tra với Meta…",
+    "rotated": "Đã thay token. Hãy thu hồi token cũ trong Cài đặt doanh nghiệp của Meta.",
+    "remove": "Gỡ bỏ",
+    "removeConfirmTitle": "Gỡ bỏ kết nối ứng dụng Meta này?",
+    "removeConfirmBody": "Việc giám sát các WABA của kết nối sẽ dừng và token đã lưu sẽ bị xóa. Sau đó có thể kết nối lại các WABA này.",
+    "removeConfirm": "Gỡ bỏ kết nối",
+    "removing": "Đang gỡ bỏ…",
+    "removed": "Đã gỡ bỏ kết nối ứng dụng Meta.",
+    "loadFailed": "Không tải được các kết nối ứng dụng Meta của bạn.",
+    "retry": "Thử lại"
   }
 }

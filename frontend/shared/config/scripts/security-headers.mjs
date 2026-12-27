@@ -28,7 +28,7 @@ const PREFIX = { app: "NEXT_PUBLIC_", admin: "VITE_", landing: "PUBLIC_" };
 
 /** API base URL vars of each site (the bundles fall back to localhost ports when unset). */
 const API_VARS = {
-  app: ["API_URL", "AUTH_API_URL", "BILLING_API_URL"],
+  app: ["API_URL", "AUTH_API_URL", "BILLING_API_URL", "INGEST_API_URL"],
   admin: ["API_URL", "AUTH_API_URL", "BILLING_API_URL"],
   landing: [],
 };
@@ -128,7 +128,8 @@ export function securityHeaders(site, env, inlineHashes = []) {
   if (site === "app") script.push("'unsafe-inline'");
   else script.push(...inlineHashes);
 
-  const apiUrls = API_VARS[site].map(get);
+  // The app's other API URLs default to API_URL (one origin behind the edge, app/src/lib/config.ts).
+  const apiUrls = API_VARS[site].map((name) => get(name) ?? (site === "app" ? get("API_URL") : undefined));
   for (const url of apiUrls) {
     const o = url && origin(url);
     if (o) connect.push(o);

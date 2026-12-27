@@ -7,7 +7,9 @@
 //
 // API: NEXT_PUBLIC_API_URL (default http://localhost:8082, the workspace Lambda);
 // NEXT_PUBLIC_BILLING_API_URL (default NEXT_PUBLIC_API_URL, else http://localhost:8083);
-// NEXT_PUBLIC_AUTH_API_URL (default NEXT_PUBLIC_API_URL, else http://localhost:8085).
+// NEXT_PUBLIC_AUTH_API_URL (default NEXT_PUBLIC_API_URL, else http://localhost:8085);
+// NEXT_PUBLIC_INGEST_API_URL (default NEXT_PUBLIC_API_URL, else http://localhost:8081):
+// Meta App Connections (`/connections`, the `ingest` Lambda).
 // Sign-in providers: NEXT_PUBLIC_AUTH_PROVIDERS (comma separated, `google`; default none).
 // Shows "Continue with Google" in the email auth mode; the backend must have the
 // provider configured (docs/runbooks/auth.md, "Google sign-in").
@@ -27,6 +29,8 @@ export interface AppConfig {
   billingApiUrl: string;
   /** Base URL of the `auth` Lambda (routes start with /auth). */
   authApiUrl: string;
+  /** Base URL of the `ingest` Lambda (Meta App Connections, routes start with /connections). */
+  ingestApiUrl: string;
   /** Sign-in providers offered next to the email code (shown in the email auth mode only). */
   authProviders: OidcProvider[];
   /** Public landing site (pricing section, Plan comparison). */
@@ -52,11 +56,12 @@ export function resolveConfig(env: Record<string, string | undefined>): AppConfi
   // Behind the edge one API origin serves every Lambda; locally each runs on its own port.
   const billingApiUrl = stripSlash(env.NEXT_PUBLIC_BILLING_API_URL?.trim() || apiOrigin || "http://localhost:8083");
   const authApiUrl = stripSlash(env.NEXT_PUBLIC_AUTH_API_URL?.trim() || apiOrigin || "http://localhost:8085");
+  const ingestApiUrl = stripSlash(env.NEXT_PUBLIC_INGEST_API_URL?.trim() || apiOrigin || "http://localhost:8081");
   const siteUrl = stripSlash(env.NEXT_PUBLIC_SITE_URL?.trim() || "https://waba-watchdog.pages.dev");
   const paddleClientToken = env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN?.trim() || undefined;
   const paddleEnvironment = env.NEXT_PUBLIC_PADDLE_ENV?.trim().toLowerCase() === "production" ? "production" : "sandbox";
   const authProviders = parseOidcProviders(env.NEXT_PUBLIC_AUTH_PROVIDERS);
-  return { authMode, apiUrl, billingApiUrl, authApiUrl, authProviders, siteUrl, paddleClientToken, paddleEnvironment };
+  return { authMode, apiUrl, billingApiUrl, authApiUrl, ingestApiUrl, authProviders, siteUrl, paddleClientToken, paddleEnvironment };
 }
 
 // Each NEXT_PUBLIC_* must be referenced literally for Next.js to inline it.
@@ -66,6 +71,7 @@ export const config: AppConfig = resolveConfig({
   NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
   NEXT_PUBLIC_BILLING_API_URL: process.env.NEXT_PUBLIC_BILLING_API_URL,
   NEXT_PUBLIC_AUTH_API_URL: process.env.NEXT_PUBLIC_AUTH_API_URL,
+  NEXT_PUBLIC_INGEST_API_URL: process.env.NEXT_PUBLIC_INGEST_API_URL,
   NEXT_PUBLIC_AUTH_PROVIDERS: process.env.NEXT_PUBLIC_AUTH_PROVIDERS,
   NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
   NEXT_PUBLIC_PADDLE_CLIENT_TOKEN: process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN,
