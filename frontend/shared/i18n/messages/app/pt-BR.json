@@ -214,7 +214,6 @@
   "workspaceSettings": {
     "timezoneLabel": "Fuso horário",
     "timezoneHint": "Os dias de orçamento e os números diários seguem este fuso horário. Uma alteração vale apenas para os próximos dias.",
-    "useBrowserZone": "Usar meu fuso horário ({zone})",
     "currencyLabel": "Moeda do espaço de trabalho",
     "currencyHint": "Todos os valores são exibidos e orçados nesta moeda. Se você mantiver o padrão, ela passará a ser a moeda da sua primeira WABA.",
     "languageLabel": "Idioma",

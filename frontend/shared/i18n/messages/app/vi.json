@@ -214,7 +214,6 @@
   "workspaceSettings": {
     "timezoneLabel": "Múi giờ",
     "timezoneHint": "Ngày tính ngân sách và số liệu hằng ngày theo múi giờ này. Thay đổi chỉ áp dụng cho các ngày tiếp theo.",
-    "useBrowserZone": "Dùng múi giờ của tôi ({zone})",
     "currencyLabel": "Đơn vị tiền tệ của không gian làm việc",
     "currencyHint": "Mọi số tiền được hiển thị và lập ngân sách theo đơn vị này. Nếu giữ mặc định, hệ thống sẽ chuyển sang đơn vị tiền tệ của WABA đầu tiên.",
     "languageLabel": "Ngôn ngữ",

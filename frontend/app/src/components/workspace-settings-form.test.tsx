@@ -4,7 +4,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { ProfileProvider } from "@/lib/profile";
 import { AuthContext } from "@/lib/auth/context";
 import { devIdentity, devToken } from "@/lib/auth/dev-token";
@@ -17,6 +17,7 @@ let api = new MockApi();
 const server = setupServer(...api.handlers());
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {
+  vi.restoreAllMocks();
   api = new MockApi();
   server.resetHandlers(...api.handlers());
 });
@@ -84,16 +85,36 @@ it("shows a rejected field's translated error next to it", async () => {
   expect(router.replace).not.toHaveBeenCalled();
 });
 
-it("starts at the Workspace time zone (UTC) and offers the browser's zone in one click", async () => {
-  const m = APP_MESSAGES.en;
-  const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+function browserZoneIs(timeZone: string) {
+  const real = Intl.DateTimeFormat.prototype.resolvedOptions;
+  vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockImplementation(function (this: Intl.DateTimeFormat) {
+    return { ...real.call(this), timeZone };
+  });
+}
+
+it("onboarding preselects the browser time zone (modern name) and the UI language, and sends both", async () => {
+  const m = APP_MESSAGES.vi;
+  browserZoneIs("Asia/Saigon");
+  renderForm("vi");
+  expect(screen.getByLabelText(m.workspaceSettings.timezoneLabel)).toHaveValue("Asia/Ho_Chi_Minh");
+  expect(screen.getByLabelText(m.workspaceSettings.languageLabel)).toHaveValue("vi");
+  await userEvent.setup().click(screen.getByRole("button", { name: m.workspaceSettings.submitOnboarding }));
+
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/", { locale: "vi" }));
+  expect(api.profile(EMAIL)!.workspace.timezone).toBe("Asia/Ho_Chi_Minh");
+  expect(api.profile(EMAIL)!.user.language).toBe("vi");
+});
+
+it("onboarding falls back to UTC for a browser zone not in the list", () => {
+  browserZoneIs("Mars/Olympus_Mons");
   renderForm("en");
-  const zone = screen.getByLabelText(m.workspaceSettings.timezoneLabel);
-  expect(zone).toHaveValue("UTC");
-  if (browserZone && browserZone !== "UTC") {
-    await userEvent.setup().click(screen.getByRole("button", { name: new RegExp(m.workspaceSettings.useBrowserZone.split("(")[0]!.trim()) }));
-    expect(zone).toHaveValue(browserZone);
-  }
+  expect(screen.getByLabelText(APP_MESSAGES.en.workspaceSettings.timezoneLabel)).toHaveValue("UTC");
+});
+
+it("Workspace settings start at the saved time zone, not the browser's", () => {
+  browserZoneIs("Asia/Jakarta");
+  renderForm("en", "settings");
+  expect(screen.getByLabelText(APP_MESSAGES.en.workspaceSettings.timezoneLabel)).toHaveValue("UTC");
 });
 
 it("Workspace settings do not hold the language (it is on the Profile page)", () => {

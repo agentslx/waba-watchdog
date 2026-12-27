@@ -214,7 +214,6 @@
   "workspaceSettings": {
     "timezoneLabel": "时区",
     "timezoneHint": "预算日和每日数据均按此时区计算。修改仅对之后的日期生效。",
-    "useBrowserZone": "使用我的时区（{zone}）",
     "currencyLabel": "工作区货币",
     "currencyHint": "所有金额均以此货币显示和编制预算。如保留默认设置，将自动改为您首个 WABA 的货币。",
     "languageLabel": "语言",

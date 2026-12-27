@@ -18,6 +18,17 @@
 // `setFoundingOffer`; then annual checkouts without a code get `FOUNDING_DISCOUNT_ID`.
 import { isDisposable, MockAuthApi, type TokenClaims } from "@waba/auth/testing";
 import { APP_LOCALES } from "@waba/i18n";
+
+/** Any IANA name, old or modern (like the backend, which stores the modern one). */
+function knownZone(zone: string): boolean {
+  if (!zone.includes("/") && zone !== "UTC") return false;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
 import { type BillingCycle, getPlan, type PlanId, TRIAL_DAYS, TRIAL_PLAN } from "@waba/plans";
 import { http, HttpResponse } from "msw";
 import type { Profile, Billing, CheckoutOrder, CheckoutSession, FoundingOffer, PlanOrder, Subscription } from "../src/lib/api";
@@ -233,8 +244,7 @@ export class MockApi {
         const profile = this.authed(request);
         if (profile instanceof Response) return profile;
         const body = (await request.json()) as Record<string, unknown>;
-        const zones = new Set(["UTC", ...Intl.supportedValuesOf("timeZone")]);
-        if (body.timezone !== undefined && !zones.has(String(body.timezone))) return error(422, "invalid_timezone");
+        if (body.timezone !== undefined && !knownZone(String(body.timezone))) return error(422, "invalid_timezone");
         if (body.currency !== undefined && !/^[A-Za-z]{3}$/.test(String(body.currency)))
           return error(422, "invalid_currency");
         if (body.timezone !== undefined) profile.workspace.timezone = String(body.timezone);

@@ -5,6 +5,9 @@ import { APP_LOCALES, APP_MESSAGES, type AppLocale } from "@waba/i18n";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 
+const BROWSER_ZONE = "America/Sao_Paulo";
+test.use({ timezoneId: BROWSER_ZONE });
+
 /** Requests a code for `email` and enters it (`code` defaults to the right one). */
 async function enterWithCode(page: Page, locale: AppLocale, email: string, code = MOCK_CODE) {
   const m = APP_MESSAGES[locale];
@@ -48,8 +51,8 @@ for (const locale of APP_LOCALES) {
 
     await expect(page).toHaveURL(`/${locale}/onboarding/`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.onboarding.title);
-    // The Workspace time zone starts at UTC (spec story 15); the browser's zone is one click away.
-    await expect(page.getByLabel(m.workspaceSettings.timezoneLabel, { exact: true })).toHaveValue("UTC");
+    // Onboarding preselects the browser's time zone and the UI language; both stay changeable.
+    await expect(page.getByLabel(m.workspaceSettings.timezoneLabel, { exact: true })).toHaveValue(BROWSER_ZONE);
     await page.getByLabel(m.workspaceSettings.timezoneLabel, { exact: true }).selectOption("Asia/Jakarta");
     await page.getByLabel(m.workspaceSettings.currencyLabel, { exact: true }).selectOption("VND");
     await expect(page.getByLabel(m.workspaceSettings.languageLabel, { exact: true })).toHaveValue(locale);

@@ -4,7 +4,7 @@
 // refusal screen, `mfa_enrollment_required` -> TOTP enrollment first,
 // `mfa_required` -> sign in again. The backend is the authority: the UI never
 // decides on the role or the second factor from the token itself.
-import { Button, Callout, Spinner } from "@waba/ui";
+import { Button, Callout, PageLoading } from "@waba/ui";
 import { ShieldAlert, ShieldCheck, TriangleAlert } from "lucide-react";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -61,19 +61,12 @@ export function AdminGate({ children }: { children: ReactNode }) {
     if (auth.status === "signedIn") void check();
   }, [auth.status, check]);
 
-  if (auth.status === "loading") return <CenteredCard><Spinner label={t("common.loading")} /></CenteredCard>;
+  if (auth.status === "loading") return <PageLoading label={t("common.loading")} />;
   if (auth.status === "signedOut") return auth.mfaPending ? <MfaChallengePanel /> : <SignInPanel />;
 
   switch (state.kind) {
     case "checking":
-      return (
-        <CenteredCard>
-          <div className="flex items-center gap-3 text-sm text-muted-foreground">
-            <Spinner label={t("auth.checking")} />
-            <span aria-hidden="true">{t("auth.checking")}</span>
-          </div>
-        </CenteredCard>
-      );
+      return <PageLoading label={t("auth.checking")} />;
     case "forbidden":
       return (
         <CenteredCard>

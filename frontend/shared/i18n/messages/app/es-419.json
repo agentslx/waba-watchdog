@@ -214,7 +214,6 @@
   "workspaceSettings": {
     "timezoneLabel": "Zona horaria",
     "timezoneHint": "Los días de presupuesto y las cifras diarias siguen esta zona horaria. Un cambio solo se aplica a los días siguientes.",
-    "useBrowserZone": "Usar mi zona horaria ({zone})",
     "currencyLabel": "Moneda del espacio de trabajo",
     "currencyHint": "Todos los montos se muestran y presupuestan en esta moneda. Si mantienes la predeterminada, cambiará a la moneda de tu primera WABA.",
     "languageLabel": "Idioma",
