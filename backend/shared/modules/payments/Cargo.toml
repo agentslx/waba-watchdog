@@ -18,6 +18,8 @@ paddle = [
   "dep:sha2",
   "dep:hex",
   "dep:infra-clock",
+  "dep:tracing",
+  "dep:chrono",
 ]
 
 [dependencies]
@@ -30,8 +32,11 @@ hmac = { workspace = true, optional = true }
 sha2 = { workspace = true, optional = true }
 hex = { workspace = true, optional = true }
 infra-clock = { workspace = true, optional = true }
+tracing = { workspace = true, optional = true }
+chrono = { workspace = true, optional = true }
 
 [dev-dependencies]
+chrono.workspace = true
 tokio.workspace = true
 serde_json.workspace = true
 infra-clock = { workspace = true, features = ["fake"] }

@@ -6,6 +6,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+chrono.workspace = true
 infra-clock.workspace = true
 infra-db.workspace = true
 serde.workspace = true
