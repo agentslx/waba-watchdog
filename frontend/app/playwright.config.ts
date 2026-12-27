@@ -2,7 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 import { CONSENT_STORAGE_KEY, serializeConsent } from "@waba/analytics";
 
 // Smoke tests run against the static export in out/ (run `pnpm build` first).
-const PORT = 4310;
+// E2E_PORT: another free port when this one is taken (e.g. a second checkout running e2e).
+const PORT = Number(process.env.E2E_PORT ?? 4310);
 // Suites start with a stored "reject all", so the consent banner stays out of the way;
 // e2e/consent.spec.ts resets this to test the banner itself.
 const rejected = serializeConsent({ status: "decided", choice: { analytics: false, functional: false }, decidedAt: Date.now() })!;
@@ -23,7 +24,8 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: `pnpm exec serve out -l ${PORT} --no-clipboard`,
+    // Same security headers as Cloudflare Pages (written by the build next to out/).
+    command: `pnpm exec serve out -c ../.serve-headers.json -l ${PORT} --no-clipboard`,
     url: `http://localhost:${PORT}/en/`,
     reuseExistingServer: !process.env.CI,
   },

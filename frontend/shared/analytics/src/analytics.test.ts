@@ -142,3 +142,42 @@ describe("real providers before and after consent", () => {
     expect(load).not.toHaveBeenCalled();
   });
 });
+
+describe("session replay masking (set in code, not only in the provider dashboards)", () => {
+  afterEach(() => document.documentElement.removeAttribute("data-clarity-mask"));
+
+  async function grantedPostHog(options: { maskAllText?: boolean } = {}) {
+    const posthog = { init: vi.fn(), capture: vi.fn() } as unknown as PostHog;
+    const consent = createConsentStore();
+    createAnalytics({ providers: [posthogProvider({ apiKey: "phc_test", load: async () => posthog, ...options })], consent });
+    consent.acceptAll();
+    await vi.waitFor(() => expect(posthog.init).toHaveBeenCalled());
+    return vi.mocked(posthog.init).mock.calls[0]![1];
+  }
+
+  it("PostHog masks every input and all page text by default", async () => {
+    const settings = await grantedPostHog();
+    expect(settings?.session_recording).toMatchObject({ maskAllInputs: true, maskTextSelector: "*" });
+  });
+
+  it("PostHog keeps text readable only when asked (inputs stay masked)", async () => {
+    const settings = await grantedPostHog({ maskAllText: false });
+    expect(settings?.session_recording).toMatchObject({ maskAllInputs: true });
+    expect(settings?.session_recording?.maskTextSelector).toBeUndefined();
+  });
+
+  it("Clarity masks the whole page after consent by default, not before", () => {
+    const consent = createConsentStore();
+    createAnalytics({ providers: [clarityProvider("clartest")], consent });
+    expect(document.documentElement.hasAttribute("data-clarity-mask")).toBe(false);
+    consent.acceptAll();
+    expect(document.documentElement.getAttribute("data-clarity-mask")).toBe("true");
+  });
+
+  it("Clarity leaves text unmasked only when asked", () => {
+    const consent = createConsentStore();
+    createAnalytics({ providers: [clarityProvider("clartest", { maskAllText: false })], consent });
+    consent.acceptAll();
+    expect(document.documentElement.hasAttribute("data-clarity-mask")).toBe(false);
+  });
+});

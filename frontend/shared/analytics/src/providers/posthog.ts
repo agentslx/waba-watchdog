@@ -1,7 +1,7 @@
 // PostHog Cloud (EU or US host). posthog-js is not even imported before analytics
 // consent, so it sends nothing, stores nothing and records no session until then.
-// After consent: capturing on, session replay allowed (if enabled in the project,
-// inputs masked). Withdrawal: opt out, stop replay, clear PostHog storage.
+// After consent: capturing on, session replay allowed (if enabled in the project;
+// inputs and, by default, all page text masked in code, whatever the project settings). Withdrawal: opt out, stop replay, clear PostHog storage.
 import type { PostHog, PostHogConfig } from "posthog-js";
 import type { AnalyticsProvider } from "../analytics.ts";
 import { deleteCookies, deleteStorage } from "./dom.ts";
@@ -13,11 +13,13 @@ export interface PostHogOptions {
   host?: string;
   /** For tests: replaces the dynamic import of posthog-js. */
   load?: () => Promise<PostHog>;
+  /** Mask all page text in session replay (default true; inputs are always masked). */
+  maskAllText?: boolean;
 }
 
 const loadPostHog = async () => (await import("posthog-js")).default;
 
-export function posthogProvider({ apiKey, host = POSTHOG_DEFAULT_HOST, load = loadPostHog }: PostHogOptions): AnalyticsProvider {
+export function posthogProvider({ apiKey, host = POSTHOG_DEFAULT_HOST, load = loadPostHog, maskAllText = true }: PostHogOptions): AnalyticsProvider {
   let client: Promise<PostHog> | null = null;
   let granted = false;
   const withClient = (fn: (ph: PostHog) => void) => {
@@ -33,7 +35,7 @@ export function posthogProvider({ apiKey, host = POSTHOG_DEFAULT_HOST, load = lo
     capture_pageleave: true,
     person_profiles: "identified_only",
     disable_surveys: true,
-    session_recording: { maskAllInputs: true },
+    session_recording: maskAllText ? { maskAllInputs: true, maskTextSelector: "*" } : { maskAllInputs: true },
   };
 
   return {

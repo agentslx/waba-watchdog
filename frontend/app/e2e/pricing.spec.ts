@@ -84,7 +84,6 @@ for (const locale of APP_LOCALES) {
     await emit(page, "checkout.completed");
     await expect(page.getByRole("status").filter({ hasText: t("completedTitle") })).toBeVisible();
     await expect(pro.getByRole("button", { name: t("current") })).toBeDisabled();
-    await expect(page.getByRole("link", { name: p("badgeLabel", { plan: p("names.pro") }) })).toBeVisible();
   });
 }
 
@@ -183,4 +182,10 @@ test("back from Paddle the Plan page confirms the payment", async ({ page, signI
   await expect(page.getByRole("status").filter({ hasText: p("checkoutSuccessTitle") })).toBeVisible();
   await expect(page.getByText(p("subscription.billedMonthly"))).toBeVisible();
   await expect(page.getByRole("button", { name: p("subscription.manage") })).toBeVisible();
+
+  // Shown once: the address no longer carries `checkout`, a reload does not confirm again.
+  await expect(page).toHaveURL(/\/es-419\/plan\/?$/);
+  await page.reload();
+  await expect(page.getByText(p("subscription.billedMonthly"))).toBeVisible();
+  await expect(page.getByText(p("checkoutSuccessTitle"))).toHaveCount(0);
 });

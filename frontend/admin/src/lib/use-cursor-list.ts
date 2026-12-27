@@ -53,7 +53,8 @@ export function useCursorList<T>(
         if (id === request.current) setLoading(false);
       }
     })();
-    // `load` changes with the query, which `queryKey` already tracks.
+    // Callers pass a new `load` closure on every render; `queryKey` names the query it runs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queryKey, cursor, attempt, auth]);
 
   const nextCursor = data?.next_cursor ?? null;

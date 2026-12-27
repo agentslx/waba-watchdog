@@ -62,9 +62,8 @@ export function WorkspaceGate({ mode, children }: { mode: "app" | "onboarding"; 
     return () => {
       cancelled = true;
     };
-    // `auth` changes identity on every token refresh; re-fetch only on status/attempt.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [auth.status, attempt]);
+    // `auth` is stable across token refreshes (it changes with the signed-in user only).
+  }, [auth, attempt, router]);
 
   const language = profile?.user.language;
   const onboarded = profile?.workspace.onboarding_completed;

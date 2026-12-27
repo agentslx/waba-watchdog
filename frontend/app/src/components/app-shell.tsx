@@ -1,16 +1,18 @@
 "use client";
 
-import { cn } from "@waba/ui";
-import { Bell, CreditCard, FileText, LayoutDashboard, LogOut, Menu, Settings, ShieldCheck, X } from "lucide-react";
+// Signed-in frame: navigation rail (main items; the Profile entry pinned at the
+// bottom), and on small screens a top bar with the menu button only. Optional
+// or personal controls (language, sign out, Two-Step Verification) live on the
+// Profile page, not in always-on places.
+import { navItemClass, RailProfileEntry, SidebarShell } from "@waba/ui";
+import { Bell, CreditCard, FileText, LayoutDashboard, Settings, ShieldCheck } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useState } from "react";
-import { Link, usePathname, useRouter } from "@/i18n/navigation";
-import { useOptionalProfile } from "@/lib/profile";
+import type { ReactNode } from "react";
+import { Link, usePathname } from "@/i18n/navigation";
 import { useAuth } from "@/lib/auth/context";
+import { useOptionalProfile } from "@/lib/profile";
 import { CookieSettingsButton } from "./consent";
-import { LanguageSwitcher } from "./language-switcher";
-import { PastDueBanner, PlanBadge, TrialBanner } from "./plan-status";
-import { RtlToggle } from "./rtl-toggle";
+import { PastDueBanner, TrialBanner } from "./plan-status";
 
 const NAV_ITEMS = [
   { href: "/", key: "dashboard", icon: LayoutDashboard },
@@ -19,6 +21,8 @@ const NAV_ITEMS = [
   { href: "/plan", key: "plan", icon: CreditCard },
   { href: "/settings", key: "settings", icon: Settings },
 ] as const;
+
+export const PROFILE_PATH = "/profile";
 
 const isActive = (pathname: string, href: string) =>
   href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
@@ -34,85 +38,48 @@ function Brand({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function UserMenu() {
-  const t = useTranslations("auth");
+function ProfileLink({ onNavigate }: { onNavigate(): void }) {
+  const t = useTranslations("nav");
+  const pathname = usePathname();
   const auth = useAuth();
-  const router = useRouter();
   const profile = useOptionalProfile();
-  if (auth.status !== "signedIn") return null;
+  const email = profile?.profile.user.email ?? auth.email ?? "";
+  const active = isActive(pathname, PROFILE_PATH);
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      {profile ? (
-        <span className="hidden max-w-48 truncate text-sm text-muted-foreground md:inline">
-          <bdi>{profile.profile.user.email}</bdi>
-        </span>
-      ) : null}
-      <button
-        type="button"
-        className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 text-sm text-foreground hover:bg-surface-muted"
-        onClick={async () => {
-          await auth.signOut();
-          router.replace("/sign-in");
-        }}
-      >
-        <LogOut aria-hidden="true" className="size-4 shrink-0 rtl:-scale-x-100" />
-        <span className="sr-only sm:not-sr-only">{t("signOut")}</span>
-      </button>
-    </div>
+    <Link
+      href={PROFILE_PATH}
+      aria-current={active ? "page" : undefined}
+      onClick={onNavigate}
+      className={navItemClass(active)}
+    >
+      <RailProfileEntry title={t("profile")} email={email} active={active} />
+    </Link>
   );
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
   const t = useTranslations();
   const pathname = usePathname();
-  const [navOpen, setNavOpen] = useState(false);
 
   return (
-    <div className="min-h-dvh lg:ps-sidebar">
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-surface focus:px-4 focus:py-2"
-      >
-        {t("common.skipToContent")}
-      </a>
-
-      {navOpen ? (
-        <div aria-hidden="true" className="fixed inset-0 z-30 bg-foreground/40 lg:hidden" onClick={() => setNavOpen(false)} />
-      ) : null}
-
-      <aside
-        id="app-nav"
-        className={cn(
-          "fixed inset-y-0 start-0 z-40 w-sidebar flex-col bg-nav text-nav-foreground",
-          navOpen ? "flex" : "hidden lg:flex",
-        )}
-      >
-        <div className="flex h-header items-center justify-between gap-2 px-4 text-nav-active-foreground">
-          <Brand />
-          <button
-            type="button"
-            className="cursor-pointer rounded-md p-2 hover:bg-nav-hover lg:hidden"
-            aria-label={t("common.closeNavigation")}
-            onClick={() => setNavOpen(false)}
-          >
-            <X aria-hidden="true" className="size-5" />
-          </button>
-        </div>
-        <nav aria-label={t("nav.label")} className="flex-1 overflow-y-auto px-3 py-4">
+    <SidebarShell
+      navId="app-nav"
+      labels={{
+        skipToContent: t("common.skipToContent"),
+        openNavigation: t("common.openNavigation"),
+        closeNavigation: t("common.closeNavigation"),
+        navigation: t("nav.label"),
+      }}
+      brand={<Brand />}
+      compactBrand={<Brand compact />}
+      nav={(close) => (
+        <nav aria-label={t("nav.label")}>
           <ul className="space-y-1">
             {NAV_ITEMS.map(({ href, key, icon: Icon }) => {
               const active = isActive(pathname, href);
               return (
                 <li key={key}>
-                  <Link
-                    href={href}
-                    aria-current={active ? "page" : undefined}
-                    onClick={() => setNavOpen(false)}
-                    className={cn(
-                      "flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors",
-                      active ? "bg-nav-active text-nav-active-foreground" : "hover:bg-nav-hover hover:text-nav-active-foreground",
-                    )}
-                  >
+                  <Link href={href} aria-current={active ? "page" : undefined} onClick={close} className={navItemClass(active)}>
                     <Icon aria-hidden="true" className="size-5 shrink-0" />
                     <span className="min-w-0">{t(`nav.${key}`)}</span>
                   </Link>
@@ -121,41 +88,22 @@ export function AppShell({ children }: { children: ReactNode }) {
             })}
           </ul>
         </nav>
-      </aside>
-
-      <header className="sticky top-0 z-20 flex h-header items-center gap-3 border-b border-border bg-surface px-4 lg:px-8">
-        <button
-          type="button"
-          className="cursor-pointer rounded-md p-2 text-foreground hover:bg-surface-muted lg:hidden"
-          aria-label={t("common.openNavigation")}
-          aria-expanded={navOpen}
-          aria-controls="app-nav"
-          onClick={() => setNavOpen(true)}
-        >
-          <Menu aria-hidden="true" className="size-5" />
-        </button>
-        <span className="text-foreground lg:hidden">
-          <Brand compact />
-        </span>
-        <div className="ms-auto flex min-w-0 items-center gap-3">
-          {process.env.NODE_ENV === "development" ? <RtlToggle /> : null}
-          <PlanBadge />
-          <LanguageSwitcher />
-          <UserMenu />
-        </div>
-      </header>
-
-      <TrialBanner />
-      <PastDueBanner />
-
-      <main id="main" className="mx-auto max-w-content px-4 py-6 lg:px-8">
-        {children}
-      </main>
-
-      <footer className="mx-auto flex max-w-content flex-wrap gap-x-4 gap-y-1 px-4 pb-6 text-xs text-muted-foreground lg:px-8">
-        <p>{t("common.advisoryNote")}</p>
-        <CookieSettingsButton />
-      </footer>
-    </div>
+      )}
+      profile={(close) => <ProfileLink onNavigate={close} />}
+      banners={
+        <>
+          <TrialBanner />
+          <PastDueBanner />
+        </>
+      }
+      footer={
+        <footer className="mx-auto flex w-full max-w-content flex-wrap gap-x-4 gap-y-1 px-4 pb-6 text-xs text-muted-foreground lg:px-8">
+          <p>{t("common.advisoryNote")}</p>
+          <CookieSettingsButton />
+        </footer>
+      }
+    >
+      {children}
+    </SidebarShell>
   );
 }

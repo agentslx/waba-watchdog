@@ -1,5 +1,5 @@
 // Sign-in / sign-up with the emailed code, against the MSW-mocked auth API (msw/node).
-import { MAX_ATTEMPTS, MOCK_CODE } from "@waba/auth/testing";
+import { MAX_ATTEMPTS, MOCK_CODE, MOCK_TOTP_CODE } from "@waba/auth/testing";
 import { APP_LOCALES, APP_MESSAGES, type AppLocale } from "@waba/i18n";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -200,5 +200,38 @@ describe("after Google sent the browser back", () => {
     api.auth.startSession("ann@acme.example");
     await openPanel("en", "signIn");
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+  });
+});
+
+describe.each(APP_LOCALES)("Two-Step Verification at sign-in (%s)", (locale) => {
+  const m = APP_MESSAGES[locale];
+
+  it("asks a user with TOTP for the app code after the email code, then signs in", async () => {
+    api.seed("totp@acme.example");
+    api.auth.seedUser("totp@acme.example", [], { totp: true });
+    const user = await requestCode(locale, "totp@acme.example", "signIn");
+    await user.type(await screen.findByLabelText(m.auth.codeLabel), MOCK_CODE);
+
+    expect(await screen.findByRole("heading", { level: 1, name: m.twoStep.challengeTitle })).toBeInTheDocument();
+    expect(api.auth.signedInEmail).toBeNull();
+    const code = screen.getByLabelText(m.twoStep.codeLabel);
+    await user.type(code, "000000");
+    expect(await screen.findByText(m.twoStep.invalidCode)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(m.twoStep.codeLabel), MOCK_TOTP_CODE);
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith("/"));
+    expect(api.auth.signedInEmail).toBe("totp@acme.example");
+  });
+});
+
+describe("Two-Step Verification after Google", () => {
+  it("shows step 2 when the backend returns with ?auth_mfa=required, and removes it from the address", async () => {
+    const m = APP_MESSAGES.en;
+    // Back from Google: the first factor passed and the server holds a step-2 challenge.
+    window.history.replaceState(null, "", "/en/sign-in/?auth_mfa=required");
+    const user = await openPanel("en", "signIn");
+    expect(await screen.findByRole("heading", { level: 1, name: m.twoStep.challengeTitle })).toBeInTheDocument();
+    expect(window.location.search).toBe("");
+    await user.click(screen.getByRole("button", { name: m.twoStep.startOver }));
+    expect(await screen.findByLabelText(m.auth.emailLabel)).toBeInTheDocument();
   });
 });

@@ -86,3 +86,36 @@ it("an abandoned storage lock (tab closed mid-refresh) is taken over", async () 
   expect(a.getSnapshot().status).toBe("signedIn");
   expect(localStorage.getItem("waba-auth-refresh-lock")).toBeNull();
 });
+
+describe("sign-out across tabs", () => {
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+  it.each([
+    ["signOut", (s: SessionStore) => s.signOut()],
+    ["signOutEverywhere", (s: SessionStore) => s.signOutEverywhere()],
+  ])("%s in one tab signs out the other tabs", async (_, signOut) => {
+    api.startSession("ann@acme.example");
+    const [a, b] = twoTabs({ locks: fakeLocks() });
+    await a.restore();
+    await b.restore();
+    expect(b.getSnapshot().status).toBe("signedIn");
+
+    await signOut(a);
+    await settle();
+
+    expect(b.getSnapshot().status).toBe("signedOut");
+    expect(await b.getToken()).toBeNull();
+  });
+
+  it("leaves a tab that waits for the second factor alone", async () => {
+    api.startSession("ann@acme.example");
+    const [a, b] = twoTabs({ locks: fakeLocks() });
+    await a.restore();
+    b.markMfaPending();
+
+    await a.signOut();
+    await settle();
+
+    expect(b.getSnapshot().mfaPending).toBe(true);
+  });
+});

@@ -8,7 +8,7 @@
     "./react": "./src/react.tsx"
   },
   "scripts": {
-    "lint": "eslint . && check-logical-css src",
+    "lint": "eslint . --max-warnings 0 && check-logical-css src",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run"
   },

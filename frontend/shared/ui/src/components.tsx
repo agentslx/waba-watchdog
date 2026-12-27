@@ -94,3 +94,26 @@ export function EmptyState({ title, body, icon }: { title: string; body: string;
     </Card>
   );
 }
+
+/** A titled settings block on a card (`id` links the heading for screen readers). */
+export function SettingsSection({
+  id,
+  title,
+  description,
+  children,
+}: {
+  id: string;
+  title: string;
+  description?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-labelledby={`${id}-title`} className="rounded-lg border border-border bg-surface p-6 shadow-card">
+      <h2 id={`${id}-title`} className="text-base font-semibold text-foreground">
+        {title}
+      </h2>
+      {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
+      <div className="mt-5">{children}</div>
+    </section>
+  );
+}

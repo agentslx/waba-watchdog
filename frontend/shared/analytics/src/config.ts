@@ -15,6 +15,11 @@ export interface AnalyticsConfig {
   /** https://eu.i.posthog.com (default) or https://us.i.posthog.com, or a reverse proxy. */
   posthogHost?: string;
   clarityProjectId?: string;
+  /**
+   * Session replay (PostHog, Clarity) masks all page text, default true. Only a
+   * site that shows no personal or customer data (landing) turns it off.
+   */
+  maskAllText?: boolean;
 }
 
 const GA4_ID = /^G-[A-Z0-9]{4,20}$/;
@@ -37,9 +42,9 @@ export function providersFromConfig(config: AnalyticsConfig): AnalyticsProvider[
   if (ga4 && GA4_ID.test(ga4)) providers.push(ga4Provider(ga4));
   const phKey = config.posthogKey?.trim();
   const phHost = httpsOrigin(config.posthogHost);
-  if (phKey && POSTHOG_KEY.test(phKey) && phHost) providers.push(posthogProvider({ apiKey: phKey, host: phHost }));
+  if (phKey && POSTHOG_KEY.test(phKey) && phHost) providers.push(posthogProvider({ apiKey: phKey, host: phHost, maskAllText: config.maskAllText }));
   const clarity = config.clarityProjectId?.trim();
-  if (clarity && CLARITY_ID.test(clarity)) providers.push(clarityProvider(clarity));
+  if (clarity && CLARITY_ID.test(clarity)) providers.push(clarityProvider(clarity, { maskAllText: config.maskAllText }));
   return providers;
 }
 

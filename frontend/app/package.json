@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && write-security-headers app out",
     "serve": "serve out -l 4310",
-    "lint": "eslint . && check-logical-css src",
+    "lint": "eslint . --max-warnings 0 && check-logical-css src",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "e2e": "playwright test"

@@ -1,4 +1,4 @@
-// Plan badge, trial banner and the Plan page per locale. Dev auth + MSW-mocked
+// Trial banner and the Plan page per locale. Dev auth + MSW-mocked
 // API: GET /billing returns a running 14-day Pro trial unless a test changes it.
 import { APP_LOCALES, APP_MESSAGES, type AppLocale } from "@waba/i18n";
 import { createTranslator } from "next-intl";
@@ -14,7 +14,7 @@ const planT = (locale: AppLocale) =>
 const pricing = (locale: AppLocale) => new RegExp(`^/${locale}/plan/pricing/?$`);
 
 for (const locale of APP_LOCALES) {
-  test(`badge, trial banner and Plan page (${locale})`, async ({ page, signIn, api }) => {
+  test(`trial banner and Plan page (${locale})`, async ({ page, signIn, api }) => {
     const t = planT(locale);
     await signIn(EMAIL);
     api.setBilling(EMAIL, (id) => trialBilling(id, 5));
@@ -24,8 +24,8 @@ for (const locale of APP_LOCALES) {
     await expect(banner).toBeVisible();
     await expect(banner.getByRole("link", { name: t("comparePlans") })).toHaveAttribute("href", pricing(locale));
 
-    const badgeText = t("badgeTrial", { plan: t("names.pro") });
-    await page.getByRole("link", { name: t("badgeLabel", { plan: badgeText }) }).click();
+    const nav = APP_MESSAGES[locale].nav;
+    await page.getByRole("navigation", { name: nav.label }).getByRole("link", { name: nav.plan, exact: true }).click();
     await expect(page).toHaveURL(`/${locale}/plan/`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("title"));
     await expect(page.getByRole("heading", { name: t("featuresTitle") })).toBeVisible();
@@ -56,8 +56,7 @@ test("over a limit the Plan page asks to upgrade and says monitoring continues",
     t("overLimit.item", { entitlement: t("usage.phoneNumbers"), used: "3", limit: "1" }),
   );
   await expect(prompt.getByRole("link", { name: t("upgrade") })).toHaveAttribute("href", pricing("vi"));
-  // Trial ended: no banner, badge shows Free.
-  await expect(page.getByRole("link", { name: t("badgeLabel", { plan: t("names.free") }) })).toBeVisible();
+  // Trial ended: no banner.
   await expect(page.getByRole("region", { name: t("trialDaysLeft", { days: 0, plan: t("names.pro") }) })).toHaveCount(0);
 });
 
@@ -74,5 +73,4 @@ test("a billing outage never blocks the app", async ({ page, signIn, api }) => {
   api.failBilling(null);
   await page.getByRole("button", { name: m.errors.retry }).click();
   await expect(page.getByRole("heading", { name: m.plan.featuresTitle })).toBeVisible();
-  await expect(page.getByRole("link", { name: /^Current Plan: Pro trial/ })).toBeVisible();
 });

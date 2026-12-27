@@ -2,7 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 // Smoke tests run against the static build in dist/ (run `pnpm build` first).
 // `serve -s` falls back to index.html like Cloudflare Pages does for an SPA.
-const PORT = 4330;
+// E2E_PORT: another free port when this one is taken (e.g. a second checkout running e2e).
+const PORT = Number(process.env.E2E_PORT ?? 4330);
 
 export default defineConfig({
   testDir: "./e2e",
@@ -16,7 +17,8 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: `pnpm exec serve dist -s -l ${PORT} --no-clipboard`,
+    // Same security headers as Cloudflare Pages (written by the build next to dist/).
+    command: `pnpm exec serve dist -s -c ../.serve-headers.json -l ${PORT} --no-clipboard`,
     url: `http://localhost:${PORT}/`,
     reuseExistingServer: !process.env.CI,
   },

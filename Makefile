@@ -152,7 +152,7 @@ fe-e2e: export VITE_AUTH_PROVIDERS ?= google
 fe-install:
 	$(PNPM) install --frozen-lockfile
 
-## Customer app dev server (http://localhost:3000, RTL preview toggle in header).
+## Customer app dev server (http://localhost:3000, RTL preview toggle on the Profile page).
 fe-dev:
 	$(PNPM) dev
 

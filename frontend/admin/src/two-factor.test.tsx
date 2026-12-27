@@ -1,5 +1,5 @@
 // Two-step verification (TOTP) in the admin portal over the MSW-mocked auth +
-// admin API: sign-in step 2, forced enrollment, Google + TOTP, Security page.
+// admin API: sign-in step 2, forced enrollment, Google + TOTP, Profile page.
 import { MOCK_CODE, MOCK_TOTP_CODE, MOCK_TOTP_KEY, mockRecoveryCodes } from "@waba/auth/testing";
 import { ADMIN_MESSAGES, type AdminLocale } from "@waba/i18n";
 import { render, screen, within } from "@testing-library/react";
@@ -113,12 +113,14 @@ describe.each(["en", "vi"] as const)("two-step verification (%s)", (locale) => {
     expect(await screen.findByRole("heading", { name: m.mfa.requiredTitle })).toBeInTheDocument();
   });
 
-  it("Security page: new recovery codes, then turning TOTP off sends to enrollment", async () => {
+  it("Profile page: new Recovery Codes, then turning TOTP off sends to enrollment", async () => {
     const api = start(locale);
     api.auth.startSession(OP, ["admin"]);
+    // The old /security address still opens the Profile page.
     window.history.replaceState(null, "", "/security");
     render(<App authMode="email" />);
-    expect(await screen.findByRole("heading", { level: 1, name: m.security.title })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: m.profile.title })).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/profile");
     expect(await screen.findByText(m.security.statusOn)).toBeInTheDocument();
     const user = userEvent.setup();
 

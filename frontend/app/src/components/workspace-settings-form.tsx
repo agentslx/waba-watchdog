@@ -5,7 +5,7 @@ import { Button, Callout, describedBy, Field, Select } from "@waba/ui";
 import { CircleAlert, CircleCheck } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { type FormEvent, useMemo, useState } from "react";
-import { usePathname, useRouter } from "@/i18n/navigation";
+import { useRouter } from "@/i18n/navigation";
 import { useProfile } from "@/lib/profile";
 import { track } from "@/lib/analytics";
 import { ApiError, type ApiErrorCode } from "@/lib/api";
@@ -18,26 +18,30 @@ const FIELD_OF: Partial<Record<ApiErrorCode, FieldName>> = {
   invalid_language: "language",
 };
 
-/** Time zone, Workspace Currency and UI language. `onboarding` completes onboarding on submit. */
+/**
+ * Time zone and Workspace Currency; at onboarding also the UI language (later it
+ * is on the Profile page). `onboarding` completes onboarding on submit.
+ * The time zone starts at the Workspace's (UTC for a new one, spec story 15);
+ * a one-click button offers the browser's zone when it differs.
+ */
 export function WorkspaceSettingsForm({ variant }: { variant: "onboarding" | "settings" }) {
   const t = useTranslations("workspaceSettings");
   const te = useTranslations("errors");
   const locale = useLocale();
   const router = useRouter();
-  const pathname = usePathname();
   const { profile, saveWorkspace, saveLanguage } = useProfile();
   const ws = profile.workspace;
 
-  const [timezone, setTimezone] = useState(() =>
-    variant === "onboarding" && !ws.onboarding_completed && ws.timezone === "UTC" ? browserTimeZone() : ws.timezone,
-  );
+  const [timezone, setTimezone] = useState(ws.timezone);
+  const [browserZone] = useState(() => browserTimeZone());
+  const onboarding = variant === "onboarding";
   const [currency, setCurrency] = useState(ws.currency);
   const [language, setLanguage] = useState<AppLocale>(profile.user.language ?? locale);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<ApiErrorCode | null>(null);
 
-  const zones = useMemo(() => timeZoneOptions(locale, [timezone, ws.timezone]), [locale, timezone, ws.timezone]);
+  const zones = useMemo(() => timeZoneOptions(locale, [timezone, ws.timezone, browserZone]), [locale, timezone, ws.timezone, browserZone]);
   const currencies = useMemo(() => currencyOptions(locale, [ws.currency]), [locale, ws.currency]);
   const errorField = error ? FIELD_OF[error] : undefined;
   const fieldError = (name: FieldName) => (errorField === name ? te(error!) : undefined);
@@ -52,14 +56,12 @@ export function WorkspaceSettingsForm({ variant }: { variant: "onboarding" | "se
         timezone,
         // Send the currency only when chosen, so the default can follow the first WABA.
         ...(currency !== ws.currency ? { currency } : {}),
-        ...(variant === "onboarding" ? { onboarding_completed: true } : {}),
+        ...(onboarding ? { onboarding_completed: true } : {}),
       });
-      if (language !== profile.user.language) await saveLanguage(language);
-      if (variant === "onboarding") {
+      if (onboarding && language !== profile.user.language) await saveLanguage(language);
+      if (onboarding) {
         track("onboarding_completed", { locale: language });
         router.replace("/", { locale: language });
-      } else if (language !== locale) {
-        router.replace(pathname, { locale: language });
       } else {
         setSaved(true);
         setSaving(false);
@@ -100,6 +102,13 @@ export function WorkspaceSettingsForm({ variant }: { variant: "onboarding" | "se
           ))}
         </Select>
       </Field>
+      {browserZone && browserZone !== timezone ? (
+        <div className="-mt-3">
+          <Button variant="ghost" className="min-h-9 px-2 text-primary" onClick={() => setTimezone(browserZone)}>
+            {t("useBrowserZone", { zone: zones.find((z) => z.value === browserZone)?.label ?? browserZone })}
+          </Button>
+        </div>
+      ) : null}
 
       <Field id="currency" label={t("currencyLabel")} hint={hints.currency} error={fieldError("currency")}>
         <Select
@@ -118,22 +127,24 @@ export function WorkspaceSettingsForm({ variant }: { variant: "onboarding" | "se
         </Select>
       </Field>
 
-      <Field id="language" label={t("languageLabel")} hint={hints.language} error={fieldError("language")}>
-        <Select
-          id="language"
-          name="language"
-          value={language}
-          onChange={(e) => setLanguage(e.target.value as AppLocale)}
-          aria-invalid={errorField === "language" || undefined}
-          aria-describedby={describedBy("language", hints.language, fieldError("language"))}
-        >
-          {APP_LOCALES.map((l) => (
-            <option key={l} value={l} lang={l}>
-              {LOCALE_INFO[l].autonym}
-            </option>
-          ))}
-        </Select>
-      </Field>
+      {onboarding ? (
+        <Field id="language" label={t("languageLabel")} hint={hints.language} error={fieldError("language")}>
+          <Select
+            id="language"
+            name="language"
+            value={language}
+            onChange={(e) => setLanguage(e.target.value as AppLocale)}
+            aria-invalid={errorField === "language" || undefined}
+            aria-describedby={describedBy("language", hints.language, fieldError("language"))}
+          >
+            {APP_LOCALES.map((l) => (
+              <option key={l} value={l} lang={l}>
+                {LOCALE_INFO[l].autonym}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      ) : null}
 
       {saved ? (
         <Callout tone="success" role="status" icon={<CircleCheck className="size-5" />}>
@@ -143,7 +154,7 @@ export function WorkspaceSettingsForm({ variant }: { variant: "onboarding" | "se
 
       <div className="flex justify-end pt-1">
         <Button type="submit" disabled={saving} className="w-full sm:w-auto">
-          {saving ? t("saving") : variant === "onboarding" ? t("submitOnboarding") : t("submitSettings")}
+          {saving ? t("saving") : onboarding ? t("submitOnboarding") : t("submitSettings")}
         </Button>
       </div>
     </form>

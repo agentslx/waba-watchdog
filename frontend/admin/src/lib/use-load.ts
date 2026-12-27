@@ -11,6 +11,8 @@ export function useLoad<T>(load: (token: string | null) => Promise<T>, key: stri
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
+    // A new key or a reload: never show the previous response under it.
+    setState({ kind: "loading" });
     void (async () => {
       try {
         const data = await authorized(auth, load);
@@ -22,7 +24,8 @@ export function useLoad<T>(load: (token: string | null) => Promise<T>, key: stri
     return () => {
       live = false;
     };
-    // `load` is keyed by `key`.
+    // Callers pass a new `load` closure on every render; `key` names what it loads.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, attempt, auth]);
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
   return { ...state, reload };
