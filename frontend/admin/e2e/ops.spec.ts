@@ -1,5 +1,6 @@
 // Operator tools per locale: Plan override in the Workspace drawer, feature
-// flags, audit log, system health, Discount Codes and the founding-member offer (MSW fake API).
+// flags, audit log, system health, Discount Codes and the founding-member offer,
+// Rate Card versions (MSW fake API).
 import { ADMIN_LOCALES, ADMIN_MESSAGES } from "@waba/i18n";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
@@ -95,10 +96,44 @@ for (const locale of ADMIN_LOCALES) {
       await expect(table.getByText(m.discounts.status.expired)).toBeVisible();
     });
 
+    test("upload a Rate Card version, open its rates, see it in the audit log", async ({ page, api }) => {
+      api.seedRateCard("2026-10-01");
+      await page.goto("/rate-cards");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.rateCards.title);
+      const table = page.getByRole("table", { name: m.rateCards.tableLabel });
+      await expect(table.getByText(m.rateCards.status.active)).toBeVisible();
+
+      await page.getByRole("button", { name: m.rateCards.upload }).click();
+      const form = page.getByRole("dialog", { name: m.rateCards.uploadTitle });
+      await form.getByLabel(m.rateCards.dateLabel).fill("2027-04-01");
+      await form.getByLabel(m.rateCards.fileLabel).setInputFiles({
+        name: "rates.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(
+          "market,countries,currency,marketing,utility,authentication,authentication_international\nIndia,IN,USD,0.0118,0.0014,0.0014,0.028\nOther,*,USD,0.06,,,\n",
+        ),
+      });
+      await form.getByLabel(m.rateCards.reasonLabel).fill("Meta April card");
+      await form.getByRole("button", { name: m.rateCards.submit }).click();
+
+      const detail = page.getByRole("dialog", { name: m.rateCards.detailTitle });
+      const rates = detail.getByRole("table", { name: m.rateCards.ratesLabel });
+      await expect(rates.getByRole("row", { name: /India/ })).toBeVisible();
+      await expect(rates.getByText(m.rateCards.everyOtherCountry)).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(table.getByText(m.rateCards.status.scheduled)).toBeVisible();
+
+      await page.goto("/audit");
+      const audit = page.getByRole("table", { name: m.audit.tableLabel });
+      await expect(audit.getByText(m.audit.actions.rateCardUploaded)).toBeVisible();
+      await expect(audit.getByText("Meta April card")).toBeVisible();
+    });
+
     test("operator pages fit a 375px screen", async ({ page, api }) => {
       api.seedDiscount("WELCOME20", { usage_limit: 100, times_used: 12 });
+      api.seedRateCard("2026-10-01");
       await page.setViewportSize({ width: 375, height: 800 });
-      for (const path of ["/flags", "/audit", "/health", "/discounts"]) {
+      for (const path of ["/flags", "/audit", "/health", "/discounts", "/rate-cards"]) {
         await page.goto(path);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         await expectNoHorizontalScroll(page);

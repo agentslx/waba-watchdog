@@ -23,6 +23,7 @@
     "audit": "Audit log",
     "health": "System health",
     "discounts": "Discount Codes",
+    "rate-cards": "Rate Card",
     "profile": "Profile"
   },
   "languageSwitcher": {
@@ -177,7 +178,10 @@
     "mfa_expired": "This sign-in step has expired. Sign in again.",
     "mfa_already_enabled": "Two-Step Verification is already on.",
     "mfa_not_enabled": "Two-Step Verification is not turned on.",
-    "mfa_enrollment_expired": "This setup has expired. Start again to get a new QR code."
+    "mfa_enrollment_expired": "This setup has expired. Start again to get a new QR code.",
+    "invalid_effective_date": "Enter a valid effective date (YYYY-MM-DD, 2020 or later).",
+    "invalid_rate_card": "The CSV file could not be read. Check its format and try again.",
+    "version_exists": "A version with the same date was uploaded a moment ago. Wait a second and upload again."
   },
   "flags": {
     "title": "Feature flags",
@@ -243,7 +247,8 @@
       "discountCreated": "Discount Code created",
       "discountUpdated": "Discount Code updated",
       "discountExpired": "Discount Code expired",
-      "foundingSetUp": "Founding-member offer set up"
+      "foundingSetUp": "Founding-member offer set up",
+      "rateCardUploaded": "Rate Card version uploaded"
     },
     "system": "Platform (automatic)",
     "allWorkspaces": "All Workspaces",
@@ -435,6 +440,84 @@
     "setUp": "Set up in Paddle",
     "setUpDone": "The founding-member discount was created in Paddle.",
     "discountId": "Paddle discount ID"
+  },
+  "rateCards": {
+    "title": "Rate Card",
+    "description": "Meta's list prices per Market and Category, by effective date. Estimated Spend prices each message with the version in effect when it was sent.",
+    "upload": "Upload a version",
+    "tableLabel": "Rate Card versions",
+    "columns": {
+      "effectiveFrom": "Effective from",
+      "status": "Status",
+      "source": "Source",
+      "markets": "Markets",
+      "uploaded": "Added"
+    },
+    "status": {
+      "active": "In effect",
+      "scheduled": "Scheduled",
+      "superseded": "Replaced (same date)",
+      "past": "Ended"
+    },
+    "source": {
+      "repo": "Built in (deploy)",
+      "upload": "Uploaded"
+    },
+    "marketsCount": "{markets, plural, one {# Market} other {# Markets}}, {countries, plural, one {# country} other {# countries}}",
+    "openDetail": "Open the Rate Card version effective from {date}",
+    "emptyTitle": "No Rate Card yet",
+    "emptyBody": "The built-in version is added when the spend service starts after a deploy. You can also upload one now.",
+    "rulesTitle": "How messages are priced",
+    "rulesBody": "Each message is priced with the Market of the recipient's country. An empty rate means \"unpriced\", never a guess. Service has no column: the first 1,000 Service messages per Phone Number each month are free, then the Utility rate applies. Volume tiers are ignored (list rates only).",
+    "detailTitle": "Rate Card version",
+    "uploadTitle": "Upload a Rate Card version",
+    "fields": {
+      "effectiveFrom": "Effective from",
+      "status": "Status",
+      "source": "Source",
+      "uploadedAt": "Added",
+      "uploadedBy": "Added by",
+      "reason": "Reason",
+      "markets": "Markets",
+      "currencies": "Currencies",
+      "system": "Deploy"
+    },
+    "ratesLabel": "Rates per Market",
+    "rateColumns": {
+      "market": "Market",
+      "countries": "Countries",
+      "marketing": "Marketing",
+      "utility": "Utility",
+      "authentication": "Authentication",
+      "authenticationInternational": "Authentication (international)"
+    },
+    "everyOtherCountry": "Every other country",
+    "noRate": "Unpriced",
+    "dateLabel": "Effective from (UTC)",
+    "dateHint": "The version applies to messages sent from 00:00 UTC on this day. A past date replaces the version of that day.",
+    "fileLabel": "CSV file",
+    "fileHint": "Columns: market, countries (ISO codes separated by spaces, * for every other country), currency, marketing, utility, authentication, authentication_international. Leave a rate empty if Meta lists none.",
+    "reasonLabel": "Reason (optional)",
+    "reasonHint": "Shown in the audit log, for example the Meta announcement.",
+    "submit": "Upload",
+    "dateRequired": "Choose the effective date.",
+    "fileRequired": "Choose a CSV file.",
+    "csvLine": "Line {line}: {problem}",
+    "problems": {
+      "too_large": "The file is larger than 128 KB.",
+      "header": "The header must be: market,countries,currency,marketing,utility,authentication,authentication_international.",
+      "columns": "Each row needs exactly 7 fields.",
+      "market": "The Market name is missing or too long.",
+      "duplicate_market": "This Market appears twice.",
+      "country": "Countries must be 2-letter ISO codes separated by spaces, or *.",
+      "duplicate_country": "A country (or *) belongs to more than one Market.",
+      "currency": "The currency must be a 3-letter ISO code, such as USD.",
+      "rate": "A rate must be empty or a decimal number such as 0.0625 (up to 6 decimals).",
+      "no_markets": "The file has no Market rows.",
+      "too_many_markets": "The file has too many Markets (300 at most)."
+    },
+    "uploaded": "Version effective from {date} uploaded.",
+    "timesInUtc": "Effective dates are UTC days; times are shown in UTC."
   },
   "mfa": {
     "challengeTitle": "Two-Step Verification",

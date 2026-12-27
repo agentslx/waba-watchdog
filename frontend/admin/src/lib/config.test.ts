@@ -20,6 +20,8 @@ describe("resolveConfig", () => {
 
   it("takes the billing API origin for Plan overrides", () => {
     expect(resolveConfig({ VITE_BILLING_API_URL: "https://api.example/" }).billingApiUrl).toBe("https://api.example");
+    expect(resolveConfig({ VITE_SPEND_API_URL: "https://api.example/" }).spendApiUrl).toBe("https://api.example");
+    expect(resolveConfig({}).spendApiUrl).toBe("http://localhost:8086");
   });
 
   it("sends the Cloudflare Access cookie only when the API is behind Access", () => {
