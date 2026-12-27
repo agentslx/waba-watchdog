@@ -12,14 +12,15 @@
 use hmac::{Hmac, Mac};
 use sha2::{Digest, Sha256};
 
+use crate::domain::entities::connection::DataMode;
 use crate::domain::entities::connection_health::{
     HealthIssue, HealthScope, IssueCode, Signal, waba_ids_in_payload,
 };
 use crate::domain::entities::raw_payload::{RawPayload, StoreOutcome};
 use crate::domain::entities::recipient::PhoneHashKey;
 use crate::domain::repositories::{
-    ConnectionRepository, HealthRecorder, ObservationPublisher, ObservationRepository,
-    PayloadRepository, RepositoryError,
+    ConnectionRepository, CoverageWatermarks, HealthRecorder, ObservationPublisher,
+    ObservationRepository, PayloadRepository, RepositoryError,
 };
 use crate::domain::usecases::manage_connections::note;
 use crate::domain::usecases::record_observations::{RecordError, record_observations};
@@ -61,6 +62,8 @@ pub struct Ports<'a> {
     pub phone_hash_key: &'a PhoneHashKey,
     /// Last event per WABA and webhook errors (connection health).
     pub health: &'a dyn HealthRecorder,
+    /// Push marks of the Coverage Watermark (best effort).
+    pub coverage: &'a dyn CoverageWatermarks,
 }
 
 /// Receives one webhook and records its health signals: the last event of
@@ -123,6 +126,8 @@ async fn process(
     let target = Target {
         connection_id: connection.connection_id,
         workspace_id: connection.workspace_id,
+        // Only Webhook-mode connections are served on their own URL.
+        source: DataMode::Webhook,
     };
     store(&target, sha256, body, webhook.received_at, &ports).await
 }
@@ -131,6 +136,8 @@ async fn process(
 pub(crate) struct Target {
     pub connection_id: String,
     pub workspace_id: String,
+    /// The push Data Mode it came through (Coverage Watermark source).
+    pub source: DataMode,
 }
 
 /// Sanitizes, dedupes (by `sha256` of the signed bytes, per connection),
@@ -167,8 +174,18 @@ pub(crate) async fn store(
     }
     // Publish first, mark after: on any failure (or crash) before the mark,
     // Meta gets no 2xx and its retry is processed again.
-    record_observations(&payload, ports.observations, ports.publisher).await?;
+    let report = record_observations(&payload, ports.observations, ports.publisher).await?;
     ports.payloads.mark_processed(payload).await?;
+    // Published and marked: Meta now covers these kinds for the WABAs.
+    for (waba_id, kind, event_at) in report.pushed {
+        if let Err(e) = ports
+            .coverage
+            .pushed(&waba_id, kind, target.source, event_at, received_at)
+            .await
+        {
+            tracing::warn!(%waba_id, error = %e, "watermark not advanced");
+        }
+    }
     Ok((StoreOutcome::Stored, waba_ids))
 }
 

@@ -249,3 +249,31 @@ impl Entity for ObservationDedupeRow {
         Some(self.expires_at)
     }
 }
+
+/// One writer's Coverage Watermark mark for a (WABA, data kind): `writer`
+/// `push` (a webhook delivered that kind) or `poll` (a poll read it). Each
+/// writer owns its row, so webhook and poll never overwrite each other.
+/// Under the WABA; removed with it. Kept (no TTL).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CoverageMarkRow {
+    pub waba_id: String,
+    /// `template_category`, ...
+    pub kind: String,
+    /// `push` or `poll`.
+    pub writer: String,
+    /// Data Mode that delivered it (`polling` for polls).
+    pub source: String,
+    /// Arrival (push) or poll time, Unix seconds.
+    pub at: i64,
+    /// Meta's event time of the last push.
+    #[serde(default)]
+    pub last_event_at: Option<i64>,
+}
+
+impl Entity for CoverageMarkRow {
+    const TABLE: &'static str = "coverage_watermark";
+
+    fn key(&self) -> Key {
+        Key::new(&self.waba_id, format!("{}#{}", self.kind, self.writer))
+    }
+}

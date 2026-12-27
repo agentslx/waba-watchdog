@@ -10,14 +10,17 @@
 //!   fails without calling the model.
 //! - `observation.template_state` (from ingest) -> Template state,
 //!   revision, Reclassification signals (`record_template_state`).
-//!   Ignored while `template_monitoring` is off for the Workspace.
+//! - `observation.template_category_update` (ingest, webhooks) -> the same
+//!   path: webhook and poll readings of one fact give one revision and one
+//!   signal.
+//!   Both ignored while `template_monitoring` is off for the Workspace.
 
 use async_trait::async_trait;
 use infra_event_bus::{Envelope, EventHandler, HandlerError};
 use shared_entities::appeal_pack::{self, AppealDraftRequested};
 use shared_entities::entitlements::{self, EntitlementsChanged};
 use shared_entities::flag_catalog::{AI_LINT, APPEAL_PACK_AI_TEXT, TEMPLATE_MONITORING};
-use shared_entities::observation::{self, TemplateState};
+use shared_entities::observation::{self, TemplateCategoryUpdate, TemplateState};
 
 use crate::domain::entities::template_state::ObservedTemplate;
 use crate::domain::usecases::record_template_state::record_template_state;
@@ -76,34 +79,21 @@ impl EventHandler for OnTemplatesEvent {
                 now,
             )
             .await?;
-        } else if e.event_type == observation::event_types::TEMPLATE_STATE
+        } else if (e.event_type == observation::event_types::TEMPLATE_STATE
+            || e.event_type == observation::event_types::TEMPLATE_CATEGORY_UPDATE)
             && e.version == observation::VERSION
         {
             let Some(ws) = e.workspace_id.clone() else {
-                tracing::warn!("template state without Workspace ignored");
+                tracing::warn!("template reading without Workspace ignored");
                 return Ok(());
             };
             if !self.state.flags.enabled(TEMPLATE_MONITORING, &ws).await {
                 return Ok(());
             }
-            let s: TemplateState = e.decode()?;
-            let observed = ObservedTemplate {
-                name: s
-                    .template
-                    .name
-                    .clone()
-                    .unwrap_or_else(|| s.template.template_id.clone()),
-                waba_id: s.template.waba_id,
-                template_id: s.template.template_id,
-                language: s.template.language,
-                status: s.status,
-                category: s.category,
-                correct_category: s.correct_category,
-                previous_category: s.previous_category,
-                applies_at: None,
-                components: s.components,
-                content_sha256: s.content_sha256,
-                observed_at: s.observed_at,
+            let observed = if e.event_type == observation::event_types::TEMPLATE_STATE {
+                ObservedTemplate::from_state(e.decode::<TemplateState>()?)
+            } else {
+                ObservedTemplate::from_category_update(e.decode::<TemplateCategoryUpdate>()?)
             };
             record_template_state(
                 self.state.states.as_ref(),

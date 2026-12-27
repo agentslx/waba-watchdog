@@ -16,8 +16,8 @@ use crate::domain::entities::raw_payload::StoreOutcome;
 use crate::domain::entities::recipient::PhoneHashKey;
 use crate::domain::entities::tech_provider::ProductApp;
 use crate::domain::repositories::{
-    ConnectionRepository, HealthRecorder, ObservationPublisher, ObservationRepository,
-    PayloadRepository,
+    ConnectionRepository, CoverageWatermarks, HealthRecorder, ObservationPublisher,
+    ObservationRepository, PayloadRepository,
 };
 use crate::domain::usecases::receive_app_webhook::{ReceivedAppWebhook, receive_app_webhook};
 use crate::domain::usecases::receive_webhook::{
@@ -40,6 +40,8 @@ pub struct AppState {
     pub health: HealthCounters,
     /// Connection health per WABA (last event, webhook errors).
     pub health_signals: Arc<dyn HealthRecorder>,
+    /// Push marks of the Coverage Watermark.
+    pub coverage: Arc<dyn CoverageWatermarks>,
     /// The product's own Meta app (Tech Provider); `None` = not configured.
     pub product_app: Option<Arc<ProductApp>>,
 }
@@ -55,6 +57,7 @@ impl AppState {
             publisher: self.publisher.as_ref(),
             phone_hash_key: &self.phone_hash_key,
             health: self.health_signals.as_ref(),
+            coverage: self.coverage.as_ref(),
         }
     }
 }

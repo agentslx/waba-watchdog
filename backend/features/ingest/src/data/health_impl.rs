@@ -17,7 +17,7 @@ use crate::data::repository_impl::repo_err;
 use crate::domain::entities::connection_health::{
     HealthIssue, HealthScope, IssueCode, Signal, SubscriptionStatus, WabaHealth,
 };
-use crate::domain::repositories::{HealthRecorder, RepositoryError};
+use crate::domain::repositories::{HealthReader, HealthRecorder, RepositoryError};
 
 pub const WRITE_INTERVAL_SECS: i64 = 60;
 /// Memo entries before the memo is cleared (bounds memory).
@@ -122,6 +122,17 @@ pub fn waba_health(rows: &[ConnectionHealthRow], waba_id: &str) -> WabaHealth {
         health.merge_issue(issue_of(row));
     }
     health
+}
+
+#[async_trait]
+impl HealthReader for DbHealthStore {
+    async fn waba_health(
+        &self,
+        connection_id: &str,
+        waba_id: &str,
+    ) -> Result<WabaHealth, RepositoryError> {
+        Ok(waba_health(&self.rows(connection_id).await?, waba_id))
+    }
 }
 
 #[async_trait]

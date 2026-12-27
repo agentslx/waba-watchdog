@@ -13,6 +13,7 @@ use futures::{StreamExt, TryStreamExt, stream};
 use infra_db::{Cursor, Db, Entity, Error as DbError, Page, Query, Transaction};
 use uuid::Uuid;
 
+use crate::data::coverage_impl::DbCoverageWatermarks;
 use crate::data::datasources::db_datasource::{
     ALL_WABAS, ALL_WABAS_PARTITION, CONNECTIONS_BY_WORKSPACE, ConnectedWabaRow,
     ConnectionHealthRow, MetaAppConnectionRow, WabaClaimRow, WabaPhoneNumberRow, connection_key,
@@ -246,7 +247,9 @@ impl DbConnectionRepository {
             .try_collect::<Vec<_>>()
             .await
             .map_err(repo_err)?;
-        Ok(())
+        DbCoverageWatermarks::new(self.db.clone())
+            .forget(waba_id)
+            .await
     }
 }
 
@@ -506,6 +509,7 @@ impl PollTargets for DbConnectionRepository {
                 workspace_id: row.workspace_id,
                 connection_id: row.connection_id,
                 waba_id: waba.waba_id,
+                data_mode: DataMode::parse(&row.data_mode).unwrap_or(DataMode::Polling),
                 token,
             });
         }

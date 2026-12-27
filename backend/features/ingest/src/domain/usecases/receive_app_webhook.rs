@@ -11,6 +11,7 @@ use std::collections::HashMap;
 
 use serde_json::Value;
 
+use crate::domain::entities::connection::DataMode;
 use crate::domain::entities::connection_health::{HealthIssue, HealthScope, IssueCode, Signal};
 use crate::domain::entities::raw_payload::StoreOutcome;
 use crate::domain::entities::tech_provider::{ProductApp, part_sha256, payload_of, split_by_waba};
@@ -62,6 +63,7 @@ pub async fn receive_app_webhook(
                 .map(|r| Target {
                     connection_id: r.connection_id,
                     workspace_id: r.workspace_id,
+                    source: DataMode::TechProvider,
                 });
             routes.insert(waba_id.clone(), route);
         }
@@ -78,6 +80,7 @@ pub async fn receive_app_webhook(
                 Target {
                     connection_id: target.connection_id.clone(),
                     workspace_id: target.workspace_id.clone(),
+                    source: target.source,
                 },
                 vec![entry],
             )),

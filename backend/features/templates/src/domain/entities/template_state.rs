@@ -3,9 +3,13 @@
 //! revisions (a snapshot at every change) and the Reclassification flag.
 //! Categories are stored normalized (trimmed, upper case: `MARKETING`).
 
+use shared_entities::observation::{Reclassification, TemplateCategoryUpdate, TemplateState};
 use shared_entities::reclassification::ReclassificationKind;
 
-/// One reading of a Template (a poll, discovery; later a webhook).
+/// One reading of a Template: a poll or discovery (full state), or a
+/// `template_category_update` webhook (Category part only). Both go
+/// through the same detection, so the same fact from either source makes
+/// one revision and one signal (first writer wins).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ObservedTemplate {
     pub waba_id: String,
@@ -25,6 +29,69 @@ pub struct ObservedTemplate {
     pub content_sha256: String,
     /// Unix seconds.
     pub observed_at: i64,
+}
+
+impl ObservedTemplate {
+    /// A Template read from the Graph API (`observation.template_state`).
+    pub fn from_state(s: TemplateState) -> Self {
+        Self {
+            name: s
+                .template
+                .name
+                .clone()
+                .unwrap_or_else(|| s.template.template_id.clone()),
+            waba_id: s.template.waba_id,
+            template_id: s.template.template_id,
+            language: s.template.language,
+            status: s.status,
+            category: s.category,
+            correct_category: s.correct_category,
+            previous_category: s.previous_category,
+            applies_at: None,
+            components: s.components,
+            content_sha256: s.content_sha256,
+            observed_at: s.observed_at,
+        }
+    }
+
+    /// A `template_category_update` webhook
+    /// (`observation.template_category_update`): only the Category part.
+    /// Impending: Meta's current Category + `correct_category`; Applied: the
+    /// new Category (nothing pending any more) + `previous_category` when
+    /// Meta gives it. Status and content are not part of it (kept as
+    /// stored); an empty name keeps the stored one.
+    pub fn from_category_update(u: TemplateCategoryUpdate) -> Self {
+        let (category, correct_category, previous_category, applies_at) = match u.reclassification {
+            Reclassification::Impending {
+                current_category,
+                correct_category,
+                applies_at,
+            } => (
+                Some(current_category),
+                Some(correct_category),
+                None,
+                applies_at,
+            ),
+            Reclassification::Applied {
+                previous_category,
+                new_category,
+            } => (Some(new_category), None, previous_category, None),
+        };
+        Self {
+            name: u.template.name.unwrap_or_default(),
+            waba_id: u.template.waba_id,
+            template_id: u.template.template_id,
+            language: u.template.language,
+            status: None,
+            category,
+            correct_category,
+            previous_category,
+            applies_at,
+            components: None,
+            content_sha256: String::new(),
+            observed_at: u.observed_at,
+        }
+    }
 }
 
 /// The last Applied Reclassification of a Template.

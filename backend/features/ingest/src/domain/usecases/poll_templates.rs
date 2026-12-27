@@ -15,6 +15,11 @@
 //! retries. Workspaces with the `template_monitoring` flag off are skipped
 //! (no Meta call). Each polled WABA records connection health (ticket 21):
 //! a success is the last poll, a Meta error an issue.
+//!
+//! Coverage Watermark (ticket 24, `coverage_watermark`): the daily job is
+//! the Safety Poll and always reads every WABA; the month-end job is a
+//! routine poll and skips push-mode WABAs whose webhooks already cover
+//! Template Categories. Every successful read advances the watermark.
 
 use sha2::{Digest, Sha256};
 use shared_entities::flag_catalog::TEMPLATE_MONITORING;
@@ -22,15 +27,16 @@ use shared_entities::observation::{Observation, TemplateRef, TemplateState};
 
 use crate::domain::entities::connection::Template;
 use crate::domain::entities::connection_health::{HealthIssue, HealthScope, IssueCode, Signal};
+use crate::domain::entities::coverage_watermark::{DataKind, PollRun, poll_needed, push_healthy};
 use crate::domain::entities::observation_scope::ObservationScope;
 use crate::domain::repositories::{
-    FeatureFlags, GraphError, HealthRecorder, MetaGraph, ObservationPublisher,
-    ObservationRepository, PollTargets,
+    CoverageWatermarks, FeatureFlags, GraphError, HealthReader, HealthRecorder, MetaGraph,
+    ObservationPublisher, ObservationRepository, PollTarget, PollTargets,
 };
 use crate::domain::usecases::manage_connections::note;
 use crate::domain::usecases::record_observations::{RecordError, RecordReport};
 
-/// Daily run (never skipped).
+/// Daily run: the Safety Poll (never skipped).
 pub const POLL_TEMPLATES_JOB: &str = "poll-templates";
 /// Every 6h on days 24-31; runs only in the last 5 days of the month.
 pub const POLL_TEMPLATES_MONTH_END_JOB: &str = "poll-templates-month-end";
@@ -74,6 +80,15 @@ pub fn poll_due(job: &str, now: i64) -> Option<bool> {
     match job {
         POLL_TEMPLATES_JOB => Some(true),
         POLL_TEMPLATES_MONTH_END_JOB => Some(in_month_end_window(now)),
+        _ => None,
+    }
+}
+
+/// Safety Poll or routine poll. `None`: not a Template poll job.
+pub fn poll_run(job: &str) -> Option<PollRun> {
+    match job {
+        POLL_TEMPLATES_JOB => Some(PollRun::Safety),
+        POLL_TEMPLATES_MONTH_END_JOB => Some(PollRun::Routine),
         _ => None,
     }
 }
@@ -136,6 +151,8 @@ pub struct PollPorts<'a> {
     pub publisher: &'a dyn ObservationPublisher,
     pub flags: &'a dyn FeatureFlags,
     pub health: &'a dyn HealthRecorder,
+    pub health_reader: &'a dyn HealthReader,
+    pub coverage: &'a dyn CoverageWatermarks,
 }
 
 /// The health issue a failed Graph call stands for.
@@ -156,6 +173,8 @@ pub struct PollReport {
     pub polled: usize,
     /// WABAs of Workspaces with the flag off.
     pub skipped: usize,
+    /// Push-mode WABAs a routine poll skipped (covered by webhooks).
+    pub covered: usize,
     /// WABAs Meta did not answer for (retried next run).
     pub failed: usize,
     pub published: usize,
@@ -164,7 +183,46 @@ pub struct PollReport {
 
 /// One run over every connected WABA. `Err` only for storage or bus
 /// failures (the run is retried; already published states are deduped).
-pub async fn poll_templates(ports: &PollPorts<'_>, now: i64) -> Result<PollReport, RecordError> {
+/// Is the WABA covered for a routine poll? Read errors count as not
+/// covered (poll).
+async fn covered(ports: &PollPorts<'_>, target: &PollTarget, now: i64) -> bool {
+    let health = match ports
+        .health_reader
+        .waba_health(&target.connection_id, &target.waba_id)
+        .await
+    {
+        Ok(h) => h,
+        Err(e) => {
+            tracing::warn!(waba_id = %target.waba_id, error = %e, "health read failed, polling");
+            return false;
+        }
+    };
+    let marks = match ports
+        .coverage
+        .marks(&target.waba_id, DataKind::TemplateCategory)
+        .await
+    {
+        Ok(m) => m,
+        Err(e) => {
+            tracing::warn!(waba_id = %target.waba_id, error = %e, "watermark read failed, polling");
+            return false;
+        }
+    };
+    let healthy = push_healthy(target.data_mode, &health, now);
+    !poll_needed(
+        PollRun::Routine,
+        target.data_mode,
+        healthy,
+        marks.watermark().as_ref(),
+        now,
+    )
+}
+
+pub async fn poll_templates(
+    ports: &PollPorts<'_>,
+    run: PollRun,
+    now: i64,
+) -> Result<PollReport, RecordError> {
     let mut report = PollReport::default();
     let mut cursor = None;
     loop {
@@ -176,6 +234,13 @@ pub async fn poll_templates(ports: &PollPorts<'_>, now: i64) -> Result<PollRepor
                 .await
             {
                 report.skipped += 1;
+                continue;
+            }
+            if run == PollRun::Routine
+                && target.data_mode.receives_push()
+                && covered(ports, &target, now).await
+            {
+                report.covered += 1;
                 continue;
             }
             let scope = HealthScope::Waba(target.waba_id.clone());
@@ -218,6 +283,14 @@ pub async fn poll_templates(ports: &PollPorts<'_>, now: i64) -> Result<PollRepor
                 ports.publisher,
             )
             .await?;
+            // After the publish: a watermark never claims unpublished data.
+            if let Err(e) = ports
+                .coverage
+                .polled(&target.waba_id, DataKind::TemplateCategory, now)
+                .await
+            {
+                tracing::warn!(waba_id = %target.waba_id, error = %e, "watermark not advanced");
+            }
             report.polled += 1;
             report.published += r.published;
             report.duplicates += r.duplicates;

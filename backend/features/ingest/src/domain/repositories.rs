@@ -3,9 +3,10 @@ use shared_entities::observation::Observation;
 use shared_entities::regional_band::BandCountries;
 
 use crate::domain::entities::connection::{
-    AppSecret, ConnectionView, DiscoveredWaba, SystemUserToken, Template, TokenScope,
+    AppSecret, ConnectionView, DataMode, DiscoveredWaba, SystemUserToken, Template, TokenScope,
 };
-use crate::domain::entities::connection_health::{HealthScope, Signal};
+use crate::domain::entities::connection_health::{HealthScope, Signal, WabaHealth};
+use crate::domain::entities::coverage_watermark::{CoverageMarks, DataKind};
 use crate::domain::entities::meta_app_connection::MetaAppConnection;
 use crate::domain::entities::observation_scope::ObservationScope;
 use crate::domain::entities::raw_payload::RawPayload;
@@ -175,6 +176,36 @@ pub trait HealthRecorder: Send + Sync {
     ) -> Result<(), RepositoryError>;
 }
 
+/// Read side of connection health (the pollers' skip rules).
+#[async_trait]
+pub trait HealthReader: Send + Sync {
+    /// The WABA's signals (connection-wide issues merged in).
+    async fn waba_health(
+        &self,
+        connection_id: &str,
+        waba_id: &str,
+    ) -> Result<WabaHealth, RepositoryError>;
+}
+
+/// Coverage Watermark marks per (WABA, data kind). Each writer has its own
+/// mark (push, poll), so they never overwrite each other. Callers treat
+/// write failures as best effort (a missing mark only means one more poll).
+#[async_trait]
+pub trait CoverageWatermarks: Send + Sync {
+    async fn marks(&self, waba_id: &str, kind: DataKind) -> Result<CoverageMarks, RepositoryError>;
+    /// Meta pushed `kind` for the WABA (event time `event_at`).
+    async fn pushed(
+        &self,
+        waba_id: &str,
+        kind: DataKind,
+        source: DataMode,
+        event_at: i64,
+        received_at: i64,
+    ) -> Result<(), RepositoryError>;
+    /// A poll read `kind` of the WABA at `at`.
+    async fn polled(&self, waba_id: &str, kind: DataKind, at: i64) -> Result<(), RepositoryError>;
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum ClaimError {
     /// A WABA was claimed by another connection first (race).
@@ -294,6 +325,8 @@ pub struct PollTarget {
     pub workspace_id: String,
     pub connection_id: String,
     pub waba_id: String,
+    /// The connection's Data Mode (push modes may skip routine polls).
+    pub data_mode: DataMode,
     pub token: SystemUserToken,
 }
 
