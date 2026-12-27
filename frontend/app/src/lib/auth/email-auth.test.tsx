@@ -69,6 +69,15 @@ describe("email auth session", () => {
     expect(api.auth.calls.refresh).toBe(2);
   });
 
+  it("keeps the same `auth` object across a token refresh (effects that depend on it do not run again)", async () => {
+    const auth = await signedInAuth();
+    const before = auth.current;
+    api.auth.expireAccessTokens();
+    await authorized(auth.current, getProfile);
+    expect(api.auth.calls.refresh).toBe(2);
+    expect(auth.current).toBe(before);
+  });
+
   it("gives up after a second 401 with `unauthorized`", async () => {
     const auth = await signedInAuth();
     let calls = 0;

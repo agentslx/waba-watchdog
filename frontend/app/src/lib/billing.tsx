@@ -47,9 +47,8 @@ export function BillingProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-    // `auth` changes identity on every token refresh; re-fetch only on status/attempt.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [auth.status, attempt]);
+    // `auth` is stable across token refreshes (it changes with the signed-in user only).
+  }, [auth, attempt]);
 
   const state = useMemo<BillingState>(
     () => ({
@@ -69,9 +68,7 @@ export function BillingProvider({ children }: { children: ReactNode }) {
       },
       replace: (billing: Billing) => setLoaded({ status: "ready", billing }),
     }),
-    // `auth` changes identity on every token refresh; getToken always reads the current session.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [loaded],
+    [loaded, auth],
   );
 
   return <BillingContext.Provider value={state}>{children}</BillingContext.Provider>;
