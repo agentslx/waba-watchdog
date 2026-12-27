@@ -233,14 +233,14 @@ pub trait PaymentGateway: Send + Sync {
     fn checkout(&self, order: &CheckoutOrder) -> Result<CheckoutSession, PaymentError>;
 
     /// Moves a live Subscription to `plan`/`cycle`/`wabas`, prorated now.
-    /// The result's `event_at_ms` is `now_ms`.
+    /// The result.s `event_at_ms` is `stamp_ms` (ordering against webhooks).
     async fn change(
         &self,
         subscription_id: &str,
         plan: PlanId,
         cycle: Cycle,
         wabas: u32,
-        now_ms: i64,
+        stamp_ms: i64,
     ) -> Result<PaidSubscription, PaymentError>;
 
     /// URL of the provider's customer portal for `customer_id`.

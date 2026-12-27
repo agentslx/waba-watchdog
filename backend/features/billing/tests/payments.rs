@@ -462,6 +462,47 @@ async fn changing_plan_updates_paddle_and_the_entitlements_right_away() {
     assert_eq!(changes(&app).pop().unwrap().plan, PlanId::Agency);
 }
 
+/// Our clock may run ahead of Paddle's: an event Paddle sends right after
+/// our plan change can carry an `occurred_at` a few seconds before our own
+/// clock. The local snapshot must not hide it as "stale".
+#[tokio::test]
+async fn a_paddle_event_right_after_a_plan_change_wins_despite_clock_skew() {
+    let app = signed_in().await;
+    deliver(&app, "subscription_created_pro_monthly").await;
+    let mut upgraded: Value = serde_json::from_str(&TestApp::fixture(
+        "subscription_updated_upgrade_agency_annual",
+    ))
+    .unwrap();
+    Mock::given(method("PATCH"))
+        .and(path(format!("/subscriptions/{SUB}")))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(json!({"data": upgraded["data"].clone()})),
+        )
+        .mount(&app.paddle_api)
+        .await;
+    let ms = |t: &str| infra_payments::paddle::parse_rfc3339_ms(t).unwrap();
+    app.clock.set(ms("2027-01-05T10:00:10Z") / 1000);
+    let res = app
+        .post(
+            "/billing/subscription",
+            ANN,
+            json!({"plan": "agency", "cycle": "annual", "wabas": 12}),
+        )
+        .await;
+    assert_eq!(res.status, 200, "{}", res.body);
+
+    // Paddle (5 s behind us) reports the proration charge failed.
+    upgraded["event_id"] = json!("evt_01jfakepastdueafterchange00");
+    upgraded["occurred_at"] = json!("2027-01-05T10:00:05.000000Z");
+    upgraded["data"]["status"] = json!("past_due");
+    let res = app.paddle_body(upgraded.to_string()).await;
+    assert_eq!(res.status, 200, "{}", res.body);
+
+    let b = app.billing(ANN).await.body;
+    assert_eq!(b["plan"], "agency");
+    assert_eq!(b["subscription"]["status"], "past_due");
+}
+
 #[tokio::test]
 async fn changing_to_the_current_plan_is_refused() {
     let app = signed_in().await;

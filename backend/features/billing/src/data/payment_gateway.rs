@@ -193,7 +193,7 @@ impl PaymentGateway for ProviderGateway {
         plan: PlanId,
         c: Cycle,
         wabas: u32,
-        now_ms: i64,
+        stamp_ms: i64,
     ) -> Result<PaidSubscription, PaymentError> {
         let s = self
             .provider
@@ -207,7 +207,7 @@ impl PaymentGateway for ProviderGateway {
             )
             .await
             .map_err(error)?;
-        subscription(s, now_ms)
+        subscription(s, stamp_ms)
     }
 
     async fn portal_url(&self, customer_id: &str) -> Result<String, PaymentError> {
