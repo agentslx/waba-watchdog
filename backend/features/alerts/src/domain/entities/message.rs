@@ -36,8 +36,12 @@ pub struct MessageLabels {
 /// A link in a message: an app page (absolute URL built by the sender).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AppLink {
-    Alert { alert_id: String },
+    Alert {
+        alert_id: String,
+    },
     Page(DeepLink),
+    /// The Channels settings page.
+    Channels,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

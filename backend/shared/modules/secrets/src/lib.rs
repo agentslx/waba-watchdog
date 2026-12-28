@@ -52,6 +52,9 @@ pub mod names {
     pub const META_APP_SECRET: &str = "meta_app_secret";
     /// Verify token of the product app's webhook (`ingest`, Tech Provider).
     pub const META_WEBHOOK_VERIFY_TOKEN: &str = "meta_webhook_verify_token";
+    /// Token of the product Telegram bot (`alerts`, Telegram Channels;
+    /// `docs/runbooks/third-party-setup.md` item 19).
+    pub const TELEGRAM_BOT_TOKEN: &str = "telegram_bot_token";
 }
 
 #[async_trait]

@@ -78,8 +78,10 @@ export const alertCodeOf = (e: unknown): AlertErrorCode => (e instanceof AlertAp
 export function AlertList() {
   const on = useFeature("alerts");
   const [refused, setRefused] = useState(false);
+  // Stable, so the list does not load again when the flags arrive.
+  const onDisabled = useCallback(() => setRefused(true), []);
   if (on === false || refused) return <AlertsDisabled />;
-  return <List onDisabled={() => setRefused(true)} />;
+  return <List onDisabled={onDisabled} />;
 }
 
 function List({ onDisabled }: { onDisabled(): void }) {

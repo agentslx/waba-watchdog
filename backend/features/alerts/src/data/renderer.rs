@@ -9,11 +9,14 @@ use infra_i18n::{Args, Catalog, Locale};
 
 use shared_entities::phone_quality::QualityRating;
 
+use crate::domain::entities::alert::Severity;
 use crate::domain::entities::alert::{Alert, AlertFacts, AlertKind, QualityFacts};
-use crate::domain::entities::message::{MessageLabels, RenderedAlert, RenderedStep};
+use crate::domain::entities::message::{
+    AppLink, MessageLabels, MessageLink, OutgoingMessage, RenderedAlert, RenderedStep,
+};
 use crate::domain::entities::playbook::{Playbook, PlaybookVariant};
 use crate::domain::entities::playbook_content::{LocaleTexts, PLACEHOLDERS, fill};
-use crate::domain::repositories::AlertRenderer;
+use crate::domain::repositories::{AlertRenderer, ChannelTexts};
 
 pub struct CatalogRenderer {
     catalog: std::sync::Arc<Catalog>,
@@ -252,5 +255,34 @@ impl CatalogRenderer {
             steps,
             labels: self.labels(loc),
         }
+    }
+}
+
+impl ChannelTexts for CatalogRenderer {
+    fn test_message(&self, locale: &str, channel_name: &str) -> OutgoingMessage {
+        let loc = Locale::from_tag(locale);
+        let t = |key: &str, args: Args| self.catalog.render(loc, key, &args);
+        OutgoingMessage {
+            locale: loc.tag().to_owned(),
+            title: t("channel-test-title", Args::new()),
+            body: format!(
+                "{}\n\n{}",
+                t(
+                    "channel-test-body",
+                    Args::new().str("channel", channel_name.to_owned())
+                ),
+                t("channel-footer", Args::new())
+            ),
+            severity: Severity::Info,
+            links: vec![MessageLink {
+                label: t("channel-test-link", Args::new()),
+                target: AppLink::Channels,
+            }],
+        }
+    }
+
+    fn channel_footer(&self, locale: &str) -> String {
+        self.catalog
+            .render(Locale::from_tag(locale), "channel-footer", &Args::new())
     }
 }

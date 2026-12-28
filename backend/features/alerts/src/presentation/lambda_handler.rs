@@ -8,7 +8,8 @@
 //! | `POST /alerts/{id}/resolve`        | open/acknowledged -> resolved (by the caller)                 |
 //!
 //! Texts are rendered in `locale` (app tag, default `en`). Feature flag
-//! `alerts` off -> 403 `feature_disabled` (after auth). Errors: 404
+//! `alerts` off -> 403 `feature_disabled` (after auth). Channel routes
+//! (`/alerts/channels...`): `channels_handler.rs`. Errors: 404
 //! `workspace_not_found`, `alert_not_found`; 409 `alert_resolved`; 400
 //! `invalid_query`. Advisory only: nothing here acts on Meta.
 
@@ -28,8 +29,9 @@ use shared_entities::flag_catalog::ALERTS;
 use crate::data::repository_impl::is_invalid_cursor;
 use crate::domain::entities::alert::{Actor, Alert, AlertKind, AlertState};
 use crate::domain::repositories::{
-    AlertFilter, AlertRenderer, AlertRepository, AlertSender, ChannelDirectory, DeliveryHealth,
-    FeatureFlags, OutboxRepository, PlaybookRepository, ThresholdRepository, WorkspaceDirectory,
+    AlertFilter, AlertRenderer, AlertRepository, AlertSender, ChannelDirectory, ChannelRepository,
+    ChannelTexts, DeliveryHealth, FeatureFlags, OutboxRepository, PlaybookRepository,
+    TelegramLinks, ThresholdRepository, WebhookUrls, WorkspaceDirectory,
 };
 use crate::domain::usecases::deliver::DeliverDeps;
 use crate::domain::usecases::manage_alert::{ActError, Action, act};
@@ -49,6 +51,10 @@ pub struct AppState {
     pub alerts: Arc<dyn AlertRepository>,
     pub outbox: Arc<dyn OutboxRepository>,
     pub channels: Arc<dyn ChannelDirectory>,
+    pub channel_repo: Arc<dyn ChannelRepository>,
+    pub webhook_urls: Arc<dyn WebhookUrls>,
+    pub telegram: Arc<dyn TelegramLinks>,
+    pub texts: Arc<dyn ChannelTexts>,
     pub workspaces: Arc<dyn WorkspaceDirectory>,
     pub renderer: Arc<dyn AlertRenderer>,
     pub sender: Arc<dyn AlertSender>,
@@ -87,6 +93,7 @@ impl AppState {
             renderer: self.renderer.as_ref(),
             sender: self.sender.as_ref(),
             health: self.health.as_ref(),
+            texts: self.texts.as_ref(),
             playbooks: self.playbooks.as_ref(),
         }
     }
@@ -98,6 +105,7 @@ pub fn router(state: AppState) -> Router {
         .route("/alerts/{id}", get(detail))
         .route("/alerts/{id}/acknowledge", post(acknowledge))
         .route("/alerts/{id}/resolve", post(resolve))
+        .merge(crate::presentation::channels_handler::routes())
         .with_state(state.clone())
         .merge(settings_handler::router(state.clone()))
         .merge(admin_handler::router(state))
@@ -231,6 +239,14 @@ async fn detail(
         Ok(d) => d,
         Err(e) => return internal(e),
     };
+    // Channel names (a removed Channel has none).
+    let names = match state.channel_repo.list(&ws).await {
+        Ok(all) => all
+            .into_iter()
+            .map(|c| (c.channel.id, c.name))
+            .collect::<std::collections::HashMap<_, _>>(),
+        Err(e) => return internal(e),
+    };
     let locale = q.locale.unwrap_or_default();
     let playbook = match playbook_of(state.playbooks.as_ref(), &alert).await {
         Ok(p) => p,
@@ -240,7 +256,10 @@ async fn detail(
     Json(AlertDetailJson {
         alert: AlertJson::new(&alert, &rendered),
         playbook: PlaybookJson::new(&rendered),
-        deliveries: deliveries.iter().map(DeliveryJson::from).collect(),
+        deliveries: deliveries
+            .iter()
+            .map(|d| DeliveryJson::new(d, names.get(&d.channel_id).filter(|n| !n.is_empty())))
+            .collect(),
     })
     .into_response()
 }

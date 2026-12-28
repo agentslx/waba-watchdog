@@ -439,11 +439,10 @@ async fn saved_texts_apply_to_new_alerts_per_locale_with_built_in_fallback() {
     assert_eq!(res.body["history"][0]["by"]["email"], ADMIN_EMAIL);
     assert_eq!(res.body["history"][0]["customized_locales"], json!(["vi"]));
 
-    // Later than the first one, so it lists first (same second = id order,
-    // which depends on the random Workspace id).
-    app.clock.advance(60);
     let mut s = for_ws(applied(2), &ws);
     s.template_id = "3002".into();
+    // A later second: Alert ids of one second sort by hash.
+    app.clock.advance(1);
     app.deliver_sns(&envelope(&s)).await;
     let list = app.get("/alerts", Some(OWNER)).await;
     let new_id = list.body["alerts"][0]["id"].as_str().unwrap().to_owned();

@@ -130,6 +130,10 @@ describe("AlertDetail", () => {
     window.history.replaceState(null, "", `/pt-BR/alerts/view/?id=${APPLIED}`);
     renderWith(<AlertDetail />, "pt-BR");
     expect(await screen.findByText(d.failedHint)).toBeInTheDocument();
+    expect(screen.getByText(d.deliveryFailedTitle)).toBeInTheDocument();
+    expect(screen.getByText("#ops-alerts")).toBeInTheDocument();
+    expect(screen.getByText(/HTTP 404: no_service/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: d.manageChannels })).toHaveAttribute("href", expect.stringContaining("/alerts/channels"));
     expect(screen.getByText(d.facts.appealUntil)).toBeInTheDocument();
     expect(screen.getByText(/teammate@acme.example/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open the Appeal Pack" })).toHaveAttribute(

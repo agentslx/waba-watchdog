@@ -33,6 +33,10 @@ pub const ALERTS: &str = "alerts";
 /// downgrade Alerts that resolve on recovery (ticket 27).
 pub const QUALITY_MONITORING: &str = "quality_monitoring";
 
+/// Alert Channels beyond the owner email: Slack, Discord, Telegram, email
+/// recipients, routing per Alert type, per-Channel language (ticket 25).
+pub const ALERT_CHANNELS: &str = "alert_channels";
+
 const fn basic(name: &'static str) -> FlagDef {
     FlagDef {
         name,
@@ -69,4 +73,5 @@ pub const CATALOG: &[FlagDef] = &[
     basic(BSP_RECONCILIATION),
     basic(ALERTS),
     basic(QUALITY_MONITORING),
+    basic(ALERT_CHANNELS),
 ];

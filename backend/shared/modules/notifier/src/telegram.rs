@@ -56,6 +56,65 @@ impl Notifier for TelegramBot {
     }
 }
 
+/// A text message the bot received (chat linking: `/start <code>`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChatMessage {
+    pub update_id: i64,
+    /// Telegram chat id as text (negative for groups).
+    pub chat_id: String,
+    /// Group title, else the user's first name or username.
+    pub chat_title: String,
+    pub text: String,
+}
+
+/// One `getUpdates` page.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Updates {
+    /// Text messages only (other updates are skipped).
+    pub messages: Vec<ChatMessage>,
+    /// Offset for the next read (last `update_id` + 1): confirms every
+    /// update of this page. `None` when the page was empty.
+    pub next_offset: Option<i64>,
+}
+
+impl TelegramBot {
+    /// Reads pending updates (`getUpdates`, short poll, messages only).
+    /// Fails while a webhook is set for the bot (permanent).
+    pub async fn updates(&self, offset: Option<i64>) -> Result<Updates, DeliveryError> {
+        let url = format!("{}/bot{}/getUpdates", self.api_base, self.token.expose());
+        let mut payload = json!({"timeout": 0, "limit": 100, "allowed_updates": ["message"]});
+        if let Some(o) = offset {
+            payload["offset"] = json!(o);
+        }
+        let body = http::post_json(&self.client, &url, &payload, classify).await?;
+        let body: Value = serde_json::from_str(&body)
+            .map_err(|_| DeliveryError::retryable("Telegram answer is not JSON"))?;
+        let mut out = Updates::default();
+        for u in body["result"].as_array().into_iter().flatten() {
+            let Some(id) = u["update_id"].as_i64() else {
+                continue;
+            };
+            out.next_offset = Some(out.next_offset.unwrap_or(id + 1).max(id + 1));
+            let m = &u["message"];
+            let (Some(text), Some(chat_id)) = (m["text"].as_str(), m["chat"]["id"].as_i64()) else {
+                continue;
+            };
+            let chat = &m["chat"];
+            let title = ["title", "first_name", "username"]
+                .iter()
+                .find_map(|k| chat[*k].as_str())
+                .unwrap_or_default();
+            out.messages.push(ChatMessage {
+                update_id: id,
+                chat_id: chat_id.to_string(),
+                chat_title: title.to_owned(),
+                text: text.to_owned(),
+            });
+        }
+        Ok(out)
+    }
+}
+
 fn html(n: &Notification) -> String {
     let mut text = format!(
         "<b>{}</b>\n\n{}",

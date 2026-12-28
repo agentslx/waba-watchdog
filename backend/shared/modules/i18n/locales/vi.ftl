@@ -65,3 +65,9 @@ playbook-step-check-opt-in = Chỉ gửi cho người đã đồng ý nhận tin
 playbook-step-check-quality-insights = Trong WhatsApp Manager, mở Số điện thoại rồi Thông tin chi tiết để xem chi tiết chất lượng Meta đánh giá cho số này.
 playbook-step-review-phone-number = Kiểm tra số điện thoại và xếp hạng chất lượng tại đây. Cảnh báo này sẽ tự được giải quyết khi xếp hạng phục hồi.
 playbook-link-phone_number = Xem số điện thoại
+
+## Alert Channels (ticket 25)
+channel-test-title = Tin nhắn thử từ WABA Watchdog
+channel-test-body = Kênh này đã được thiết lập: cảnh báo của kênh “{ $channel }” sẽ được gửi đến đây.
+channel-test-link = Quản lý kênh
+channel-footer = Bạn nhận được cảnh báo này vì kênh này đã được thêm vào một không gian làm việc WABA Watchdog. WABA Watchdog chỉ phân tích và đưa ra khuyến nghị, không bao giờ thay đổi bất cứ điều gì trong tài khoản WhatsApp của bạn.

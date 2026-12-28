@@ -3,9 +3,11 @@
 //! acknowledged -> resolved, deduped per signal and per fact), picks the
 //! Playbook, and delivers through an outbox with retries (email via SES to
 //! the Workspace owner, in their language). The Alerts page reads it over
-//! HTTP. Ticket 25 adds stored Channels, routing and per-Channel language
-//! behind `ChannelDirectory`. Ticket 40: Alert Thresholds (registry,
-//! admin defaults, Workspace overrides) decide whether a new Alert is sent;
+//! HTTP. Ticket 25: Channels (owner email + Slack, Discord, Telegram,
+//! email recipients) with routing per Alert type and per-Channel language,
+//! managed on `/alerts/channels` (flag `alert_channels`). Ticket 40: Alert
+//! Thresholds (registry, admin defaults, Workspace overrides) decide
+//! whether a new Alert is sent;
 //! the operator edits Playbook texts per locale (versioned, audited).
 //!
 //! Layers: `presentation` (HTTP, SNS, schedule) -> `domain` (use cases,
@@ -27,8 +29,12 @@ use infra_i18n::Catalog;
 use infra_notifier::Notifier;
 use infra_runtime::ScheduleHandler;
 
+pub use crate::data::channels_impl::TelegramSetup;
+use crate::data::channels_impl::{
+    BotTelegramLinks, DbChannels, NotifierWebhookUrls, WorkspaceChannels,
+};
 use crate::data::renderer::CatalogRenderer;
-use crate::data::repository_impl::{DbAlerts, DbOutbox, DirectoryWorkspaces, OwnerEmailChannels};
+use crate::data::repository_impl::{DbAlerts, DbOutbox, DirectoryWorkspaces};
 use crate::data::sender::{HealthDeliveryCounter, NotifierSender, SharedFeatureFlags};
 use crate::data::settings_repository::{DbPlaybooks, DbThresholds};
 use crate::presentation::event_handlers::{AlertJobs, OnAlertsEvent};
@@ -48,17 +54,40 @@ pub struct Infra {
     pub catalog: Arc<Catalog>,
     /// App origin for deep links in messages (`APP_URL`).
     pub app_url: String,
-    /// Feature flag reader (`alerts`).
+    /// Feature flag reader (`alerts`, `alert_channels`).
     pub flags: Arc<infra_flags::Flags>,
+    /// Seals Slack / Discord webhook URLs (`cipher_master_keys`).
+    pub cipher: Arc<dyn infra_cipher::Cipher>,
+    /// The product Telegram bot; `None` = Telegram Channels unavailable.
+    pub telegram: Option<TelegramSetup>,
+    /// Tests only: accept any http(s) webhook URL (a fake server). Ignored
+    /// with `APP_ENV=prod` and on Lambda.
+    pub unchecked_webhook_urls: bool,
 }
 
 fn state(infra: &Infra) -> AppState {
+    let flags: Arc<SharedFeatureFlags> = Arc::new(SharedFeatureFlags::new(infra.flags.clone()));
+    let channel_repo = Arc::new(DbChannels::new(infra.db.clone(), infra.cipher.clone()));
+    let renderer = Arc::new(CatalogRenderer::new(infra.catalog.clone()));
     AppState {
         alerts: Arc::new(DbAlerts::new(infra.db.clone())),
         outbox: Arc::new(DbOutbox::new(infra.db.clone())),
-        channels: Arc::new(OwnerEmailChannels::new(infra.db.clone())),
+        channels: Arc::new(WorkspaceChannels::new(
+            infra.db.clone(),
+            channel_repo.clone(),
+            flags.clone(),
+        )),
+        channel_repo,
+        webhook_urls: Arc::new(NotifierWebhookUrls {
+            unchecked: infra.unchecked_webhook_urls,
+        }),
+        telegram: Arc::new(BotTelegramLinks::new(
+            infra.db.clone(),
+            infra.telegram.clone(),
+        )),
+        texts: renderer.clone(),
         workspaces: Arc::new(DirectoryWorkspaces::new(infra.db.clone())),
-        renderer: Arc::new(CatalogRenderer::new(infra.catalog.clone())),
+        renderer,
         sender: Arc::new(NotifierSender::new(
             infra.notifier.clone(),
             infra.app_url.clone(),
@@ -67,7 +96,7 @@ fn state(infra: &Infra) -> AppState {
             infra.db.clone(),
             infra.clock.clone(),
         ))),
-        flags: Arc::new(SharedFeatureFlags::new(infra.flags.clone())),
+        flags,
         thresholds: Arc::new(DbThresholds::new(infra.db.clone())),
         playbooks: Arc::new(DbPlaybooks::new(infra.db.clone())),
         verifier: infra.verifier.clone(),
