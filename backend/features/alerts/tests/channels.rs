@@ -3,6 +3,7 @@
 
 mod common;
 
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 use alerts::data::channels_impl::{DbChannels, NotifierWebhookUrls};
@@ -14,6 +15,9 @@ use alerts::domain::entities::channel::{
 };
 use alerts::domain::entities::delivery::SendOutcome;
 use alerts::domain::entities::telegram_link::{LinkState, TelegramLink, start_code};
+use alerts::domain::entities::threshold::{
+    RECLASSIFICATION_NOTIFY_FIRST_SEEN, REGISTRY, ThresholdValue, delivers, resolve,
+};
 use alerts::domain::repositories::{
     ChannelDirectory, ChannelRepository, StoreError, TelegramLinks,
 };
@@ -148,11 +152,22 @@ fn routing_sends_each_alert_type_only_to_the_channels_that_take_it() {
         ids(&alert(AlertKind::ReclassificationApplied)),
         vec![OWNER_EMAIL, "c1"]
     );
-    // First-read Alerts are shown, never sent.
-    let mut first = impending(1);
+    // Whether an Alert goes to Channels at all is the Alert Thresholds'
+    // call, before routing: first-read Alerts only with
+    // `reclassification_notify_first_seen`; then routing per Channel applies.
+    let mut first = applied(1);
     first.first_seen = true;
     let a = Alert::from_reclassification("a2".into(), "sig2", &first, T0);
-    assert!(route(&a, &channels).is_empty());
+    assert!(!delivers(
+        &a,
+        &resolve(REGISTRY, &BTreeMap::new(), &BTreeMap::new())
+    ));
+    let on = BTreeMap::from([(
+        RECLASSIFICATION_NOTIFY_FIRST_SEEN.to_owned(),
+        ThresholdValue::Bool(true),
+    )]);
+    assert!(delivers(&a, &resolve(REGISTRY, &BTreeMap::new(), &on)));
+    assert_eq!(ids(&a), vec![OWNER_EMAIL, "c1"]);
 }
 
 #[test]

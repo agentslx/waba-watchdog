@@ -18,11 +18,11 @@ use crate::domain::entities::delivery::{
     Delivery, DeliveryStatus, LEASE_SECS, SendOutcome, after_attempt,
 };
 use crate::domain::entities::message::OutgoingMessage;
-use crate::domain::entities::playbook::playbook_for;
 use crate::domain::repositories::{
     AlertRenderer, AlertRepository, AlertSender, ChannelDirectory, ChannelTexts, DeliveryHealth,
-    OutboxRepository, StoreError, WorkspaceDirectory,
+    OutboxRepository, PlaybookRepository, StoreError, WorkspaceDirectory,
 };
+use crate::domain::usecases::playbook::playbook_of;
 
 pub struct DeliverDeps<'a> {
     pub outbox: &'a dyn OutboxRepository,
@@ -32,6 +32,8 @@ pub struct DeliverDeps<'a> {
     pub renderer: &'a dyn AlertRenderer,
     pub sender: &'a dyn AlertSender,
     pub health: &'a dyn DeliveryHealth,
+    /// Operator Playbook texts (the version the Alert keeps).
+    pub playbooks: &'a dyn PlaybookRepository,
     pub texts: &'a dyn ChannelTexts,
 }
 
@@ -108,9 +110,8 @@ pub async fn deliver(
         Some(channel) => {
             let locale = channel.locale().to_owned();
             let timezone = deps.workspaces.timezone(workspace_id).await?;
-            let mut rendered =
-                deps.renderer
-                    .render(&alert, &playbook_for(&alert), &locale, &timezone);
+            let playbook = playbook_of(deps.playbooks, &alert).await?;
+            let mut rendered = deps.renderer.render(&alert, &playbook, &locale, &timezone);
             if !channel.channel.is_owner_email() {
                 // The owner email says "you own this Workspace"; others not.
                 rendered.labels.footer = deps.texts.channel_footer(&rendered.locale);

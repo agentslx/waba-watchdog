@@ -28,19 +28,20 @@ use shared_entities::flag_catalog::ALERTS;
 
 use crate::data::repository_impl::is_invalid_cursor;
 use crate::domain::entities::alert::{Actor, Alert, AlertKind, AlertState};
-use crate::domain::entities::playbook::playbook_for;
 use crate::domain::repositories::{
     AlertFilter, AlertRenderer, AlertRepository, AlertSender, ChannelDirectory, ChannelRepository,
-    ChannelTexts, DeliveryHealth, FeatureFlags, OutboxRepository, TelegramLinks, WebhookUrls,
-    WorkspaceDirectory,
+    ChannelTexts, DeliveryHealth, FeatureFlags, OutboxRepository, PlaybookRepository,
+    TelegramLinks, ThresholdRepository, WebhookUrls, WorkspaceDirectory,
 };
 use crate::domain::usecases::deliver::DeliverDeps;
 use crate::domain::usecases::manage_alert::{ActError, Action, act};
+use crate::domain::usecases::playbook::playbook_of;
 use crate::domain::usecases::raise_alert::RaiseDeps;
 use crate::presentation::schemas::{
     AlertDetailJson, AlertJson, AlertListJson, AlertOneJson, DeliveryJson, ListQuery, LocaleQuery,
     PlaybookJson,
 };
+use crate::presentation::{admin_handler, settings_handler};
 
 /// Alerts per page.
 const PAGE: usize = 50;
@@ -59,6 +60,10 @@ pub struct AppState {
     pub sender: Arc<dyn AlertSender>,
     pub health: Arc<dyn DeliveryHealth>,
     pub flags: Arc<dyn FeatureFlags>,
+    /// Alert Threshold values (admin defaults, Workspace overrides).
+    pub thresholds: Arc<dyn ThresholdRepository>,
+    /// Operator Playbook texts (versions).
+    pub playbooks: Arc<dyn PlaybookRepository>,
     pub verifier: SharedVerifier,
     pub clock: SharedClock,
 }
@@ -74,6 +79,8 @@ impl AppState {
         RaiseDeps {
             alerts: self.alerts.as_ref(),
             channels: self.channels.as_ref(),
+            thresholds: self.thresholds.as_ref(),
+            playbooks: self.playbooks.as_ref(),
         }
     }
 
@@ -87,6 +94,7 @@ impl AppState {
             sender: self.sender.as_ref(),
             health: self.health.as_ref(),
             texts: self.texts.as_ref(),
+            playbooks: self.playbooks.as_ref(),
         }
     }
 }
@@ -98,7 +106,9 @@ pub fn router(state: AppState) -> Router {
         .route("/alerts/{id}/acknowledge", post(acknowledge))
         .route("/alerts/{id}/resolve", post(resolve))
         .merge(crate::presentation::channels_handler::routes())
-        .with_state(state)
+        .with_state(state.clone())
+        .merge(settings_handler::router(state.clone()))
+        .merge(admin_handler::router(state))
 }
 
 pub(crate) fn internal(e: impl std::fmt::Display) -> Response {
@@ -127,8 +137,19 @@ async fn timezone(state: &AppState, ws: &str) -> Result<String, Response> {
     state.workspaces.timezone(ws).await.map_err(internal)
 }
 
-fn summary(state: &AppState, a: &Alert, locale: &str, tz: &str) -> AlertJson {
-    AlertJson::new(a, &state.renderer.render(a, &playbook_for(a), locale, tz))
+async fn summary(
+    state: &AppState,
+    a: &Alert,
+    locale: &str,
+    tz: &str,
+) -> Result<AlertJson, Response> {
+    let playbook = playbook_of(state.playbooks.as_ref(), a)
+        .await
+        .map_err(internal)?;
+    Ok(AlertJson::new(
+        a,
+        &state.renderer.render(a, &playbook, locale, tz),
+    ))
 }
 
 async fn list(
@@ -174,14 +195,16 @@ async fn list(
         )
         .await
     {
-        Ok((items, next)) => Json(AlertListJson {
-            alerts: items
-                .iter()
-                .map(|a| summary(&state, a, &locale, &tz))
-                .collect(),
-            next,
-        })
-        .into_response(),
+        Ok((items, next)) => {
+            let mut alerts = Vec::with_capacity(items.len());
+            for a in &items {
+                match summary(&state, a, &locale, &tz).await {
+                    Ok(j) => alerts.push(j),
+                    Err(r) => return r,
+                }
+            }
+            Json(AlertListJson { alerts, next }).into_response()
+        }
         Err(e) if is_invalid_cursor(&e) => error(StatusCode::BAD_REQUEST, "invalid_query"),
         Err(e) => internal(e),
     }
@@ -225,9 +248,11 @@ async fn detail(
         Err(e) => return internal(e),
     };
     let locale = q.locale.unwrap_or_default();
-    let rendered = state
-        .renderer
-        .render(&alert, &playbook_for(&alert), &locale, &tz);
+    let playbook = match playbook_of(state.playbooks.as_ref(), &alert).await {
+        Ok(p) => p,
+        Err(e) => return internal(e),
+    };
+    let rendered = state.renderer.render(&alert, &playbook, &locale, &tz);
     Json(AlertDetailJson {
         alert: AlertJson::new(&alert, &rendered),
         playbook: PlaybookJson::new(&rendered),
@@ -268,10 +293,10 @@ async fn change(
                 Err(r) => return r,
             };
             let locale = q.locale.unwrap_or_default();
-            Json(AlertOneJson {
-                alert: summary(&state, &alert, &locale, &tz),
-            })
-            .into_response()
+            match summary(&state, &alert, &locale, &tz).await {
+                Ok(alert) => Json(AlertOneJson { alert }).into_response(),
+                Err(r) => r,
+            }
         }
         Err(ActError::NotFound) => error(StatusCode::NOT_FOUND, "alert_not_found"),
         Err(ActError::AlreadyResolved) => error(StatusCode::CONFLICT, "alert_resolved"),

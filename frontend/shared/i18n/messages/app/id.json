@@ -203,6 +203,49 @@
       "required": "Tautkan chat Telegram terlebih dahulu."
     }
   },
+  "alertThresholds": {
+    "title": "Ambang Peringatan",
+    "description": "Pilih Peringatan mana yang dikirim ke kanal Anda untuk ruang kerja ini. Perubahan berlaku untuk Peringatan yang dibuat mulai sekarang; Peringatan yang sudah ada tidak berubah.",
+    "loading": "Memuat ambang Peringatan…",
+    "loadFailed": "Ambang Peringatan tidak dapat dimuat",
+    "retry": "Coba lagi",
+    "readOnly": "Hanya pemilik ruang kerja yang dapat mengubah ambang ini.",
+    "disabled": "Ambang Peringatan tidak tersedia untuk ruang kerja ini.",
+    "source": {
+      "default": "Bawaan",
+      "workspace": "Diatur untuk ruang kerja ini"
+    },
+    "defaultValue": "Bawaan: {value}",
+    "useDefault": "Gunakan bawaan",
+    "save": "Simpan",
+    "saving": "Menyimpan…",
+    "saved": "Tersimpan. Peringatan baru akan menggunakan nilai ini.",
+    "cleared": "Nilai bawaan dipulihkan. Peringatan baru akan menggunakan nilai bawaan.",
+    "saveFailed": "Ambang ini tidak dapat disimpan",
+    "on": "Aktif",
+    "off": "Nonaktif",
+    "range": "Dari {min} hingga {max}",
+    "unitLabel": {
+      "minutes": "menit",
+      "hours": "jam",
+      "percent": "%"
+    },
+    "items": {
+      "reclassification_min_severity": {
+        "label": "Tingkat keparahan terendah yang dikirim ke kanal",
+        "description": "Peringatan reklasifikasi di bawah tingkat ini ditampilkan di aplikasi, tetapi tidak dikirim ke kanal Anda. Perpindahan ke Marketing yang sudah diterapkan bernilai Kritis, perpindahan ke Marketing yang diumumkan bernilai Perlu perhatian, dan reklasifikasi ke kategori lain bernilai Info.",
+        "options": {
+          "info": "Info (kirim semua)",
+          "warning": "Perlu perhatian dan Kritis",
+          "critical": "Hanya Kritis"
+        }
+      },
+      "reclassification_notify_first_seen": {
+        "label": "Kirim reklasifikasi yang ditemukan pada pembacaan pertama",
+        "description": "Kirim juga reklasifikasi yang kami temukan saat pertama kali membaca template (saat Anda menghubungkan WABA atau pada polling pertamanya). Jika nonaktif, reklasifikasi tersebut hanya ditampilkan di aplikasi, agar WABA baru dengan banyak reklasifikasi lama tidak membanjiri kotak masuk Anda."
+      }
+    }
+  },
   "templates": {
     "title": "Template",
     "description": "Pantau kategori setiap template dan deteksi lebih awal reklasifikasi dari Utility ke Marketing.",
@@ -578,7 +621,9 @@
     "channel_not_found": "Saluran ini sudah tidak ada. Muat ulang halaman.",
     "channel_not_editable": "Untuk email pemilik, hanya jenis Peringatan dan bahasa yang dapat diubah.",
     "channel_not_removable": "Email pemilik ruang kerja tidak dapat dihapus.",
-    "channel_test_cooldown": "Pesan uji baru saja dikirim. Tunggu 30 detik sebelum mengirim lagi."
+    "channel_test_cooldown": "Pesan uji baru saja dikirim. Tunggu 30 detik sebelum mengirim lagi.",
+    "threshold_not_found": "Ambang Peringatan ini sudah tidak ada. Muat ulang halaman, lalu coba lagi.",
+    "threshold_invalid_value": "Nilai ini tidak diizinkan untuk ambang ini."
   },
   "onboarding": {
     "title": "Siapkan ruang kerja Anda",

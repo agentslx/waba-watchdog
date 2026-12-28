@@ -519,7 +519,7 @@ describe("domain list", () => {
     expect(alerts.publishes).toBeUndefined();
     expect(alerts.sendsEmail).toBe(true);
     expect(alerts.schedules).toEqual([{ name: "deliver-alerts", expression: "rate(5 minutes)" }]);
-    expect(alerts.routes).toEqual([{ prefix: "/alerts" }]);
+    expect(alerts.routes).toEqual([{ prefix: "/alerts" }, { prefix: "/alerts/admin/", access: true }]);
     const ctx = {
       stack: "dev",
       appEnv: "dev",
@@ -581,7 +581,7 @@ describe("domain list", () => {
 
   it("puts only the admin API routes behind Cloudflare Access", async () => {
     const { accessPrefixes, domains } = await import("../src/domains.js");
-    expect(accessPrefixes(domains).sort()).toEqual(["/admin", "/billing/admin/", "/spend/admin/", "/templates/admin/"]);
+    expect(accessPrefixes(domains).sort()).toEqual(["/admin", "/alerts/admin/", "/billing/admin/", "/spend/admin/", "/templates/admin/"]);
   });
 
   it("requires the Paddle secrets (a placeholder webhook secret could sign webhooks)", async () => {

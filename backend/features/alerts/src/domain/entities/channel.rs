@@ -138,12 +138,10 @@ impl ResolvedChannel {
     }
 }
 
-/// Channels an Alert goes to: those whose routing takes its type. First-read
-/// Alerts (`first_seen`) go nowhere.
+/// Channels an Alert goes to: those whose routing takes its type. Whether
+/// it is sent at all is decided before, by the Workspace's Alert Thresholds
+/// (`threshold::delivers`).
 pub fn route(alert: &Alert, channels: &[Channel]) -> Vec<Channel> {
-    if !alert.notifies() {
-        return vec![];
-    }
     channels
         .iter()
         .filter(|c| c.receives(alert.kind))

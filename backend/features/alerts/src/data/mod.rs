@@ -8,3 +8,4 @@ pub mod datasources {
 pub mod renderer;
 pub mod repository_impl;
 pub mod sender;
+pub mod settings_repository;

@@ -2,9 +2,12 @@
 //! steps with deep links). The domain picks the variant and the steps; the
 //! texts are catalog keys rendered per locale (`infra-i18n`, keys
 //! `alert-*` / `playbook-*`), so the app and every Channel show the same
-//! words.
+//! words. The operator can replace those texts per locale in the admin
+//! portal ([`PlaybookContent`], versioned); an Alert keeps the version that
+//! was current when it was created ([`Alert::playbook_version`]).
 
 use crate::domain::entities::alert::{Alert, AlertKind};
+pub use crate::domain::entities::playbook_content::PlaybookContent;
 
 /// Which texts a Playbook uses. Each variant has `what` and `why` texts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,6 +23,55 @@ pub enum PlaybookVariant {
 }
 
 impl PlaybookVariant {
+    pub const ALL: [PlaybookVariant; 4] = [
+        PlaybookVariant::ImpendingMarketing,
+        PlaybookVariant::ImpendingOther,
+        PlaybookVariant::AppliedMarketing,
+        PlaybookVariant::AppliedOther,
+    ];
+
+    /// Wire and storage name (`impending_marketing`, ...).
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::ImpendingMarketing => "impending_marketing",
+            Self::ImpendingOther => "impending_other",
+            Self::AppliedMarketing => "applied_marketing",
+            Self::AppliedOther => "applied_other",
+        }
+    }
+
+    pub fn parse(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|v| v.key() == key)
+    }
+
+    /// The Alert type it belongs to.
+    pub fn alert_kind(self) -> AlertKind {
+        match self {
+            Self::ImpendingMarketing | Self::ImpendingOther => AlertKind::ReclassificationImpending,
+            Self::AppliedMarketing | Self::AppliedOther => AlertKind::ReclassificationApplied,
+        }
+    }
+
+    /// Its next steps, in order.
+    pub fn steps(self) -> &'static [Step] {
+        match self {
+            Self::ImpendingMarketing => &[
+                Step::LintWording,
+                Step::SplitPromotion,
+                Step::ReviewTemplate,
+                Step::ExpectCost,
+            ],
+            Self::ImpendingOther | Self::AppliedOther => &[Step::ReviewTemplate, Step::ConfirmUse],
+            Self::AppliedMarketing => &[
+                Step::ReviewTemplate,
+                Step::Appeal,
+                Step::ResubmitRewrite,
+                Step::ExpectCost,
+                Step::WatchFrequencyCap,
+            ],
+        }
+    }
+
     /// Catalog name (`playbook-<name>-what`, `playbook-<name>-why`).
     pub fn as_str(self) -> &'static str {
         match self {
@@ -53,6 +105,36 @@ pub enum Step {
 }
 
 impl Step {
+    pub const ALL: [Step; 8] = [
+        Step::LintWording,
+        Step::SplitPromotion,
+        Step::ReviewTemplate,
+        Step::Appeal,
+        Step::ResubmitRewrite,
+        Step::ExpectCost,
+        Step::WatchFrequencyCap,
+        Step::ConfirmUse,
+    ];
+
+    /// Wire and storage name (`lint_wording`, ...).
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::LintWording => "lint_wording",
+            Self::SplitPromotion => "split_promotion",
+            Self::ReviewTemplate => "review_template",
+            Self::Appeal => "appeal",
+            Self::ResubmitRewrite => "resubmit_rewrite",
+            Self::ExpectCost => "expect_cost",
+            Self::WatchFrequencyCap => "watch_frequency_cap",
+            Self::ConfirmUse => "confirm_use",
+        }
+    }
+
+    pub fn parse(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|s| s.key() == key)
+    }
+
+    /// Catalog name (`playbook-step-<name>`).
     pub fn as_str(self) -> &'static str {
         match self {
             Self::LintWording => "lint-wording",
@@ -114,6 +196,9 @@ pub struct PlaybookStep {
 pub struct Playbook {
     pub variant: PlaybookVariant,
     pub steps: Vec<PlaybookStep>,
+    /// The operator's texts (admin portal) that replace the built-in ones,
+    /// per locale and field; `None` = built-in only.
+    pub custom: Option<PlaybookContent>,
 }
 
 impl Playbook {
@@ -135,54 +220,48 @@ fn safe_id(id: &str) -> Option<String> {
     ((1..=32).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_digit())).then(|| id.to_owned())
 }
 
-/// The Playbook of one Alert.
+/// The variant of one Alert.
+pub fn variant_for(alert: &Alert) -> PlaybookVariant {
+    let marketing = alert.reclassification().to_is("MARKETING");
+    match (alert.kind, marketing) {
+        (AlertKind::ReclassificationImpending, true) => PlaybookVariant::ImpendingMarketing,
+        (AlertKind::ReclassificationImpending, false) => PlaybookVariant::ImpendingOther,
+        (AlertKind::ReclassificationApplied, true) => PlaybookVariant::AppliedMarketing,
+        (AlertKind::ReclassificationApplied, false) => PlaybookVariant::AppliedOther,
+    }
+}
+
+/// The built-in Playbook of one Alert (no operator texts; see
+/// `usecases::playbook::playbook_of`).
 pub fn playbook_for(alert: &Alert) -> Playbook {
     let r = alert.reclassification();
     let id = safe_id(&r.template.template_id);
-    let detail = id
-        .clone()
-        .map(|template_id| DeepLink::TemplateDetail { template_id });
-    let lint = id.clone().map(|template_id| DeepLink::Lint { template_id });
-    let appeal = id.map(|template_id| DeepLink::AppealPack {
-        template_id,
-        revision: r.revision,
-    });
-    let step = |step: Step, link: Option<DeepLink>| PlaybookStep { step, link };
-    let marketing = r.to_is("MARKETING");
-    let (variant, steps) = match (alert.kind, marketing) {
-        (AlertKind::ReclassificationImpending, true) => (
-            PlaybookVariant::ImpendingMarketing,
-            vec![
-                step(Step::LintWording, lint),
-                step(Step::SplitPromotion, None),
-                step(Step::ReviewTemplate, detail),
-                step(Step::ExpectCost, None),
-            ],
-        ),
-        (AlertKind::ReclassificationImpending, false) => (
-            PlaybookVariant::ImpendingOther,
-            vec![
-                step(Step::ReviewTemplate, detail),
-                step(Step::ConfirmUse, None),
-            ],
-        ),
-        (AlertKind::ReclassificationApplied, true) => (
-            PlaybookVariant::AppliedMarketing,
-            vec![
-                step(Step::ReviewTemplate, detail),
-                step(Step::Appeal, appeal),
-                step(Step::ResubmitRewrite, lint),
-                step(Step::ExpectCost, None),
-                step(Step::WatchFrequencyCap, None),
-            ],
-        ),
-        (AlertKind::ReclassificationApplied, false) => (
-            PlaybookVariant::AppliedOther,
-            vec![
-                step(Step::ReviewTemplate, detail),
-                step(Step::ConfirmUse, None),
-            ],
-        ),
+    let link = |step: Step| {
+        let template_id = id.clone()?;
+        Some(match step {
+            Step::LintWording | Step::ResubmitRewrite => DeepLink::Lint { template_id },
+            Step::ReviewTemplate => DeepLink::TemplateDetail { template_id },
+            Step::Appeal => DeepLink::AppealPack {
+                template_id,
+                revision: r.revision,
+            },
+            Step::SplitPromotion
+            | Step::ExpectCost
+            | Step::WatchFrequencyCap
+            | Step::ConfirmUse => return None,
+        })
     };
-    Playbook { variant, steps }
+    let variant = variant_for(alert);
+    Playbook {
+        variant,
+        steps: variant
+            .steps()
+            .iter()
+            .map(|&step| PlaybookStep {
+                step,
+                link: link(step),
+            })
+            .collect(),
+        custom: None,
+    }
 }

@@ -5,7 +5,10 @@
 //! the Workspace owner, in their language). The Alerts page reads it over
 //! HTTP. Ticket 25: Channels (owner email + Slack, Discord, Telegram,
 //! email recipients) with routing per Alert type and per-Channel language,
-//! managed on `/alerts/channels` (flag `alert_channels`).
+//! managed on `/alerts/channels` (flag `alert_channels`). Ticket 40: Alert
+//! Thresholds (registry, admin defaults, Workspace overrides) decide
+//! whether a new Alert is sent;
+//! the operator edits Playbook texts per locale (versioned, audited).
 //!
 //! Layers: `presentation` (HTTP, SNS, schedule) -> `domain` (use cases,
 //! ports) <- `data` (tables, read model, renderer, notifier).
@@ -33,6 +36,7 @@ use crate::data::channels_impl::{
 use crate::data::renderer::CatalogRenderer;
 use crate::data::repository_impl::{DbAlerts, DbOutbox, DirectoryWorkspaces};
 use crate::data::sender::{HealthDeliveryCounter, NotifierSender, SharedFeatureFlags};
+use crate::data::settings_repository::{DbPlaybooks, DbThresholds};
 use crate::presentation::event_handlers::{AlertJobs, OnAlertsEvent};
 use crate::presentation::lambda_handler::{self, AppState};
 
@@ -93,6 +97,8 @@ fn state(infra: &Infra) -> AppState {
             infra.clock.clone(),
         ))),
         flags,
+        thresholds: Arc::new(DbThresholds::new(infra.db.clone())),
+        playbooks: Arc::new(DbPlaybooks::new(infra.db.clone())),
         verifier: infra.verifier.clone(),
         clock: infra.clock.clone(),
     }

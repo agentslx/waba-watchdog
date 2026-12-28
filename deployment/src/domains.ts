@@ -500,6 +500,12 @@ export const domains: DomainSpec[] = [
       alert_channel_test: "readwrite",
       alert_telegram_link: "readwrite",
       alert_telegram_offset: "readwrite",
+      // Alert Thresholds (admin defaults, Workspace overrides) and operator
+      // Playbook texts (ticket 40); operator changes are audited.
+      alert_threshold_default: "readwrite",
+      alert_threshold_override: "readwrite",
+      alert_playbook_version: "readwrite",
+      [AUDIT_ENTRY]: "readwrite",
     },
     env: (ctx) => ({
       ...authEnv(ctx),
@@ -507,7 +513,11 @@ export const domains: DomainSpec[] = [
       ...(ctx.appUrl ? { APP_URL: ctx.appUrl } : {}),
       ...(ctx.telegramBotUsername ? { TELEGRAM_BOT_USERNAME: ctx.telegramBotUsername } : {}),
     }),
-    routes: [{ prefix: "/alerts" }],
+    routes: [
+      { prefix: "/alerts" },
+      // Alert Threshold defaults + Playbook editor (`AdminUser`).
+      { prefix: "/alerts/admin/", access: true },
+    ],
     smoke: { method: "GET", path: "/alerts", expectStatus: 401 },
   },
   {

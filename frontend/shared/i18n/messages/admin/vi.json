@@ -25,6 +25,7 @@
     "discounts": "Mã giảm giá",
     "rate-cards": "Bảng giá Meta",
     "lint-rules": "Quy tắc Lint",
+    "alert-settings": "Cài đặt cảnh báo",
     "profile": "Hồ sơ"
   },
   "languageSwitcher": {
@@ -192,7 +193,16 @@
     "lint_rule_invalid_note": "Ghi chú và lý do mỗi mục tối đa 500 ký tự.",
     "lint_rule_invalid_threshold": "Nhập giới hạn emoji từ 0 đến 20.",
     "lint_rule_not_found": "Quy tắc này không còn tồn tại. Hãy tải lại danh sách.",
-    "lint_rule_conflict": "Quy tắc vừa được người khác thay đổi. Hãy tải lại danh sách rồi thử lại."
+    "lint_rule_conflict": "Quy tắc vừa được người khác thay đổi. Hãy tải lại danh sách rồi thử lại.",
+    "threshold_not_found": "Ngưỡng cảnh báo này không còn tồn tại. Vui lòng tải lại trang.",
+    "threshold_invalid_value": "Giá trị này không hợp lệ cho ngưỡng. Hãy kiểm tra khoảng giá trị hoặc các lựa chọn cho phép.",
+    "playbook_not_found": "Playbook này không tồn tại.",
+    "playbook_conflict": "Có người đã lưu Playbook này sau khi bạn mở. Hãy tải lại để xem phiên bản mới nhất, rồi thực hiện lại thay đổi của bạn.",
+    "playbook_unknown_locale": "Một trong các ngôn ngữ không được hỗ trợ cho Playbook.",
+    "playbook_unknown_step": "Một trong các bước không thuộc Playbook này.",
+    "playbook_unknown_placeholder": "Có nội dung dùng biến giữ chỗ không được phép. Chỉ dùng các biến giữ chỗ được liệt kê ở trên.",
+    "playbook_text_too_long": "Có nội dung quá dài. Mỗi nội dung tối đa 1.000 ký tự.",
+    "playbook_text_invalid": "Có nội dung chứa ký tự không hợp lệ, ví dụ dấu ngoặc nhọn chưa đóng hoặc ký tự điều khiển."
   },
   "flags": {
     "title": "Cờ tính năng",
@@ -274,7 +284,10 @@
       "foundingSetUp": "Thiết lập ưu đãi thành viên sáng lập",
       "rateCardUploaded": "Tải lên phiên bản bảng giá",
       "lintRuleSet": "Đã lưu quy tắc Lint",
-      "lintRuleDeleted": "Đã xóa quy tắc Lint"
+      "lintRuleDeleted": "Đã xóa quy tắc Lint",
+      "thresholdSet": "Đặt ngưỡng cảnh báo",
+      "thresholdCleared": "Xóa ngưỡng cảnh báo",
+      "playbookSaved": "Đã lưu Playbook"
     },
     "system": "Hệ thống (tự động)",
     "allWorkspaces": "Tất cả không gian làm việc",
@@ -534,6 +547,127 @@
     "cancel": "Hủy",
     "saved": "Đã lưu quy tắc {id}.",
     "deleted": "Đã xóa quy tắc {id}."
+  },
+  "alertSettings": {
+    "title": "Cài đặt cảnh báo",
+    "description": "Ngưỡng cảnh báo mặc định cho mọi không gian làm việc và nội dung Playbook hiển thị cùng mỗi cảnh báo, trong ứng dụng và trên mọi kênh. Thay đổi áp dụng từ cảnh báo tiếp theo, không cần triển khai lại.",
+    "thresholds": {
+      "title": "Ngưỡng cảnh báo",
+      "description": "Giá trị mặc định cho các không gian làm việc chưa tự đặt giá trị trong ứng dụng. Khi chưa có giá trị mặc định của quản trị viên, giá trị tích hợp sẵn được áp dụng.",
+      "tableLabel": "Ngưỡng cảnh báo",
+      "columns": {
+        "threshold": "Ngưỡng",
+        "rule": "Quy tắc",
+        "codeDefault": "Tích hợp sẵn",
+        "adminDefault": "Mặc định của quản trị viên",
+        "value": "Đang áp dụng"
+      },
+      "catalog": {
+        "reclassification_min_severity": {
+          "label": "Mức độ tối thiểu để gửi đến kênh",
+          "description": "Cảnh báo phân loại lại có mức độ thấp hơn ngưỡng này chỉ hiển thị trong ứng dụng, không gửi đến các kênh."
+        },
+        "reclassification_notify_first_seen": {
+          "label": "Gửi các lần phân loại lại phát hiện ở lần đọc đầu tiên",
+          "description": "Gửi cả các lần phân loại lại phát hiện khi đọc mẫu tin nhắn lần đầu (lúc kết nối hoặc lần thăm dò đầu tiên). Khi tắt, chúng chỉ hiển thị trong ứng dụng."
+        }
+      },
+      "rules": {
+        "reclassification": "Phân loại lại"
+      },
+      "options": {
+        "reclassification_min_severity": {
+          "info": "Thông tin",
+          "warning": "Cần chú ý",
+          "critical": "Nghiêm trọng"
+        }
+      },
+      "units": {
+        "minutes": "{count, plural, other {# phút}}",
+        "hours": "{count, plural, other {# giờ}}"
+      },
+      "on": "Bật",
+      "off": "Tắt",
+      "notSet": "Chưa đặt",
+      "sourceCode": "Tích hợp sẵn",
+      "sourceAdmin": "Mặc định của quản trị viên",
+      "change": "Thay đổi",
+      "changeLabel": "Thay đổi {name}",
+      "drawerTitle": "Thay đổi ngưỡng cảnh báo",
+      "builtInLabel": "Giá trị tích hợp sẵn:",
+      "valueLabel": "Mặc định của quản trị viên",
+      "boolLabel": "{name}: bật",
+      "range": "Từ {min} đến {max}.",
+      "invalidNumber": "Nhập một số nguyên từ {min} đến {max}.",
+      "reasonLabel": "Lý do",
+      "reasonHint": "Bắt buộc. Được lưu vào nhật ký thay đổi.",
+      "reasonRequired": "Nhập lý do cho thay đổi này.",
+      "save": "Lưu giá trị mặc định",
+      "clear": "Xóa giá trị mặc định",
+      "clearHint": "Khi xóa, các không gian làm việc chưa tự đặt giá trị sẽ quay về giá trị tích hợp sẵn.",
+      "saved": "Đã lưu {name}.",
+      "cleared": "Đã xóa giá trị mặc định của {name}."
+    },
+    "playbooks": {
+      "title": "Playbook",
+      "description": "Hướng dẫn hiển thị cùng mỗi cảnh báo: chuyện gì đã xảy ra, vì sao quan trọng và các bước tiếp theo. Chỉnh sửa nội dung theo từng ngôn ngữ; để trống thì dùng nội dung tích hợp sẵn.",
+      "tableLabel": "Playbook",
+      "columns": {
+        "variant": "Playbook",
+        "alertType": "Loại cảnh báo",
+        "version": "Phiên bản",
+        "customized": "Ngôn ngữ đã tùy chỉnh",
+        "updated": "Thay đổi gần nhất"
+      },
+      "variants": {
+        "impending_marketing": "Sắp áp dụng, chuyển sang Marketing",
+        "impending_other": "Sắp áp dụng, chuyển sang danh mục khác",
+        "applied_marketing": "Đã áp dụng, chuyển sang Marketing",
+        "applied_other": "Đã áp dụng, chuyển sang danh mục khác"
+      },
+      "alertTypes": {
+        "reclassification_impending": "Sắp bị phân loại lại",
+        "reclassification_applied": "Đã bị phân loại lại"
+      },
+      "steps": {
+        "lint_wording": "Kiểm tra bằng Lint",
+        "split_promotion": "Tách nội dung quảng cáo",
+        "review_template": "Xem lại mẫu tin nhắn",
+        "appeal": "Kháng nghị",
+        "resubmit_rewrite": "Gửi lại bản viết lại",
+        "expect_cost": "Chuẩn bị cho chi phí cao hơn",
+        "watch_frequency_cap": "Theo dõi lỗi do giới hạn tần suất",
+        "confirm_use": "Xác nhận mẫu tin nhắn vẫn phù hợp"
+      },
+      "builtIn": "Tích hợp sẵn",
+      "version": "Phiên bản {version}",
+      "noneCustomized": "Không có, chỉ dùng nội dung tích hợp sẵn",
+      "neverEdited": "Chưa từng chỉnh sửa",
+      "openLabel": "Chỉnh sửa Playbook {name}",
+      "drawerTitle": "Playbook: {name}",
+      "localeLabel": "Ngôn ngữ",
+      "localeHint": "Nội dung đã sửa ở mọi ngôn ngữ được giữ lại cho đến khi bạn lưu.",
+      "localeCustomized": "{language} (đã tùy chỉnh)",
+      "placeholdersTitle": "Biến giữ chỗ",
+      "placeholdersHint": "Dùng được trong mọi nội dung; cảnh báo sẽ tự điền giá trị. Mọi tên khác trong dấu ngoặc nhọn sẽ bị từ chối.",
+      "whatLabel": "Chuyện gì đã xảy ra",
+      "whyLabel": "Vì sao điều này quan trọng",
+      "stepsTitle": "Các bước tiếp theo",
+      "stepLabel": "Bước: {name}",
+      "builtInHint": "Để trống: dùng nội dung tích hợp sẵn hiển thị mờ trong ô.",
+      "customHint": "Nội dung tùy chỉnh. Xóa trống ô để dùng lại nội dung tích hợp sẵn.",
+      "preview": "Xem trước",
+      "previewTitle": "Xem trước, {language}",
+      "reasonLabel": "Lý do",
+      "reasonHint": "Bắt buộc. Được lưu vào nhật ký thay đổi và lịch sử bên dưới.",
+      "reasonRequired": "Nhập lý do cho thay đổi này.",
+      "save": "Lưu Playbook",
+      "saved": "Đã lưu Playbook thành phiên bản {version}.",
+      "reload": "Tải lại",
+      "historyTitle": "Lịch sử",
+      "historyEmpty": "Chưa chỉnh sửa: mọi ngôn ngữ đang dùng nội dung tích hợp sẵn.",
+      "noReason": "Không có lý do"
+    }
   },
   "founding": {
     "title": "Ưu đãi thành viên sáng lập",

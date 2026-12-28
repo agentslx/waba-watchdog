@@ -203,6 +203,49 @@
       "required": "Primero vincula un chat de Telegram."
     }
   },
+  "alertThresholds": {
+    "title": "Umbrales de Alertas",
+    "description": "Elige qué Alertas se envían a tus canales en este espacio de trabajo. Los cambios se aplican a las Alertas que se generen a partir de ahora; las Alertas existentes no cambian.",
+    "loading": "Cargando los umbrales de Alertas…",
+    "loadFailed": "No pudimos cargar los umbrales de Alertas",
+    "retry": "Intentar de nuevo",
+    "readOnly": "Solo el propietario del espacio de trabajo puede cambiar estos umbrales.",
+    "disabled": "Los umbrales de Alertas no están disponibles para este espacio de trabajo.",
+    "source": {
+      "default": "Predeterminado",
+      "workspace": "Definido para este espacio de trabajo"
+    },
+    "defaultValue": "Predeterminado: {value}",
+    "useDefault": "Usar el predeterminado",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "saved": "Guardado. Las nuevas Alertas usarán este valor.",
+    "cleared": "Se restableció el valor predeterminado. Las nuevas Alertas lo usarán.",
+    "saveFailed": "No pudimos guardar este umbral",
+    "on": "Activado",
+    "off": "Desactivado",
+    "range": "De {min} a {max}",
+    "unitLabel": {
+      "minutes": "minutos",
+      "hours": "horas",
+      "percent": "%"
+    },
+    "items": {
+      "reclassification_min_severity": {
+        "label": "Gravedad mínima que se envía a los canales",
+        "description": "Las Alertas de reclasificación por debajo de esta gravedad se muestran en la app, pero no se envían a tus canales. Un cambio a Marketing ya aplicado es Crítica, un cambio a Marketing anunciado es Advertencia y las reclasificaciones a otras categorías son Informativas.",
+        "options": {
+          "info": "Informativa (enviar todas)",
+          "warning": "Advertencia y Crítica",
+          "critical": "Solo Crítica"
+        }
+      },
+      "reclassification_notify_first_seen": {
+        "label": "Enviar las reclasificaciones detectadas en la primera lectura",
+        "description": "También envía las reclasificaciones que detectamos la primera vez que leemos una plantilla (al conectar una WABA o en su primera consulta). Si está desactivado, solo se muestran en la app, para que una WABA nueva con muchas reclasificaciones antiguas no llene tu bandeja de entrada."
+      }
+    }
+  },
   "templates": {
     "title": "Plantillas",
     "description": "Controla la categoría de cada plantilla y detecta a tiempo una reclasificación de Utility a Marketing.",
@@ -578,7 +621,9 @@
     "channel_not_found": "Este canal ya no existe. Vuelve a cargar la página.",
     "channel_not_editable": "En el correo del propietario solo se pueden cambiar los tipos de Alerta y el idioma.",
     "channel_not_removable": "El correo del propietario del espacio de trabajo no se puede eliminar.",
-    "channel_test_cooldown": "Acabas de enviar una prueba. Espera 30 segundos antes de enviar otra."
+    "channel_test_cooldown": "Acabas de enviar una prueba. Espera 30 segundos antes de enviar otra.",
+    "threshold_not_found": "Este umbral de Alertas ya no existe. Vuelve a cargar la página e inténtalo de nuevo.",
+    "threshold_invalid_value": "Este valor no está permitido para este umbral."
   },
   "onboarding": {
     "title": "Configura tu espacio de trabajo",

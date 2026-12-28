@@ -17,6 +17,7 @@ workspace.workspace = true
 infra-auth = { workspace = true, features = ["jwt", "dev"] }
 # Webhook URLs of Slack/Discord Channels are sealed at rest.
 infra-cipher.workspace = true
+infra-audit.workspace = true
 infra-clock.workspace = true
 infra-db = { workspace = true, features = ["dynamodb"] }
 infra-env.workspace = true

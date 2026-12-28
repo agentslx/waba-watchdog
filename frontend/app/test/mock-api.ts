@@ -50,6 +50,10 @@
 // second test within the cooldown unless `MockApi.testCooldown` is 0), Telegram links
 // (`setTelegramAvailable`, a link turns `linked` after `telegramLinkAfter` checks or with
 // `linkTelegram(code, title)`); `alert_channels` off: 403 feature_disabled.
+// Alert thresholds (ticket 40): GET /alerts/settings, PUT /alerts/settings/thresholds/{key}
+// over `MOCK_ALERT_THRESHOLDS` with per-Workspace overrides kept for the session (null
+// clears; 422 threshold_invalid_value, 404 threshold_not_found); `setThresholdsEditable(false)`
+// answers `can_edit: false` and 403 forbidden on PUT; `addThreshold` adds a later entry.
 //
 // Meta App Connections (the `ingest` API, /connections): fake system user tokens in
 // `META_TOKENS` (anything else is `token_invalid`); each connects WABA 1001 (EUR) unless
@@ -90,7 +94,7 @@ import type {
 import type { Finding, LintRequest, LintResult, LintReview, LintUsage, ReviewFailure } from "../src/lib/lint-api";
 import type { AppealDraft, AppealPack } from "../src/lib/appeal-api";
 import type { TemplateDetail } from "../src/lib/templates-api";
-import type { AlertDetail, AlertType, Channel, ChannelTest } from "../src/lib/alerts-api";
+import type { AlertDetail, AlertThreshold, AlertType, Channel, ChannelTest, ThresholdValue } from "../src/lib/alerts-api";
 
 const body = (text: string, extra: object[] = []) => [{ type: "BODY", text }, ...extra];
 
@@ -402,6 +406,44 @@ export function mockAppealPack(detail: TemplateDetail, revision: number | null, 
 /** Template monitoring (`templates` API) at an origin root, with or without a query. */
 const CATALOG_API = /^https?:\/\/[^/]+\/templates\/catalog(\?.*)?$/;
 const TEMPLATE_API = /^https?:\/\/[^/]+\/templates\/catalog\/[^/?]+$/;
+/** The Alert thresholds the `alerts` API lists today (code defaults, no operator default). */
+export const MOCK_ALERT_THRESHOLDS: AlertThreshold[] = [
+  {
+    key: "reclassification_min_severity",
+    rule: "reclassification",
+    kind: "choice",
+    options: ["info", "warning", "critical"],
+    code_default: "info",
+    default: "info",
+    override: null,
+    value: "info",
+    source: "code",
+  },
+  {
+    key: "reclassification_notify_first_seen",
+    rule: "reclassification",
+    kind: "bool",
+    code_default: false,
+    default: false,
+    override: null,
+    value: false,
+    source: "code",
+  },
+];
+const THRESHOLDS_API = /^https?:\/\/[^/]+\/alerts\/settings(\?.*)?$/;
+const THRESHOLD_API = /^https?:\/\/[^/]+\/alerts\/settings\/thresholds\/[^/?]+$/;
+
+function thresholdValid(th: AlertThreshold, v: ThresholdValue): boolean {
+  if (th.kind === "bool") return typeof v === "boolean";
+  if (th.kind === "choice") return typeof v === "string" && (th.options ?? []).includes(v);
+  return (
+    typeof v === "number" &&
+    Number.isInteger(v) &&
+    (th.min === undefined || v >= th.min) &&
+    (th.max === undefined || v <= th.max)
+  );
+}
+
 /** Alerts (`alerts` API) at an origin root: not the app pages `/<locale>/alerts/...`. */
 const ALERTS_API = /^https?:\/\/[^/]+\/alerts(\?.*)?$/;
 const ALERT_API = /^https?:\/\/[^/]+\/alerts\/[^/?]+(\?.*)?$/;
@@ -815,6 +857,31 @@ export class MockApi {
         return HttpResponse.json(link.chat ? { status: "linked", chat_title: link.chat } : { status: "pending", chat_title: null });
       }),
     ];
+  }
+
+  private readonly thresholdDefs: AlertThreshold[] = structuredClone(MOCK_ALERT_THRESHOLDS);
+  /** Alert threshold overrides per Workspace id, by key. */
+  readonly thresholdOverrides = new Map<string, Map<string, ThresholdValue>>();
+  private thresholdsEditable = true;
+
+  /** `false`: GET /alerts/settings answers `can_edit: false`, PUT 403 forbidden (not the owner). */
+  setThresholdsEditable(editable: boolean): void {
+    this.thresholdsEditable = editable;
+  }
+
+  /** Adds a threshold entry (e.g. one a later ticket adds, unknown to the app catalog). */
+  addThreshold(threshold: AlertThreshold): void {
+    this.thresholdDefs.push(structuredClone(threshold));
+  }
+
+  private threshold(workspaceId: string, def: AlertThreshold): AlertThreshold {
+    const override = this.thresholdOverrides.get(workspaceId)?.get(def.key) ?? null;
+    return {
+      ...structuredClone(def),
+      override,
+      value: override ?? def.default,
+      source: override !== null ? "workspace" : def.source === "workspace" ? "code" : def.source,
+    };
   }
 
   /** Meta App Connections per Workspace id. */
@@ -1333,6 +1400,34 @@ export class MockApi {
           .filter((a) => (!state || a.state === state) && (!type || a.type === type))
           .sort((a, b) => b.id.localeCompare(a.id));
         return HttpResponse.json({ alerts: list, next: null });
+      }),
+      http.get(THRESHOLDS_API, ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        if (!this.features.alerts) return error(403, "feature_disabled");
+        return HttpResponse.json({
+          thresholds: this.thresholdDefs.map((d) => this.threshold(profile.workspace.id, d)),
+          can_edit: this.thresholdsEditable && profile.member.role === "owner",
+        });
+      }),
+      http.put(THRESHOLD_API, async ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        if (!this.features.alerts) return error(403, "feature_disabled");
+        if (!this.thresholdsEditable || profile.member.role !== "owner") return error(403, "forbidden");
+        const key = decodeURIComponent(new URL(request.url).pathname.split("/").pop() ?? "");
+        const def = this.thresholdDefs.find((d) => d.key === key);
+        if (!def) return error(404, "threshold_not_found");
+        const sent = (await request.json().catch(() => null)) as { value?: unknown } | null;
+        if (!sent || typeof sent !== "object" || !("value" in sent)) return error(400, "invalid_body");
+        const value = sent.value as ThresholdValue | null;
+        const workspaceId = profile.workspace.id;
+        if (!this.thresholdOverrides.has(workspaceId)) this.thresholdOverrides.set(workspaceId, new Map());
+        const overrides = this.thresholdOverrides.get(workspaceId)!;
+        if (value === null) overrides.delete(key);
+        else if (!thresholdValid(def, value)) return error(422, "threshold_invalid_value");
+        else overrides.set(key, value);
+        return HttpResponse.json({ threshold: this.threshold(workspaceId, def) });
       }),
       http.get(ALERT_API, ({ request }) => {
         const profile = this.authed(request);

@@ -224,6 +224,7 @@ describe("build env", () => {
       VITE_BILLING_API_URL: "https://waba-watchdog-prod-edge.acme.workers.dev",
       VITE_SPEND_API_URL: "https://waba-watchdog-prod-edge.acme.workers.dev",
       VITE_TEMPLATES_API_URL: "https://waba-watchdog-prod-edge.acme.workers.dev",
+      VITE_ALERTS_API_URL: "https://waba-watchdog-prod-edge.acme.workers.dev",
       VITE_AUTH_PROVIDERS: "google",
       VITE_EXTRA: "x",
     });
