@@ -18,8 +18,8 @@ use infra_db::Db;
 use infra_event_bus::Envelope;
 use infra_i18n::Catalog;
 use infra_notifier::{
-    ChannelKind, DiscordWebhook, Dispatcher, Notifier, RecordingNotifier, Secret, SlackWebhook,
-    TelegramBot,
+    ActionWebhook, ChannelKind, DiscordWebhook, Dispatcher, Notifier, RecordingNotifier, Secret,
+    SlackWebhook, TelegramBot,
 };
 use infra_runtime::testing::{invoke_lambda, schedule_event, send, sns_event};
 use serde_json::{Value, json};
@@ -117,7 +117,8 @@ pub fn app() -> TestApp {
 /// The app with chat Channels against one fake server: Slack and Discord
 /// webhooks are `<server>/services/..` and `<server>/api/webhooks/..`
 /// (URL check relaxed for the fake), Telegram is the bot API at the same
-/// server (`/bot<token>/..`). Email stays on the recording notifier.
+/// server (`/bot<token>/..`), Action Webhooks post to any path on it.
+/// Email stays on the recording notifier.
 pub async fn channels_app() -> TestApp {
     let server = Arc::new(MockServer::start().await);
     let mut app = app();
@@ -135,7 +136,11 @@ pub async fn channels_app() -> TestApp {
             )
             .route(
                 ChannelKind::Discord,
-                Arc::new(DiscordWebhook::new(http).with_unchecked_urls()),
+                Arc::new(DiscordWebhook::new(http.clone()).with_unchecked_urls()),
+            )
+            .route(
+                ChannelKind::ActionWebhook,
+                Arc::new(ActionWebhook::new(http).with_unchecked_urls()),
             )
             .route(ChannelKind::Telegram, bot.clone()),
     );

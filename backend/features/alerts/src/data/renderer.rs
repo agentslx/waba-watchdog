@@ -10,7 +10,7 @@ use infra_i18n::{Args, Catalog, Locale};
 use crate::domain::entities::alert::Severity;
 use crate::domain::entities::alert::{Alert, AlertKind};
 use crate::domain::entities::message::{
-    AppLink, MessageLabels, MessageLink, OutgoingMessage, RenderedAlert, RenderedStep,
+    AppLink, MessageEvent, MessageLabels, MessageLink, OutgoingMessage, RenderedAlert, RenderedStep,
 };
 use crate::domain::entities::playbook::{Playbook, PlaybookVariant};
 use crate::domain::entities::playbook_content::{LocaleTexts, fill};
@@ -195,6 +195,7 @@ impl ChannelTexts for CatalogRenderer {
                 label: t("channel-test-link", Args::new()),
                 target: AppLink::Channels,
             }],
+            event: MessageEvent::Test,
         }
     }
 

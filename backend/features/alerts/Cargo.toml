@@ -26,7 +26,7 @@ infra-flags.workspace = true
 infra-health.workspace = true
 infra-i18n.workspace = true
 infra-http.workspace = true
-infra-notifier = { workspace = true, features = ["ses", "slack", "discord", "telegram"] }
+infra-notifier = { workspace = true, features = ["ses", "slack", "discord", "telegram", "action_webhook"] }
 infra-observability.workspace = true
 infra-runtime.workspace = true
 infra-secrets = { workspace = true, features = ["ssm"] }
@@ -35,6 +35,8 @@ axum.workspace = true
 chrono.workspace = true
 chrono-tz.workspace = true
 hex.workspace = true
+hmac.workspace = true
+rand.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
@@ -47,6 +49,6 @@ uuid.workspace = true
 infra-auth = { workspace = true, features = ["testing"] }
 infra-runtime = { workspace = true, features = ["testing"] }
 infra-clock = { workspace = true, features = ["fake"] }
-infra-notifier = { workspace = true, features = ["ses", "slack", "discord", "telegram", "memory"] }
+infra-notifier = { workspace = true, features = ["ses", "slack", "discord", "telegram", "action_webhook", "memory"] }
 infra-http.workspace = true
 wiremock.workspace = true

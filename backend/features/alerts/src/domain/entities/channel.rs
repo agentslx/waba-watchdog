@@ -2,7 +2,8 @@
 //! owner email Channel ([`OWNER_EMAIL`]: the owner's address, never
 //! removed); Members add more (ticket 25): Slack and Discord (incoming
 //! webhook URL, a secret), Telegram (a chat linked to the product bot),
-//! email recipients. Each Channel has its own routing (which Alert types it
+//! email recipients; ticket 26: Action Webhooks (a signed, advisory JSON
+//! POST to the customer's own automation). Each Channel has its own routing (which Alert types it
 //! gets, [`route`]) and an optional language override.
 
 use std::fmt;
@@ -18,14 +19,16 @@ pub enum ChannelKind {
     Slack,
     Discord,
     Telegram,
+    ActionWebhook,
 }
 
 impl ChannelKind {
-    pub const ALL: [ChannelKind; 4] = [
+    pub const ALL: [ChannelKind; 5] = [
         ChannelKind::Email,
         ChannelKind::Slack,
         ChannelKind::Discord,
         ChannelKind::Telegram,
+        ChannelKind::ActionWebhook,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -34,6 +37,7 @@ impl ChannelKind {
             Self::Slack => "slack",
             Self::Discord => "discord",
             Self::Telegram => "telegram",
+            Self::ActionWebhook => "action_webhook",
         }
     }
 
@@ -86,10 +90,24 @@ impl Channel {
 /// webhook URLs (they carry a token).
 #[derive(Clone, PartialEq, Eq)]
 pub enum Address {
-    Email { to: String },
-    Slack { webhook_url: String },
-    Discord { webhook_url: String },
-    Telegram { chat_id: String },
+    Email {
+        to: String,
+    },
+    Slack {
+        webhook_url: String,
+    },
+    Discord {
+        webhook_url: String,
+    },
+    Telegram {
+        chat_id: String,
+    },
+    /// The customer's HTTPS endpoint and the Channel's signing secret
+    /// (both secrets).
+    ActionWebhook {
+        url: String,
+        signing_secret: String,
+    },
 }
 
 impl fmt::Debug for Address {
@@ -102,6 +120,9 @@ impl fmt::Debug for Address {
                 .debug_struct("Telegram")
                 .field("chat_id", chat_id)
                 .finish(),
+            Address::ActionWebhook { .. } => {
+                f.write_str("ActionWebhook { url: ***, signing_secret: *** }")
+            }
         }
     }
 }
@@ -113,6 +134,7 @@ impl Address {
             Address::Slack { .. } => ChannelKind::Slack,
             Address::Discord { .. } => ChannelKind::Discord,
             Address::Telegram { .. } => ChannelKind::Telegram,
+            Address::ActionWebhook { .. } => ChannelKind::ActionWebhook,
         }
     }
 }
@@ -184,9 +206,13 @@ impl ChannelSettings {
         match &self.address {
             None => None,
             Some(Address::Email { to }) => Some(to.clone()),
-            Some(Address::Slack { webhook_url } | Address::Discord { webhook_url }) => {
-                Some(mask_webhook_url(webhook_url))
-            }
+            Some(
+                Address::Slack { webhook_url }
+                | Address::Discord { webhook_url }
+                | Address::ActionWebhook {
+                    url: webhook_url, ..
+                },
+            ) => Some(mask_webhook_url(webhook_url)),
             Some(Address::Telegram { chat_id }) => {
                 Some(self.chat_title.clone().unwrap_or_else(|| chat_id.clone()))
             }

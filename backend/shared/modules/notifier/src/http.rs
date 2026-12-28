@@ -29,6 +29,9 @@ fn allowed(kind: ChannelKind) -> &'static [(&'static str, &'static str)] {
 /// Call it before saving a Channel; the webhook impls call it again before
 /// every send. The error is a plain reason, without the URL (it is a secret).
 pub fn check_webhook_url(kind: ChannelKind, url: &str) -> Result<(), String> {
+    if kind == ChannelKind::ActionWebhook {
+        return check_public_url(url);
+    }
     let parsed =
         reqwest::Url::parse(url).map_err(|_| "webhook URL is not a valid URL".to_owned())?;
     if parsed.scheme() != "https" {
@@ -44,6 +47,52 @@ pub fn check_webhook_url(kind: ChannelKind, url: &str) -> Result<(), String> {
         .any(|(h, p)| host == *h && parsed.path().starts_with(p));
     if !ok {
         return Err(format!("webhook URL is not a {kind:?} webhook address"));
+    }
+    Ok(())
+}
+
+/// Longest Action Webhook URL we accept.
+const PUBLIC_URL_MAX: usize = 2048;
+
+/// Action Webhook: any public HTTPS endpoint. `https`, no user info, port
+/// 443 or >= 1024, a dotted host name that is not local (`localhost`,
+/// `.local`, `.internal`, ...) or a public IP literal. Host names are
+/// checked again at connect time: [`infra_http::public_client`] refuses
+/// names that resolve to non-public addresses.
+fn check_public_url(url: &str) -> Result<(), String> {
+    if url.len() > PUBLIC_URL_MAX {
+        return Err("webhook URL is too long".to_owned());
+    }
+    let parsed =
+        reqwest::Url::parse(url).map_err(|_| "webhook URL is not a valid URL".to_owned())?;
+    if parsed.scheme() != "https" {
+        return Err("webhook URL must use https".to_owned());
+    }
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err("webhook URL must not set user info".to_owned());
+    }
+    if parsed.port().is_some_and(|p| p != 443 && p < 1024) {
+        return Err("webhook URL must use port 443 or a port from 1024".to_owned());
+    }
+    let host = parsed.host_str().unwrap_or_default();
+    let literal = host.trim_start_matches('[').trim_end_matches(']');
+    let public = match literal.parse::<std::net::IpAddr>() {
+        Ok(ip) => infra_http::is_public_ip(ip),
+        Err(_) => {
+            let name = host.trim_end_matches('.').to_ascii_lowercase();
+            const LOCAL: [&str; 6] = [
+                ".localhost",
+                ".local",
+                ".internal",
+                ".lan",
+                ".home.arpa",
+                ".localdomain",
+            ];
+            name.contains('.') && !LOCAL.iter().any(|s| name.ends_with(s) || name == s[1..])
+        }
+    };
+    if !public {
+        return Err("webhook URL must point to a public host".to_owned());
     }
     Ok(())
 }
@@ -123,7 +172,7 @@ pub(crate) fn by_status(failure: &Failure) -> DeliveryError {
     }
 }
 
-fn transport_error(err: reqwest::Error) -> DeliveryError {
+pub(crate) fn transport_error(err: reqwest::Error) -> DeliveryError {
     // A bad URL can never succeed; timeouts, connect and I/O errors may.
     let builder = err.is_builder();
     // `without_url`: webhook URLs and the Telegram path carry tokens.

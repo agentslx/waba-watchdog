@@ -154,6 +154,11 @@ pub trait ChannelRepository: Send + Sync {
     ) -> Result<bool, StoreError>;
 }
 
+/// New Action Webhook signing secrets (`whsec_` + 64 hex, OS randomness).
+pub trait SecretGenerator: Send + Sync {
+    fn signing_secret(&self) -> String;
+}
+
 /// SSRF guard for user-pasted webhook URLs (the Channel's own host and
 /// path only, https).
 pub trait WebhookUrls: Send + Sync {

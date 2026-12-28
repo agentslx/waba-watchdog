@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use infra_cipher::{Aad, Cipher};
+use infra_cipher::{Aad, Cipher, Sealed};
 use infra_db::Db;
 use infra_notifier::TelegramBot;
 use workspace::directory::Directory;
@@ -15,18 +15,35 @@ use crate::data::datasources::channel_datasource::{
     ChannelRow, ChannelTestRow, TelegramLinkRow, TelegramOffsetRow,
 };
 use crate::data::repository_impl::{directory_error, rev, storage, version};
+use crate::domain::entities::action_webhook::SECRET_PREFIX;
 use crate::domain::entities::channel::{
     Address, Channel, ChannelKind, ChannelSettings, OWNER_EMAIL, ResolvedChannel,
 };
 use crate::domain::entities::telegram_link::{LINK_TTL_SECS, LinkState, TelegramLink, start_code};
 use crate::domain::repositories::{
-    ChannelDirectory, ChannelRepository, FeatureFlags, Rev, StoreError, Stored, TelegramLinks,
-    WebhookUrls,
+    ChannelDirectory, ChannelRepository, FeatureFlags, Rev, SecretGenerator, StoreError, Stored,
+    TelegramLinks, WebhookUrls,
 };
 use crate::domain::usecases::manage_channels::list_channels;
 
 fn aad(workspace_id: &str, channel_id: &str) -> Aad {
     Aad::new(&[workspace_id, channel_id, "webhook_url"])
+}
+
+fn secret_aad(workspace_id: &str, channel_id: &str) -> Aad {
+    Aad::new(&[workspace_id, channel_id, "signing_secret"])
+}
+
+/// Action Webhook signing secrets: `whsec_` + 32 random bytes as hex
+/// (`rand::fill`, OS-seeded CSPRNG).
+pub struct RandomSecrets;
+
+impl SecretGenerator for RandomSecrets {
+    fn signing_secret(&self) -> String {
+        let mut bytes = [0u8; 32];
+        rand::fill(&mut bytes);
+        format!("{SECRET_PREFIX}{}", hex::encode(bytes))
+    }
 }
 
 #[derive(Clone)]
@@ -50,6 +67,7 @@ impl DbChannels {
             alert_types: s.channel.alert_types.clone(),
             email: None,
             webhook_url: None,
+            signing_secret: None,
             chat_id: None,
             chat_title: s.chat_title.clone(),
             created_at: s.created_at,
@@ -66,22 +84,36 @@ impl DbChannels {
                 row.webhook_url = Some(sealed);
             }
             Some(Address::Telegram { chat_id }) => row.chat_id = Some(chat_id.clone()),
+            Some(Address::ActionWebhook {
+                url,
+                signing_secret,
+            }) => {
+                let seal = |v: &str, aad: &Aad| {
+                    self.cipher
+                        .seal(v.as_bytes(), aad)
+                        .map_err(|e| StoreError::Storage(format!("seal: {e}")))
+                };
+                row.webhook_url = Some(seal(url, &aad(&s.workspace_id, &s.channel.id))?);
+                row.signing_secret = Some(seal(
+                    signing_secret,
+                    &secret_aad(&s.workspace_id, &s.channel.id),
+                )?);
+            }
         }
         Ok(row)
     }
 
     fn read_row(&self, r: ChannelRow) -> Result<ChannelSettings, StoreError> {
-        let webhook = || -> Result<String, StoreError> {
-            let sealed = r
-                .webhook_url
-                .as_ref()
-                .ok_or_else(|| StoreError::Storage("channel without webhook".into()))?;
+        let open = |sealed: Option<&Sealed>, aad: Aad| -> Result<String, StoreError> {
+            let sealed =
+                sealed.ok_or_else(|| StoreError::Storage("channel without secret".into()))?;
             let plain = self
                 .cipher
-                .open(sealed, &aad(&r.workspace_id, &r.channel_id))
+                .open(sealed, &aad)
                 .map_err(|e| StoreError::Storage(format!("open: {e}")))?;
-            String::from_utf8(plain).map_err(|_| StoreError::Storage("webhook not utf-8".into()))
+            String::from_utf8(plain).map_err(|_| StoreError::Storage("secret not utf-8".into()))
         };
+        let webhook = || open(r.webhook_url.as_ref(), aad(&r.workspace_id, &r.channel_id));
         let address = if r.channel_id == OWNER_EMAIL {
             None
         } else {
@@ -97,6 +129,13 @@ impl DbChannels {
                 },
                 ChannelKind::Telegram => Address::Telegram {
                     chat_id: r.chat_id.clone().unwrap_or_default(),
+                },
+                ChannelKind::ActionWebhook => Address::ActionWebhook {
+                    url: webhook()?,
+                    signing_secret: open(
+                        r.signing_secret.as_ref(),
+                        secret_aad(&r.workspace_id, &r.channel_id),
+                    )?,
                 },
             })
         };
@@ -222,6 +261,13 @@ impl WorkspaceChannels {
             .await
     }
 
+    /// Flag `action_webhook`: off = Action Webhook Channels get nothing.
+    async fn action_webhooks(&self, ws: &str) -> bool {
+        self.flags
+            .enabled(shared_entities::flag_catalog::ACTION_WEBHOOK, ws)
+            .await
+    }
+
     /// The owner's email and language (`None`: no owner or no email).
     pub async fn owner(&self, ws: &str) -> Result<Option<(String, Option<String>)>, StoreError> {
         let Some(w) = self
@@ -245,10 +291,16 @@ impl WorkspaceChannels {
 impl ChannelDirectory for WorkspaceChannels {
     async fn channels(&self, ws: &str) -> Result<Vec<Channel>, StoreError> {
         let chat = self.chat(ws).await;
-        Ok(list_channels(self.repo.as_ref(), ws, chat)
-            .await?
+        let all = list_channels(self.repo.as_ref(), ws, chat).await?;
+        let actions = !chat
+            || !all
+                .iter()
+                .any(|s| s.channel.kind == ChannelKind::ActionWebhook)
+            || self.action_webhooks(ws).await;
+        Ok(all
             .into_iter()
             .map(|s| s.channel)
+            .filter(|c| actions || c.kind != ChannelKind::ActionWebhook)
             .collect())
     }
 
@@ -267,7 +319,14 @@ impl ChannelDirectory for WorkspaceChannels {
         if !self.chat(ws).await {
             return Ok(None);
         }
-        Ok(self.repo.get(ws, id).await?.and_then(|s| {
+        let Some(stored) = self.repo.get(ws, id).await? else {
+            return Ok(None);
+        };
+        if stored.item.channel.kind == ChannelKind::ActionWebhook && !self.action_webhooks(ws).await
+        {
+            return Ok(None);
+        }
+        Ok(Some(stored).and_then(|s| {
             let s = s.item;
             s.address.map(|address| ResolvedChannel {
                 channel: s.channel,
@@ -290,6 +349,7 @@ impl WebhookUrls for NotifierWebhookUrls {
         let kind = match kind {
             ChannelKind::Slack => infra_notifier::ChannelKind::Slack,
             ChannelKind::Discord => infra_notifier::ChannelKind::Discord,
+            ChannelKind::ActionWebhook => infra_notifier::ChannelKind::ActionWebhook,
             _ => return false,
         };
         if self.unchecked && !infra_env::deployed() {

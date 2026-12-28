@@ -2,7 +2,9 @@
 //!
 //! - `alert_channel`: key `<workspace>` / `<channel id>`. Slack / Discord
 //!   webhook URLs are sealed (`infra-cipher`, AAD = workspace, channel,
-//!   `webhook_url`); email and Telegram chat id are plain. Kept until the
+//!   `webhook_url`), so are the Action Webhook endpoint (same field) and
+//!   its signing secret (AAD field `signing_secret`); email and Telegram
+//!   chat id are plain. Kept until the
 //!   Channel is removed.
 //! - `alert_channel_test`: 'send test' cooldown marker, key `<workspace>` /
 //!   `<channel id>`, expires after the cooldown.
@@ -28,8 +30,11 @@ pub struct ChannelRow {
     /// `None` = every Alert type.
     pub alert_types: Option<Vec<AlertKind>>,
     pub email: Option<String>,
-    /// Slack / Discord webhook URL, sealed.
+    /// Slack / Discord webhook URL or Action Webhook endpoint, sealed.
     pub webhook_url: Option<Sealed>,
+    /// Action Webhook signing secret, sealed.
+    #[serde(default)]
+    pub signing_secret: Option<Sealed>,
     pub chat_id: Option<String>,
     pub chat_title: Option<String>,
     pub created_at: i64,

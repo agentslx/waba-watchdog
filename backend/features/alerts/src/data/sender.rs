@@ -10,6 +10,9 @@ use infra_notifier::{
     DeliveryError, Destination, Link, Notification, Notifier, Secret, Severity as NSeverity,
 };
 
+use infra_clock::SharedClock;
+
+use crate::domain::entities::action_webhook;
 use crate::domain::entities::alert::Severity;
 use crate::domain::entities::channel::Address;
 use crate::domain::entities::delivery::SendOutcome;
@@ -30,13 +33,45 @@ pub fn app_url(base: &str, locale: &str, path: &str) -> String {
 pub struct NotifierSender {
     notifier: Arc<dyn Notifier>,
     app_url: String,
+    /// Signing time of Action Webhook attempts.
+    clock: SharedClock,
 }
 
 impl NotifierSender {
-    pub fn new(notifier: Arc<dyn Notifier>, app_url: impl Into<String>) -> Self {
+    pub fn new(
+        notifier: Arc<dyn Notifier>,
+        app_url: impl Into<String>,
+        clock: SharedClock,
+    ) -> Self {
         Self {
             notifier,
             app_url: app_url.into(),
+            clock,
+        }
+    }
+
+    fn link(&self, locale: &str, target: &AppLink) -> String {
+        app_url(
+            &self.app_url,
+            locale,
+            &match target {
+                AppLink::Alert { alert_id } => alert_path(alert_id),
+                AppLink::Page(page) => page.path(),
+                AppLink::Channels => CHANNELS_PATH.to_owned(),
+            },
+        )
+    }
+
+    /// The Action Webhook request: the versioned JSON payload, signed now.
+    fn action_webhook(&self, url: &str, secret: &str, m: &OutgoingMessage) -> Destination {
+        let now = self.clock.now();
+        let link = |l: &AppLink| self.link(&m.locale, l);
+        let p = action_webhook::payload(m, &link, now);
+        let body = serde_json::to_string(&p).unwrap_or_default();
+        Destination::ActionWebhook {
+            url: Secret::new(url),
+            headers: action_webhook::headers(secret, &p.id, p.event, now, &body),
+            body,
         }
     }
 }
@@ -44,6 +79,8 @@ impl NotifierSender {
 /// App path of the Channels settings page.
 pub const CHANNELS_PATH: &str = "/alerts/channels/";
 
+/// Where a text message goes (an Action Webhook gets its signed body from
+/// `NotifierSender::action_webhook` instead).
 fn destination(a: &Address) -> Destination {
     match a {
         Address::Email { to } => Destination::Email { to: to.clone() },
@@ -56,6 +93,11 @@ fn destination(a: &Address) -> Destination {
         Address::Telegram { chat_id } => Destination::Telegram {
             chat_id: chat_id.clone(),
         },
+        Address::ActionWebhook { url, .. } => Destination::ActionWebhook {
+            url: Secret::new(url.clone()),
+            body: String::new(),
+            headers: vec![],
+        },
     }
 }
 
@@ -67,15 +109,7 @@ impl AlertSender for NotifierSender {
             .iter()
             .map(|l| Link {
                 label: l.label.clone(),
-                url: app_url(
-                    &self.app_url,
-                    &m.locale,
-                    &match &l.target {
-                        AppLink::Alert { alert_id } => alert_path(alert_id),
-                        AppLink::Page(page) => page.path(),
-                        AppLink::Channels => CHANNELS_PATH.to_owned(),
-                    },
-                ),
+                url: self.link(&m.locale, &l.target),
             })
             .collect();
         let n = Notification {
@@ -88,7 +122,14 @@ impl AlertSender for NotifierSender {
             },
             links,
         };
-        match self.notifier.send(&destination(to), &n).await {
+        let to = match to {
+            Address::ActionWebhook {
+                url,
+                signing_secret,
+            } => self.action_webhook(url, signing_secret, m),
+            other => destination(other),
+        };
+        match self.notifier.send(&to, &n).await {
             Ok(()) => SendOutcome::Delivered,
             Err(DeliveryError::Retryable {
                 reason,

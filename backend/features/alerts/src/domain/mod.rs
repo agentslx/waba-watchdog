@@ -3,6 +3,7 @@
 //! I/O crates here (layer rule).
 
 pub mod entities {
+    pub mod action_webhook;
     pub mod alert;
     pub mod channel;
     pub mod delivery;

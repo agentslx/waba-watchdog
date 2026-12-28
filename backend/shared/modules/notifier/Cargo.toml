@@ -10,6 +10,7 @@ publish.workspace = true
 slack = ["http"]
 discord = ["http"]
 telegram = ["http"]
+action_webhook = ["http"]
 ses = ["dep:aws-sdk-sesv2", "dep:infra-aws"]
 memory = []
 http = ["dep:reqwest", "dep:serde_json", "dep:infra-http", "dep:infra-env"]

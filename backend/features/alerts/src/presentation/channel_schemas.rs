@@ -16,7 +16,7 @@ where
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CreateChannelBody {
-    /// `email` | `slack` | `discord` | `telegram`
+    /// `email` | `slack` | `discord` | `telegram` | `action_webhook`
     pub kind: String,
     pub name: String,
     #[serde(default)]
@@ -53,14 +53,15 @@ pub struct PatchChannelBody {
 #[derive(Debug, Serialize)]
 pub struct ChannelJson {
     pub id: String,
-    /// `email` | `slack` | `discord` | `telegram`
+    /// `email` | `slack` | `discord` | `telegram` | `action_webhook`
     pub kind: &'static str,
     /// The owner email Channel (always there, not removable).
     pub owner: bool,
     /// Empty for the owner email Channel.
     pub name: String,
     /// Email address, Telegram chat title, or masked webhook URL
-    /// (`hooks.slack.com/…abcd`). Owner email: the owner's address.
+    /// (`hooks.slack.com/…abcd`, also the Action Webhook endpoint). Owner
+    /// email: the owner's address.
     pub target: Option<String>,
     pub locale: Option<String>,
     /// `null` = every Alert type.
@@ -111,6 +112,10 @@ pub struct ChannelListJson {
 #[derive(Debug, Serialize)]
 pub struct ChannelOneJson {
     pub channel: ChannelJson,
+    /// Action Webhook only, and only when it was just made (create,
+    /// rotate): the signing secret, shown once.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub signing_secret: Option<String>,
 }
 
 #[derive(Debug, Serialize)]

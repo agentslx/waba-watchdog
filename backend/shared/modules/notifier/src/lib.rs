@@ -2,7 +2,8 @@
 //!
 //! One trait, [`Notifier`]; impls behind cargo features:
 //! `slack` ([`SlackWebhook`]), `discord` ([`DiscordWebhook`]),
-//! `telegram` ([`TelegramBot`]), `ses` ([`SesEmail`]), `memory`
+//! `telegram` ([`TelegramBot`]), `ses` ([`SesEmail`]), `action_webhook`
+//! ([`ActionWebhook`]: a signed JSON POST to a customer URL), `memory`
 //! ([`RecordingNotifier`], fake for Seam-1 tests). [`Dispatcher`] routes a
 //! [`Destination`] to the right impl, so features hold one `Arc<dyn Notifier>`.
 //!
@@ -21,6 +22,8 @@ mod http;
 pub use http::check_webhook_url;
 mod text;
 
+#[cfg(feature = "action_webhook")]
+mod action_webhook;
 #[cfg(feature = "discord")]
 mod discord;
 #[cfg(feature = "memory")]
@@ -32,6 +35,8 @@ mod slack;
 #[cfg(feature = "telegram")]
 mod telegram;
 
+#[cfg(feature = "action_webhook")]
+pub use action_webhook::{ActionWebhook, MAX_BODY_BYTES};
 #[cfg(feature = "discord")]
 pub use discord::DiscordWebhook;
 #[cfg(feature = "memory")]
@@ -112,6 +117,15 @@ pub enum Destination {
     Telegram { chat_id: String },
     /// One email recipient.
     Email { to: String },
+    /// A customer's HTTPS endpoint (Action Webhook). The feature builds and
+    /// signs the JSON `body` (its schema is the feature's contract) and
+    /// passes the extra `headers` (signature, timestamp, ...); the
+    /// [`Notification`] is not used for this kind.
+    ActionWebhook {
+        url: Secret,
+        body: String,
+        headers: Vec<(String, String)>,
+    },
 }
 
 impl Destination {
@@ -121,6 +135,7 @@ impl Destination {
             Destination::Discord { .. } => ChannelKind::Discord,
             Destination::Telegram { .. } => ChannelKind::Telegram,
             Destination::Email { .. } => ChannelKind::Email,
+            Destination::ActionWebhook { .. } => ChannelKind::ActionWebhook,
         }
     }
 }
@@ -131,6 +146,7 @@ pub enum ChannelKind {
     Discord,
     Telegram,
     Email,
+    ActionWebhook,
 }
 
 /// Why a notification was not delivered. Reasons never contain secrets.

@@ -31,7 +31,7 @@ use infra_runtime::ScheduleHandler;
 
 pub use crate::data::channels_impl::TelegramSetup;
 use crate::data::channels_impl::{
-    BotTelegramLinks, DbChannels, NotifierWebhookUrls, WorkspaceChannels,
+    BotTelegramLinks, DbChannels, NotifierWebhookUrls, RandomSecrets, WorkspaceChannels,
 };
 use crate::data::renderer::CatalogRenderer;
 use crate::data::repository_impl::{DbAlerts, DbOutbox, DirectoryWorkspaces};
@@ -81,6 +81,7 @@ fn state(infra: &Infra) -> AppState {
         webhook_urls: Arc::new(NotifierWebhookUrls {
             unchecked: infra.unchecked_webhook_urls,
         }),
+        secrets: Arc::new(RandomSecrets),
         telegram: Arc::new(BotTelegramLinks::new(
             infra.db.clone(),
             infra.telegram.clone(),
@@ -91,6 +92,7 @@ fn state(infra: &Infra) -> AppState {
         sender: Arc::new(NotifierSender::new(
             infra.notifier.clone(),
             infra.app_url.clone(),
+            infra.clock.clone(),
         )),
         health: Arc::new(HealthDeliveryCounter(infra_health::HealthCounters::new(
             infra.db.clone(),
