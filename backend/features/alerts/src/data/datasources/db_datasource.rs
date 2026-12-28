@@ -12,12 +12,103 @@
 //!   id>`. Sparse index `due_deliveries` (one partition, sorted by due time)
 //!   holds pending rows only: the scheduled run reads due rows of every
 //!   Workspace with one range query. Kept with the Alert.
+//! - `alert_threshold_default` / `alert_threshold_override`: Alert
+//!   Threshold values set in admin (`global` partition) and per Workspace
+//!   (`<workspace>` / `<threshold key>`). Kept until cleared.
+//! - `alert_playbook_version`: operator Playbook texts, one immutable row
+//!   per saved version, `<variant>` / `<version:010>` (reverse query =
+//!   newest). Kept: Alerts point at their version.
 
 use infra_db::{Entity, Index, Key};
 use serde::{Deserialize, Serialize};
 
 use crate::domain::entities::alert::Alert;
 use crate::domain::entities::delivery::{Delivery, DeliveryStatus};
+use crate::domain::entities::playbook_content::{Operator, PlaybookVersion};
+use crate::domain::entities::threshold::ThresholdValue;
+
+/// Partition of [`AlertThresholdDefaultRow`] (one: a handful of rows).
+pub const GLOBAL: &str = "global";
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlertThresholdDefaultRow {
+    pub scope: String,
+    pub key: String,
+    pub value: ThresholdValue,
+    pub updated_at: i64,
+    pub updated_by: Operator,
+    pub reason: Option<String>,
+}
+
+impl AlertThresholdDefaultRow {
+    pub fn key_of(key: &str) -> Key {
+        Key::new(GLOBAL, key)
+    }
+}
+
+impl Entity for AlertThresholdDefaultRow {
+    const TABLE: &'static str = "alert_threshold_default";
+
+    fn key(&self) -> Key {
+        Key::new(&self.scope, &self.key)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlertThresholdOverrideRow {
+    pub workspace_id: String,
+    pub key: String,
+    pub value: ThresholdValue,
+    pub updated_at: i64,
+    pub updated_by: Operator,
+}
+
+impl AlertThresholdOverrideRow {
+    pub fn key_of(workspace_id: &str, key: &str) -> Key {
+        Key::new(workspace_id, key)
+    }
+}
+
+impl Entity for AlertThresholdOverrideRow {
+    const TABLE: &'static str = "alert_threshold_override";
+
+    fn key(&self) -> Key {
+        Self::key_of(&self.workspace_id, &self.key)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlaybookVersionRow {
+    pub variant: String,
+    pub sort: String,
+    pub version: PlaybookVersion,
+}
+
+impl PlaybookVersionRow {
+    pub fn new(v: &PlaybookVersion) -> Self {
+        PlaybookVersionRow {
+            variant: v.variant.clone(),
+            sort: Self::sort_of(v.version),
+            version: v.clone(),
+        }
+    }
+
+    pub fn sort_of(version: u32) -> String {
+        format!("{version:010}")
+    }
+
+    pub fn key_of(variant: &str, version: u32) -> Key {
+        Key::new(variant, Self::sort_of(version))
+    }
+}
+
+impl Entity for PlaybookVersionRow {
+    const TABLE: &'static str = "alert_playbook_version";
+
+    fn key(&self) -> Key {
+        Key::new(&self.variant, &self.sort)
+    }
+}
 
 pub const ALERTS_BY_STATE: Index = Index::new("alerts_by_state");
 pub const ALERTS_BY_KIND: Index = Index::new("alerts_by_kind");

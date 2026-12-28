@@ -8,10 +8,12 @@
 // admin routes (Plan overrides, Discount Codes saved in a fake Paddle, the
 // founding-member offer) with the same rules as the backend, the `spend`
 // admin routes (Rate Card versions: history, detail, CSV upload) and the
-// `templates` admin routes (Lint rules per language, a few seeded per language).
+// `templates` admin routes (Lint rules per language, a few seeded per language)
+// and the `alerts` admin routes (Alert thresholds, Playbooks; `mock-alerts.ts`).
 import { MockAuthApi, type TokenClaims } from "@waba/auth/testing";
 import { http, HttpResponse } from "msw";
 import type {
+  AdminDefault,
   AuditEntry,
   Discount,
   DiscountInput,
@@ -27,11 +29,27 @@ import type {
   Override,
   PlanId,
   PlanView,
+  PlaybookContent,
+  PlaybookDetail,
+  PlaybookHistoryEntry,
   RateCardDetail,
   RateCardUpload,
+  Threshold,
   UserRow,
   WorkspaceRow,
 } from "../src/lib/api";
+import {
+  builtInTexts,
+  MOCK_CONTENT_LOCALES,
+  MOCK_PLACEHOLDERS,
+  MOCK_PLAYBOOK_VARIANTS,
+  type MockPlaybookDef,
+  type MockThresholdDef,
+  mockThresholdCatalog,
+  normalizeContent,
+  renderPreview,
+  thresholdValueOk,
+} from "./mock-alerts";
 
 // Values copied from src/lib/api.ts: Playwright cannot import that module (Vite env).
 const FLAG_NAME = /^[a-z][a-z0-9_.-]{0,63}$/;
@@ -178,6 +196,39 @@ export class MockApi {
   now = 1798800000;
   /** Lint rules per language (`templates`), seeded on first read like the backend. */
   readonly lintRules = new Map<string, LintRule[]>();
+  /** Alert threshold catalog (`alerts`); tests may push later kinds or keys. */
+  readonly thresholdCatalog: MockThresholdDef[] = mockThresholdCatalog();
+  /** Admin defaults per threshold key. */
+  readonly thresholdAdmin = new Map<string, AdminDefault>();
+  /** Saved Playbook versions per variant, oldest first. */
+  readonly playbookVersions = new Map<string, Array<PlaybookHistoryEntry & { content: PlaybookContent }>>();
+
+  private thresholdJson(def: MockThresholdDef): Threshold {
+    const admin = this.thresholdAdmin.get(def.key) ?? null;
+    return { ...def, admin, value: admin?.value ?? def.code_default, source: admin ? "admin" : "code" };
+  }
+
+  private playbookDetail(def: MockPlaybookDef): PlaybookDetail {
+    const versions = this.playbookVersions.get(def.variant) ?? [];
+    const last = versions.at(-1);
+    return {
+      variant: def.variant,
+      alert_type: def.alert_type,
+      steps: def.steps,
+      placeholders: MOCK_PLACEHOLDERS,
+      locales: [...MOCK_CONTENT_LOCALES],
+      version: last?.version ?? null,
+      built_in: builtInTexts(def),
+      content: last?.content ?? {},
+      history: [...versions].reverse().map((h) => ({
+        version: h.version,
+        at: h.at,
+        by: h.by,
+        reason: h.reason,
+        customized_locales: h.customized_locales,
+      })),
+    };
+  }
 
   /** Rules of a language, seeded with a few defaults the first time. */
   rulesOf(language: string): LintRule[] {
@@ -711,12 +762,136 @@ export class MockApi {
     ];
   }
 
+  // `alerts` admin routes: Alert threshold defaults and Playbook texts (same codes as the backend).
+  private alertsHandlers() {
+    const op = { id: "user_op", email: "op@watchdog.example" };
+    const readJson = async (request: Request): Promise<Record<string, unknown> | null> => {
+      try {
+        const body = (await request.json()) as unknown;
+        return body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
+      } catch {
+        return null;
+      }
+    };
+    const reasonError = (reason: unknown) => {
+      if (typeof reason !== "string" || !reason.trim()) return "reason_required";
+      return reason.trim().length > 500 ? "reason_too_long" : null;
+    };
+    const variantOf = (v: unknown) => MOCK_PLAYBOOK_VARIANTS.find((d) => d.variant === v);
+    return [
+      http.get("*/alerts/admin/thresholds", ({ request }) => {
+        const denied = this.guard(request);
+        if (denied) return denied;
+        return HttpResponse.json({ items: this.thresholdCatalog.map((d) => this.thresholdJson(d)) });
+      }),
+      http.put("*/alerts/admin/thresholds/:key", async ({ request, params }) => {
+        const denied = this.guard(request);
+        if (denied) return denied;
+        const def = this.thresholdCatalog.find((d) => d.key === params.key);
+        if (!def) return error(404, "threshold_not_found");
+        const body = await readJson(request);
+        if (!body || !("value" in body)) return error(400, "invalid_body");
+        const bad = reasonError(body.reason);
+        if (bad) return error(400, bad);
+        const reason = String(body.reason).trim();
+        const value = body.value as Threshold["value"] | null;
+        if (value !== null && !thresholdValueOk(def, value)) return error(422, "threshold_invalid_value");
+        const before = this.thresholdAdmin.get(def.key)?.value ?? null;
+        this.now += 60;
+        if (value === null) this.thresholdAdmin.delete(def.key);
+        else this.thresholdAdmin.set(def.key, { value, updated_at: this.now, updated_by: op, reason });
+        this.record({
+          actor: op,
+          action: value === null ? "alerts.threshold.cleared" : "alerts.threshold.set",
+          target: `threshold.${def.key}`,
+          workspace_id: null,
+          before,
+          after: value,
+          reason,
+        });
+        return HttpResponse.json({ threshold: this.thresholdJson(def) });
+      }),
+      http.get("*/alerts/admin/playbooks", ({ request }) => {
+        const denied = this.guard(request);
+        if (denied) return denied;
+        const items = MOCK_PLAYBOOK_VARIANTS.map((def) => {
+          const last = this.playbookVersions.get(def.variant)?.at(-1);
+          return {
+            variant: def.variant,
+            alert_type: def.alert_type,
+            steps: def.steps,
+            version: last?.version ?? null,
+            customized_locales: last?.customized_locales ?? [],
+            updated_at: last?.at ?? null,
+            updated_by: last?.by ?? null,
+          };
+        });
+        return HttpResponse.json({ locales: [...MOCK_CONTENT_LOCALES], items });
+      }),
+      http.get("*/alerts/admin/playbooks/:variant", ({ request, params }) => {
+        const denied = this.guard(request);
+        if (denied) return denied;
+        const def = variantOf(params.variant);
+        return def ? HttpResponse.json(this.playbookDetail(def)) : error(404, "playbook_not_found");
+      }),
+      http.put("*/alerts/admin/playbooks/:variant", async ({ request, params }) => {
+        const denied = this.guard(request);
+        if (denied) return denied;
+        const def = variantOf(params.variant);
+        if (!def) return error(404, "playbook_not_found");
+        const body = await readJson(request);
+        if (!body || !("base_version" in body)) return error(400, "invalid_body");
+        const bad = reasonError(body.reason);
+        if (bad) return error(400, bad);
+        const content = normalizeContent(def, body.content);
+        if (typeof content === "string") return error(content === "invalid_body" ? 400 : 422, content);
+        const versions = this.playbookVersions.get(def.variant) ?? [];
+        const current = versions.at(-1)?.version ?? null;
+        if (body.base_version !== current) return error(409, "playbook_conflict");
+        this.now += 60;
+        const entry = {
+          version: (current ?? 0) + 1,
+          at: this.now,
+          by: op,
+          reason: String(body.reason).trim(),
+          customized_locales: MOCK_CONTENT_LOCALES.filter((l) => content[l]),
+          content,
+        };
+        this.playbookVersions.set(def.variant, [...versions, entry]);
+        this.record({
+          actor: op,
+          action: "alerts.playbook.saved",
+          target: `playbook.${def.variant}`,
+          workspace_id: null,
+          before: current === null ? null : { version: current },
+          after: { version: entry.version, customized_locales: entry.customized_locales },
+          reason: entry.reason,
+        });
+        return HttpResponse.json(this.playbookDetail(def));
+      }),
+      http.post("*/alerts/admin/playbooks/:variant/preview", async ({ request, params }) => {
+        const denied = this.guard(request);
+        if (denied) return denied;
+        const def = variantOf(params.variant);
+        if (!def) return error(404, "playbook_not_found");
+        const body = await readJson(request);
+        if (!body) return error(400, "invalid_body");
+        const locale = MOCK_CONTENT_LOCALES.find((l) => l === body.locale);
+        if (!locale) return error(422, "playbook_unknown_locale");
+        const content = normalizeContent(def, body.content ?? {});
+        if (typeof content === "string") return error(content === "invalid_body" ? 400 : 422, content);
+        return HttpResponse.json(renderPreview(def, content, locale));
+      }),
+    ];
+  }
+
   handlers() {
     return [
       ...this.auth.handlers(),
       ...this.spendHandlers(),
       ...this.billingHandlers(),
       ...this.lintRuleHandlers(),
+      ...this.alertsHandlers(),
       http.get("*/admin/me", ({ request }) => {
         const denied = this.guard(request);
         if (denied) return denied;

@@ -88,9 +88,8 @@ impl ResolvedChannel {
 
 /// Channels an Alert goes to. Ticket 23: every Channel (only the owner
 /// email exists); ticket 25 filters by routing rules per Alert type.
-pub fn route(alert: &Alert, channels: &[Channel]) -> Vec<Channel> {
-    if !alert.notifies() {
-        return vec![];
-    }
+/// Whether it is sent at all is decided before, by the Workspace's Alert
+/// Thresholds (`threshold::delivers`).
+pub fn route(_alert: &Alert, channels: &[Channel]) -> Vec<Channel> {
     channels.to_vec()
 }

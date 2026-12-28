@@ -27,6 +27,9 @@ pub const OWNER_EMAIL: &str = "owner@acme.example";
 /// Signed in, never called `GET /workspace`.
 pub const STRANGER: &str = "token-stranger";
 pub const APP_URL: &str = "https://app.watchdog.example";
+/// Operator (role admin, two-step verified).
+pub const ADMIN: &str = "token-admin";
+pub const ADMIN_EMAIL: &str = "op@watchdog.example";
 
 pub struct TestApp {
     pub db: Db,
@@ -45,15 +48,28 @@ fn owner() -> User {
 }
 
 fn verifier() -> FakeTokenVerifier {
-    FakeTokenVerifier::new().with(OWNER, owner()).with(
-        STRANGER,
-        User::new(
-            UserId::new("8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0c99"),
-            "new@acme.example",
-            true,
-            vec![],
-        ),
-    )
+    FakeTokenVerifier::new()
+        .with(OWNER, owner())
+        .with(
+            ADMIN,
+            User::new(
+                UserId::new("8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0a01"),
+                ADMIN_EMAIL,
+                true,
+                vec!["admin".into()],
+            )
+            .with_amr(&["email", "otp"])
+            .with_mfa_enrolled(true),
+        )
+        .with(
+            STRANGER,
+            User::new(
+                UserId::new("8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0c99"),
+                "new@acme.example",
+                true,
+                vec![],
+            ),
+        )
 }
 
 pub fn app() -> TestApp {
@@ -128,6 +144,17 @@ impl TestApp {
 
     pub async fn post(&self, path: &str, token: Option<&str>) -> Res {
         call(self.router(), "POST", path, token, None).await
+    }
+
+    /// Any method with a JSON body.
+    pub async fn send_json(
+        &self,
+        method: &str,
+        path: &str,
+        token: Option<&str>,
+        body: Value,
+    ) -> Res {
+        call(self.router(), method, path, token, Some(body)).await
     }
 
     fn workspace_router(&self) -> axum::Router {

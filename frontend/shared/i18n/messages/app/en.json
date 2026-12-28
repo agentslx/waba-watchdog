@@ -130,6 +130,49 @@
       "repeats": "{count, plural, one {Reported again # time} other {Reported again # times}}"
     }
   },
+  "alertThresholds": {
+    "title": "Alert thresholds",
+    "description": "Choose which Alerts are sent to your Channels for this Workspace. Changes apply to Alerts raised from now on; existing Alerts stay as they are.",
+    "loading": "Loading Alert thresholds…",
+    "loadFailed": "Alert thresholds couldn't be loaded",
+    "retry": "Try again",
+    "readOnly": "Only the Workspace owner can change these thresholds.",
+    "disabled": "Alert thresholds are not available for this Workspace.",
+    "source": {
+      "default": "Default",
+      "workspace": "Set for this Workspace"
+    },
+    "defaultValue": "Default: {value}",
+    "useDefault": "Use default",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved. New Alerts use this value.",
+    "cleared": "Default restored. New Alerts use the default value.",
+    "saveFailed": "This threshold couldn't be saved",
+    "on": "On",
+    "off": "Off",
+    "range": "From {min} to {max}",
+    "unitLabel": {
+      "minutes": "minutes",
+      "hours": "hours",
+      "percent": "%"
+    },
+    "items": {
+      "reclassification_min_severity": {
+        "label": "Lowest severity sent to Channels",
+        "description": "Reclassification Alerts below this severity are shown in the app but not sent to your Channels. A move to Marketing already applied is Critical, an announced move to Marketing is Warning, and Reclassifications to other Categories are Info.",
+        "options": {
+          "info": "Info (send all)",
+          "warning": "Warning and Critical",
+          "critical": "Critical only"
+        }
+      },
+      "reclassification_notify_first_seen": {
+        "label": "Send Reclassifications found on the first read",
+        "description": "Also send Reclassifications we find the first time we read a Template (when you connect a WABA or at its first poll). When off, they are shown in the app only, so a new WABA with many old Reclassifications does not flood your inbox."
+      }
+    }
+  },
   "templates": {
     "title": "Templates",
     "description": "Track the Category of every Template and spot a Reclassification from Utility to Marketing early.",
@@ -492,7 +535,9 @@
     "appeal_pack_not_in_plan": "The Appeal Pack is not included in your Plan.",
     "reclassification_not_found": "There is no Reclassification to appeal for this Template.",
     "alert_not_found": "This Alert was not found.",
-    "alert_resolved": "This Alert is already resolved."
+    "alert_resolved": "This Alert is already resolved.",
+    "threshold_not_found": "This Alert threshold no longer exists. Reload the page and try again.",
+    "threshold_invalid_value": "This value is not allowed for this threshold."
   },
   "onboarding": {
     "title": "Set up your Workspace",

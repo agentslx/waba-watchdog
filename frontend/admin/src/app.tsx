@@ -8,6 +8,7 @@ import { AuthProvider } from "./lib/auth/auth-provider";
 import type { AuthMode } from "./lib/config";
 import { LocaleContext } from "./lib/locale";
 import { RouterProvider, type Section, useRouter } from "./lib/router";
+import { AlertSettingsPage } from "./pages/alert-settings-page";
 import { AuditPage } from "./pages/audit-page";
 import { DiscountsPage } from "./pages/discounts-page";
 import { FlagsPage } from "./pages/flags-page";
@@ -24,6 +25,7 @@ const PAGES: Record<Section, () => ReactElement> = {
   discounts: DiscountsPage,
   "rate-cards": RateCardsPage,
   "lint-rules": LintRulesPage,
+  "alert-settings": AlertSettingsPage,
   flags: FlagsPage,
   audit: AuditPage,
   health: HealthPage,

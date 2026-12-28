@@ -126,6 +126,10 @@ _Avoid_: Invoice audit, billing check
 A notice raised for a Workspace when a rule fires (reclassification, frequency-cap spike, quality drop, budget). It is open, acknowledged, or resolved.
 _Avoid_: Notification (that is the delivery), incident, warning
 
+**Alert Threshold**:
+A setting of an Alert rule (minimum severity to send, failure count, Budget percentage, ...). Each has a product default the operator can change; a Workspace can override it. New Alerts use the value in effect when they are created.
+_Avoid_: Trigger, sensitivity, rule limit
+
 **Channel**:
 A destination where Alerts are delivered: Slack, Discord, Telegram, email, or an Action Webhook.
 _Avoid_: Integration, target

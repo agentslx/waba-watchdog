@@ -15,6 +15,7 @@ shared-entities.workspace = true
 # Workspace, its owner (default email recipient, language) and time zone.
 workspace.workspace = true
 infra-auth = { workspace = true, features = ["jwt", "dev"] }
+infra-audit.workspace = true
 infra-clock.workspace = true
 infra-db = { workspace = true, features = ["dynamodb"] }
 infra-env.workspace = true

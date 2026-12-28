@@ -3,7 +3,8 @@
 // the `billing` admin routes (Plan overrides; ticket 12, Discount Codes and the
 // founding-member offer; ticket 11, Comments), the `spend` admin routes
 // (Rate Card versions; ticket 28) and the `templates` admin routes (Lint
-// rules per language, ticket 35).
+// rules per language, ticket 35) and the `alerts` admin routes (Alert
+// threshold defaults and Playbook texts, ticket 40).
 // Errors carry a stable `code` that the UI translates under `errors.*`.
 import { createJsonApi, type Decoder, JsonApiError } from "@waba/auth";
 import type { Auth } from "./auth/context";
@@ -117,6 +118,16 @@ export const API_ERROR_CODES = [
   "lint_rule_invalid_threshold",
   "lint_rule_not_found",
   "lint_rule_conflict",
+  // Alert thresholds and Playbooks (`alerts`).
+  "threshold_not_found",
+  "threshold_invalid_value",
+  "playbook_not_found",
+  "playbook_conflict",
+  "playbook_unknown_locale",
+  "playbook_unknown_step",
+  "playbook_unknown_placeholder",
+  "playbook_text_too_long",
+  "playbook_text_invalid",
   // Cloudflare Access in front of the admin API (edge Worker).
   "access_required",
   "network",
@@ -564,3 +575,126 @@ export const saveLintRule = (token: string | null, language: LintLanguage, id: s
 /** Deletes a rule (audited); 204. */
 export const deleteLintRule = (token: string | null, language: LintLanguage, id: string, reason: string | null) =>
   templates<null>("DELETE", `${rulePath(language, id)}${reason ? `?reason=${encodeURIComponent(reason)}` : ""}`, token);
+
+// ---- Alert thresholds and Playbooks (`alerts` Lambda, ticket 40) ----
+
+export type ThresholdValue = boolean | number | string;
+
+export interface AdminDefault {
+  value: ThresholdValue;
+  updated_at: number;
+  updated_by: { id: string; email: string };
+  reason: string | null;
+}
+
+/**
+ * One catalog threshold (`GET /alerts/admin/thresholds`). Label and description:
+ * `alertSettings.thresholds.catalog.<key>`. Kinds `bool` | `int` | `choice`; a
+ * later kind is shown read-only.
+ */
+export interface Threshold {
+  key: string;
+  /** Rule group (`reclassification`, ...). */
+  rule: string;
+  kind: string;
+  /** `choice`: allowed values. */
+  options?: string[];
+  /** `int`: allowed range and unit (`count` | `minutes` | `hours` | `percent`). */
+  min?: number;
+  max?: number;
+  unit?: string;
+  code_default: ThresholdValue;
+  admin: AdminDefault | null;
+  /** Value in effect for a Workspace without its own override. */
+  value: ThresholdValue;
+  source: "code" | "admin";
+}
+
+const alerts = <T,>(method: "GET" | "PUT" | "POST", path: string, token: string | null, body?: unknown) =>
+  request<T>(config.alertsApiUrl, method, path, token, body);
+
+export const listThresholds = (token: string | null) => alerts<{ items: Threshold[] }>("GET", "/alerts/admin/thresholds", token);
+
+/** Sets (or clears with `value: null`) the admin default of a threshold (audited, reason required). */
+export const setThreshold = (token: string | null, key: string, value: ThresholdValue | null, reason: string) =>
+  alerts<{ threshold: Threshold }>("PUT", `/alerts/admin/thresholds/${encodeURIComponent(key)}`, token, { value, reason });
+
+export interface PlaybookSummary {
+  variant: string;
+  alert_type: string;
+  steps: string[];
+  /** `null` = never edited (built-in texts). */
+  version: number | null;
+  customized_locales: string[];
+  updated_at: number | null;
+  updated_by: { id: string; email: string } | null;
+}
+
+export interface PlaybookTexts {
+  what: string;
+  why: string;
+  steps: Record<string, string>;
+}
+
+/** Custom texts of one locale; missing, `null` or empty = built-in. */
+export interface PlaybookLocaleContent {
+  what?: string | null;
+  why?: string | null;
+  steps?: Record<string, string>;
+}
+
+export type PlaybookContent = Record<string, PlaybookLocaleContent>;
+
+export interface PlaybookHistoryEntry {
+  version: number;
+  at: number;
+  by: { id: string; email: string };
+  reason: string | null;
+  customized_locales: string[];
+}
+
+export interface PlaybookDetail {
+  variant: string;
+  alert_type: string;
+  steps: string[];
+  /** Placeholder names allowed in the texts, written `{name}`. */
+  placeholders: string[];
+  /** Content locales (the app locales). */
+  locales: string[];
+  version: number | null;
+  /** Built-in texts of every locale. */
+  built_in: Record<string, PlaybookTexts>;
+  content: PlaybookContent;
+  /** Newest first. */
+  history: PlaybookHistoryEntry[];
+}
+
+export interface PlaybookPreview {
+  locale: string;
+  title: string;
+  summary: string;
+  what: string;
+  why: string;
+  steps: Array<{ text: string; link: { kind: string; label: string; path: string } | null }>;
+  labels: { what: string; why: string; next_steps: string };
+}
+
+const playbookPath = (variant: string) => `/alerts/admin/playbooks/${encodeURIComponent(variant)}`;
+
+export const listPlaybooks = (token: string | null) =>
+  alerts<{ locales: string[]; items: PlaybookSummary[] }>("GET", "/alerts/admin/playbooks", token);
+
+export const getPlaybook = (token: string | null, variant: string) => alerts<PlaybookDetail>("GET", playbookPath(variant), token);
+
+/** Saves a new version (audited). `baseVersion` = the version edited; 409 `playbook_conflict` when it moved on. */
+export const savePlaybook = (
+  token: string | null,
+  variant: string,
+  content: PlaybookContent,
+  reason: string,
+  baseVersion: number | null,
+) => alerts<PlaybookDetail>("PUT", playbookPath(variant), token, { content, reason, base_version: baseVersion });
+
+/** Renders unsaved texts for a sample Template in one locale. */
+export const previewPlaybook = (token: string | null, variant: string, content: PlaybookContent, locale: string) =>
+  alerts<PlaybookPreview>("POST", `${playbookPath(variant)}/preview`, token, { content, locale });

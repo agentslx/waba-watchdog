@@ -9,7 +9,8 @@ use infra_i18n::{Args, Catalog, Locale};
 
 use crate::domain::entities::alert::{Alert, AlertKind};
 use crate::domain::entities::message::{MessageLabels, RenderedAlert, RenderedStep};
-use crate::domain::entities::playbook::Playbook;
+use crate::domain::entities::playbook::{Playbook, PlaybookVariant};
+use crate::domain::entities::playbook_content::{LocaleTexts, fill};
 use crate::domain::repositories::AlertRenderer;
 
 pub struct CatalogRenderer {
@@ -73,10 +74,27 @@ impl AlertRenderer for CatalogRenderer {
                 .str("waba", r.template.waba_id.clone())
         };
 
-        let mut what = t(
-            &format!("playbook-{}-what", playbook.variant.as_str()),
-            base(),
-        );
+        // Operator texts of this locale (admin portal) replace the built-in
+        // ones field by field.
+        let custom = playbook.custom.as_ref().and_then(|c| c.get(loc.tag()));
+        let deadline = alert
+            .appeal_until()
+            .map(|at| date_in(at, timezone))
+            .unwrap_or_default();
+        let values = [
+            ("template", template.as_str()),
+            ("from", from.as_str()),
+            ("to", to.as_str()),
+            ("waba", r.template.waba_id.as_str()),
+            ("deadline", deadline.as_str()),
+        ];
+        let own = |text: Option<&String>| text.map(|x| fill(x, &values));
+        let mut what = own(custom.and_then(|c| c.what.as_ref())).unwrap_or_else(|| {
+            t(
+                &format!("playbook-{}-what", playbook.variant.as_str()),
+                base(),
+            )
+        });
         if alert.kind == AlertKind::ReclassificationImpending {
             let when = match r.applies_at {
                 Some(at) => t(
@@ -90,17 +108,15 @@ impl AlertRenderer for CatalogRenderer {
         if r.first_seen {
             what = format!("{what} {}", t("playbook-first-seen", Args::new()));
         }
-        let deadline = alert
-            .appeal_until()
-            .map(|at| date_in(at, timezone))
-            .unwrap_or_default();
         let steps = playbook
             .steps
             .iter()
             .map(|s| {
                 let args = Args::new().str("deadline", deadline.clone());
+                let own_step = custom.and_then(|c| c.steps.get(s.step.key()));
                 RenderedStep {
-                    text: t(&format!("playbook-step-{}", s.step.as_str()), args),
+                    text: own(own_step)
+                        .unwrap_or_else(|| t(&format!("playbook-step-{}", s.step.as_str()), args)),
                     link: s.link.clone().map(|l| {
                         let label = t(&format!("playbook-link-{}", l.kind()), Args::new());
                         (l, label)
@@ -113,10 +129,12 @@ impl AlertRenderer for CatalogRenderer {
             title: t(&format!("alert-{kind}-title"), base()),
             summary: t(&format!("alert-{kind}-summary"), base()),
             what,
-            why: t(
-                &format!("playbook-{}-why", playbook.variant.as_str()),
-                base(),
-            ),
+            why: own(custom.and_then(|c| c.why.as_ref())).unwrap_or_else(|| {
+                t(
+                    &format!("playbook-{}-why", playbook.variant.as_str()),
+                    base(),
+                )
+            }),
             steps,
             labels: MessageLabels {
                 what: t("alert-label-what", Args::new()),
@@ -125,6 +143,31 @@ impl AlertRenderer for CatalogRenderer {
                 open_alert: t("alert-label-open", Args::new()),
                 footer: t("alert-email-footer", Args::new()),
             },
+        }
+    }
+
+    fn built_in(&self, variant: PlaybookVariant, locale: &str) -> LocaleTexts {
+        let loc = Locale::from_tag(locale);
+        // Placeholders stay as `{name}`, the syntax the editor uses.
+        let args = || {
+            ["template", "from", "to", "waba", "deadline"]
+                .into_iter()
+                .fold(Args::new(), |a, n| a.str(n, format!("{{{n}}}")))
+        };
+        let t = |key: String| self.catalog.render(loc, &key, &args());
+        LocaleTexts {
+            what: Some(t(format!("playbook-{}-what", variant.as_str()))),
+            why: Some(t(format!("playbook-{}-why", variant.as_str()))),
+            steps: variant
+                .steps()
+                .iter()
+                .map(|s| {
+                    (
+                        s.key().to_owned(),
+                        t(format!("playbook-step-{}", s.as_str())),
+                    )
+                })
+                .collect(),
         }
     }
 }

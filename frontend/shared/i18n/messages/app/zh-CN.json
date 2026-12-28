@@ -130,6 +130,49 @@
       "repeats": "{count, plural, other {再次检测到 # 次}}"
     }
   },
+  "alertThresholds": {
+    "title": "告警阈值",
+    "description": "选择此工作区的哪些告警会发送到您的通知渠道。更改仅适用于此后生成的告警，现有告警保持不变。",
+    "loading": "正在加载告警阈值…",
+    "loadFailed": "无法加载告警阈值",
+    "retry": "重试",
+    "readOnly": "只有工作区所有者可以更改这些阈值。",
+    "disabled": "此工作区无法使用告警阈值。",
+    "source": {
+      "default": "默认",
+      "workspace": "此工作区自定义"
+    },
+    "defaultValue": "默认：{value}",
+    "useDefault": "恢复默认",
+    "save": "保存",
+    "saving": "正在保存…",
+    "saved": "已保存。新告警将使用此值。",
+    "cleared": "已恢复默认值。新告警将使用默认值。",
+    "saveFailed": "无法保存此阈值",
+    "on": "开启",
+    "off": "关闭",
+    "range": "{min} 至 {max}",
+    "unitLabel": {
+      "minutes": "分钟",
+      "hours": "小时",
+      "percent": "%"
+    },
+    "items": {
+      "reclassification_min_severity": {
+        "label": "发送到通知渠道的最低严重级别",
+        "description": "低于此严重级别的重新分类告警会在应用中显示，但不会发送到您的通知渠道。已生效的 Marketing 重新分类为“严重”，已公布的 Marketing 重新分类为“警告”，重新分类到其他类别为“提示”。",
+        "options": {
+          "info": "提示（全部发送）",
+          "warning": "警告和严重",
+          "critical": "仅严重"
+        }
+      },
+      "reclassification_notify_first_seen": {
+        "label": "发送首次读取时发现的重新分类",
+        "description": "同时发送我们首次读取模板时发现的重新分类（在您连接 WABA 时或首次轮询时）。关闭后，这些重新分类只在应用中显示，避免含有大量旧重新分类的新 WABA 塞满您的收件箱。"
+      }
+    }
+  },
   "templates": {
     "title": "模板",
     "description": "跟踪每个模板的类别，及早发现从 Utility 到 Marketing 的重新分类。",
@@ -492,7 +535,9 @@
     "appeal_pack_not_in_plan": "您的套餐不包含申诉材料包。",
     "reclassification_not_found": "此模板没有可申诉的重新分类。",
     "alert_not_found": "未找到此告警。",
-    "alert_resolved": "此告警已解决。"
+    "alert_resolved": "此告警已解决。",
+    "threshold_not_found": "此告警阈值已不存在。请刷新页面后重试。",
+    "threshold_invalid_value": "此阈值不允许使用该值。"
   },
   "onboarding": {
     "title": "设置您的工作区",

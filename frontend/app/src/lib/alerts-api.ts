@@ -1,6 +1,7 @@
 // Client for Alerts (`alerts` Lambda, ticket 23): GET /alerts (newest first, `state`,
 // `type`, cursor paging), GET /alerts/{id} (with its Playbook and Deliveries),
-// POST /alerts/{id}/acknowledge|resolve. Alert texts (title, summary, Playbook) come
+// POST /alerts/{id}/acknowledge|resolve, and the Workspace's Alert thresholds (ticket 40):
+// GET /alerts/settings, PUT /alerts/settings/thresholds/{key}. Alert texts (title, summary, Playbook) come
 // rendered from the backend in `locale`, so the app and the email say the same.
 // Ids are strings; times are Unix seconds. Advisory only: nothing here acts on Meta.
 import { check, createJsonApi, decoder, JsonApiError } from "@waba/auth";
@@ -71,6 +72,8 @@ export const ALERT_ERROR_CODES = [
   "alert_not_found",
   "alert_resolved",
   "invalid_query",
+  "threshold_not_found",
+  "threshold_invalid_value",
 ] as const;
 export type AlertErrorCode = (typeof ALERT_ERROR_CODES)[number];
 
@@ -134,4 +137,67 @@ export const changeAlert = (token: string, id: string, action: "acknowledge" | "
     token,
     undefined,
     decodeOne,
+  );
+
+// --- Alert thresholds (ticket 40) ---
+
+export type ThresholdKind = "bool" | "int" | "choice";
+export type ThresholdUnit = "count" | "minutes" | "hours" | "percent";
+export type ThresholdValue = boolean | number | string;
+
+/**
+ * One Alert threshold of the Workspace. `value` is in effect: the Workspace `override`,
+ * else `default` (the operator's default if set, else `code_default`). Keys are open:
+ * later tickets add entries; the UI shows a key only when the catalog names it.
+ */
+export interface AlertThreshold {
+  key: string;
+  rule: string;
+  kind: ThresholdKind;
+  /** `choice` only, in order. */
+  options?: string[];
+  /** `int` only. */
+  min?: number;
+  max?: number;
+  unit?: ThresholdUnit;
+  code_default: ThresholdValue;
+  default: ThresholdValue;
+  override: ThresholdValue | null;
+  value: ThresholdValue;
+  source: "code" | "admin" | "workspace";
+}
+
+export interface AlertSettings {
+  thresholds: AlertThreshold[];
+  /** Only the Workspace owner may change thresholds. */
+  can_edit: boolean;
+}
+
+const isValue = (v: unknown) => check.boolean(v) || check.number(v) || check.string(v);
+const thresholdShape = check.shape({
+  key: check.string,
+  kind: check.string,
+  options: check.nullable(check.arrayOf(check.string)),
+  default: isValue,
+  override: check.nullable(isValue),
+  value: isValue,
+  source: check.string,
+});
+const decodeSettings = decoder<AlertSettings>(
+  "AlertSettings",
+  check.shape({ thresholds: check.arrayOf(thresholdShape), can_edit: check.boolean }),
+);
+const decodeThreshold = decoder<{ threshold: AlertThreshold }>("AlertThreshold", check.shape({ threshold: thresholdShape }));
+
+export const getAlertSettings = (token: string) =>
+  api.request(`${config.alertsApiUrl}/alerts/settings`, "GET", token, undefined, decodeSettings);
+
+/** Sets the Workspace override of `key`; `null` clears it (the default applies again). */
+export const setAlertThreshold = (token: string, key: string, value: ThresholdValue | null) =>
+  api.request(
+    `${config.alertsApiUrl}/alerts/settings/thresholds/${encodeURIComponent(key)}`,
+    "PUT",
+    token,
+    { value },
+    decodeThreshold,
   );
