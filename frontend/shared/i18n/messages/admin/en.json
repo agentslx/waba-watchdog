@@ -253,6 +253,7 @@
       "appeal_pack_ai_text": "LLM-drafted appeal text in the Appeal Pack.",
       "bsp_reconciliation": "BSP Reconciliation of a BSP invoice.",
       "alerts": "Alerts: Reclassification Alerts with Playbooks, delivered by email, and the Alerts page.",
+      "quality_monitoring": "Phone Number Quality Rating polling and webhooks, quality downgrade Alerts with auto-resolve on recovery.",
       "alert_channels": "Alert Channels: Slack, Discord, Telegram and email recipients, routing per Alert type and language per Channel."
     }
   },
@@ -570,16 +571,29 @@
         "reclassification_notify_first_seen": {
           "label": "Send Reclassifications found on first read",
           "description": "Also send Reclassifications found the first time a Template is read (at connect or on the first poll). When off, they are shown in the app only."
+        },
+        "quality_min_rating": {
+          "label": "Lowest Quality Rating sent to Channels",
+          "description": "Quality Rating Alerts above this rating are shown in the app but not sent to Channels."
+        },
+        "quality_notify_first_seen": {
+          "label": "Send low ratings found on first read",
+          "description": "Also send a Medium or Low rating found the first time a Phone Number is read (at connect or on the first poll). When off, it is shown in the app only."
         }
       },
       "rules": {
-        "reclassification": "Reclassification"
+        "reclassification": "Reclassification",
+        "quality": "Quality Rating"
       },
       "options": {
         "reclassification_min_severity": {
           "info": "Info",
           "warning": "Warning",
           "critical": "Critical"
+        },
+        "quality_min_rating": {
+          "yellow": "Medium",
+          "red": "Low"
         }
       },
       "units": {

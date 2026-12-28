@@ -184,7 +184,9 @@ fn the_product_registry_is_well_formed() {
         keys(REGISTRY),
         [
             "reclassification_min_severity",
-            "reclassification_notify_first_seen"
+            "reclassification_notify_first_seen",
+            "quality_min_rating",
+            "quality_notify_first_seen"
         ]
     );
 }

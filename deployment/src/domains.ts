@@ -281,10 +281,16 @@ export const domains: DomainSpec[] = [
     // 5 days of the month. EventBridge cannot say "last 5 days": the
     // month-end schedule fires on days 24-31 and the Lambda skips the days
     // outside the window (`poll_templates::in_month_end_window`).
+    // Quality Rating (ticket 27, spec: hourly): one hourly schedule; the
+    // 04:00 UTC run is the daily Safety Poll (`poll_quality::quality_run`).
     schedules: [
       { name: "poll-templates", expression: "cron(0 3 * * ? *)" },
       { name: "poll-templates-month-end", expression: "cron(0 0/6 24-31 * ? *)" },
+      { name: "poll-quality", expression: "cron(0 * * * ? *)" },
     ],
+    // Its own `phone_number_quality_update` Observations: Meta's payload has
+    // no rating, so ingest re-reads that WABA's Phone Numbers at once.
+    subscribes: ["observation.phone_quality_update"],
     env: (ctx) => ({
       ...authEnv(ctx),
       // Tech Provider (Embedded Signup); its webhooks: `/webhooks/meta/tech-provider`.
@@ -478,7 +484,9 @@ export const domains: DomainSpec[] = [
     // token is read only when `telegramBotUsername` is set.
     secrets: ["auth_verification_keys", "cipher_master_keys", "telegram_bot_token"],
     sendsEmail: true,
-    subscribes: ["reclassification.detected"],
+    // + `phone_quality.changed` from ingest (ticket 27: quality downgrade
+    // Alerts, auto-resolved on recovery).
+    subscribes: ["reclassification.detected", "phone_quality.changed"],
     schedules: [{ name: "deliver-alerts", expression: "rate(5 minutes)" }],
     tables: {
       // Owner (recipient, language), time zone, the caller's Workspace

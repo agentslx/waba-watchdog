@@ -69,8 +69,10 @@
     },
     "types": {
       "reclassification_impending": "即将重新分类",
-      "reclassification_applied": "已重新分类"
-    }
+      "reclassification_applied": "已重新分类",
+      "quality_downgrade": "质量评级下降"
+    },
+    "qualityTo": "降至"
   },
   "alertDetail": {
     "title": "告警",
@@ -96,7 +98,12 @@
       "detected": "检测时间",
       "appliesAt": "生效日期",
       "appealUntil": "申诉截止",
-      "none": "未设置"
+      "none": "未设置",
+      "phoneNumber": "电话号码",
+      "verifiedName": "认证名称",
+      "fromQuality": "之前评级",
+      "toQuality": "当前评级",
+      "notKnown": "未知"
     },
     "playbookTitle": "Playbook",
     "whatTitle": "发生了什么",
@@ -127,81 +134,16 @@
       "resolved": "{email} 于 {date} 解决",
       "superseded": "已于 {date} 解决：被关于此模板的更新告警取代。",
       "openNewer": "查看更新的告警",
-      "repeats": "{count, plural, other {再次检测到 # 次}}"
+      "repeats": "{count, plural, other {再次检测到 # 次}}",
+      "recovered": "已于 {date} 自动解决：质量评级已恢复为{rating}。",
+      "recoveredUnknown": "已于 {date} 自动解决：质量评级已恢复。",
+      "supersededQuality": "已于 {date} 解决：被关于此电话号码的更新告警取代。"
     },
+    "notEmailedQuality": "这是我们首次读取该电话号码时发现的评级，因此只在此处显示，未发送邮件。",
     "deliveryFailedTitle": "部分渠道未收到此告警",
     "deliveryFailedBody": "您可能未通过这些渠道收到此告警。请检查渠道并发送测试消息。",
     "manageChannels": "管理渠道",
     "lastError": "原因：{reason}"
-  },
-  "alertChannels": {
-    "title": "渠道",
-    "description": "选择告警发送到哪里、每个渠道接收哪些告警类型，以及使用哪种语言。",
-    "open": "管理渠道",
-    "back": "全部告警",
-    "loading": "正在加载渠道…",
-    "loadFailed": "无法加载您的渠道",
-    "retry": "重试",
-    "disabledTitle": "渠道功能不可用",
-    "disabledBody": "此工作区已关闭告警渠道。告警仍会通过邮件发送给工作区所有者。",
-    "listLabel": "渠道",
-    "ownerName": "工作区所有者",
-    "ownerHint": "通过邮件接收告警。此渠道无法删除，但您可以选择它接收的告警类型和语言。",
-    "kinds": {
-      "email": "邮件",
-      "slack": "Slack",
-      "discord": "Discord",
-      "telegram": "Telegram"
-    },
-    "kind": "渠道类型",
-    "name": "名称",
-    "nameHint": "仅在 WABA Watchdog 中显示，例如 #ops-alerts。",
-    "email": "邮箱地址",
-    "webhookUrl": "Webhook URL",
-    "webhookKeep": "留空则保留当前的 Webhook URL。",
-    "slackHelp": "在 Slack 中创建一个开启 Incoming Webhooks 的应用，为该频道添加 Webhook，然后粘贴其 URL（https://hooks.slack.com/services/…）。",
-    "discordHelp": "在 Discord 中打开频道设置，进入“整合”和“Webhooks”，创建一个 Webhook 并粘贴其 URL（https://discord.com/api/webhooks/…）。",
-    "webhookSecret": "此 URL 相当于密码：我们会加密保存，并且只显示末尾几位。",
-    "language": "语言",
-    "languageDefault": "收件人的语言（未知时为英语）",
-    "routing": "告警类型",
-    "allTypes": "全部告警类型，包括以后新增的类型",
-    "routingAll": "全部告警类型",
-    "routingSome": "{count, plural, =0 {已暂停：不接收任何告警类型} other {# 种告警类型}}",
-    "target": "发送到",
-    "add": "添加渠道",
-    "addTitle": "新渠道",
-    "editTitle": "编辑渠道",
-    "edit": "编辑",
-    "remove": "删除",
-    "removeConfirm": "要删除渠道 {name} 吗？之后告警将不再发送到这里。",
-    "removeYes": "删除渠道",
-    "cancel": "取消",
-    "save": "保存",
-    "saving": "正在保存…",
-    "saveFailed": "无法保存此渠道",
-    "removeFailed": "无法删除此渠道",
-    "saved": "渠道已保存。",
-    "removed": "渠道已删除。",
-    "limit": "已使用 {count}/{max} 个渠道",
-    "test": "发送测试",
-    "testing": "正在发送…",
-    "testDelivered": "测试消息已送达，请查看该渠道。",
-    "testFailed": "测试消息未能送达。",
-    "testRetryable": "该渠道没有响应，请几分钟后重试。",
-    "testReason": "原因：{reason}",
-    "advisory": "WABA Watchdog 只会向这些渠道发送告警和建议，绝不会更改您 WhatsApp 账户中的任何内容。",
-    "telegram": {
-      "unavailable": "WABA Watchdog 尚未配置 Telegram。请暂时使用其他渠道。",
-      "start": "创建链接",
-      "help": "在 Telegram 中打开链接并点击“开始”，或将机器人添加到群组。链接 30 分钟内有效。",
-      "openChat": "在 Telegram 中打开",
-      "addGroup": "添加到群组",
-      "waiting": "正在等待您在 Telegram 中发送消息…",
-      "linked": "已关联到 {chat}",
-      "relink": "关联其他聊天",
-      "required": "请先关联一个 Telegram 聊天。"
-    }
   },
   "alertThresholds": {
     "title": "告警阈值",
@@ -243,6 +185,18 @@
       "reclassification_notify_first_seen": {
         "label": "发送首次读取时发现的重新分类",
         "description": "同时发送我们首次读取模板时发现的重新分类（在您连接 WABA 时或首次轮询时）。关闭后，这些重新分类只在应用中显示，避免含有大量旧重新分类的新 WABA 塞满您的收件箱。"
+      },
+      "quality_min_rating": {
+        "label": "发送到通知渠道的最低质量评级",
+        "description": "每次质量评级下降都会在应用中显示告警。请选择哪些下降也发送到您的通知渠道：所有降至中等或低质量的情况，或仅降至低质量的情况。",
+        "options": {
+          "yellow": "中等和低质量（全部发送）",
+          "red": "仅低质量"
+        }
+      },
+      "quality_notify_first_seen": {
+        "label": "发送首次读取时发现的低评级",
+        "description": "同时发送我们首次读取电话号码时发现的中等或低质量评级（在您连接 WABA 时或首次轮询时）。关闭后，仅在应用中显示。"
       }
     }
   },
@@ -1021,7 +975,9 @@
     "removed": "Meta 应用连接已移除。",
     "loadFailed": "无法加载您的 Meta 应用连接。",
     "retry": "重试",
-    "orToken": "或使用系统用户令牌连接："
+    "orToken": "或使用系统用户令牌连接：",
+    "qualitySince": "自 {date} 起保持此评级",
+    "qualityChecked": "检查时间：{date}"
   },
   "webhook": {
     "setUp": "设置 Webhook 模式",
@@ -1122,5 +1078,74 @@
     "notSubscribedBody": "Meta 未允许我们订阅该 WABA 的 Webhook。请在业务设置中确认 WABA Watchdog 仍有该 WABA 的访问权限，然后重试。在此期间 Polling 会继续运行。",
     "retry": "重试",
     "retrying": "正在重试…"
+  },
+  "alertChannels": {
+    "title": "渠道",
+    "description": "选择告警发送到哪里、每个渠道接收哪些告警类型，以及使用哪种语言。",
+    "open": "管理渠道",
+    "back": "全部告警",
+    "loading": "正在加载渠道…",
+    "loadFailed": "无法加载您的渠道",
+    "retry": "重试",
+    "disabledTitle": "渠道功能不可用",
+    "disabledBody": "此工作区已关闭告警渠道。告警仍会通过邮件发送给工作区所有者。",
+    "listLabel": "渠道",
+    "ownerName": "工作区所有者",
+    "ownerHint": "通过邮件接收告警。此渠道无法删除，但您可以选择它接收的告警类型和语言。",
+    "kinds": {
+      "email": "邮件",
+      "slack": "Slack",
+      "discord": "Discord",
+      "telegram": "Telegram"
+    },
+    "kind": "渠道类型",
+    "name": "名称",
+    "nameHint": "仅在 WABA Watchdog 中显示，例如 #ops-alerts。",
+    "email": "邮箱地址",
+    "webhookUrl": "Webhook URL",
+    "webhookKeep": "留空则保留当前的 Webhook URL。",
+    "slackHelp": "在 Slack 中创建一个开启 Incoming Webhooks 的应用，为该频道添加 Webhook，然后粘贴其 URL（https://hooks.slack.com/services/…）。",
+    "discordHelp": "在 Discord 中打开频道设置，进入“整合”和“Webhooks”，创建一个 Webhook 并粘贴其 URL（https://discord.com/api/webhooks/…）。",
+    "webhookSecret": "此 URL 相当于密码：我们会加密保存，并且只显示末尾几位。",
+    "language": "语言",
+    "languageDefault": "收件人的语言（未知时为英语）",
+    "routing": "告警类型",
+    "allTypes": "全部告警类型，包括以后新增的类型",
+    "routingAll": "全部告警类型",
+    "routingSome": "{count, plural, =0 {已暂停：不接收任何告警类型} other {# 种告警类型}}",
+    "target": "发送到",
+    "add": "添加渠道",
+    "addTitle": "新渠道",
+    "editTitle": "编辑渠道",
+    "edit": "编辑",
+    "remove": "删除",
+    "removeConfirm": "要删除渠道 {name} 吗？之后告警将不再发送到这里。",
+    "removeYes": "删除渠道",
+    "cancel": "取消",
+    "save": "保存",
+    "saving": "正在保存…",
+    "saveFailed": "无法保存此渠道",
+    "removeFailed": "无法删除此渠道",
+    "saved": "渠道已保存。",
+    "removed": "渠道已删除。",
+    "limit": "已使用 {count}/{max} 个渠道",
+    "test": "发送测试",
+    "testing": "正在发送…",
+    "testDelivered": "测试消息已送达，请查看该渠道。",
+    "testFailed": "测试消息未能送达。",
+    "testRetryable": "该渠道没有响应，请几分钟后重试。",
+    "testReason": "原因：{reason}",
+    "advisory": "WABA Watchdog 只会向这些渠道发送告警和建议，绝不会更改您 WhatsApp 账户中的任何内容。",
+    "telegram": {
+      "unavailable": "WABA Watchdog 尚未配置 Telegram。请暂时使用其他渠道。",
+      "start": "创建链接",
+      "help": "在 Telegram 中打开链接并点击“开始”，或将机器人添加到群组。链接 30 分钟内有效。",
+      "openChat": "在 Telegram 中打开",
+      "addGroup": "添加到群组",
+      "waiting": "正在等待您在 Telegram 中发送消息…",
+      "linked": "已关联到 {chat}",
+      "relink": "关联其他聊天",
+      "required": "请先关联一个 Telegram 聊天。"
+    }
   }
 }

@@ -119,6 +119,10 @@ pub struct PhoneNumber {
     pub verified_name: Option<String>,
     /// `GREEN`, `YELLOW`, `RED`, `UNKNOWN`.
     pub quality_rating: Option<String>,
+    /// Stored numbers only: when we last read the rating from Meta (poll
+    /// or push refresh), and when it last changed (Unix seconds).
+    pub quality_checked_at: Option<i64>,
+    pub quality_changed_at: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -16,9 +16,13 @@
 //!   transaction (outbox pattern). Sending happens after (`deliver`).
 
 use sha2::{Digest, Sha256};
+use shared_entities::phone_quality::PhoneQualityChanged;
 use shared_entities::reclassification::ReclassificationDetected;
 
-use crate::domain::entities::alert::{Alert, AlertState, Resolution, Resolved, alert_id};
+use crate::domain::entities::alert::{
+    Alert, AlertState, QualityDecision, Resolution, Resolved, alert_id, quality_decision,
+    quality_key,
+};
 use crate::domain::entities::channel::route;
 use crate::domain::entities::delivery::Delivery;
 use crate::domain::entities::threshold::delivers;
@@ -50,6 +54,10 @@ pub enum Raised {
     Joined { alert_id: String },
     /// This signal was handled before.
     Duplicate,
+    /// The signal ended the active Alert (quality recovered).
+    Resolved { alert_id: String },
+    /// Nothing to do (a recovery with no Alert, or only part of the way).
+    Ignored,
 }
 
 fn digest(s: &str) -> String {
@@ -72,6 +80,62 @@ pub async fn raise_reclassification(
     }
     let alert = Alert::from_reclassification(alert_id(now, &digest(signal_id)), signal_id, s, now);
     raise(deps, alert, now).await
+}
+
+/// Quality Rating signal (`phone_quality.changed`) -> the Phone Number's
+/// quality Alert, by [`quality_decision`]: a downgrade opens (or joins, or
+/// escalates) it; a recovery back to where the drop started resolves it
+/// (`recovered`, no delivery). Retries once when a concurrent write won.
+pub async fn raise_quality(
+    deps: &RaiseDeps<'_>,
+    signal_id: &str,
+    s: &PhoneQualityChanged,
+    now: i64,
+) -> Result<Raised, StoreError> {
+    let ws = s.workspace_id.as_str();
+    if deps.alerts.signal_seen(ws, signal_id).await? {
+        return Ok(Raised::Duplicate);
+    }
+    let key = quality_key(&s.phone_number_id);
+    let mut tries = 0;
+    loop {
+        tries += 1;
+        let active = deps.alerts.active(ws, &key).await?;
+        let facts = active.as_ref().and_then(|a| a.item.quality());
+        match quality_decision(facts, s) {
+            QualityDecision::Ignore => return Ok(Raised::Ignored),
+            QualityDecision::Open { from_rating } => {
+                let id = alert_id(now, &digest(signal_id));
+                let alert = Alert::from_quality(id, signal_id, s, from_rating, now);
+                return raise(deps, alert, now).await;
+            }
+            QualityDecision::Join => {
+                let alert = Alert::from_quality(String::new(), signal_id, s, None, now);
+                return raise(deps, alert, now).await;
+            }
+            QualityDecision::Resolve => {
+                let Some(stored) = active else {
+                    return Ok(Raised::Ignored);
+                };
+                let alert_id = stored.item.id.clone();
+                let mut next = stored.item;
+                next.state = AlertState::Resolved;
+                next.updated_at = now;
+                next.resolved = Some(Resolved {
+                    by: None,
+                    at: now,
+                    reason: Resolution::Recovered,
+                    superseded_by: None,
+                    recovered_to: Some(s.to_rating),
+                });
+                match deps.alerts.update(&next, &stored.rev).await {
+                    Ok(()) => return Ok(Raised::Resolved { alert_id }),
+                    Err(StoreError::Conflict) if tries < 3 => continue,
+                    Err(e) => return Err(e),
+                }
+            }
+        }
+    }
 }
 
 async fn raise(deps: &RaiseDeps<'_>, mut alert: Alert, now: i64) -> Result<Raised, StoreError> {
@@ -148,6 +212,7 @@ fn supersede(mut old: Alert, by: &str, now: i64) -> Alert {
         at: now,
         reason: Resolution::Superseded,
         superseded_by: Some(by.to_owned()),
+        recovered_to: None,
     });
     old
 }

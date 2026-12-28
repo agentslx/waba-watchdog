@@ -69,8 +69,10 @@
     },
     "types": {
       "reclassification_impending": "Reclassification coming",
-      "reclassification_applied": "Reclassification applied"
-    }
+      "reclassification_applied": "Reclassification applied",
+      "quality_downgrade": "Quality Rating dropped"
+    },
+    "qualityTo": "to"
   },
   "alertDetail": {
     "title": "Alert",
@@ -96,7 +98,12 @@
       "detected": "Detected",
       "appliesAt": "Takes effect",
       "appealUntil": "Appeal until",
-      "none": "Not set"
+      "none": "Not set",
+      "phoneNumber": "Phone Number",
+      "verifiedName": "Verified name",
+      "fromQuality": "Rating before",
+      "toQuality": "Rating now",
+      "notKnown": "Not known"
     },
     "playbookTitle": "Playbook",
     "whatTitle": "What happened",
@@ -127,81 +134,16 @@
       "resolved": "Resolved by {email} on {date}",
       "superseded": "Resolved on {date}: a newer Alert about this Template replaced it.",
       "openNewer": "View the newer Alert",
-      "repeats": "{count, plural, one {Reported again # time} other {Reported again # times}}"
+      "repeats": "{count, plural, one {Reported again # time} other {Reported again # times}}",
+      "recovered": "Resolved automatically on {date}: the Quality Rating recovered to {rating}.",
+      "recoveredUnknown": "Resolved automatically on {date}: the Quality Rating recovered.",
+      "supersededQuality": "Resolved on {date}: a newer Alert about this Phone Number replaced it."
     },
+    "notEmailedQuality": "We found this rating when we first read the Phone Number, so it is shown here only and was not emailed.",
     "deliveryFailedTitle": "Some Channels did not get this Alert",
     "deliveryFailedBody": "This Alert may not have reached you there. Check the Channel and send a test.",
     "manageChannels": "Manage Channels",
     "lastError": "Reason: {reason}"
-  },
-  "alertChannels": {
-    "title": "Channels",
-    "description": "Choose where Alerts are delivered, which Alert types go to each Channel and in which language.",
-    "open": "Manage Channels",
-    "back": "All Alerts",
-    "loading": "Loading Channels…",
-    "loadFailed": "Your Channels couldn't be loaded",
-    "retry": "Try again",
-    "disabledTitle": "Channels are not available",
-    "disabledBody": "Alert Channels are turned off for this Workspace. Alerts still go to the Workspace owner by email.",
-    "listLabel": "Channels",
-    "ownerName": "Workspace owner",
-    "ownerHint": "Gets Alerts by email. It can't be removed, but you can choose its Alert types and language.",
-    "kinds": {
-      "email": "Email",
-      "slack": "Slack",
-      "discord": "Discord",
-      "telegram": "Telegram"
-    },
-    "kind": "Channel type",
-    "name": "Name",
-    "nameHint": "Shown in WABA Watchdog only, for example #ops-alerts.",
-    "email": "Email address",
-    "webhookUrl": "Webhook URL",
-    "webhookKeep": "Leave empty to keep the current webhook URL.",
-    "slackHelp": "In Slack, create an app with Incoming Webhooks turned on, add a webhook for the channel and paste its URL (https://hooks.slack.com/services/…).",
-    "discordHelp": "In Discord, open the channel settings, then Integrations and Webhooks. Create a webhook and paste its URL (https://discord.com/api/webhooks/…).",
-    "webhookSecret": "The URL works like a password: we store it encrypted and only show its end.",
-    "language": "Language",
-    "languageDefault": "Recipient's language (English if unknown)",
-    "routing": "Alert types",
-    "allTypes": "All Alert types, including new ones",
-    "routingAll": "All Alert types",
-    "routingSome": "{count, plural, =0 {Paused: no Alert types} one {# Alert type} other {# Alert types}}",
-    "target": "Sends to",
-    "add": "Add Channel",
-    "addTitle": "New Channel",
-    "editTitle": "Edit Channel",
-    "edit": "Edit",
-    "remove": "Remove",
-    "removeConfirm": "Remove the Channel {name}? Alerts will no longer be sent there.",
-    "removeYes": "Remove Channel",
-    "cancel": "Cancel",
-    "save": "Save",
-    "saving": "Saving…",
-    "saveFailed": "The Channel couldn't be saved",
-    "removeFailed": "The Channel couldn't be removed",
-    "saved": "Channel saved.",
-    "removed": "Channel removed.",
-    "limit": "{count} of {max} Channels in use",
-    "test": "Send test",
-    "testing": "Sending…",
-    "testDelivered": "Test message delivered. Check the Channel.",
-    "testFailed": "The test message couldn't be delivered.",
-    "testRetryable": "The Channel did not answer. Try again in a few minutes.",
-    "testReason": "Reason: {reason}",
-    "advisory": "WABA Watchdog only sends Alerts and advice to these Channels. It never changes anything in your WhatsApp account.",
-    "telegram": {
-      "unavailable": "Telegram is not set up for WABA Watchdog yet. Use another Channel for now.",
-      "start": "Create link",
-      "help": "Open the link in Telegram and press Start, or add the bot to a group. The link works for 30 minutes.",
-      "openChat": "Open in Telegram",
-      "addGroup": "Add to a group",
-      "waiting": "Waiting for your message in Telegram…",
-      "linked": "Linked to {chat}",
-      "relink": "Link another chat",
-      "required": "Link a Telegram chat first."
-    }
   },
   "alertThresholds": {
     "title": "Alert thresholds",
@@ -243,6 +185,18 @@
       "reclassification_notify_first_seen": {
         "label": "Send Reclassifications found on the first read",
         "description": "Also send Reclassifications we find the first time we read a Template (when you connect a WABA or at its first poll). When off, they are shown in the app only, so a new WABA with many old Reclassifications does not flood your inbox."
+      },
+      "quality_min_rating": {
+        "label": "Lowest Quality Rating sent to Channels",
+        "description": "Quality Rating Alerts are shown in the app for every drop. Choose which drops are also sent to your Channels: every drop to Medium or Low, or only drops to Low.",
+        "options": {
+          "yellow": "Medium and Low (send all)",
+          "red": "Low only"
+        }
+      },
+      "quality_notify_first_seen": {
+        "label": "Send low ratings found on the first read",
+        "description": "Also send a Medium or Low rating we find the first time we read a Phone Number (when you connect a WABA or at its first poll). When off, it is shown in the app only."
       }
     }
   },
@@ -1021,7 +975,9 @@
     "removed": "The Meta App Connection was removed.",
     "loadFailed": "We couldn't load your Meta App Connections.",
     "retry": "Try again",
-    "orToken": "Or connect with a system user token:"
+    "orToken": "Or connect with a system user token:",
+    "qualitySince": "Rating since {date}",
+    "qualityChecked": "Checked {date}"
   },
   "webhook": {
     "setUp": "Set up Webhook mode",
@@ -1122,5 +1078,74 @@
     "notSubscribedBody": "Meta didn't allow us to subscribe to this WABA's webhooks. Check in Business settings that WABA Watchdog still has access to the WABA, then try again. Polling keeps running meanwhile.",
     "retry": "Try again",
     "retrying": "Trying again…"
+  },
+  "alertChannels": {
+    "title": "Channels",
+    "description": "Choose where Alerts are delivered, which Alert types go to each Channel and in which language.",
+    "open": "Manage Channels",
+    "back": "All Alerts",
+    "loading": "Loading Channels…",
+    "loadFailed": "Your Channels couldn't be loaded",
+    "retry": "Try again",
+    "disabledTitle": "Channels are not available",
+    "disabledBody": "Alert Channels are turned off for this Workspace. Alerts still go to the Workspace owner by email.",
+    "listLabel": "Channels",
+    "ownerName": "Workspace owner",
+    "ownerHint": "Gets Alerts by email. It can't be removed, but you can choose its Alert types and language.",
+    "kinds": {
+      "email": "Email",
+      "slack": "Slack",
+      "discord": "Discord",
+      "telegram": "Telegram"
+    },
+    "kind": "Channel type",
+    "name": "Name",
+    "nameHint": "Shown in WABA Watchdog only, for example #ops-alerts.",
+    "email": "Email address",
+    "webhookUrl": "Webhook URL",
+    "webhookKeep": "Leave empty to keep the current webhook URL.",
+    "slackHelp": "In Slack, create an app with Incoming Webhooks turned on, add a webhook for the channel and paste its URL (https://hooks.slack.com/services/…).",
+    "discordHelp": "In Discord, open the channel settings, then Integrations and Webhooks. Create a webhook and paste its URL (https://discord.com/api/webhooks/…).",
+    "webhookSecret": "The URL works like a password: we store it encrypted and only show its end.",
+    "language": "Language",
+    "languageDefault": "Recipient's language (English if unknown)",
+    "routing": "Alert types",
+    "allTypes": "All Alert types, including new ones",
+    "routingAll": "All Alert types",
+    "routingSome": "{count, plural, =0 {Paused: no Alert types} one {# Alert type} other {# Alert types}}",
+    "target": "Sends to",
+    "add": "Add Channel",
+    "addTitle": "New Channel",
+    "editTitle": "Edit Channel",
+    "edit": "Edit",
+    "remove": "Remove",
+    "removeConfirm": "Remove the Channel {name}? Alerts will no longer be sent there.",
+    "removeYes": "Remove Channel",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saving": "Saving…",
+    "saveFailed": "The Channel couldn't be saved",
+    "removeFailed": "The Channel couldn't be removed",
+    "saved": "Channel saved.",
+    "removed": "Channel removed.",
+    "limit": "{count} of {max} Channels in use",
+    "test": "Send test",
+    "testing": "Sending…",
+    "testDelivered": "Test message delivered. Check the Channel.",
+    "testFailed": "The test message couldn't be delivered.",
+    "testRetryable": "The Channel did not answer. Try again in a few minutes.",
+    "testReason": "Reason: {reason}",
+    "advisory": "WABA Watchdog only sends Alerts and advice to these Channels. It never changes anything in your WhatsApp account.",
+    "telegram": {
+      "unavailable": "Telegram is not set up for WABA Watchdog yet. Use another Channel for now.",
+      "start": "Create link",
+      "help": "Open the link in Telegram and press Start, or add the bot to a group. The link works for 30 minutes.",
+      "openChat": "Open in Telegram",
+      "addGroup": "Add to a group",
+      "waiting": "Waiting for your message in Telegram…",
+      "linked": "Linked to {chat}",
+      "relink": "Link another chat",
+      "required": "Link a Telegram chat first."
+    }
   }
 }

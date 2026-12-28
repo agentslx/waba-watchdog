@@ -69,8 +69,10 @@
     },
     "types": {
       "reclassification_impending": "Reklasifikasi akan terjadi",
-      "reclassification_applied": "Reklasifikasi diterapkan"
-    }
+      "reclassification_applied": "Reklasifikasi diterapkan",
+      "quality_downgrade": "Rating kualitas turun"
+    },
+    "qualityTo": "menjadi"
   },
   "alertDetail": {
     "title": "Peringatan",
@@ -96,7 +98,12 @@
       "detected": "Terdeteksi",
       "appliesAt": "Berlaku",
       "appealUntil": "Banding hingga",
-      "none": "Belum diatur"
+      "none": "Belum diatur",
+      "phoneNumber": "Nomor telepon",
+      "verifiedName": "Nama terverifikasi",
+      "fromQuality": "Rating sebelumnya",
+      "toQuality": "Rating saat ini",
+      "notKnown": "Tidak diketahui"
     },
     "playbookTitle": "Playbook",
     "whatTitle": "Apa yang terjadi",
@@ -127,81 +134,16 @@
       "resolved": "Diselesaikan oleh {email} pada {date}",
       "superseded": "Selesai pada {date}: digantikan oleh Peringatan yang lebih baru tentang template ini.",
       "openNewer": "Lihat Peringatan yang lebih baru",
-      "repeats": "{count, plural, other {Terdeteksi lagi # kali}}"
+      "repeats": "{count, plural, other {Terdeteksi lagi # kali}}",
+      "recovered": "Selesai otomatis pada {date}: rating kualitas pulih menjadi {rating}.",
+      "recoveredUnknown": "Selesai otomatis pada {date}: rating kualitas sudah pulih.",
+      "supersededQuality": "Selesai pada {date}: digantikan oleh Peringatan yang lebih baru tentang nomor telepon ini."
     },
+    "notEmailedQuality": "Kami menemukan rating ini saat pertama kali membaca nomor telepon, jadi hanya ditampilkan di sini dan tidak dikirim lewat email.",
     "deliveryFailedTitle": "Beberapa saluran tidak menerima Peringatan ini",
     "deliveryFailedBody": "Peringatan ini mungkin tidak sampai kepada Anda lewat saluran tersebut. Periksa salurannya dan kirim pesan uji.",
     "manageChannels": "Kelola saluran",
     "lastError": "Alasan: {reason}"
-  },
-  "alertChannels": {
-    "title": "Saluran",
-    "description": "Pilih ke mana Peringatan dikirim, jenis Peringatan apa yang masuk ke tiap saluran, dan dalam bahasa apa.",
-    "open": "Kelola saluran",
-    "back": "Semua Peringatan",
-    "loading": "Memuat saluran…",
-    "loadFailed": "Saluran Anda tidak dapat dimuat",
-    "retry": "Coba lagi",
-    "disabledTitle": "Saluran tidak tersedia",
-    "disabledBody": "Saluran Peringatan dinonaktifkan untuk ruang kerja ini. Peringatan tetap dikirim lewat email ke pemilik ruang kerja.",
-    "listLabel": "Saluran",
-    "ownerName": "Pemilik ruang kerja",
-    "ownerHint": "Menerima Peringatan lewat email. Tidak dapat dihapus, tetapi Anda dapat memilih jenis Peringatan dan bahasanya.",
-    "kinds": {
-      "email": "Email",
-      "slack": "Slack",
-      "discord": "Discord",
-      "telegram": "Telegram"
-    },
-    "kind": "Jenis saluran",
-    "name": "Nama",
-    "nameHint": "Hanya tampil di WABA Watchdog, misalnya #ops-alerts.",
-    "email": "Alamat email",
-    "webhookUrl": "URL webhook",
-    "webhookKeep": "Biarkan kosong untuk tetap memakai URL webhook saat ini.",
-    "slackHelp": "Di Slack, buat aplikasi dengan Incoming Webhooks aktif, tambahkan webhook untuk channel tersebut, lalu tempel URL-nya (https://hooks.slack.com/services/…).",
-    "discordHelp": "Di Discord, buka pengaturan channel, lalu Integrations dan Webhooks. Buat webhook dan tempel URL-nya (https://discord.com/api/webhooks/…).",
-    "webhookSecret": "URL ini berfungsi seperti kata sandi: kami menyimpannya terenkripsi dan hanya menampilkan bagian akhirnya.",
-    "language": "Bahasa",
-    "languageDefault": "Bahasa penerima (bahasa Inggris jika tidak diketahui)",
-    "routing": "Jenis Peringatan",
-    "allTypes": "Semua jenis Peringatan, termasuk jenis baru",
-    "routingAll": "Semua jenis Peringatan",
-    "routingSome": "{count, plural, =0 {Dijeda: tidak ada jenis Peringatan} other {# jenis Peringatan}}",
-    "target": "Dikirim ke",
-    "add": "Tambah saluran",
-    "addTitle": "Saluran baru",
-    "editTitle": "Ubah saluran",
-    "edit": "Ubah",
-    "remove": "Hapus",
-    "removeConfirm": "Hapus saluran {name}? Peringatan tidak akan dikirim ke sana lagi.",
-    "removeYes": "Hapus saluran",
-    "cancel": "Batal",
-    "save": "Simpan",
-    "saving": "Menyimpan…",
-    "saveFailed": "Saluran tidak dapat disimpan",
-    "removeFailed": "Saluran tidak dapat dihapus",
-    "saved": "Saluran disimpan.",
-    "removed": "Saluran dihapus.",
-    "limit": "{count} dari {max} saluran digunakan",
-    "test": "Kirim uji",
-    "testing": "Mengirim…",
-    "testDelivered": "Pesan uji terkirim. Periksa salurannya.",
-    "testFailed": "Pesan uji tidak dapat dikirim.",
-    "testRetryable": "Saluran tidak merespons. Coba lagi dalam beberapa menit.",
-    "testReason": "Alasan: {reason}",
-    "advisory": "WABA Watchdog hanya mengirim Peringatan dan saran ke saluran ini. Kami tidak pernah mengubah apa pun di akun WhatsApp Anda.",
-    "telegram": {
-      "unavailable": "Telegram belum disiapkan untuk WABA Watchdog. Untuk saat ini, gunakan saluran lain.",
-      "start": "Buat tautan",
-      "help": "Buka tautan di Telegram lalu tekan Start, atau tambahkan bot ke grup. Tautan berlaku selama 30 menit.",
-      "openChat": "Buka di Telegram",
-      "addGroup": "Tambahkan ke grup",
-      "waiting": "Menunggu pesan Anda di Telegram…",
-      "linked": "Tertaut ke {chat}",
-      "relink": "Tautkan chat lain",
-      "required": "Tautkan chat Telegram terlebih dahulu."
-    }
   },
   "alertThresholds": {
     "title": "Ambang Peringatan",
@@ -243,6 +185,18 @@
       "reclassification_notify_first_seen": {
         "label": "Kirim reklasifikasi yang ditemukan pada pembacaan pertama",
         "description": "Kirim juga reklasifikasi yang kami temukan saat pertama kali membaca template (saat Anda menghubungkan WABA atau pada polling pertamanya). Jika nonaktif, reklasifikasi tersebut hanya ditampilkan di aplikasi, agar WABA baru dengan banyak reklasifikasi lama tidak membanjiri kotak masuk Anda."
+      },
+      "quality_min_rating": {
+        "label": "Peringkat kualitas terendah yang dikirim ke kanal",
+        "description": "Peringatan peringkat kualitas ditampilkan di aplikasi untuk setiap penurunan. Pilih penurunan mana yang juga dikirim ke kanal Anda: setiap penurunan ke kualitas sedang atau rendah, atau hanya penurunan ke kualitas rendah.",
+        "options": {
+          "yellow": "Sedang dan rendah (kirim semua)",
+          "red": "Hanya rendah"
+        }
+      },
+      "quality_notify_first_seen": {
+        "label": "Kirim peringkat rendah yang ditemukan pada pembacaan pertama",
+        "description": "Kirim juga peringkat sedang atau rendah yang kami temukan saat pertama kali membaca nomor telepon (saat Anda menghubungkan WABA atau pada polling pertamanya). Jika nonaktif, peringkat tersebut hanya ditampilkan di aplikasi."
       }
     }
   },
@@ -1021,7 +975,9 @@
     "removed": "Koneksi Aplikasi Meta telah dihapus.",
     "loadFailed": "Kami tidak dapat memuat Koneksi Aplikasi Meta Anda.",
     "retry": "Coba lagi",
-    "orToken": "Atau hubungkan dengan token pengguna sistem:"
+    "orToken": "Atau hubungkan dengan token pengguna sistem:",
+    "qualitySince": "Rating sejak {date}",
+    "qualityChecked": "Diperiksa {date}"
   },
   "webhook": {
     "setUp": "Siapkan mode Webhook",
@@ -1122,5 +1078,74 @@
     "notSubscribedBody": "Meta tidak mengizinkan kami berlangganan webhook WABA ini. Pastikan di Pengaturan bisnis bahwa WABA Watchdog masih memiliki akses ke WABA tersebut, lalu coba lagi. Sementara itu, Polling tetap berjalan.",
     "retry": "Coba lagi",
     "retrying": "Mencoba lagi…"
+  },
+  "alertChannels": {
+    "title": "Saluran",
+    "description": "Pilih ke mana Peringatan dikirim, jenis Peringatan apa yang masuk ke tiap saluran, dan dalam bahasa apa.",
+    "open": "Kelola saluran",
+    "back": "Semua Peringatan",
+    "loading": "Memuat saluran…",
+    "loadFailed": "Saluran Anda tidak dapat dimuat",
+    "retry": "Coba lagi",
+    "disabledTitle": "Saluran tidak tersedia",
+    "disabledBody": "Saluran Peringatan dinonaktifkan untuk ruang kerja ini. Peringatan tetap dikirim lewat email ke pemilik ruang kerja.",
+    "listLabel": "Saluran",
+    "ownerName": "Pemilik ruang kerja",
+    "ownerHint": "Menerima Peringatan lewat email. Tidak dapat dihapus, tetapi Anda dapat memilih jenis Peringatan dan bahasanya.",
+    "kinds": {
+      "email": "Email",
+      "slack": "Slack",
+      "discord": "Discord",
+      "telegram": "Telegram"
+    },
+    "kind": "Jenis saluran",
+    "name": "Nama",
+    "nameHint": "Hanya tampil di WABA Watchdog, misalnya #ops-alerts.",
+    "email": "Alamat email",
+    "webhookUrl": "URL webhook",
+    "webhookKeep": "Biarkan kosong untuk tetap memakai URL webhook saat ini.",
+    "slackHelp": "Di Slack, buat aplikasi dengan Incoming Webhooks aktif, tambahkan webhook untuk channel tersebut, lalu tempel URL-nya (https://hooks.slack.com/services/…).",
+    "discordHelp": "Di Discord, buka pengaturan channel, lalu Integrations dan Webhooks. Buat webhook dan tempel URL-nya (https://discord.com/api/webhooks/…).",
+    "webhookSecret": "URL ini berfungsi seperti kata sandi: kami menyimpannya terenkripsi dan hanya menampilkan bagian akhirnya.",
+    "language": "Bahasa",
+    "languageDefault": "Bahasa penerima (bahasa Inggris jika tidak diketahui)",
+    "routing": "Jenis Peringatan",
+    "allTypes": "Semua jenis Peringatan, termasuk jenis baru",
+    "routingAll": "Semua jenis Peringatan",
+    "routingSome": "{count, plural, =0 {Dijeda: tidak ada jenis Peringatan} other {# jenis Peringatan}}",
+    "target": "Dikirim ke",
+    "add": "Tambah saluran",
+    "addTitle": "Saluran baru",
+    "editTitle": "Ubah saluran",
+    "edit": "Ubah",
+    "remove": "Hapus",
+    "removeConfirm": "Hapus saluran {name}? Peringatan tidak akan dikirim ke sana lagi.",
+    "removeYes": "Hapus saluran",
+    "cancel": "Batal",
+    "save": "Simpan",
+    "saving": "Menyimpan…",
+    "saveFailed": "Saluran tidak dapat disimpan",
+    "removeFailed": "Saluran tidak dapat dihapus",
+    "saved": "Saluran disimpan.",
+    "removed": "Saluran dihapus.",
+    "limit": "{count} dari {max} saluran digunakan",
+    "test": "Kirim uji",
+    "testing": "Mengirim…",
+    "testDelivered": "Pesan uji terkirim. Periksa salurannya.",
+    "testFailed": "Pesan uji tidak dapat dikirim.",
+    "testRetryable": "Saluran tidak merespons. Coba lagi dalam beberapa menit.",
+    "testReason": "Alasan: {reason}",
+    "advisory": "WABA Watchdog hanya mengirim Peringatan dan saran ke saluran ini. Kami tidak pernah mengubah apa pun di akun WhatsApp Anda.",
+    "telegram": {
+      "unavailable": "Telegram belum disiapkan untuk WABA Watchdog. Untuk saat ini, gunakan saluran lain.",
+      "start": "Buat tautan",
+      "help": "Buka tautan di Telegram lalu tekan Start, atau tambahkan bot ke grup. Tautan berlaku selama 30 menit.",
+      "openChat": "Buka di Telegram",
+      "addGroup": "Tambahkan ke grup",
+      "waiting": "Menunggu pesan Anda di Telegram…",
+      "linked": "Tertaut ke {chat}",
+      "relink": "Tautkan chat lain",
+      "required": "Tautkan chat Telegram terlebih dahulu."
+    }
   }
 }

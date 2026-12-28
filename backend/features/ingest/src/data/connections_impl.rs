@@ -62,6 +62,8 @@ fn phone(row: WabaPhoneNumberRow) -> PhoneNumber {
         display_phone_number: row.display_phone_number,
         verified_name: row.verified_name,
         quality_rating: row.quality_rating,
+        quality_checked_at: row.quality_checked_at,
+        quality_changed_at: row.quality_changed_at,
     }
 }
 
@@ -130,6 +132,10 @@ impl DbConnectionRepository {
                 verified_name: p.verified_name.clone(),
                 quality_rating: p.quality_rating.clone(),
                 discovered_at: now,
+                quality_known: None,
+                quality_revision: 0,
+                quality_checked_at: Some(now),
+                quality_changed_at: None,
             })
             .collect::<Vec<_>>();
         stream::iter(phones)
@@ -478,41 +484,71 @@ impl PollTargets for DbConnectionRepository {
             .map_err(repo_err)?;
         let mut targets = Vec::with_capacity(page.items.len());
         for waba in page.items {
-            let Some(row) = self
-                .db
-                .table::<MetaAppConnectionRow>()
-                .get(&connection_key(&waba.connection_id))
-                .await
-                .map_err(repo_err)?
-            else {
-                continue;
-            };
-            let Some(sealed) = &row.system_user_token else {
-                continue;
-            };
-            let aad = aad(
-                &row.workspace_id,
-                &row.connection_id,
-                SYSTEM_USER_TOKEN_FIELD,
-            );
-            let token = match self.cipher.open(sealed, &aad) {
-                Ok(plain) => String::from_utf8(plain)
-                    .ok()
-                    .and_then(|t| SystemUserToken::parse(&t)),
-                Err(_) => None,
-            };
-            let Some(token) = token else {
-                tracing::error!(connection_id = %row.connection_id, "stored token unreadable, WABA not polled");
-                continue;
-            };
-            targets.push(PollTarget {
-                workspace_id: row.workspace_id,
-                connection_id: row.connection_id,
-                waba_id: waba.waba_id,
-                data_mode: DataMode::parse(&row.data_mode).unwrap_or(DataMode::Polling),
-                token,
-            });
+            if let Some(t) = self.target_of(waba).await? {
+                targets.push(t);
+            }
         }
         Ok((targets, page.next.map(|c| c.as_str().to_owned())))
+    }
+
+    async fn find(
+        &self,
+        connection_id: &str,
+        waba_id: &str,
+    ) -> Result<Option<PollTarget>, RepositoryError> {
+        let waba = self
+            .db
+            .table::<ConnectedWabaRow>()
+            .get(&infra_db::Key::new(connection_id, waba_id))
+            .await
+            .map_err(repo_err)?;
+        match waba {
+            Some(w) => self.target_of(w).await,
+            None => Ok(None),
+        }
+    }
+}
+
+impl DbConnectionRepository {
+    /// The WABA with its connection's token opened; `None` without a
+    /// usable token.
+    async fn target_of(
+        &self,
+        waba: ConnectedWabaRow,
+    ) -> Result<Option<PollTarget>, RepositoryError> {
+        let Some(row) = self
+            .db
+            .table::<MetaAppConnectionRow>()
+            .get(&connection_key(&waba.connection_id))
+            .await
+            .map_err(repo_err)?
+        else {
+            return Ok(None);
+        };
+        let Some(sealed) = &row.system_user_token else {
+            return Ok(None);
+        };
+        let aad = aad(
+            &row.workspace_id,
+            &row.connection_id,
+            SYSTEM_USER_TOKEN_FIELD,
+        );
+        let token = match self.cipher.open(sealed, &aad) {
+            Ok(plain) => String::from_utf8(plain)
+                .ok()
+                .and_then(|t| SystemUserToken::parse(&t)),
+            Err(_) => None,
+        };
+        let Some(token) = token else {
+            tracing::error!(connection_id = %row.connection_id, "stored token unreadable, WABA not polled");
+            return Ok(None);
+        };
+        Ok(Some(PollTarget {
+            workspace_id: row.workspace_id,
+            connection_id: row.connection_id,
+            waba_id: waba.waba_id,
+            data_mode: DataMode::parse(&row.data_mode).unwrap_or(DataMode::Polling),
+            token,
+        }))
     }
 }

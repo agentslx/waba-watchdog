@@ -32,6 +32,15 @@ pub struct TemplateJson {
     pub language: Option<String>,
 }
 
+/// The Phone Number of a quality Alert.
+#[derive(Debug, Serialize)]
+pub struct PhoneNumberJson {
+    pub waba_id: String,
+    pub id: String,
+    pub display_phone_number: Option<String>,
+    pub verified_name: Option<String>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct AcknowledgedJson {
     pub at: i64,
@@ -43,9 +52,11 @@ pub struct ResolvedJson {
     pub at: i64,
     /// Email of the Member; null when the product resolved it.
     pub by: Option<String>,
-    /// `by_user` | `superseded`
+    /// `by_user` | `superseded` | `recovered`
     pub reason: &'static str,
     pub superseded_by: Option<String>,
+    /// Recovered only: the Quality Rating it came back to.
+    pub recovered_to: Option<&'static str>,
 }
 
 #[derive(Debug, Serialize)]
@@ -57,9 +68,15 @@ pub struct AlertJson {
     pub severity: &'static str,
     pub title: String,
     pub summary: String,
-    pub template: TemplateJson,
+    /// Reclassification Alerts; null for quality Alerts.
+    pub template: Option<TemplateJson>,
     pub from_category: Option<String>,
-    pub to_category: String,
+    pub to_category: Option<String>,
+    /// Quality Alerts; null otherwise.
+    pub phone_number: Option<PhoneNumberJson>,
+    /// Where the drop started (`GREEN|YELLOW|RED`); null = not known.
+    pub from_quality: Option<&'static str>,
+    pub to_quality: Option<&'static str>,
     pub applies_at: Option<i64>,
     pub detected_at: i64,
     pub appeal_until: Option<i64>,
@@ -74,6 +91,7 @@ pub struct AlertJson {
 impl AlertJson {
     pub fn new(a: &Alert, r: &RenderedAlert) -> Self {
         let f = a.reclassification();
+        let q = a.quality();
         AlertJson {
             id: a.id.clone(),
             kind: a.kind.as_str(),
@@ -81,18 +99,29 @@ impl AlertJson {
             severity: a.severity().as_str(),
             title: r.title.clone(),
             summary: r.summary.clone(),
-            template: TemplateJson {
+            template: f.map(|f| TemplateJson {
                 waba_id: f.template.waba_id.clone(),
                 id: f.template.template_id.clone(),
                 name: f.template.name.clone(),
                 language: f.template.language.clone(),
-            },
-            from_category: f.from_category.clone(),
-            to_category: f.to_category.clone(),
-            applies_at: f.applies_at,
-            detected_at: f.detected_at,
+            }),
+            from_category: f.and_then(|f| f.from_category.clone()),
+            to_category: f.map(|f| f.to_category.clone()),
+            phone_number: q.map(|q| PhoneNumberJson {
+                waba_id: q.phone.waba_id.clone(),
+                id: q.phone.phone_number_id.clone(),
+                display_phone_number: q.phone.display_phone_number.clone(),
+                verified_name: q.phone.verified_name.clone(),
+            }),
+            from_quality: q.and_then(|q| q.from_rating).map(|r| r.as_str()),
+            to_quality: q.map(|q| q.to_rating.as_str()),
+            applies_at: f.and_then(|f| f.applies_at),
+            detected_at: f
+                .map(|f| f.detected_at)
+                .or(q.map(|q| q.detected_at))
+                .unwrap_or(a.created_at),
             appeal_until: a.appeal_until(),
-            first_seen: f.first_seen,
+            first_seen: a.first_seen(),
             created_at: a.created_at,
             updated_at: a.updated_at,
             repeats: a.repeats,
@@ -105,6 +134,7 @@ impl AlertJson {
                 by: x.by.as_ref().map(|b| b.email.clone()),
                 reason: x.reason.as_str(),
                 superseded_by: x.superseded_by.clone(),
+                recovered_to: x.recovered_to.map(|r| r.as_str()),
             }),
         }
     }

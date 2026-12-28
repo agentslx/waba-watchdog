@@ -220,7 +220,7 @@ pub struct PlaybookDetailJson {
     pub variant: &'static str,
     pub alert_type: &'static str,
     pub steps: Vec<&'static str>,
-    pub placeholders: [&'static str; 5],
+    pub placeholders: [&'static str; 6],
     pub locales: [&'static str; 6],
     pub version: Option<u32>,
     /// Built-in texts per locale, placeholders as `{name}`.

@@ -140,6 +140,10 @@ pub struct PhoneNumberOut {
     pub display_phone_number: Option<String>,
     pub verified_name: Option<String>,
     pub quality_rating: Option<String>,
+    /// Unix seconds: last read of the rating from Meta.
+    pub quality_checked_at: Option<i64>,
+    /// Unix seconds: when the rating last changed.
+    pub quality_changed_at: Option<i64>,
 }
 
 impl From<&PhoneNumber> for PhoneNumberOut {
@@ -149,6 +153,8 @@ impl From<&PhoneNumber> for PhoneNumberOut {
             display_phone_number: p.display_phone_number.clone(),
             verified_name: p.verified_name.clone(),
             quality_rating: p.quality_rating.clone(),
+            quality_checked_at: p.quality_checked_at,
+            quality_changed_at: p.quality_changed_at,
         }
     }
 }

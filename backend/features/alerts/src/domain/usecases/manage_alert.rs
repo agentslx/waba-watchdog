@@ -51,6 +51,7 @@ pub fn transition(
                 at: now,
                 reason: Resolution::ByUser,
                 superseded_by: None,
+                recovered_to: None,
             });
         }
     }

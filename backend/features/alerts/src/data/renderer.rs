@@ -7,13 +7,15 @@ use chrono::DateTime;
 use chrono_tz::Tz;
 use infra_i18n::{Args, Catalog, Locale};
 
+use shared_entities::phone_quality::QualityRating;
+
 use crate::domain::entities::alert::Severity;
-use crate::domain::entities::alert::{Alert, AlertKind};
+use crate::domain::entities::alert::{Alert, AlertFacts, AlertKind, QualityFacts};
 use crate::domain::entities::message::{
     AppLink, MessageLabels, MessageLink, OutgoingMessage, RenderedAlert, RenderedStep,
 };
 use crate::domain::entities::playbook::{Playbook, PlaybookVariant};
-use crate::domain::entities::playbook_content::{LocaleTexts, fill};
+use crate::domain::entities::playbook_content::{LocaleTexts, PLACEHOLDERS, fill};
 use crate::domain::repositories::{AlertRenderer, ChannelTexts};
 
 pub struct CatalogRenderer {
@@ -57,10 +59,14 @@ impl AlertRenderer for CatalogRenderer {
     ) -> RenderedAlert {
         let loc = Locale::from_tag(locale);
         let t = |key: &str, args: Args| self.catalog.render(loc, key, &args);
-        let r = alert.reclassification();
+        let r = match &alert.facts {
+            AlertFacts::Reclassification(r) => r,
+            AlertFacts::Quality(q) => return self.render_quality(q, playbook, loc),
+        };
         let kind = match alert.kind {
             AlertKind::ReclassificationImpending => "impending",
-            AlertKind::ReclassificationApplied => "applied",
+            // Quality Alerts carry quality facts (rendered above).
+            AlertKind::ReclassificationApplied | AlertKind::QualityDowngrade => "applied",
         };
         let from = match &r.from_category {
             Some(c) => category_name(c),
@@ -139,13 +145,7 @@ impl AlertRenderer for CatalogRenderer {
                 )
             }),
             steps,
-            labels: MessageLabels {
-                what: t("alert-label-what", Args::new()),
-                why: t("alert-label-why", Args::new()),
-                next_steps: t("alert-label-next-steps", Args::new()),
-                open_alert: t("alert-label-open", Args::new()),
-                footer: t("alert-email-footer", Args::new()),
-            },
+            labels: self.labels(loc),
         }
     }
 
@@ -153,7 +153,7 @@ impl AlertRenderer for CatalogRenderer {
         let loc = Locale::from_tag(locale);
         // Placeholders stay as `{name}`, the syntax the editor uses.
         let args = || {
-            ["template", "from", "to", "waba", "deadline"]
+            PLACEHOLDERS
                 .into_iter()
                 .fold(Args::new(), |a, n| a.str(n, format!("{{{n}}}")))
         };
@@ -171,6 +171,89 @@ impl AlertRenderer for CatalogRenderer {
                     )
                 })
                 .collect(),
+        }
+    }
+}
+
+/// Catalog key of a Quality Rating name.
+fn rating_key(r: Option<QualityRating>) -> &'static str {
+    match r {
+        Some(QualityRating::Green) => "alert-quality-green",
+        Some(QualityRating::Yellow) => "alert-quality-yellow",
+        Some(QualityRating::Red) => "alert-quality-red",
+        None => "alert-quality-unrated",
+    }
+}
+
+impl CatalogRenderer {
+    fn labels(&self, loc: Locale) -> MessageLabels {
+        let t = |key: &str| self.catalog.render(loc, key, &Args::new());
+        MessageLabels {
+            what: t("alert-label-what"),
+            why: t("alert-label-why"),
+            next_steps: t("alert-label-next-steps"),
+            open_alert: t("alert-label-open"),
+            footer: t("alert-email-footer"),
+        }
+    }
+
+    fn render_quality(&self, q: &QualityFacts, playbook: &Playbook, loc: Locale) -> RenderedAlert {
+        let t = |key: &str, args: Args| self.catalog.render(loc, key, &args);
+        let number = q
+            .phone
+            .display_phone_number
+            .clone()
+            .unwrap_or_else(|| q.phone.phone_number_id.clone());
+        let phone = match &q.phone.verified_name {
+            Some(name) => format!("{number} ({name})"),
+            None => number,
+        };
+        let from = t(rating_key(q.from_rating), Args::new());
+        let to = t(rating_key(Some(q.to_rating)), Args::new());
+        let base = || {
+            Args::new()
+                .str("phone", phone.clone())
+                .str("from", from.clone())
+                .str("to", to.clone())
+                .str("waba", q.phone.waba_id.clone())
+        };
+        let variant = playbook.variant.as_str();
+        // Operator texts of this locale replace the built-in ones.
+        let custom = playbook.custom.as_ref().and_then(|c| c.get(loc.tag()));
+        let values = [
+            ("phone", phone.as_str()),
+            ("from", from.as_str()),
+            ("to", to.as_str()),
+            ("waba", q.phone.waba_id.as_str()),
+        ];
+        let own = |text: Option<&String>| text.map(|x| fill(x, &values));
+        let mut what = own(custom.and_then(|c| c.what.as_ref()))
+            .unwrap_or_else(|| t(&format!("playbook-{variant}-what"), base()));
+        if q.first_seen {
+            what = format!("{what} {}", t("playbook-quality-first-seen", Args::new()));
+        }
+        let steps = playbook
+            .steps
+            .iter()
+            .map(|s| RenderedStep {
+                text: own(custom.and_then(|c| c.steps.get(s.step.key()))).unwrap_or_else(|| {
+                    t(&format!("playbook-step-{}", s.step.as_str()), Args::new())
+                }),
+                link: s.link.clone().map(|l| {
+                    let label = t(&format!("playbook-link-{}", l.kind()), Args::new());
+                    (l, label)
+                }),
+            })
+            .collect();
+        RenderedAlert {
+            locale: loc.tag().to_owned(),
+            title: t("alert-quality-title", base()),
+            summary: t("alert-quality-summary", base()),
+            what,
+            why: own(custom.and_then(|c| c.why.as_ref()))
+                .unwrap_or_else(|| t(&format!("playbook-{variant}-why"), base())),
+            steps,
+            labels: self.labels(loc),
         }
     }
 }

@@ -227,3 +227,37 @@ it("settings: rotates a token (last 4 only) and removes the connection", async (
   expect(screen.getByText(m.empty)).toBeVisible();
   expect(api.connections.get(api.profile(EMAIL)!.workspace.id)).toEqual([]);
 });
+
+it("settings: each Phone Number shows its Quality Rating, since when and when it was last checked", async () => {
+  const m = APP_MESSAGES.en.connections;
+  api.seed(EMAIL);
+  api.seedConnection(EMAIL);
+  renderWithAuth(
+    "en",
+    <FeaturesProvider>
+      <MetaConnections />
+    </FeaturesProvider>,
+  );
+  const row = (await screen.findByText("+1 555-0101")).closest("li")!;
+  expect(row).toHaveAttribute("id", "phone-2002");
+  expect(row).toHaveTextContent(m.quality.YELLOW);
+  expect(row).toHaveTextContent(/Rating since .*2026/);
+  expect(row).toHaveTextContent(/Checked .*2026/);
+});
+
+it("settings: the quality check times hide while quality_monitoring is off (vi)", async () => {
+  const m = APP_MESSAGES.vi.connections;
+  api.seed(EMAIL);
+  api.seedConnection(EMAIL);
+  api.setFeature("quality_monitoring", false);
+  renderWithAuth(
+    "vi",
+    <FeaturesProvider>
+      <MetaConnections />
+    </FeaturesProvider>,
+  );
+  await waitFor(() => expect(api.featureReads).toBe(1));
+  const row = (await screen.findByText("+1 555-0101")).closest("li")!;
+  await waitFor(() => expect(row).not.toHaveTextContent(/Kiểm tra lúc/));
+  expect(row).toHaveTextContent(m.quality.YELLOW);
+});

@@ -1,5 +1,6 @@
 pub mod manage_connections;
 pub mod normalize_webhook;
+pub mod poll_quality;
 pub mod poll_templates;
 pub mod receive_app_webhook;
 pub mod receive_webhook;

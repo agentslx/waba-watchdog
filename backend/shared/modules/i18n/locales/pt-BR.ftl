@@ -52,6 +52,23 @@ playbook-step-confirm-use = Nenhuma ação urgente é necessária. Confirme se o
 playbook-link-template = Ver histórico do modelo
 playbook-link-lint = Analisar com o Lint
 playbook-link-appeal = Abrir o Pacote de recurso
+alert-quality-title = Classificação de qualidade caiu: { $phone }
+alert-quality-summary = A classificação de qualidade de { $phone } passou de { $from } para { $to }.
+alert-quality-green = alta (GREEN)
+alert-quality-yellow = média (YELLOW)
+alert-quality-red = baixa (RED)
+alert-quality-unrated = não avaliada
+playbook-quality-yellow-what = A classificação de qualidade de { $phone } (WABA { $waba }) passou de { $from } para { $to }.
+playbook-quality-yellow-why = A Meta avalia a qualidade pela reação das pessoas às suas mensagens recentes: bloqueios, denúncias e baixas taxas de leitura. Uma classificação média é um sinal de alerta. Se cair para baixa, a Meta pode parar de aumentar o limite de mensagens deste número ou restringi-lo.
+playbook-quality-red-what = A classificação de qualidade de { $phone } (WABA { $waba }) passou de { $from } para { $to }.
+playbook-quality-red-why = Uma classificação baixa significa que muitas pessoas bloquearam ou denunciaram suas mensagens recentes. A Meta pode reduzir o limite de mensagens deste número ou restringi-lo, e suas próximas mensagens podem não chegar aos clientes.
+playbook-quality-first-seen = Essa era a classificação na primeira leitura do número de telefone, então a queda pode ter acontecido antes de você conectar a WABA.
+playbook-step-review-recent-sends = Veja o que você enviou logo antes da queda: quais modelos, para quais listas e com que frequência.
+playbook-step-pause-cold-sends = Pause ou reduza as mensagens de Marketing, principalmente para pessoas que não recebem contato seu há algum tempo.
+playbook-step-check-opt-in = Envie apenas para quem aceitou receber mensagens e facilite o descadastro (por exemplo, com um botão de parar).
+playbook-step-check-quality-insights = No WhatsApp Manager, abra Números de telefone e depois Insights para ver os detalhes de qualidade da Meta para este número.
+playbook-step-review-phone-number = Confira aqui o número de telefone e a classificação de qualidade. Este alerta é resolvido automaticamente quando a classificação se recupera.
+playbook-link-phone_number = Ver o número de telefone
 
 ## Alert Channels (ticket 25)
 channel-test-title = Mensagem de teste do WABA Watchdog

@@ -6,7 +6,9 @@
 //! portal ([`PlaybookContent`], versioned); an Alert keeps the version that
 //! was current when it was created ([`Alert::playbook_version`]).
 
-use crate::domain::entities::alert::{Alert, AlertKind};
+use shared_entities::phone_quality::QualityRating;
+
+use crate::domain::entities::alert::{Alert, AlertFacts, AlertKind};
 pub use crate::domain::entities::playbook_content::PlaybookContent;
 
 /// Which texts a Playbook uses. Each variant has `what` and `why` texts.
@@ -20,14 +22,20 @@ pub enum PlaybookVariant {
     AppliedMarketing,
     /// Applied move to another Category.
     AppliedOther,
+    /// Quality Rating down to YELLOW (Medium).
+    QualityYellow,
+    /// Quality Rating down to RED (Low).
+    QualityRed,
 }
 
 impl PlaybookVariant {
-    pub const ALL: [PlaybookVariant; 4] = [
+    pub const ALL: [PlaybookVariant; 6] = [
         PlaybookVariant::ImpendingMarketing,
         PlaybookVariant::ImpendingOther,
         PlaybookVariant::AppliedMarketing,
         PlaybookVariant::AppliedOther,
+        PlaybookVariant::QualityYellow,
+        PlaybookVariant::QualityRed,
     ];
 
     /// Wire and storage name (`impending_marketing`, ...).
@@ -37,6 +45,8 @@ impl PlaybookVariant {
             Self::ImpendingOther => "impending_other",
             Self::AppliedMarketing => "applied_marketing",
             Self::AppliedOther => "applied_other",
+            Self::QualityYellow => "quality_yellow",
+            Self::QualityRed => "quality_red",
         }
     }
 
@@ -49,6 +59,7 @@ impl PlaybookVariant {
         match self {
             Self::ImpendingMarketing | Self::ImpendingOther => AlertKind::ReclassificationImpending,
             Self::AppliedMarketing | Self::AppliedOther => AlertKind::ReclassificationApplied,
+            Self::QualityYellow | Self::QualityRed => AlertKind::QualityDowngrade,
         }
     }
 
@@ -69,6 +80,20 @@ impl PlaybookVariant {
                 Step::ExpectCost,
                 Step::WatchFrequencyCap,
             ],
+            // Medium: watch first, no need to stop campaigns yet.
+            Self::QualityYellow => &[
+                Step::ReviewRecentSends,
+                Step::CheckOptIn,
+                Step::CheckQualityInsights,
+                Step::ReviewPhoneNumber,
+            ],
+            Self::QualityRed => &[
+                Step::ReviewRecentSends,
+                Step::PauseColdSends,
+                Step::CheckOptIn,
+                Step::CheckQualityInsights,
+                Step::ReviewPhoneNumber,
+            ],
         }
     }
 
@@ -79,6 +104,8 @@ impl PlaybookVariant {
             Self::ImpendingOther => "impending-other",
             Self::AppliedMarketing => "applied-marketing",
             Self::AppliedOther => "applied-other",
+            Self::QualityYellow => "quality-yellow",
+            Self::QualityRed => "quality-red",
         }
     }
 }
@@ -102,10 +129,20 @@ pub enum Step {
     WatchFrequencyCap,
     /// Nothing urgent: check the Template still fits its use.
     ConfirmUse,
+    /// Find what was sent just before the drop (Templates, campaigns).
+    ReviewRecentSends,
+    /// Pause or slow down Marketing sends, above all to cold lists.
+    PauseColdSends,
+    /// Send only to users who opted in; make opting out easy.
+    CheckOptIn,
+    /// Read Meta's quality details in WhatsApp Manager.
+    CheckQualityInsights,
+    /// Look at the Phone Number and its rating here.
+    ReviewPhoneNumber,
 }
 
 impl Step {
-    pub const ALL: [Step; 8] = [
+    pub const ALL: [Step; 13] = [
         Step::LintWording,
         Step::SplitPromotion,
         Step::ReviewTemplate,
@@ -114,6 +151,11 @@ impl Step {
         Step::ExpectCost,
         Step::WatchFrequencyCap,
         Step::ConfirmUse,
+        Step::ReviewRecentSends,
+        Step::PauseColdSends,
+        Step::CheckOptIn,
+        Step::CheckQualityInsights,
+        Step::ReviewPhoneNumber,
     ];
 
     /// Wire and storage name (`lint_wording`, ...).
@@ -127,6 +169,11 @@ impl Step {
             Self::ExpectCost => "expect_cost",
             Self::WatchFrequencyCap => "watch_frequency_cap",
             Self::ConfirmUse => "confirm_use",
+            Self::ReviewRecentSends => "review_recent_sends",
+            Self::PauseColdSends => "pause_cold_sends",
+            Self::CheckOptIn => "check_opt_in",
+            Self::CheckQualityInsights => "check_quality_insights",
+            Self::ReviewPhoneNumber => "review_phone_number",
         }
     }
 
@@ -145,6 +192,11 @@ impl Step {
             Self::ExpectCost => "expect-cost",
             Self::WatchFrequencyCap => "watch-frequency-cap",
             Self::ConfirmUse => "confirm-use",
+            Self::ReviewRecentSends => "review-recent-sends",
+            Self::PauseColdSends => "pause-cold-sends",
+            Self::CheckOptIn => "check-opt-in",
+            Self::CheckQualityInsights => "check-quality-insights",
+            Self::ReviewPhoneNumber => "review-phone-number",
         }
     }
 }
@@ -159,6 +211,9 @@ pub enum DeepLink {
     Lint { template_id: String },
     /// `/templates/appeal/?id=<template id>&revision=<n>` (Appeal Pack).
     AppealPack { template_id: String, revision: u32 },
+    /// `/settings/#phone-<phone number id>` (the Phone Number in the
+    /// connections list, with its Quality Rating).
+    PhoneNumber { phone_number_id: String },
 }
 
 impl DeepLink {
@@ -173,6 +228,9 @@ impl DeepLink {
                 template_id,
                 revision,
             } => format!("/templates/appeal/?id={template_id}&revision={revision}"),
+            DeepLink::PhoneNumber { phone_number_id } => {
+                format!("/settings/#phone-{phone_number_id}")
+            }
         }
     }
 
@@ -182,6 +240,7 @@ impl DeepLink {
             DeepLink::TemplateDetail { .. } => "template",
             DeepLink::Lint { .. } => "lint",
             DeepLink::AppealPack { .. } => "appeal",
+            DeepLink::PhoneNumber { .. } => "phone_number",
         }
     }
 }
@@ -222,19 +281,47 @@ fn safe_id(id: &str) -> Option<String> {
 
 /// The variant of one Alert.
 pub fn variant_for(alert: &Alert) -> PlaybookVariant {
-    let marketing = alert.reclassification().to_is("MARKETING");
-    match (alert.kind, marketing) {
-        (AlertKind::ReclassificationImpending, true) => PlaybookVariant::ImpendingMarketing,
-        (AlertKind::ReclassificationImpending, false) => PlaybookVariant::ImpendingOther,
-        (AlertKind::ReclassificationApplied, true) => PlaybookVariant::AppliedMarketing,
-        (AlertKind::ReclassificationApplied, false) => PlaybookVariant::AppliedOther,
+    match &alert.facts {
+        AlertFacts::Quality(q) => match q.to_rating {
+            QualityRating::Red => PlaybookVariant::QualityRed,
+            _ => PlaybookVariant::QualityYellow,
+        },
+        AlertFacts::Reclassification(r) => match (alert.kind, r.to_is("MARKETING")) {
+            (AlertKind::ReclassificationImpending, true) => PlaybookVariant::ImpendingMarketing,
+            (AlertKind::ReclassificationImpending, false) => PlaybookVariant::ImpendingOther,
+            (AlertKind::ReclassificationApplied, true) => PlaybookVariant::AppliedMarketing,
+            (AlertKind::ReclassificationApplied, false) | (AlertKind::QualityDowngrade, _) => {
+                PlaybookVariant::AppliedOther
+            }
+        },
     }
 }
 
 /// The built-in Playbook of one Alert (no operator texts; see
 /// `usecases::playbook::playbook_of`).
 pub fn playbook_for(alert: &Alert) -> Playbook {
-    let r = alert.reclassification();
+    let variant = variant_for(alert);
+    let r = match &alert.facts {
+        AlertFacts::Reclassification(r) => r,
+        AlertFacts::Quality(q) => {
+            let phone = safe_id(&q.phone.phone_number_id)
+                .map(|phone_number_id| DeepLink::PhoneNumber { phone_number_id });
+            return Playbook {
+                variant,
+                steps: variant
+                    .steps()
+                    .iter()
+                    .map(|&step| PlaybookStep {
+                        step,
+                        link: (step == Step::ReviewPhoneNumber)
+                            .then(|| phone.clone())
+                            .flatten(),
+                    })
+                    .collect(),
+                custom: None,
+            };
+        }
+    };
     let id = safe_id(&r.template.template_id);
     let link = |step: Step| {
         let template_id = id.clone()?;
@@ -245,13 +332,9 @@ pub fn playbook_for(alert: &Alert) -> Playbook {
                 template_id,
                 revision: r.revision,
             },
-            Step::SplitPromotion
-            | Step::ExpectCost
-            | Step::WatchFrequencyCap
-            | Step::ConfirmUse => return None,
+            _ => return None,
         })
     };
-    let variant = variant_for(alert);
     Playbook {
         variant,
         steps: variant
