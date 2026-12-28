@@ -137,6 +137,16 @@ if (metaAppId && !secretValues.meta_webhook_verify_token) {
   throw new Error('metaAppId is set: pulumi config set --secret metaWebhookVerifyToken "$(openssl rand -hex 32)"');
 }
 
+// Telegram Channels (ticket 25): the product bot's username (public) + its
+// token (secret), together. Unset = Telegram Channels unavailable.
+const telegramBotUsername = config.get("telegramBotUsername")?.replace(/^@/, "");
+if (telegramBotUsername && !/^[A-Za-z0-9_]{5,32}$/.test(telegramBotUsername)) {
+  throw new Error("telegramBotUsername must be the bot's username from @BotFather (5-32 of A-Z a-z 0-9 _)");
+}
+if (telegramBotUsername && !secretValues.telegram_bot_token) {
+  throw new Error("telegramBotUsername is set: pulumi config set --secret telegramBotToken <token from @BotFather>");
+}
+
 const backend = createBackend({
   prefix,
   ssmPrefix: `/waba-watchdog/${stack}`,
@@ -162,6 +172,7 @@ const backend = createBackend({
     },
     llm,
     metaAppId,
+    telegramBotUsername,
   },
   domains,
   artifact: (domain) => new pulumi.asset.FileArchive(artifactPath(domain)),

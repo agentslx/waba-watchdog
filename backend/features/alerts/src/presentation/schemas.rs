@@ -161,7 +161,12 @@ impl PlaybookJson {
 
 #[derive(Debug, Serialize)]
 pub struct DeliveryJson {
-    /// `email` (ticket 25: `slack`, `discord`, `telegram`).
+    /// `owner-email` or an added Channel's id.
+    pub channel_id: String,
+    /// Name of an added Channel (null: owner email, or the Channel was
+    /// removed).
+    pub channel_name: Option<String>,
+    /// `email` | `slack` | `discord` | `telegram`
     pub channel: &'static str,
     /// `pending` | `delivered` | `failed` | `skipped`
     pub status: &'static str,
@@ -169,17 +174,22 @@ pub struct DeliveryJson {
     pub last_attempt_at: Option<i64>,
     pub next_attempt_at: Option<i64>,
     pub delivered_at: Option<i64>,
+    /// Last failure reason from the Channel (no addresses or tokens).
+    pub last_error: Option<String>,
 }
 
-impl From<&Delivery> for DeliveryJson {
-    fn from(d: &Delivery) -> Self {
+impl DeliveryJson {
+    pub fn new(d: &Delivery, channel_name: Option<&String>) -> Self {
         DeliveryJson {
+            channel_id: d.channel_id.clone(),
+            channel_name: channel_name.cloned(),
             channel: d.channel_kind.as_str(),
             status: d.status.as_str(),
             attempts: d.attempts,
             last_attempt_at: d.last_attempt_at,
             next_attempt_at: d.next_attempt_at,
             delivered_at: d.delivered_at,
+            last_error: d.last_error.clone(),
         }
     }
 }

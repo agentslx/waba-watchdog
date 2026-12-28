@@ -54,3 +54,9 @@ playbook-step-confirm-use = No urgent action is needed. Check that the Template 
 playbook-link-template = View Template history
 playbook-link-lint = Run a Lint
 playbook-link-appeal = Open the Appeal Pack
+
+## Alert Channels (ticket 25): 'send test' and the footer of Alerts sent to added Channels.
+channel-test-title = Test message from WABA Watchdog
+channel-test-body = This Channel is set up: Alerts for the Channel “{ $channel }” will arrive here.
+channel-test-link = Manage Channels
+channel-footer = You receive this Alert because this Channel was added to a WABA Watchdog Workspace. WABA Watchdog only analyzes and advises: it never changes anything in your WhatsApp account.

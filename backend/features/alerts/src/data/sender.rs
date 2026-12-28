@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use infra_flags::Flags;
 use infra_health::HealthCounters;
 use infra_notifier::{
-    DeliveryError, Destination, Link, Notification, Notifier, Severity as NSeverity,
+    DeliveryError, Destination, Link, Notification, Notifier, Secret, Severity as NSeverity,
 };
 
 use crate::domain::entities::alert::Severity;
@@ -41,9 +41,21 @@ impl NotifierSender {
     }
 }
 
+/// App path of the Channels settings page.
+pub const CHANNELS_PATH: &str = "/alerts/channels/";
+
 fn destination(a: &Address) -> Destination {
     match a {
         Address::Email { to } => Destination::Email { to: to.clone() },
+        Address::Slack { webhook_url } => Destination::Slack {
+            webhook_url: Secret::new(webhook_url.clone()),
+        },
+        Address::Discord { webhook_url } => Destination::Discord {
+            webhook_url: Secret::new(webhook_url.clone()),
+        },
+        Address::Telegram { chat_id } => Destination::Telegram {
+            chat_id: chat_id.clone(),
+        },
     }
 }
 
@@ -61,6 +73,7 @@ impl AlertSender for NotifierSender {
                     &match &l.target {
                         AppLink::Alert { alert_id } => alert_path(alert_id),
                         AppLink::Page(page) => page.path(),
+                        AppLink::Channels => CHANNELS_PATH.to_owned(),
                     },
                 ),
             })
@@ -90,7 +103,8 @@ impl AlertSender for NotifierSender {
 }
 
 /// Local dev without SES: logs the email instead of sending it. Refused in
-/// prod and on Lambda (`config.rs`).
+/// prod and on Lambda (`config.rs`). Webhook URLs stay hidden
+/// (`Destination` Debug).
 pub struct DevLogNotifier;
 
 #[async_trait]

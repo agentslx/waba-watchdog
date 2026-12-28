@@ -538,6 +538,35 @@ describe("domain list", () => {
     expect(domains.find((d) => d.name === "templates")!.publishes).toBe(true);
   });
 
+  it("wires alert Channels (25): sealed webhook URLs, the Telegram bot only when configured", async () => {
+    const { domains, secrets } = await import("../src/domains.js");
+    const alerts = domains.find((d) => d.name === "alerts")!;
+    expect(alerts.secrets).toEqual(["auth_verification_keys", "cipher_master_keys", "telegram_bot_token"]);
+    expect(secrets.telegram_bot_token).toMatchObject({ config: "telegramBotToken", required: false });
+    expect(domains.filter((d) => d.secrets?.includes("telegram_bot_token")).map((d) => d.name)).toEqual(["alerts"]);
+    expect(alerts.tables).toMatchObject({
+      alert_channel: "readwrite",
+      alert_channel_test: "readwrite",
+      alert_telegram_link: "readwrite",
+      alert_telegram_offset: "readwrite",
+    });
+    const ctx = {
+      stack: "dev",
+      appEnv: "dev",
+      authIssuer: "https://i",
+      authAudience: "waba-watchdog",
+      authCookieSameSite: "Strict",
+      sesFromAddress: "login@example.invalid",
+      corsAllowedOrigins: "https://c",
+      paddle: { environment: "sandbox" as const, priceIds: "starter_monthly=pri_1" },
+    };
+    expect(alerts.env!(ctx).TELEGRAM_BOT_USERNAME).toBeUndefined();
+    const on = alerts.env!({ ...ctx, telegramBotUsername: "WabaWatchdogBot" });
+    expect(on).toMatchObject({ TELEGRAM_BOT_USERNAME: "WabaWatchdogBot", AUTH_MODE: "jwt" });
+    // The token comes from SSM, never from env.
+    expect(on).not.toHaveProperty("TELEGRAM_BOT_TOKEN");
+  });
+
   it("gives only ingest the required Recipient Hash key", async () => {
     const { domains, secrets } = await import("../src/domains.js");
     expect(secrets.phone_hash_key).toMatchObject({ config: "phoneHashKey", required: true });

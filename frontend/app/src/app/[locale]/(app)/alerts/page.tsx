@@ -1,6 +1,7 @@
 import { PageHeader } from "@waba/ui";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { ChannelsLink } from "@/components/alert-channels";
 import { AlertList } from "@/components/alert-list";
 import type { LocalePageProps } from "@/lib/page-props";
 
@@ -17,7 +18,7 @@ export default async function AlertsPage({ params }: LocalePageProps) {
 
   return (
     <>
-      <PageHeader title={t("title")} description={t("description")} />
+      <PageHeader title={t("title")} description={t("description")} actions={<ChannelsLink />} />
       <AlertList />
     </>
   );

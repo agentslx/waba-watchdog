@@ -7,18 +7,20 @@
 //!    (at-least-once).
 //! 2. Skip when the Alert was resolved first.
 //! 3. Resolve the Channel now (address, language: Channel override >
-//!    recipient language > `en`), render, send.
+//!    recipient language > `en`), render, send. A removed Channel fails
+//!    is skipped; an owner without email fails it (`recipient_missing`).
 //! 4. Record the outcome (`delivery::after_attempt`): delivered, retry
 //!    after backoff, or failed (counted in the admin health view).
 
 use crate::domain::entities::alert::AlertState;
+use crate::domain::entities::channel::OWNER_EMAIL;
 use crate::domain::entities::delivery::{
     Delivery, DeliveryStatus, LEASE_SECS, SendOutcome, after_attempt,
 };
 use crate::domain::entities::message::OutgoingMessage;
 use crate::domain::entities::playbook::playbook_for;
 use crate::domain::repositories::{
-    AlertRenderer, AlertRepository, AlertSender, ChannelDirectory, DeliveryHealth,
+    AlertRenderer, AlertRepository, AlertSender, ChannelDirectory, ChannelTexts, DeliveryHealth,
     OutboxRepository, StoreError, WorkspaceDirectory,
 };
 
@@ -30,6 +32,7 @@ pub struct DeliverDeps<'a> {
     pub renderer: &'a dyn AlertRenderer,
     pub sender: &'a dyn AlertSender,
     pub health: &'a dyn DeliveryHealth,
+    pub texts: &'a dyn ChannelTexts,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,7 +89,16 @@ pub async fn deliver(
         return Ok(Attempt::Skipped);
     };
 
-    let (outcome, locale) = match deps.channels.resolve(workspace_id, channel_id).await? {
+    let resolved = deps.channels.resolve(workspace_id, channel_id).await?;
+    if resolved.is_none() && channel_id != OWNER_EMAIL {
+        // A Member removed the Channel meanwhile.
+        let mut skipped = claimed;
+        skipped.status = DeliveryStatus::Skipped;
+        skipped.next_attempt_at = None;
+        deps.outbox.save(&skipped, &rev).await?;
+        return Ok(Attempt::Skipped);
+    }
+    let (outcome, locale) = match resolved {
         None => (
             SendOutcome::Permanent {
                 reason: "recipient_missing".into(),
@@ -96,9 +108,13 @@ pub async fn deliver(
         Some(channel) => {
             let locale = channel.locale().to_owned();
             let timezone = deps.workspaces.timezone(workspace_id).await?;
-            let rendered = deps
-                .renderer
-                .render(&alert, &playbook_for(&alert), &locale, &timezone);
+            let mut rendered =
+                deps.renderer
+                    .render(&alert, &playbook_for(&alert), &locale, &timezone);
+            if !channel.channel.is_owner_email() {
+                // The owner email says "you own this Workspace"; others not.
+                rendered.labels.footer = deps.texts.channel_footer(&rendered.locale);
+            }
             let message = OutgoingMessage::compose(&alert, &rendered);
             let outcome = deps.sender.send(&channel.address, &message).await;
             (outcome, rendered.locale)

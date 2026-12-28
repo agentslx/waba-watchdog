@@ -1,10 +1,12 @@
-//! Telegram bot sendMessage: HTML formatting and Telegram error bodies.
+//! Telegram bot sendMessage: HTML formatting and Telegram error bodies;
+//! getUpdates (chat linking).
 #![cfg(feature = "telegram")]
 
 use std::time::Duration;
 
 use infra_notifier::{
-    DeliveryError, Destination, Link, Notification, Notifier, Secret, Severity, TelegramBot,
+    ChatMessage, DeliveryError, Destination, Link, Notification, Notifier, Secret, Severity,
+    TelegramBot,
 };
 use serde_json::{Value, json};
 use wiremock::matchers::{method, path};
@@ -120,4 +122,77 @@ async fn timeout_error_does_not_leak_the_token() {
     let err = bot.send(&to(), &notification()).await.unwrap_err();
     assert!(err.is_retryable());
     assert!(!format!("{err} {err:?}").contains("FAKE-test-token"));
+}
+
+#[tokio::test]
+async fn reads_chat_messages_after_the_offset() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path(format!("/bot{TOKEN}/getUpdates")))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"ok": true, "result": [
+            {"update_id": 41, "message": {"message_id": 1, "text": "/start@WatchdogBot abc123",
+                "chat": {"id": -1001234567890_i64, "type": "supergroup", "title": "Ops <team>"}}},
+            {"update_id": 42, "my_chat_member": {"chat": {"id": 5, "type": "group"}}},
+            {"update_id": 43, "message": {"message_id": 2, "text": "/start xyz",
+                "chat": {"id": 777, "type": "private", "first_name": "Lan", "username": "lan_ops"}}},
+            {"update_id": 44, "message": {"message_id": 3,
+                "chat": {"id": 778, "type": "private", "first_name": "Photo"}}}
+        ]})))
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let updates = bot(&server).updates(Some(41)).await.expect("read");
+    assert_eq!(updates.next_offset, Some(45));
+    assert_eq!(
+        updates.messages,
+        vec![
+            ChatMessage {
+                update_id: 41,
+                chat_id: "-1001234567890".into(),
+                chat_title: "Ops <team>".into(),
+                text: "/start@WatchdogBot abc123".into(),
+            },
+            ChatMessage {
+                update_id: 43,
+                chat_id: "777".into(),
+                chat_title: "Lan".into(),
+                text: "/start xyz".into(),
+            },
+        ]
+    );
+    let body: Value = server.received_requests().await.unwrap()[0]
+        .body_json()
+        .unwrap();
+    assert_eq!(
+        body,
+        json!({"offset": 41, "timeout": 0, "limit": 100, "allowed_updates": ["message"]})
+    );
+}
+
+#[tokio::test]
+async fn no_updates_keeps_the_offset() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"ok": true, "result": []})))
+        .mount(&server)
+        .await;
+    let updates = bot(&server).updates(None).await.expect("read");
+    assert_eq!(updates.next_offset, None);
+    assert!(updates.messages.is_empty());
+}
+
+#[tokio::test]
+async fn reading_updates_while_a_webhook_is_set_fails_without_the_token() {
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(409).set_body_json(json!({
+            "ok": false, "error_code": 409,
+            "description": "Conflict: can't use getUpdates method while webhook is active"
+        })))
+        .mount(&server)
+        .await;
+    let err = bot(&server).updates(None).await.unwrap_err();
+    assert!(!err.is_retryable());
+    assert!(!format!("{err:?}").contains("FAKE-test-token"));
 }

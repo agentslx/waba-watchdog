@@ -7,7 +7,7 @@
 // Advisory only: nothing changes in the customer's WhatsApp account.
 import { formatDate, formatDateTime } from "@waba/i18n";
 import { Button, Callout, Card, Spinner } from "@waba/ui";
-import { ArrowLeft, Check, CheckCheck, CircleAlert, Mail } from "lucide-react";
+import { ArrowLeft, Check, CheckCheck, CircleAlert, Mail, MessageSquare, TriangleAlert } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Link } from "@/i18n/navigation";
@@ -20,6 +20,7 @@ import {
 } from "@/lib/alerts-api";
 import { useAuth } from "@/lib/auth/context";
 import { useFeature } from "@/lib/features";
+import { CHANNELS_PATH } from "./alert-channels";
 import { AlertsDisabled, alertCodeOf, alertHref, SeverityIcon, StateBadge } from "./alert-list";
 import { CategoryName, useWorkspaceZone } from "./template-monitor";
 
@@ -57,6 +58,7 @@ function NotFound() {
 
 function DetailView({ id, onDisabled }: { id: string | null; onDisabled(): void }) {
   const t = useTranslations("alertDetail");
+  const tk = useTranslations("alertChannels.kinds");
   const te = useTranslations("errors");
   const auth = useAuth();
   const locale = useLocale();
@@ -208,15 +210,34 @@ function DetailView({ id, onDisabled }: { id: string | null; onDisabled(): void 
 
         <Card className="space-y-3">
           <h2 className="text-lg font-semibold text-foreground">{t("deliveriesTitle")}</h2>
+          {deliveries.some((d) => d.status === "failed") ? (
+            <Callout tone="warning" role="status" icon={<TriangleAlert className="size-5" />} title={t("deliveryFailedTitle")}>
+              {t("deliveryFailedBody")}{" "}
+              <Link href={CHANNELS_PATH} className={linkClass}>
+                {t("manageChannels")}
+              </Link>
+            </Callout>
+          ) : null}
           {deliveries.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("deliveriesEmpty")}</p>
           ) : (
             <ul className="divide-y divide-border">
               {deliveries.map((d) => (
-                <li key={d.channel} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <li key={d.channel_id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                   <span className="flex items-center gap-2 text-foreground">
-                    <Mail aria-hidden="true" className="size-4" />
-                    {t(`channels.${d.channel}`)}
+                    {d.channel === "email" ? (
+                      <Mail aria-hidden="true" className="size-4" />
+                    ) : (
+                      <MessageSquare aria-hidden="true" className="size-4" />
+                    )}
+                    {d.channel_id === "owner-email" ? (
+                      t("channels.email")
+                    ) : (
+                      <>
+                        <bdi>{d.channel_name ?? tk(d.channel)}</bdi>
+                        {d.channel_name ? <span className="text-muted-foreground">{` · ${tk(d.channel)}`}</span> : null}
+                      </>
+                    )}
                   </span>
                   <span className={d.status === "failed" ? "font-medium text-danger" : "text-muted-foreground"}>
                     {t(`delivery.${d.status}`)}
@@ -226,7 +247,12 @@ function DetailView({ id, onDisabled }: { id: string | null; onDisabled(): void 
                       : null}
                     {d.attempts > 1 ? ` · ${t("attempts", { count: d.attempts })}` : null}
                   </span>
-                  {d.status === "failed" ? <p className="w-full text-xs text-danger">{t("failedHint")}</p> : null}
+                  {d.status === "failed" ? (
+                    <div className="w-full space-y-0.5 text-xs text-danger">
+                      <p>{t("failedHint")}</p>
+                      {d.last_error ? <p className="break-all">{t("lastError", { reason: d.last_error })}</p> : null}
+                    </div>
+                  ) : null}
                 </li>
               ))}
             </ul>

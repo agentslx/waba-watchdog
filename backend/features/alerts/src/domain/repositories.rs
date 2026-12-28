@@ -6,10 +6,13 @@ use std::sync::Arc;
 use async_trait::async_trait;
 
 use crate::domain::entities::alert::{Alert, AlertKind, AlertState};
-use crate::domain::entities::channel::{Address, Channel, ResolvedChannel};
+use crate::domain::entities::channel::{
+    Address, Channel, ChannelKind, ChannelSettings, ResolvedChannel,
+};
 use crate::domain::entities::delivery::{Delivery, SendOutcome};
 use crate::domain::entities::message::{OutgoingMessage, RenderedAlert};
 use crate::domain::entities::playbook::Playbook;
+use crate::domain::entities::telegram_link::{LinkState, TelegramLink};
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -122,6 +125,64 @@ pub trait ChannelDirectory: Send + Sync {
         workspace_id: &str,
         channel_id: &str,
     ) -> Result<Option<ResolvedChannel>, StoreError>;
+}
+
+/// Stored Channel settings (ticket 25). The owner email Channel has a row
+/// only once a Member changed it.
+#[async_trait]
+pub trait ChannelRepository: Send + Sync {
+    /// Every stored Channel of the Workspace (any order).
+    async fn list(&self, workspace_id: &str) -> Result<Vec<ChannelSettings>, StoreError>;
+    async fn get(
+        &self,
+        workspace_id: &str,
+        channel_id: &str,
+    ) -> Result<Option<Stored<ChannelSettings>>, StoreError>;
+    /// Writes `settings`: new (`rev: None`, `Conflict` if it exists) or
+    /// still at `rev`.
+    async fn save(&self, settings: &ChannelSettings, rev: Option<&Rev>) -> Result<(), StoreError>;
+    async fn delete(&self, workspace_id: &str, channel_id: &str) -> Result<(), StoreError>;
+    /// Starts a test-send cooldown of `secs`; `false` while one runs.
+    async fn claim_test(
+        &self,
+        workspace_id: &str,
+        channel_id: &str,
+        now: i64,
+        secs: i64,
+    ) -> Result<bool, StoreError>;
+}
+
+/// SSRF guard for user-pasted webhook URLs (the Channel's own host and
+/// path only, https).
+pub trait WebhookUrls: Send + Sync {
+    fn allowed(&self, kind: ChannelKind, url: &str) -> bool;
+}
+
+/// Telegram chat linking through the product bot (`entities::telegram_link`).
+#[async_trait]
+pub trait TelegramLinks: Send + Sync {
+    /// The product bot is configured.
+    fn available(&self) -> bool;
+    /// A new one-time link code for the Workspace.
+    async fn start(&self, workspace_id: &str, now: i64) -> Result<TelegramLink, StoreError>;
+    /// Whether a chat sent the code yet (reads the bot's new messages).
+    async fn check(
+        &self,
+        workspace_id: &str,
+        code: &str,
+        now: i64,
+    ) -> Result<LinkState, StoreError>;
+    /// The code was used (best effort).
+    async fn consume(&self, code: &str);
+}
+
+/// Channel texts that are not about one Alert.
+pub trait ChannelTexts: Send + Sync {
+    /// The 'send test' message.
+    fn test_message(&self, locale: &str, channel_name: &str) -> OutgoingMessage;
+    /// Footer of Alert messages to an added Channel (the owner email has
+    /// its own).
+    fn channel_footer(&self, locale: &str) -> String;
 }
 
 /// Workspace facts the texts need.

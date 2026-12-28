@@ -41,7 +41,7 @@ pub use ses::SesEmail;
 #[cfg(feature = "slack")]
 pub use slack::SlackWebhook;
 #[cfg(feature = "telegram")]
-pub use telegram::TelegramBot;
+pub use telegram::{ChatMessage, TelegramBot, Updates};
 
 /// How urgent a notification is. Drives color (Slack, Discord) only; the
 /// words are already in title/body.

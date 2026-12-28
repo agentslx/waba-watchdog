@@ -29,6 +29,9 @@ pub const BSP_RECONCILIATION: &str = "bsp_reconciliation";
 /// Alerts: Alerts from signals, Playbooks, delivery to Channels, Alerts
 /// page (ticket 23).
 pub const ALERTS: &str = "alerts";
+/// Alert Channels beyond the owner email: Slack, Discord, Telegram, email
+/// recipients, routing per Alert type, per-Channel language (ticket 25).
+pub const ALERT_CHANNELS: &str = "alert_channels";
 
 const fn basic(name: &'static str) -> FlagDef {
     FlagDef {
@@ -65,4 +68,5 @@ pub const CATALOG: &[FlagDef] = &[
     llm(APPEAL_PACK_AI_TEXT),
     basic(BSP_RECONCILIATION),
     basic(ALERTS),
+    basic(ALERT_CHANNELS),
 ];

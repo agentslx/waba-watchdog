@@ -8,10 +8,12 @@ pub mod entities {
     pub mod delivery;
     pub mod message;
     pub mod playbook;
+    pub mod telegram_link;
 }
 pub mod repositories;
 pub mod usecases {
     pub mod deliver;
     pub mod manage_alert;
+    pub mod manage_channels;
     pub mod raise_alert;
 }

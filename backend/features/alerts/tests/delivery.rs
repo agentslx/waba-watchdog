@@ -49,6 +49,7 @@ impl World {
             renderer: &self.renderer,
             sender: &self.sender,
             health: &self.health,
+            texts: &self.renderer,
         }
     }
 

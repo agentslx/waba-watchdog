@@ -242,7 +242,8 @@
       "appeal_pack": "Xuất Bộ hồ sơ kháng nghị sau khi mẫu tin nhắn bị phân loại lại.",
       "appeal_pack_ai_text": "Nội dung kháng nghị do LLM soạn sẵn trong Bộ hồ sơ kháng nghị.",
       "bsp_reconciliation": "Đối chiếu hóa đơn của BSP với giá của Meta.",
-      "alerts": "Cảnh báo: cảnh báo phân loại lại kèm Playbook, gửi qua email, và trang Cảnh báo."
+      "alerts": "Cảnh báo: cảnh báo phân loại lại kèm Playbook, gửi qua email, và trang Cảnh báo.",
+      "alert_channels": "Kênh cảnh báo: Slack, Discord, Telegram và người nhận email, định tuyến theo loại cảnh báo và ngôn ngữ theo từng kênh."
     }
   },
   "audit": {
