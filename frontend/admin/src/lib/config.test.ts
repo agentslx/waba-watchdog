@@ -29,6 +29,11 @@ describe("resolveConfig", () => {
     expect(resolveConfig({ VITE_TEMPLATES_API_URL: "https://api.example/" }).templatesApiUrl).toBe("https://api.example");
   });
 
+  it("takes the alerts API origin for Alert thresholds and Playbooks", () => {
+    expect(resolveConfig({ VITE_ALERTS_API_URL: "https://api.example/" }).alertsApiUrl).toBe("https://api.example");
+    expect(resolveConfig({}).alertsApiUrl).toBe("http://localhost:8088");
+  });
+
   it("sends the Cloudflare Access cookie only when the API is behind Access", () => {
     expect(resolveConfig({}).apiAccess).toBe(false);
     expect(resolveConfig({ VITE_API_ACCESS: "cloudflare" }).apiAccess).toBe(true);

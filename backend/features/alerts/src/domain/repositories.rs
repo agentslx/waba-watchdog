@@ -9,7 +9,9 @@ use crate::domain::entities::alert::{Alert, AlertKind, AlertState};
 use crate::domain::entities::channel::{Address, Channel, ResolvedChannel};
 use crate::domain::entities::delivery::{Delivery, SendOutcome};
 use crate::domain::entities::message::{OutgoingMessage, RenderedAlert};
-use crate::domain::entities::playbook::Playbook;
+use crate::domain::entities::playbook::{Playbook, PlaybookVariant};
+use crate::domain::entities::playbook_content::{LocaleTexts, Operator, PlaybookVersion};
+use crate::domain::entities::threshold::ThresholdValue;
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -131,6 +133,11 @@ pub trait WorkspaceDirectory: Send + Sync {
     async fn workspace_of(&self, user_id: &str) -> Result<Option<String>, StoreError>;
     /// IANA time zone of the Workspace (dates in texts); `UTC` if unknown.
     async fn timezone(&self, workspace_id: &str) -> Result<String, StoreError>;
+    /// The user's Workspace and whether they may change its settings (the
+    /// owner); `None` before `GET /workspace`.
+    async fn membership(&self, user_id: &str) -> Result<Option<(String, bool)>, StoreError> {
+        Ok(self.workspace_of(user_id).await?.map(|ws| (ws, false)))
+    }
 }
 
 /// Localized texts of an Alert and its Playbook.
@@ -142,6 +149,10 @@ pub trait AlertRenderer: Send + Sync {
         locale: &str,
         timezone: &str,
     ) -> RenderedAlert;
+
+    /// The built-in texts of a variant in `locale`, placeholders left as
+    /// `{template}` etc. (what the admin editor shows next to each field).
+    fn built_in(&self, variant: PlaybookVariant, locale: &str) -> LocaleTexts;
 }
 
 /// Sends one message to one address.
@@ -160,4 +171,73 @@ pub trait DeliveryHealth: Send + Sync {
 #[async_trait]
 pub trait FeatureFlags: Send + Sync {
     async fn enabled(&self, name: &str, workspace_id: &str) -> bool;
+}
+
+/// A stored threshold value (admin default or Workspace override).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredThreshold {
+    pub key: String,
+    pub value: ThresholdValue,
+    pub updated_at: i64,
+    pub updated_by: Operator,
+    pub reason: Option<String>,
+}
+
+/// An admin default set (`after: Some`) or cleared, with its audit entry,
+/// all-or-nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AdminThresholdChange {
+    pub key: String,
+    pub before: Option<ThresholdValue>,
+    pub after: Option<StoredThreshold>,
+    pub operator: Operator,
+    pub reason: Option<String>,
+    pub at: i64,
+}
+
+/// Admin defaults (global) and Workspace overrides of Alert Thresholds.
+#[async_trait]
+pub trait ThresholdRepository: Send + Sync {
+    async fn admin_defaults(&self) -> Result<Vec<StoredThreshold>, StoreError>;
+    async fn workspace_overrides(
+        &self,
+        workspace_id: &str,
+    ) -> Result<Vec<StoredThreshold>, StoreError>;
+    async fn set_admin_default(&self, change: &AdminThresholdChange) -> Result<(), StoreError>;
+    /// Sets (`Some`) or clears the Workspace override of `key`.
+    async fn set_workspace_override(
+        &self,
+        workspace_id: &str,
+        key: &str,
+        value: Option<&StoredThreshold>,
+    ) -> Result<(), StoreError>;
+}
+
+/// Versions of the operator's Playbook texts (immutable once saved).
+#[async_trait]
+pub trait PlaybookRepository: Send + Sync {
+    /// The newest version of `variant` (`None`: never edited).
+    async fn current(
+        &self,
+        variant: PlaybookVariant,
+    ) -> Result<Option<PlaybookVersion>, StoreError>;
+    async fn version(
+        &self,
+        variant: PlaybookVariant,
+        version: u32,
+    ) -> Result<Option<PlaybookVersion>, StoreError>;
+    /// Newest first.
+    async fn history(
+        &self,
+        variant: PlaybookVariant,
+        limit: usize,
+    ) -> Result<Vec<PlaybookVersion>, StoreError>;
+    /// Saves `next` (the version after `previous`) with its audit entry,
+    /// all-or-nothing; `Conflict` when that version number exists already
+    /// (someone saved meanwhile).
+    async fn save(
+        &self,
+        previous: Option<&PlaybookVersion>,
+        next: &PlaybookVersion,
+    ) -> Result<(), StoreError>;
 }

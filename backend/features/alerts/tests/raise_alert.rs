@@ -4,6 +4,7 @@
 mod common;
 
 use alerts::data::repository_impl::{DbAlerts, DbOutbox};
+use alerts::data::settings_repository::{DbPlaybooks, DbThresholds};
 use alerts::domain::entities::alert::{AlertKind, AlertState, Resolution};
 use alerts::domain::entities::delivery::DeliveryStatus;
 use alerts::domain::repositories::{AlertFilter, AlertRepository, OutboxRepository};
@@ -16,13 +17,17 @@ struct World {
     alerts: DbAlerts,
     outbox: DbOutbox,
     channels: OwnerOnly,
+    thresholds: DbThresholds,
+    playbooks: DbPlaybooks,
 }
 
 fn world() -> World {
     let db = Db::memory();
     World {
         alerts: DbAlerts::new(db.clone()),
-        outbox: DbOutbox::new(db),
+        outbox: DbOutbox::new(db.clone()),
+        thresholds: DbThresholds::new(db.clone()),
+        playbooks: DbPlaybooks::new(db),
         channels: OwnerOnly::new(Some("vi")),
     }
 }
@@ -32,6 +37,8 @@ impl World {
         let deps = RaiseDeps {
             alerts: &self.alerts,
             channels: &self.channels,
+            thresholds: &self.thresholds,
+            playbooks: &self.playbooks,
         };
         raise_reclassification(&deps, &s.event_id(), s, now)
             .await
