@@ -7,10 +7,14 @@
 mod common;
 
 use alerts::data::repository_impl::{DbAlerts, DbOutbox};
+use alerts::data::settings_repository::{DbPlaybooks, DbThresholds};
 use alerts::domain::entities::alert::Actor;
 use alerts::domain::entities::alert::{Alert, AlertKind, AlertState, Resolution, Severity};
 use alerts::domain::entities::playbook::{DeepLink, playbook_for};
+use alerts::domain::entities::playbook_content::Operator;
+use alerts::domain::entities::threshold::ThresholdValue;
 use alerts::domain::repositories::{AlertFilter, AlertRepository, OutboxRepository};
+use alerts::domain::repositories::{StoredThreshold, ThresholdRepository};
 use alerts::domain::usecases::manage_alert::{Action, act};
 use alerts::domain::usecases::raise_alert::{RaiseDeps, Raised, raise_quality};
 use common::*;
@@ -23,14 +27,18 @@ struct World {
     alerts: DbAlerts,
     outbox: DbOutbox,
     channels: OwnerOnly,
+    thresholds: DbThresholds,
+    playbooks: DbPlaybooks,
 }
 
 fn world() -> World {
     let db = Db::memory();
     World {
         alerts: DbAlerts::new(db.clone()),
-        outbox: DbOutbox::new(db),
+        outbox: DbOutbox::new(db.clone()),
         channels: OwnerOnly::new(Some("vi")),
+        thresholds: DbThresholds::new(db.clone()),
+        playbooks: DbPlaybooks::new(db),
     }
 }
 
@@ -75,8 +83,28 @@ impl World {
         let deps = RaiseDeps {
             alerts: &self.alerts,
             channels: &self.channels,
+            thresholds: &self.thresholds,
+            playbooks: &self.playbooks,
         };
         raise_quality(&deps, &s.event_id(), s, now).await.unwrap()
+    }
+
+    /// Workspace override of one Alert Threshold.
+    async fn set(&self, key: &str, value: ThresholdValue) {
+        let v = StoredThreshold {
+            key: key.into(),
+            value,
+            updated_at: T0,
+            updated_by: Operator {
+                id: "u-1".into(),
+                email: "owner@example.com".into(),
+            },
+            reason: None,
+        };
+        self.thresholds
+            .set_workspace_override(WS, key, Some(&v))
+            .await
+            .unwrap();
     }
 
     async fn all(&self) -> Vec<Alert> {
@@ -116,7 +144,6 @@ async fn a_downgrade_opens_a_quality_alert_with_an_owner_email_delivery() {
     assert_eq!(q.phone.display_phone_number.as_deref(), Some("+1 555-0100"));
     assert_eq!(q.from_rating, Some(Green));
     assert_eq!(q.to_rating, Yellow);
-    assert!(alert.notifies());
     assert_eq!(deliveries, 1);
     assert_eq!(w.outbox.of_alert(WS, &alert.id).await.unwrap().len(), 1);
 }
@@ -252,7 +279,7 @@ async fn a_bad_number_found_at_connect_is_shown_not_delivered_and_resolves_at_gr
     let mut s = down(None, Yellow, 1);
     s.first_seen = true;
     let (alert, deliveries, _) = opened(w.raise(&s, T0).await);
-    assert!(!alert.notifies());
+    assert!(alert.quality().unwrap().first_seen);
     assert_eq!(deliveries, 0);
     // No known start: the rating must be back at GREEN.
     let mut partial = up(Red, Yellow, 2);
@@ -289,4 +316,47 @@ async fn the_playbook_points_to_the_phone_number() {
         }]
     );
     assert_eq!(playbook.links()[0].path(), "/settings/#phone-2001");
+}
+
+#[tokio::test]
+async fn with_min_rating_red_a_yellow_drop_is_shown_not_delivered() {
+    let w = world();
+    w.set("quality_min_rating", ThresholdValue::Choice("red".into()))
+        .await;
+    let (_, deliveries, _) = opened(w.raise(&down(Some(Green), Yellow, 2), T0).await);
+    assert_eq!(deliveries, 0);
+    // The further drop to RED is sent.
+    let (_, deliveries, _) = opened(w.raise(&down(Some(Yellow), Red, 3), T0 + 60).await);
+    assert_eq!(deliveries, 1);
+}
+
+#[tokio::test]
+async fn a_workspace_can_ask_for_first_seen_quality_alerts() {
+    let w = world();
+    w.set("quality_notify_first_seen", ThresholdValue::Bool(true))
+        .await;
+    let mut s = down(None, Red, 1);
+    s.first_seen = true;
+    let (_, deliveries, _) = opened(w.raise(&s, T0).await);
+    assert_eq!(deliveries, 1);
+}
+
+#[tokio::test]
+async fn quality_playbooks_list_their_steps_by_variant() {
+    use alerts::domain::entities::playbook::{PlaybookVariant, Step};
+    for v in [PlaybookVariant::QualityYellow, PlaybookVariant::QualityRed] {
+        assert_eq!(v.alert_kind(), AlertKind::QualityDowngrade);
+        assert_eq!(PlaybookVariant::parse(v.key()), Some(v));
+        assert!(v.steps().contains(&Step::ReviewPhoneNumber));
+    }
+    assert!(
+        !PlaybookVariant::QualityYellow
+            .steps()
+            .contains(&Step::PauseColdSends)
+    );
+    assert!(
+        PlaybookVariant::QualityRed
+            .steps()
+            .contains(&Step::PauseColdSends)
+    );
 }

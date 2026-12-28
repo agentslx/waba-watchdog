@@ -141,6 +141,61 @@
     },
     "notEmailedQuality": "Detectamos esta calificación la primera vez que leímos el número de teléfono, por eso solo aparece aquí y no se envió por correo."
   },
+  "alertThresholds": {
+    "title": "Umbrales de Alertas",
+    "description": "Elige qué Alertas se envían a tus canales en este espacio de trabajo. Los cambios se aplican a las Alertas que se generen a partir de ahora; las Alertas existentes no cambian.",
+    "loading": "Cargando los umbrales de Alertas…",
+    "loadFailed": "No pudimos cargar los umbrales de Alertas",
+    "retry": "Intentar de nuevo",
+    "readOnly": "Solo el propietario del espacio de trabajo puede cambiar estos umbrales.",
+    "disabled": "Los umbrales de Alertas no están disponibles para este espacio de trabajo.",
+    "source": {
+      "default": "Predeterminado",
+      "workspace": "Definido para este espacio de trabajo"
+    },
+    "defaultValue": "Predeterminado: {value}",
+    "useDefault": "Usar el predeterminado",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "saved": "Guardado. Las nuevas Alertas usarán este valor.",
+    "cleared": "Se restableció el valor predeterminado. Las nuevas Alertas lo usarán.",
+    "saveFailed": "No pudimos guardar este umbral",
+    "on": "Activado",
+    "off": "Desactivado",
+    "range": "De {min} a {max}",
+    "unitLabel": {
+      "minutes": "minutos",
+      "hours": "horas",
+      "percent": "%"
+    },
+    "items": {
+      "reclassification_min_severity": {
+        "label": "Gravedad mínima que se envía a los canales",
+        "description": "Las Alertas de reclasificación por debajo de esta gravedad se muestran en la app, pero no se envían a tus canales. Un cambio a Marketing ya aplicado es Crítica, un cambio a Marketing anunciado es Advertencia y las reclasificaciones a otras categorías son Informativas.",
+        "options": {
+          "info": "Informativa (enviar todas)",
+          "warning": "Advertencia y Crítica",
+          "critical": "Solo Crítica"
+        }
+      },
+      "reclassification_notify_first_seen": {
+        "label": "Enviar las reclasificaciones detectadas en la primera lectura",
+        "description": "También envía las reclasificaciones que detectamos la primera vez que leemos una plantilla (al conectar una WABA o en su primera consulta). Si está desactivado, solo se muestran en la app, para que una WABA nueva con muchas reclasificaciones antiguas no llene tu bandeja de entrada."
+      },
+      "quality_min_rating": {
+        "label": "Calificación de calidad mínima que se envía a los canales",
+        "description": "Las Alertas de calificación de calidad se muestran en la app en cada baja. Elige qué bajas también se envían a tus canales: todas las bajas a calidad media o baja, o solo las bajas a calidad baja.",
+        "options": {
+          "yellow": "Media y baja (enviar todas)",
+          "red": "Solo baja"
+        }
+      },
+      "quality_notify_first_seen": {
+        "label": "Enviar las calificaciones bajas detectadas en la primera lectura",
+        "description": "También envía una calificación media o baja que detectamos la primera vez que leemos un número de teléfono (al conectar una WABA o en su primera consulta). Si está desactivado, solo se muestra en la app."
+      }
+    }
+  },
   "templates": {
     "title": "Plantillas",
     "description": "Controla la categoría de cada plantilla y detecta a tiempo una reclasificación de Utility a Marketing.",
@@ -503,7 +558,9 @@
     "appeal_pack_not_in_plan": "El Paquete de apelación no está incluido en tu plan.",
     "reclassification_not_found": "No hay ninguna reclasificación que apelar para esta plantilla.",
     "alert_not_found": "No encontramos esta Alerta.",
-    "alert_resolved": "Esta Alerta ya está resuelta."
+    "alert_resolved": "Esta Alerta ya está resuelta.",
+    "threshold_not_found": "Este umbral de Alertas ya no existe. Vuelve a cargar la página e inténtalo de nuevo.",
+    "threshold_invalid_value": "Este valor no está permitido para este umbral."
   },
   "onboarding": {
     "title": "Configura tu espacio de trabajo",

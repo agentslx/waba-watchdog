@@ -3,7 +3,7 @@
 // and Back works. The static host serves index.html for every path (SPA).
 import { createContext, type MouseEvent, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-export const SECTIONS = ["workspaces", "users", "discounts", "rate-cards", "lint-rules", "flags", "audit", "health", "profile"] as const;
+export const SECTIONS = ["workspaces", "users", "discounts", "rate-cards", "lint-rules", "alert-settings", "flags", "audit", "health", "profile"] as const;
 
 /** Old paths that now live elsewhere (bookmarks keep working). */
 const MOVED: Record<string, Section> = { security: "profile" };

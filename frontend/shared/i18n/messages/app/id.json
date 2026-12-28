@@ -141,6 +141,61 @@
     },
     "notEmailedQuality": "Kami menemukan rating ini saat pertama kali membaca nomor telepon, jadi hanya ditampilkan di sini dan tidak dikirim lewat email."
   },
+  "alertThresholds": {
+    "title": "Ambang Peringatan",
+    "description": "Pilih Peringatan mana yang dikirim ke kanal Anda untuk ruang kerja ini. Perubahan berlaku untuk Peringatan yang dibuat mulai sekarang; Peringatan yang sudah ada tidak berubah.",
+    "loading": "Memuat ambang Peringatan…",
+    "loadFailed": "Ambang Peringatan tidak dapat dimuat",
+    "retry": "Coba lagi",
+    "readOnly": "Hanya pemilik ruang kerja yang dapat mengubah ambang ini.",
+    "disabled": "Ambang Peringatan tidak tersedia untuk ruang kerja ini.",
+    "source": {
+      "default": "Bawaan",
+      "workspace": "Diatur untuk ruang kerja ini"
+    },
+    "defaultValue": "Bawaan: {value}",
+    "useDefault": "Gunakan bawaan",
+    "save": "Simpan",
+    "saving": "Menyimpan…",
+    "saved": "Tersimpan. Peringatan baru akan menggunakan nilai ini.",
+    "cleared": "Nilai bawaan dipulihkan. Peringatan baru akan menggunakan nilai bawaan.",
+    "saveFailed": "Ambang ini tidak dapat disimpan",
+    "on": "Aktif",
+    "off": "Nonaktif",
+    "range": "Dari {min} hingga {max}",
+    "unitLabel": {
+      "minutes": "menit",
+      "hours": "jam",
+      "percent": "%"
+    },
+    "items": {
+      "reclassification_min_severity": {
+        "label": "Tingkat keparahan terendah yang dikirim ke kanal",
+        "description": "Peringatan reklasifikasi di bawah tingkat ini ditampilkan di aplikasi, tetapi tidak dikirim ke kanal Anda. Perpindahan ke Marketing yang sudah diterapkan bernilai Kritis, perpindahan ke Marketing yang diumumkan bernilai Perlu perhatian, dan reklasifikasi ke kategori lain bernilai Info.",
+        "options": {
+          "info": "Info (kirim semua)",
+          "warning": "Perlu perhatian dan Kritis",
+          "critical": "Hanya Kritis"
+        }
+      },
+      "reclassification_notify_first_seen": {
+        "label": "Kirim reklasifikasi yang ditemukan pada pembacaan pertama",
+        "description": "Kirim juga reklasifikasi yang kami temukan saat pertama kali membaca template (saat Anda menghubungkan WABA atau pada polling pertamanya). Jika nonaktif, reklasifikasi tersebut hanya ditampilkan di aplikasi, agar WABA baru dengan banyak reklasifikasi lama tidak membanjiri kotak masuk Anda."
+      },
+      "quality_min_rating": {
+        "label": "Peringkat kualitas terendah yang dikirim ke kanal",
+        "description": "Peringatan peringkat kualitas ditampilkan di aplikasi untuk setiap penurunan. Pilih penurunan mana yang juga dikirim ke kanal Anda: setiap penurunan ke kualitas sedang atau rendah, atau hanya penurunan ke kualitas rendah.",
+        "options": {
+          "yellow": "Sedang dan rendah (kirim semua)",
+          "red": "Hanya rendah"
+        }
+      },
+      "quality_notify_first_seen": {
+        "label": "Kirim peringkat rendah yang ditemukan pada pembacaan pertama",
+        "description": "Kirim juga peringkat sedang atau rendah yang kami temukan saat pertama kali membaca nomor telepon (saat Anda menghubungkan WABA atau pada polling pertamanya). Jika nonaktif, peringkat tersebut hanya ditampilkan di aplikasi."
+      }
+    }
+  },
   "templates": {
     "title": "Template",
     "description": "Pantau kategori setiap template dan deteksi lebih awal reklasifikasi dari Utility ke Marketing.",
@@ -503,7 +558,9 @@
     "appeal_pack_not_in_plan": "Paket Banding tidak termasuk dalam paket langganan Anda.",
     "reclassification_not_found": "Tidak ada reklasifikasi yang bisa diajukan banding untuk template ini.",
     "alert_not_found": "Peringatan ini tidak ditemukan.",
-    "alert_resolved": "Peringatan ini sudah selesai."
+    "alert_resolved": "Peringatan ini sudah selesai.",
+    "threshold_not_found": "Ambang Peringatan ini sudah tidak ada. Muat ulang halaman, lalu coba lagi.",
+    "threshold_invalid_value": "Nilai ini tidak diizinkan untuk ambang ini."
   },
   "onboarding": {
     "title": "Siapkan ruang kerja Anda",

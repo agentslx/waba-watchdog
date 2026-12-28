@@ -19,7 +19,7 @@ use crate::domain::repositories::{
     StoreError, Stored, WorkspaceDirectory,
 };
 
-fn storage(e: Error) -> StoreError {
+pub(crate) fn storage(e: Error) -> StoreError {
     match e {
         Error::ConditionFailed => StoreError::Conflict,
         e => StoreError::Storage(e.to_string()),
@@ -304,6 +304,18 @@ impl WorkspaceDirectory for DirectoryWorkspaces {
             .await
             .map_err(directory_error)?;
         Ok(w.map_or_else(|| "UTC".to_owned(), |w| w.timezone))
+    }
+
+    async fn membership(&self, user_id: &str) -> Result<Option<(String, bool)>, StoreError> {
+        let members = self
+            .directory
+            .memberships(user_id)
+            .await
+            .map_err(directory_error)?;
+        Ok(members
+            .into_iter()
+            .next()
+            .map(|m| (m.workspace_id, m.role == "owner")))
     }
 }
 

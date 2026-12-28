@@ -95,6 +95,7 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "hex",
+ "infra-audit",
  "infra-auth",
  "infra-clock",
  "infra-db",

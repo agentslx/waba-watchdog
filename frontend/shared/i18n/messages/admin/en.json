@@ -25,6 +25,7 @@
     "discounts": "Discount Codes",
     "rate-cards": "Rate Card",
     "lint-rules": "Lint rules",
+    "alert-settings": "Alert settings",
     "profile": "Profile"
   },
   "languageSwitcher": {
@@ -192,7 +193,16 @@
     "lint_rule_invalid_note": "Keep the note and the reason under 500 characters each.",
     "lint_rule_invalid_threshold": "Enter an emoji limit from 0 to 20.",
     "lint_rule_not_found": "This rule no longer exists. Reload the list.",
-    "lint_rule_conflict": "Someone changed this rule in the meantime. Reload the list and try again."
+    "lint_rule_conflict": "Someone changed this rule in the meantime. Reload the list and try again.",
+    "threshold_not_found": "This Alert threshold no longer exists. Reload the page.",
+    "threshold_invalid_value": "This value is not allowed for the threshold. Check the allowed range or options.",
+    "playbook_not_found": "This Playbook does not exist.",
+    "playbook_conflict": "Someone saved this Playbook after you opened it. Reload to see the latest version, then make your changes again.",
+    "playbook_unknown_locale": "One of the languages is not supported for Playbooks.",
+    "playbook_unknown_step": "One of the steps does not belong to this Playbook.",
+    "playbook_unknown_placeholder": "A text uses a placeholder that is not allowed. Use only the placeholders listed above.",
+    "playbook_text_too_long": "A text is too long. Keep each text under 1,000 characters.",
+    "playbook_text_invalid": "A text contains characters that are not allowed, such as an unclosed brace or a control character."
   },
   "flags": {
     "title": "Feature flags",
@@ -274,7 +284,10 @@
       "foundingSetUp": "Founding-member offer set up",
       "rateCardUploaded": "Rate Card version uploaded",
       "lintRuleSet": "Lint rule saved",
-      "lintRuleDeleted": "Lint rule deleted"
+      "lintRuleDeleted": "Lint rule deleted",
+      "thresholdSet": "Alert threshold set",
+      "thresholdCleared": "Alert threshold cleared",
+      "playbookSaved": "Playbook saved"
     },
     "system": "Platform (automatic)",
     "allWorkspaces": "All Workspaces",
@@ -534,6 +547,140 @@
     "cancel": "Cancel",
     "saved": "Rule {id} saved.",
     "deleted": "Rule {id} deleted."
+  },
+  "alertSettings": {
+    "title": "Alert settings",
+    "description": "Default Alert thresholds for every Workspace, and the Playbook texts shown with each Alert in the app and in every Channel. Changes apply to the next Alert without a deploy.",
+    "thresholds": {
+      "title": "Alert thresholds",
+      "description": "Defaults for Workspaces that have not set their own value in the app. Without an admin default, the built-in value applies.",
+      "tableLabel": "Alert thresholds",
+      "columns": {
+        "threshold": "Threshold",
+        "rule": "Rule",
+        "codeDefault": "Built-in",
+        "adminDefault": "Admin default",
+        "value": "In effect"
+      },
+      "catalog": {
+        "reclassification_min_severity": {
+          "label": "Minimum severity sent to Channels",
+          "description": "Reclassification Alerts below this severity are shown in the app but not sent to Channels."
+        },
+        "reclassification_notify_first_seen": {
+          "label": "Send Reclassifications found on first read",
+          "description": "Also send Reclassifications found the first time a Template is read (at connect or on the first poll). When off, they are shown in the app only."
+        },
+        "quality_min_rating": {
+          "label": "Lowest Quality Rating sent to Channels",
+          "description": "Quality Rating Alerts above this rating are shown in the app but not sent to Channels."
+        },
+        "quality_notify_first_seen": {
+          "label": "Send low ratings found on first read",
+          "description": "Also send a Medium or Low rating found the first time a Phone Number is read (at connect or on the first poll). When off, it is shown in the app only."
+        }
+      },
+      "rules": {
+        "reclassification": "Reclassification",
+        "quality": "Quality Rating"
+      },
+      "options": {
+        "reclassification_min_severity": {
+          "info": "Info",
+          "warning": "Warning",
+          "critical": "Critical"
+        },
+        "quality_min_rating": {
+          "yellow": "Medium",
+          "red": "Low"
+        }
+      },
+      "units": {
+        "minutes": "{count, plural, one {# minute} other {# minutes}}",
+        "hours": "{count, plural, one {# hour} other {# hours}}"
+      },
+      "on": "On",
+      "off": "Off",
+      "notSet": "Not set",
+      "sourceCode": "Built-in",
+      "sourceAdmin": "Admin default",
+      "change": "Change",
+      "changeLabel": "Change {name}",
+      "drawerTitle": "Change Alert threshold",
+      "builtInLabel": "Built-in value:",
+      "valueLabel": "Admin default",
+      "boolLabel": "{name}: on",
+      "range": "From {min} to {max}.",
+      "invalidNumber": "Enter a whole number from {min} to {max}.",
+      "reasonLabel": "Reason",
+      "reasonHint": "Required. Saved in the audit log.",
+      "reasonRequired": "Enter a reason for this change.",
+      "save": "Save admin default",
+      "clear": "Clear admin default",
+      "clearHint": "Clearing returns Workspaces without their own value to the built-in value.",
+      "saved": "{name} saved.",
+      "cleared": "Admin default of {name} cleared."
+    },
+    "playbooks": {
+      "title": "Playbooks",
+      "description": "The guidance shown with each Alert: what happened, why it matters and the next steps. Edit the texts per language; an empty field uses the built-in text.",
+      "tableLabel": "Playbooks",
+      "columns": {
+        "variant": "Playbook",
+        "alertType": "Alert type",
+        "version": "Version",
+        "customized": "Customized languages",
+        "updated": "Last change"
+      },
+      "variants": {
+        "impending_marketing": "Impending, to Marketing",
+        "impending_other": "Impending, to another Category",
+        "applied_marketing": "Applied, to Marketing",
+        "applied_other": "Applied, to another Category"
+      },
+      "alertTypes": {
+        "reclassification_impending": "Reclassification coming",
+        "reclassification_applied": "Reclassification applied"
+      },
+      "steps": {
+        "lint_wording": "Run a Lint",
+        "split_promotion": "Split out the promotion",
+        "review_template": "Review the Template",
+        "appeal": "Appeal",
+        "resubmit_rewrite": "Resubmit a rewrite",
+        "expect_cost": "Expect a higher cost",
+        "watch_frequency_cap": "Watch Frequency-Cap Failures",
+        "confirm_use": "Confirm the Template still fits"
+      },
+      "builtIn": "Built-in",
+      "version": "Version {version}",
+      "noneCustomized": "None, built-in texts only",
+      "neverEdited": "Never edited",
+      "openLabel": "Edit Playbook {name}",
+      "drawerTitle": "Playbook: {name}",
+      "localeLabel": "Language",
+      "localeHint": "Edits in every language are kept until you save.",
+      "localeCustomized": "{language} (customized)",
+      "placeholdersTitle": "Placeholders",
+      "placeholdersHint": "Allowed in every text; the Alert fills them in. Any other name in braces is refused.",
+      "whatLabel": "What happened",
+      "whyLabel": "Why it matters",
+      "stepsTitle": "Next steps",
+      "stepLabel": "Step: {name}",
+      "builtInHint": "Empty: the built-in text shown in the field is used.",
+      "customHint": "Custom text. Clear the field to use the built-in text again.",
+      "preview": "Preview",
+      "previewTitle": "Preview, {language}",
+      "reasonLabel": "Reason",
+      "reasonHint": "Required. Saved in the audit log and the history below.",
+      "reasonRequired": "Enter a reason for this change.",
+      "save": "Save Playbook",
+      "saved": "Playbook saved as version {version}.",
+      "reload": "Reload",
+      "historyTitle": "History",
+      "historyEmpty": "Not edited yet: every language uses the built-in texts.",
+      "noReason": "No reason given"
+    }
   },
   "founding": {
     "title": "Founding-member offer",

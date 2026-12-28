@@ -141,6 +141,61 @@
     },
     "notEmailedQuality": "Identificamos essa classificação na primeira leitura do número de telefone, por isso ela aparece só aqui e não foi enviada por e-mail."
   },
+  "alertThresholds": {
+    "title": "Limites de Alertas",
+    "description": "Escolha quais Alertas são enviados aos seus canais neste espaço de trabalho. As alterações valem para os Alertas gerados a partir de agora; os Alertas existentes não mudam.",
+    "loading": "Carregando os limites de Alertas…",
+    "loadFailed": "Não foi possível carregar os limites de Alertas",
+    "retry": "Tentar novamente",
+    "readOnly": "Somente o proprietário do espaço de trabalho pode alterar esses limites.",
+    "disabled": "Os limites de Alertas não estão disponíveis para este espaço de trabalho.",
+    "source": {
+      "default": "Padrão",
+      "workspace": "Definido para este espaço de trabalho"
+    },
+    "defaultValue": "Padrão: {value}",
+    "useDefault": "Usar o padrão",
+    "save": "Salvar",
+    "saving": "Salvando…",
+    "saved": "Salvo. Os novos Alertas usarão este valor.",
+    "cleared": "Valor padrão restaurado. Os novos Alertas usarão o padrão.",
+    "saveFailed": "Não foi possível salvar este limite",
+    "on": "Ativado",
+    "off": "Desativado",
+    "range": "De {min} a {max}",
+    "unitLabel": {
+      "minutes": "minutos",
+      "hours": "horas",
+      "percent": "%"
+    },
+    "items": {
+      "reclassification_min_severity": {
+        "label": "Gravidade mínima enviada aos canais",
+        "description": "Alertas de reclassificação abaixo desta gravidade aparecem no app, mas não são enviados aos seus canais. Uma mudança para Marketing já aplicada é Crítica, uma mudança para Marketing anunciada é Atenção e reclassificações para outras categorias são Informativas.",
+        "options": {
+          "info": "Informativo (enviar todos)",
+          "warning": "Atenção e Crítico",
+          "critical": "Somente Crítico"
+        }
+      },
+      "reclassification_notify_first_seen": {
+        "label": "Enviar reclassificações encontradas na primeira leitura",
+        "description": "Envia também as reclassificações que encontramos na primeira leitura de um modelo (ao conectar uma WABA ou na primeira consulta). Desativado, elas aparecem só no app, para que uma WABA nova com muitas reclassificações antigas não lote sua caixa de entrada."
+      },
+      "quality_min_rating": {
+        "label": "Classificação de qualidade mínima enviada aos canais",
+        "description": "Alertas de classificação de qualidade aparecem no app a cada queda. Escolha quais quedas também são enviadas aos seus canais: todas as quedas para qualidade média ou baixa, ou somente as quedas para qualidade baixa.",
+        "options": {
+          "yellow": "Média e baixa (enviar todas)",
+          "red": "Somente baixa"
+        }
+      },
+      "quality_notify_first_seen": {
+        "label": "Enviar classificações baixas encontradas na primeira leitura",
+        "description": "Envia também uma classificação média ou baixa que encontramos na primeira leitura de um número de telefone (ao conectar uma WABA ou na primeira consulta). Desativado, ela aparece só no app."
+      }
+    }
+  },
   "templates": {
     "title": "Modelos",
     "description": "Acompanhe a categoria de cada modelo e identifique com antecedência uma reclassificação de Utility para Marketing.",
@@ -503,7 +558,9 @@
     "appeal_pack_not_in_plan": "O Pacote de recurso não está incluído no seu plano.",
     "reclassification_not_found": "Não há reclassificação para contestar neste modelo.",
     "alert_not_found": "Este Alerta não foi encontrado.",
-    "alert_resolved": "Este Alerta já foi resolvido."
+    "alert_resolved": "Este Alerta já foi resolvido.",
+    "threshold_not_found": "Este limite de Alertas não existe mais. Recarregue a página e tente novamente.",
+    "threshold_invalid_value": "Este valor não é permitido para este limite."
   },
   "onboarding": {
     "title": "Configure seu espaço de trabalho",

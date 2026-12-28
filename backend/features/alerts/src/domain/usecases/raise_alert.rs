@@ -7,6 +7,10 @@
 //!   old one is resolved as superseded).
 //! - An Applied Reclassification also supersedes the Impending Alert of
 //!   the same Template.
+//! - A new Alert is sent to Channels only if the Workspace's effective
+//!   Alert Thresholds allow it (`threshold::delivers`); it keeps the
+//!   current version of its Playbook texts. Both are read once, at
+//!   creation.
 //! - The new Alert, its active key, the signal marker, one outbox Delivery
 //!   per routed Channel and the superseded Alerts are written in one
 //!   transaction (outbox pattern). Sending happens after (`deliver`).
@@ -21,13 +25,19 @@ use crate::domain::entities::alert::{
 };
 use crate::domain::entities::channel::route;
 use crate::domain::entities::delivery::Delivery;
+use crate::domain::entities::threshold::delivers;
 use crate::domain::repositories::{
-    AlertRepository, ChannelDirectory, JoinAlert, OpenAlert, StoreError, Stored,
+    AlertRepository, ChannelDirectory, JoinAlert, OpenAlert, PlaybookRepository, StoreError,
+    Stored, ThresholdRepository,
 };
+use crate::domain::usecases::playbook::version_for_new;
+use crate::domain::usecases::thresholds::effective_thresholds;
 
 pub struct RaiseDeps<'a> {
     pub alerts: &'a dyn AlertRepository,
     pub channels: &'a dyn ChannelDirectory,
+    pub thresholds: &'a dyn ThresholdRepository,
+    pub playbooks: &'a dyn PlaybookRepository,
 }
 
 // Short-lived result value; boxing the Alert would only add noise.
@@ -128,7 +138,7 @@ pub async fn raise_quality(
     }
 }
 
-async fn raise(deps: &RaiseDeps<'_>, alert: Alert, now: i64) -> Result<Raised, StoreError> {
+async fn raise(deps: &RaiseDeps<'_>, mut alert: Alert, now: i64) -> Result<Raised, StoreError> {
     let ws = alert.workspace_id.clone();
     let mut superseded: Vec<Stored<Alert>> = Vec::new();
     if let Some(active) = deps.alerts.active(&ws, &alert.dedupe_key()).await? {
@@ -167,11 +177,17 @@ async fn raise(deps: &RaiseDeps<'_>, alert: Alert, now: i64) -> Result<Raised, S
         })
         .collect();
 
-    let channels = deps.channels.channels(&ws).await?;
-    let deliveries: Vec<Delivery> = route(&alert, &channels)
-        .into_iter()
-        .map(|c| Delivery::pending(&ws, &alert.id, &c.id, c.kind, now))
-        .collect();
+    alert.playbook_version = version_for_new(deps.playbooks, &alert).await?;
+    let thresholds = effective_thresholds(deps.thresholds, &ws).await?;
+    let deliveries: Vec<Delivery> = if delivers(&alert, &thresholds) {
+        let channels = deps.channels.channels(&ws).await?;
+        route(&alert, &channels)
+            .into_iter()
+            .map(|c| Delivery::pending(&ws, &alert.id, &c.id, c.kind, now))
+            .collect()
+    } else {
+        vec![]
+    };
     let change = OpenAlert {
         alert: alert.clone(),
         deliveries: deliveries.clone(),

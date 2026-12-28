@@ -5,6 +5,7 @@ mod common;
 
 use alerts::data::renderer::CatalogRenderer;
 use alerts::data::repository_impl::{DbAlerts, DbOutbox};
+use alerts::data::settings_repository::{DbPlaybooks, DbThresholds};
 use alerts::domain::entities::alert::Alert;
 use alerts::domain::entities::channel::Address;
 use alerts::domain::entities::delivery::{
@@ -22,6 +23,8 @@ struct World {
     alerts: DbAlerts,
     outbox: DbOutbox,
     channels: OwnerOnly,
+    thresholds: DbThresholds,
+    playbooks: DbPlaybooks,
     renderer: CatalogRenderer,
     sender: ScriptedSender,
     health: CountingHealth,
@@ -31,7 +34,9 @@ fn world(sender: ScriptedSender) -> World {
     let db = Db::memory();
     World {
         alerts: DbAlerts::new(db.clone()),
-        outbox: DbOutbox::new(db),
+        outbox: DbOutbox::new(db.clone()),
+        thresholds: DbThresholds::new(db.clone()),
+        playbooks: DbPlaybooks::new(db),
         channels: OwnerOnly::new(Some("pt-BR")),
         renderer: CatalogRenderer::new(Catalog::embedded().unwrap()),
         sender,
@@ -49,6 +54,7 @@ impl World {
             renderer: &self.renderer,
             sender: &self.sender,
             health: &self.health,
+            playbooks: &self.playbooks,
         }
     }
 
@@ -57,6 +63,8 @@ impl World {
         let deps = RaiseDeps {
             alerts: &self.alerts,
             channels: &self.channels,
+            thresholds: &self.thresholds,
+            playbooks: &self.playbooks,
         };
         match raise_reclassification(&deps, &s.event_id(), &s, T0)
             .await

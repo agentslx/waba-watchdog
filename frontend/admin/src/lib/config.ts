@@ -12,6 +12,8 @@
 // there: /spend/admin/..., default http://localhost:8086).
 // VITE_TEMPLATES_API_URL: base URL of the `templates` Lambda (Lint rules live
 // there: /templates/admin/lint-rules, default http://localhost:8087).
+// VITE_ALERTS_API_URL: base URL of the `alerts` Lambda (Alert thresholds and
+// Playbooks live there: /alerts/admin/..., default http://localhost:8088).
 // Behind the edge all are the same API origin.
 // VITE_AUTH_PROVIDERS: sign-in providers next to the email code (`google`; default none).
 // VITE_API_ACCESS: `cloudflare` when the admin API paths are behind Cloudflare
@@ -28,6 +30,7 @@ export interface AdminConfig {
   billingApiUrl: string;
   spendApiUrl: string;
   templatesApiUrl: string;
+  alertsApiUrl: string;
   /** "Continue with Google" etc. (shown in the email auth mode only). */
   authProviders: OidcProvider[];
   /** Admin API behind Cloudflare Access (lib/access.ts). */
@@ -50,9 +53,10 @@ export function resolveConfig(env: Record<string, string | undefined>): AdminCon
   const billingApiUrl = stripSlash(env.VITE_BILLING_API_URL?.trim() || "http://localhost:8083");
   const spendApiUrl = stripSlash(env.VITE_SPEND_API_URL?.trim() || "http://localhost:8086");
   const templatesApiUrl = stripSlash(env.VITE_TEMPLATES_API_URL?.trim() || "http://localhost:8087");
+  const alertsApiUrl = stripSlash(env.VITE_ALERTS_API_URL?.trim() || "http://localhost:8088");
   const authProviders = parseOidcProviders(env.VITE_AUTH_PROVIDERS);
   const apiAccess = env.VITE_API_ACCESS?.trim() === "cloudflare";
-  return { authMode, apiUrl, authApiUrl, billingApiUrl, spendApiUrl, templatesApiUrl, authProviders, apiAccess };
+  return { authMode, apiUrl, authApiUrl, billingApiUrl, spendApiUrl, templatesApiUrl, alertsApiUrl, authProviders, apiAccess };
 }
 
 export const config: AdminConfig = resolveConfig({
@@ -63,6 +67,7 @@ export const config: AdminConfig = resolveConfig({
   VITE_BILLING_API_URL: import.meta.env.VITE_BILLING_API_URL,
   VITE_SPEND_API_URL: import.meta.env.VITE_SPEND_API_URL,
   VITE_TEMPLATES_API_URL: import.meta.env.VITE_TEMPLATES_API_URL,
+  VITE_ALERTS_API_URL: import.meta.env.VITE_ALERTS_API_URL,
   VITE_AUTH_PROVIDERS: import.meta.env.VITE_AUTH_PROVIDERS,
   VITE_API_ACCESS: import.meta.env.VITE_API_ACCESS,
 });

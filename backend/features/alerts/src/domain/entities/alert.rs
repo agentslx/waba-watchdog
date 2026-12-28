@@ -238,6 +238,10 @@ pub struct Alert {
     pub resolved: Option<Resolved>,
     /// Later signals about the same fact (joined, not a new Alert).
     pub repeats: u32,
+    /// Version of the operator's Playbook texts current when it opened
+    /// (`None`: built-in texts; also Alerts from before ticket 40).
+    #[serde(default)]
+    pub playbook_version: Option<u32>,
 }
 
 /// The id: creation time (10 digits, so ids sort by time) + a digest of
@@ -284,6 +288,7 @@ impl Alert {
             acknowledged: None,
             resolved: None,
             repeats: 0,
+            playbook_version: None,
         }
     }
 
@@ -335,6 +340,7 @@ impl Alert {
             acknowledged: None,
             resolved: None,
             repeats: 0,
+            playbook_version: None,
         }
     }
 
@@ -410,14 +416,6 @@ impl Alert {
             AlertFacts::Reclassification(r) => r.first_seen,
             AlertFacts::Quality(q) => q.first_seen,
         }
-    }
-
-    /// Delivered to Channels? Something found on the first read of a
-    /// Template or Phone Number (connect, first poll) is shown in the app
-    /// only: the user is there right then, and a new WABA with many old
-    /// facts would flood their inbox.
-    pub fn notifies(&self) -> bool {
-        !self.first_seen()
     }
 }
 

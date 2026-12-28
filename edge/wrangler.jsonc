@@ -24,7 +24,8 @@
       { "prefix": "/spend/admin/", "domain": "spend", "origin": "http://localhost:8086", "access": true },
       { "prefix": "/templates", "domain": "templates", "origin": "http://localhost:8087" },
       { "prefix": "/templates/admin/", "domain": "templates", "origin": "http://localhost:8087", "access": true },
-      { "prefix": "/alerts", "domain": "alerts", "origin": "http://localhost:8088" }
+      { "prefix": "/alerts", "domain": "alerts", "origin": "http://localhost:8088" },
+      { "prefix": "/alerts/admin/", "domain": "alerts", "origin": "http://localhost:8088", "access": true }
     ],
     "CORS_ALLOWED_ORIGINS": "http://localhost:3000,http://localhost:3001,http://localhost:5173",
     // No Cloudflare Access locally (`access` routes skip the JWT check).

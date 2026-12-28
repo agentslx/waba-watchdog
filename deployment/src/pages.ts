@@ -243,6 +243,8 @@ export function pagesBuildEnv(input: BuildEnvInput): Record<SiteName, pulumi.Out
         VITE_SPEND_API_URL: input.apiUrl,
         // Lint rule editor: `templates` admin routes, same edge origin.
         VITE_TEMPLATES_API_URL: input.apiUrl,
+        // Alert Thresholds + Playbook editor: `alerts` admin routes, same edge origin.
+        VITE_ALERTS_API_URL: input.apiUrl,
         VITE_AUTH_PROVIDERS: input.authProviders,
         // The admin API is behind Cloudflare Access: send its cookie, log in on demand.
         VITE_API_ACCESS: input.adminApiAccess ? "cloudflare" : undefined,

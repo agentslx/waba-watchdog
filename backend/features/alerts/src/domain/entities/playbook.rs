@@ -2,11 +2,14 @@
 //! steps with deep links). The domain picks the variant and the steps; the
 //! texts are catalog keys rendered per locale (`infra-i18n`, keys
 //! `alert-*` / `playbook-*`), so the app and every Channel show the same
-//! words.
+//! words. The operator can replace those texts per locale in the admin
+//! portal ([`PlaybookContent`], versioned); an Alert keeps the version that
+//! was current when it was created ([`Alert::playbook_version`]).
 
 use shared_entities::phone_quality::QualityRating;
 
-use crate::domain::entities::alert::{Alert, AlertFacts, AlertKind, QualityFacts};
+use crate::domain::entities::alert::{Alert, AlertFacts, AlertKind};
+pub use crate::domain::entities::playbook_content::PlaybookContent;
 
 /// Which texts a Playbook uses. Each variant has `what` and `why` texts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,6 +29,74 @@ pub enum PlaybookVariant {
 }
 
 impl PlaybookVariant {
+    pub const ALL: [PlaybookVariant; 6] = [
+        PlaybookVariant::ImpendingMarketing,
+        PlaybookVariant::ImpendingOther,
+        PlaybookVariant::AppliedMarketing,
+        PlaybookVariant::AppliedOther,
+        PlaybookVariant::QualityYellow,
+        PlaybookVariant::QualityRed,
+    ];
+
+    /// Wire and storage name (`impending_marketing`, ...).
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::ImpendingMarketing => "impending_marketing",
+            Self::ImpendingOther => "impending_other",
+            Self::AppliedMarketing => "applied_marketing",
+            Self::AppliedOther => "applied_other",
+            Self::QualityYellow => "quality_yellow",
+            Self::QualityRed => "quality_red",
+        }
+    }
+
+    pub fn parse(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|v| v.key() == key)
+    }
+
+    /// The Alert type it belongs to.
+    pub fn alert_kind(self) -> AlertKind {
+        match self {
+            Self::ImpendingMarketing | Self::ImpendingOther => AlertKind::ReclassificationImpending,
+            Self::AppliedMarketing | Self::AppliedOther => AlertKind::ReclassificationApplied,
+            Self::QualityYellow | Self::QualityRed => AlertKind::QualityDowngrade,
+        }
+    }
+
+    /// Its next steps, in order.
+    pub fn steps(self) -> &'static [Step] {
+        match self {
+            Self::ImpendingMarketing => &[
+                Step::LintWording,
+                Step::SplitPromotion,
+                Step::ReviewTemplate,
+                Step::ExpectCost,
+            ],
+            Self::ImpendingOther | Self::AppliedOther => &[Step::ReviewTemplate, Step::ConfirmUse],
+            Self::AppliedMarketing => &[
+                Step::ReviewTemplate,
+                Step::Appeal,
+                Step::ResubmitRewrite,
+                Step::ExpectCost,
+                Step::WatchFrequencyCap,
+            ],
+            // Medium: watch first, no need to stop campaigns yet.
+            Self::QualityYellow => &[
+                Step::ReviewRecentSends,
+                Step::CheckOptIn,
+                Step::CheckQualityInsights,
+                Step::ReviewPhoneNumber,
+            ],
+            Self::QualityRed => &[
+                Step::ReviewRecentSends,
+                Step::PauseColdSends,
+                Step::CheckOptIn,
+                Step::CheckQualityInsights,
+                Step::ReviewPhoneNumber,
+            ],
+        }
+    }
+
     /// Catalog name (`playbook-<name>-what`, `playbook-<name>-why`).
     pub fn as_str(self) -> &'static str {
         match self {
@@ -71,6 +142,46 @@ pub enum Step {
 }
 
 impl Step {
+    pub const ALL: [Step; 13] = [
+        Step::LintWording,
+        Step::SplitPromotion,
+        Step::ReviewTemplate,
+        Step::Appeal,
+        Step::ResubmitRewrite,
+        Step::ExpectCost,
+        Step::WatchFrequencyCap,
+        Step::ConfirmUse,
+        Step::ReviewRecentSends,
+        Step::PauseColdSends,
+        Step::CheckOptIn,
+        Step::CheckQualityInsights,
+        Step::ReviewPhoneNumber,
+    ];
+
+    /// Wire and storage name (`lint_wording`, ...).
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::LintWording => "lint_wording",
+            Self::SplitPromotion => "split_promotion",
+            Self::ReviewTemplate => "review_template",
+            Self::Appeal => "appeal",
+            Self::ResubmitRewrite => "resubmit_rewrite",
+            Self::ExpectCost => "expect_cost",
+            Self::WatchFrequencyCap => "watch_frequency_cap",
+            Self::ConfirmUse => "confirm_use",
+            Self::ReviewRecentSends => "review_recent_sends",
+            Self::PauseColdSends => "pause_cold_sends",
+            Self::CheckOptIn => "check_opt_in",
+            Self::CheckQualityInsights => "check_quality_insights",
+            Self::ReviewPhoneNumber => "review_phone_number",
+        }
+    }
+
+    pub fn parse(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|s| s.key() == key)
+    }
+
+    /// Catalog name (`playbook-step-<name>`).
     pub fn as_str(self) -> &'static str {
         match self {
             Self::LintWording => "lint-wording",
@@ -144,6 +255,9 @@ pub struct PlaybookStep {
 pub struct Playbook {
     pub variant: PlaybookVariant,
     pub steps: Vec<PlaybookStep>,
+    /// The operator's texts (admin portal) that replace the built-in ones,
+    /// per locale and field; `None` = built-in only.
+    pub custom: Option<PlaybookContent>,
 }
 
 impl Playbook {
@@ -165,82 +279,72 @@ fn safe_id(id: &str) -> Option<String> {
     ((1..=32).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_digit())).then(|| id.to_owned())
 }
 
-fn step(step: Step, link: Option<DeepLink>) -> PlaybookStep {
-    PlaybookStep { step, link }
-}
-
-/// The Playbook of a quality Alert.
-fn quality_playbook(q: &QualityFacts) -> Playbook {
-    let phone = safe_id(&q.phone.phone_number_id)
-        .map(|phone_number_id| DeepLink::PhoneNumber { phone_number_id });
-    let variant = match q.to_rating {
-        QualityRating::Red => PlaybookVariant::QualityRed,
-        _ => PlaybookVariant::QualityYellow,
-    };
-    let mut steps = vec![
-        step(Step::ReviewRecentSends, None),
-        step(Step::PauseColdSends, None),
-        step(Step::CheckOptIn, None),
-        step(Step::CheckQualityInsights, None),
-        step(Step::ReviewPhoneNumber, phone),
-    ];
-    if q.to_rating == QualityRating::Yellow {
-        // Medium: watch first, no need to stop campaigns yet.
-        steps.retain(|s| s.step != Step::PauseColdSends);
+/// The variant of one Alert.
+pub fn variant_for(alert: &Alert) -> PlaybookVariant {
+    match &alert.facts {
+        AlertFacts::Quality(q) => match q.to_rating {
+            QualityRating::Red => PlaybookVariant::QualityRed,
+            _ => PlaybookVariant::QualityYellow,
+        },
+        AlertFacts::Reclassification(r) => match (alert.kind, r.to_is("MARKETING")) {
+            (AlertKind::ReclassificationImpending, true) => PlaybookVariant::ImpendingMarketing,
+            (AlertKind::ReclassificationImpending, false) => PlaybookVariant::ImpendingOther,
+            (AlertKind::ReclassificationApplied, true) => PlaybookVariant::AppliedMarketing,
+            (AlertKind::ReclassificationApplied, false) | (AlertKind::QualityDowngrade, _) => {
+                PlaybookVariant::AppliedOther
+            }
+        },
     }
-    Playbook { variant, steps }
 }
 
-/// The Playbook of one Alert.
+/// The built-in Playbook of one Alert (no operator texts; see
+/// `usecases::playbook::playbook_of`).
 pub fn playbook_for(alert: &Alert) -> Playbook {
+    let variant = variant_for(alert);
     let r = match &alert.facts {
         AlertFacts::Reclassification(r) => r,
-        AlertFacts::Quality(q) => return quality_playbook(q),
+        AlertFacts::Quality(q) => {
+            let phone = safe_id(&q.phone.phone_number_id)
+                .map(|phone_number_id| DeepLink::PhoneNumber { phone_number_id });
+            return Playbook {
+                variant,
+                steps: variant
+                    .steps()
+                    .iter()
+                    .map(|&step| PlaybookStep {
+                        step,
+                        link: (step == Step::ReviewPhoneNumber)
+                            .then(|| phone.clone())
+                            .flatten(),
+                    })
+                    .collect(),
+                custom: None,
+            };
+        }
     };
     let id = safe_id(&r.template.template_id);
-    let detail = id
-        .clone()
-        .map(|template_id| DeepLink::TemplateDetail { template_id });
-    let lint = id.clone().map(|template_id| DeepLink::Lint { template_id });
-    let appeal = id.map(|template_id| DeepLink::AppealPack {
-        template_id,
-        revision: r.revision,
-    });
-    let marketing = r.to_is("MARKETING");
-    let (variant, steps) = match (alert.kind, marketing) {
-        (AlertKind::ReclassificationImpending, true) => (
-            PlaybookVariant::ImpendingMarketing,
-            vec![
-                step(Step::LintWording, lint),
-                step(Step::SplitPromotion, None),
-                step(Step::ReviewTemplate, detail),
-                step(Step::ExpectCost, None),
-            ],
-        ),
-        (AlertKind::ReclassificationImpending, false) => (
-            PlaybookVariant::ImpendingOther,
-            vec![
-                step(Step::ReviewTemplate, detail),
-                step(Step::ConfirmUse, None),
-            ],
-        ),
-        (AlertKind::ReclassificationApplied, true) => (
-            PlaybookVariant::AppliedMarketing,
-            vec![
-                step(Step::ReviewTemplate, detail),
-                step(Step::Appeal, appeal),
-                step(Step::ResubmitRewrite, lint),
-                step(Step::ExpectCost, None),
-                step(Step::WatchFrequencyCap, None),
-            ],
-        ),
-        (AlertKind::ReclassificationApplied, false) | (AlertKind::QualityDowngrade, _) => (
-            PlaybookVariant::AppliedOther,
-            vec![
-                step(Step::ReviewTemplate, detail),
-                step(Step::ConfirmUse, None),
-            ],
-        ),
+    let link = |step: Step| {
+        let template_id = id.clone()?;
+        Some(match step {
+            Step::LintWording | Step::ResubmitRewrite => DeepLink::Lint { template_id },
+            Step::ReviewTemplate => DeepLink::TemplateDetail { template_id },
+            Step::Appeal => DeepLink::AppealPack {
+                template_id,
+                revision: r.revision,
+            },
+            _ => return None,
+        })
     };
-    Playbook { variant, steps }
+    Playbook {
+        variant,
+        steps: variant
+            .steps()
+            .iter()
+            .map(|&step| PlaybookStep {
+                step,
+                link: link(step),
+            })
+            .collect(),
+        custom: None,
+    }
 }

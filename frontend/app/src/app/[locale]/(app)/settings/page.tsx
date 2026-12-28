@@ -2,6 +2,7 @@ import { Card, EmptyState, PageHeader } from "@waba/ui";
 import { Settings } from "lucide-react";
 import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { AlertThresholds } from "@/components/alert-thresholds";
 import { MetaConnections } from "@/components/meta-connections";
 import { WorkspaceSettingsForm } from "@/components/workspace-settings-form";
 import { UnlessFeatureOff } from "@/lib/features";
@@ -29,6 +30,11 @@ export default async function SettingsPage({ params }: LocalePageProps) {
       <UnlessFeatureOff name="waba_connections">
         <div className="mb-6 max-w-2xl">
           <MetaConnections />
+        </div>
+      </UnlessFeatureOff>
+      <UnlessFeatureOff name="alerts">
+        <div className="mb-6 max-w-2xl">
+          <AlertThresholds />
         </div>
       </UnlessFeatureOff>
       <EmptyState title={t("emptyTitle")} body={t("emptyBody")} icon={<Settings className="size-6" />} />

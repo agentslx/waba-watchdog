@@ -141,6 +141,61 @@
     },
     "notEmailedQuality": "Chúng tôi phát hiện xếp hạng này khi đọc số điện thoại lần đầu, nên cảnh báo chỉ hiển thị tại đây và không gửi email."
   },
+  "alertThresholds": {
+    "title": "Ngưỡng cảnh báo",
+    "description": "Chọn những cảnh báo nào được gửi đến các kênh của bạn cho không gian làm việc này. Thay đổi áp dụng cho các cảnh báo tạo từ bây giờ; các cảnh báo hiện có giữ nguyên.",
+    "loading": "Đang tải ngưỡng cảnh báo…",
+    "loadFailed": "Không thể tải ngưỡng cảnh báo",
+    "retry": "Thử lại",
+    "readOnly": "Chỉ chủ sở hữu không gian làm việc mới có thể thay đổi các ngưỡng này.",
+    "disabled": "Ngưỡng cảnh báo hiện chưa khả dụng cho không gian làm việc này.",
+    "source": {
+      "default": "Mặc định",
+      "workspace": "Riêng cho không gian làm việc này"
+    },
+    "defaultValue": "Mặc định: {value}",
+    "useDefault": "Dùng mặc định",
+    "save": "Lưu",
+    "saving": "Đang lưu…",
+    "saved": "Đã lưu. Các cảnh báo mới sẽ dùng giá trị này.",
+    "cleared": "Đã khôi phục mặc định. Các cảnh báo mới sẽ dùng giá trị mặc định.",
+    "saveFailed": "Không thể lưu ngưỡng này",
+    "on": "Bật",
+    "off": "Tắt",
+    "range": "Từ {min} đến {max}",
+    "unitLabel": {
+      "minutes": "phút",
+      "hours": "giờ",
+      "percent": "%"
+    },
+    "items": {
+      "reclassification_min_severity": {
+        "label": "Mức độ nghiêm trọng thấp nhất được gửi đến kênh",
+        "description": "Cảnh báo phân loại lại dưới mức này vẫn hiển thị trong ứng dụng nhưng không được gửi đến các kênh của bạn. Đã bị chuyển sang Marketing là mức Nghiêm trọng, sắp bị chuyển sang Marketing là mức Quan trọng, phân loại lại sang các danh mục khác là mức Thông tin.",
+        "options": {
+          "info": "Thông tin (gửi tất cả)",
+          "warning": "Quan trọng và Nghiêm trọng",
+          "critical": "Chỉ Nghiêm trọng"
+        }
+      },
+      "reclassification_notify_first_seen": {
+        "label": "Gửi các trường hợp phân loại lại phát hiện ở lần đọc đầu tiên",
+        "description": "Gửi cả các trường hợp phân loại lại chúng tôi phát hiện khi đọc mẫu tin nhắn lần đầu (khi bạn kết nối WABA hoặc ở lần đồng bộ đầu tiên). Khi tắt, chúng chỉ hiển thị trong ứng dụng, để một WABA mới có nhiều lần phân loại lại cũ không làm tràn hộp thư của bạn."
+      },
+      "quality_min_rating": {
+        "label": "Mức xếp hạng chất lượng thấp nhất được gửi đến kênh",
+        "description": "Mỗi lần xếp hạng chất lượng giảm đều có cảnh báo trong ứng dụng. Chọn những lần giảm nào cũng được gửi đến các kênh của bạn: mọi lần giảm xuống chất lượng trung bình hoặc thấp, hay chỉ khi giảm xuống chất lượng thấp.",
+        "options": {
+          "yellow": "Trung bình và thấp (gửi tất cả)",
+          "red": "Chỉ chất lượng thấp"
+        }
+      },
+      "quality_notify_first_seen": {
+        "label": "Gửi xếp hạng thấp phát hiện ở lần đọc đầu tiên",
+        "description": "Gửi cả xếp hạng trung bình hoặc thấp chúng tôi phát hiện khi đọc số điện thoại lần đầu (khi bạn kết nối WABA hoặc ở lần đồng bộ đầu tiên). Khi tắt, xếp hạng này chỉ hiển thị trong ứng dụng."
+      }
+    }
+  },
   "templates": {
     "title": "Mẫu tin nhắn",
     "description": "Theo dõi danh mục của từng mẫu tin nhắn và sớm phát hiện việc phân loại lại từ Utility sang Marketing.",
@@ -503,7 +558,9 @@
     "appeal_pack_not_in_plan": "Gói dịch vụ của bạn không bao gồm Bộ hồ sơ kháng nghị.",
     "reclassification_not_found": "Mẫu tin nhắn này không có lần phân loại lại nào để kháng nghị.",
     "alert_not_found": "Không tìm thấy cảnh báo này.",
-    "alert_resolved": "Cảnh báo này đã được xử lý."
+    "alert_resolved": "Cảnh báo này đã được xử lý.",
+    "threshold_not_found": "Ngưỡng cảnh báo này không còn tồn tại. Vui lòng tải lại trang và thử lại.",
+    "threshold_invalid_value": "Giá trị này không được phép cho ngưỡng này."
   },
   "onboarding": {
     "title": "Thiết lập không gian làm việc",

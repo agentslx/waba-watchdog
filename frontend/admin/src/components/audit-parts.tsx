@@ -17,6 +17,9 @@ const ACTION_KEYS = {
   "spend.rate_card.uploaded": "rateCardUploaded",
   "lint_rule.set": "lintRuleSet",
   "lint_rule.delete": "lintRuleDeleted",
+  "alerts.threshold.set": "thresholdSet",
+  "alerts.threshold.cleared": "thresholdCleared",
+  "alerts.playbook.saved": "playbookSaved",
 } as const;
 
 export function ActionName({ action }: { action: string }) {
