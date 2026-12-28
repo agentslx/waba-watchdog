@@ -52,6 +52,12 @@ export interface DomainContext {
    * `meta_webhook_verify_token`.
    */
   metaAppId?: string;
+  /**
+   * The product Telegram bot (ticket 25, docs/runbooks/third-party-setup.md
+   * item 19): `TELEGRAM_BOT_USERNAME` of `alerts`, without `@`. Unset =
+   * Telegram Channels unavailable. Needs the secret `telegram_bot_token`.
+   */
+  telegramBotUsername?: string;
 }
 
 export type PaddleEnvironment = "sandbox" | "production";
@@ -204,6 +210,12 @@ export const secrets = {
     config: "metaWebhookVerifyToken",
     required: false,
     description: "Verify token of the product Meta app's webhook (ingest only, Tech Provider)",
+  },
+  // Optional: only read when `telegramBotUsername` is set (index.ts checks both).
+  telegram_bot_token: {
+    config: "telegramBotToken",
+    required: false,
+    description: "Token of the product Telegram bot from @BotFather (alerts only, Telegram Channels)",
   },
   // Optional: only read when `googleClientId` is set (index.ts checks both).
   oidc_google_client_secret: {
@@ -458,10 +470,13 @@ export const domains: DomainSpec[] = [
   {
     // Alerts (ticket 23): Alert-worthy signals in (`reclassification.detected`
     // from templates), Alerts + Playbooks, outbox delivery by email (SES) to
-    // the Workspace owner, retried by `deliver-alerts`. Ticket 25 adds chat
-    // Channels. Consumes only: no `publishes`.
+    // the Workspace owner, retried by `deliver-alerts`. Ticket 25: Channels
+    // (Slack, Discord, Telegram, email recipients), routing per Alert type,
+    // per-Channel language. Consumes only: no `publishes`.
     name: "alerts",
-    secrets: ["auth_verification_keys"],
+    // Cipher keys seal Slack / Discord webhook URLs (ticket 25); the bot
+    // token is read only when `telegramBotUsername` is set.
+    secrets: ["auth_verification_keys", "cipher_master_keys", "telegram_bot_token"],
     sendsEmail: true,
     subscribes: ["reclassification.detected"],
     schedules: [{ name: "deliver-alerts", expression: "rate(5 minutes)" }],
@@ -479,6 +494,12 @@ export const domains: DomainSpec[] = [
       alert_signal: "readwrite",
       alert_active: "readwrite",
       alert_delivery: "readwrite",
+      // Channels (ticket 25): settings, 'send test' cooldown, Telegram
+      // link codes and the bot's update offset.
+      alert_channel: "readwrite",
+      alert_channel_test: "readwrite",
+      alert_telegram_link: "readwrite",
+      alert_telegram_offset: "readwrite",
       // Alert Thresholds (admin defaults, Workspace overrides) and operator
       // Playbook texts (ticket 40); operator changes are audited.
       alert_threshold_default: "readwrite",
@@ -490,6 +511,7 @@ export const domains: DomainSpec[] = [
       ...authEnv(ctx),
       // Deep links in Alert messages.
       ...(ctx.appUrl ? { APP_URL: ctx.appUrl } : {}),
+      ...(ctx.telegramBotUsername ? { TELEGRAM_BOT_USERNAME: ctx.telegramBotUsername } : {}),
     }),
     routes: [
       { prefix: "/alerts" },

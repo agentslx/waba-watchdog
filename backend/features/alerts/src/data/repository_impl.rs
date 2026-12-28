@@ -12,11 +12,10 @@ use crate::data::datasources::db_datasource::{
     DeliveryRow, kind_partition, state_partition,
 };
 use crate::domain::entities::alert::Alert;
-use crate::domain::entities::channel::{Address, Channel, OWNER_EMAIL, ResolvedChannel};
 use crate::domain::entities::delivery::Delivery;
 use crate::domain::repositories::{
-    AlertFilter, AlertRepository, ChannelDirectory, JoinAlert, OpenAlert, OutboxRepository, Rev,
-    StoreError, Stored, WorkspaceDirectory,
+    AlertFilter, AlertRepository, JoinAlert, OpenAlert, OutboxRepository, Rev, StoreError, Stored,
+    WorkspaceDirectory,
 };
 
 pub(crate) fn storage(e: Error) -> StoreError {
@@ -26,11 +25,11 @@ pub(crate) fn storage(e: Error) -> StoreError {
     }
 }
 
-fn rev(v: Version) -> Rev {
+pub(crate) fn rev(v: Version) -> Rev {
     Rev(Arc::new(v))
 }
 
-fn version(r: &Rev) -> Result<&Version, StoreError> {
+pub(crate) fn version(r: &Rev) -> Result<&Version, StoreError> {
     r.0.downcast_ref::<Version>()
         .ok_or_else(|| StoreError::Storage("foreign revision".into()))
 }
@@ -268,7 +267,7 @@ impl OutboxRepository for DbOutbox {
     }
 }
 
-fn directory_error(e: DirectoryError) -> StoreError {
+pub(crate) fn directory_error(e: DirectoryError) -> StoreError {
     StoreError::Storage(e.to_string())
 }
 
@@ -316,58 +315,5 @@ impl WorkspaceDirectory for DirectoryWorkspaces {
             .into_iter()
             .next()
             .map(|m| (m.workspace_id, m.role == "owner")))
-    }
-}
-
-/// Ticket 23: the one implicit Channel, email to the Workspace owner in
-/// the owner's language. Ticket 25 adds stored Channels here.
-#[derive(Clone)]
-pub struct OwnerEmailChannels {
-    directory: Directory,
-}
-
-impl OwnerEmailChannels {
-    pub fn new(db: Db) -> Self {
-        Self {
-            directory: Directory::new(db),
-        }
-    }
-}
-
-#[async_trait]
-impl ChannelDirectory for OwnerEmailChannels {
-    async fn channels(&self, _ws: &str) -> Result<Vec<Channel>, StoreError> {
-        Ok(vec![Channel::owner_email()])
-    }
-
-    async fn resolve(
-        &self,
-        ws: &str,
-        channel_id: &str,
-    ) -> Result<Option<ResolvedChannel>, StoreError> {
-        if channel_id != OWNER_EMAIL {
-            return Ok(None);
-        }
-        let Some(w) = self
-            .directory
-            .workspace(ws)
-            .await
-            .map_err(directory_error)?
-        else {
-            return Ok(None);
-        };
-        let Some(owner) = self
-            .directory
-            .user(&w.owner_id)
-            .await
-            .map_err(directory_error)?
-        else {
-            return Ok(None);
-        };
-        Ok(Some(ResolvedChannel {
-            channel: Channel::owner_email(),
-            address: Address::Email { to: owner.email },
-            recipient_locale: owner.language,
-        }))
     }
 }

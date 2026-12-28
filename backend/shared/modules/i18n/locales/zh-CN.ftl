@@ -48,3 +48,9 @@ playbook-step-confirm-use = 无需紧急处理。请确认该模板仍符合您�
 playbook-link-template = 查看模板历史
 playbook-link-lint = 用 Lint 检查
 playbook-link-appeal = 打开申诉材料包
+
+## Alert Channels (ticket 25)
+channel-test-title = 来自 WABA Watchdog 的测试消息
+channel-test-body = 此渠道已设置完成：渠道“{ $channel }”的告警将发送到这里。
+channel-test-link = 管理渠道
+channel-footer = 您收到此告警，是因为此渠道已添加到某个 WABA Watchdog 工作区。WABA Watchdog 只做分析和建议，绝不会更改您 WhatsApp 账户中的任何内容。

@@ -48,3 +48,9 @@ playbook-step-confirm-use = Không cần xử lý gấp. Hãy kiểm tra mẫu t
 playbook-link-template = Xem lịch sử mẫu tin nhắn
 playbook-link-lint = Kiểm tra bằng Lint
 playbook-link-appeal = Mở Bộ hồ sơ kháng nghị
+
+## Alert Channels (ticket 25)
+channel-test-title = Tin nhắn thử từ WABA Watchdog
+channel-test-body = Kênh này đã được thiết lập: cảnh báo của kênh “{ $channel }” sẽ được gửi đến đây.
+channel-test-link = Quản lý kênh
+channel-footer = Bạn nhận được cảnh báo này vì kênh này đã được thêm vào một không gian làm việc WABA Watchdog. WABA Watchdog chỉ phân tích và đưa ra khuyến nghị, không bao giờ thay đổi bất cứ điều gì trong tài khoản WhatsApp của bạn.

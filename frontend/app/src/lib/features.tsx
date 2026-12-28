@@ -20,7 +20,8 @@ export type FeatureName =
   | "tech_provider"
   | "appeal_pack"
   | "appeal_pack_ai_text"
-  | "alerts";
+  | "alerts"
+  | "alert_channels";
 
 const STALE_MS = 30_000;
 

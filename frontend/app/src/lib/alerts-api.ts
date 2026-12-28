@@ -4,6 +4,9 @@
 // GET /alerts/settings, PUT /alerts/settings/thresholds/{key}. Alert texts (title, summary, Playbook) come
 // rendered from the backend in `locale`, so the app and the email say the same.
 // Ids are strings; times are Unix seconds. Advisory only: nothing here acts on Meta.
+// Channels (ticket 25): /alerts/channels CRUD, POST /alerts/channels/{id}/test, Telegram
+// chat linking (POST /alerts/channels/telegram/links, GET .../links/{code}). Webhook URLs
+// are secrets: sent once, returned masked (`target`).
 import { check, createJsonApi, decoder, JsonApiError } from "@waba/auth";
 import { API_ERROR_CODES } from "./api";
 import type { Auth } from "./auth/context";
@@ -51,13 +54,22 @@ export interface Playbook {
   steps: PlaybookStep[];
 }
 
+export type ChannelKind = "email" | "slack" | "discord" | "telegram";
+export const CHANNEL_KINDS: ChannelKind[] = ["slack", "discord", "telegram", "email"];
+
 export interface Delivery {
-  channel: "email" | "slack" | "discord" | "telegram";
+  /** `owner-email` or an added Channel's id. */
+  channel_id: string;
+  /** Name of an added Channel; null: owner email or a removed Channel. */
+  channel_name: string | null;
+  channel: ChannelKind;
   status: "pending" | "delivered" | "failed" | "skipped";
   attempts: number;
   last_attempt_at: number | null;
   next_attempt_at: number | null;
   delivered_at: number | null;
+  /** Last failure reason from the Channel (no addresses or tokens). */
+  last_error: string | null;
 }
 
 export interface AlertDetail {
@@ -72,6 +84,20 @@ export const ALERT_ERROR_CODES = [
   "alert_not_found",
   "alert_resolved",
   "invalid_query",
+  "invalid_channel_name",
+  "invalid_locale",
+  "invalid_alert_type",
+  "invalid_email",
+  "invalid_webhook_url",
+  "invalid_channel",
+  "telegram_unavailable",
+  "telegram_link_pending",
+  "telegram_link_not_found",
+  "channel_limit_reached",
+  "channel_not_found",
+  "channel_not_editable",
+  "channel_not_removable",
+  "channel_test_cooldown",
   "threshold_not_found",
   "threshold_invalid_value",
 ] as const;
@@ -139,6 +165,97 @@ export const changeAlert = (token: string, id: string, action: "acknowledge" | "
     decodeOne,
   );
 
+// --- Channels (ticket 25) ---
+
+export interface Channel {
+  id: string;
+  kind: ChannelKind;
+  /** The owner email Channel: always there, only routing and language change. */
+  owner: boolean;
+  /** Empty for the owner email Channel. */
+  name: string;
+  /** Email address, Telegram chat title, or masked webhook URL; owner: the owner's address. */
+  target: string | null;
+  /** Language override; null = the recipient's language, else English. */
+  locale: string | null;
+  /** null = every Alert type (also types added later). */
+  alert_types: AlertType[] | null;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface ChannelList {
+  channels: Channel[];
+  telegram: { available: boolean };
+  max: number;
+}
+
+export interface NewChannel {
+  kind: ChannelKind;
+  name: string;
+  locale: string | null;
+  alert_types: AlertType[] | null;
+  email?: string;
+  webhook_url?: string;
+  telegram_link?: string;
+}
+
+/** A change: absent fields stay; `locale: null` clears, `alert_types: null` = every type. */
+export type ChannelPatch = Partial<Omit<NewChannel, "kind">>;
+
+export interface ChannelTest {
+  status: "delivered" | "failed";
+  retryable: boolean;
+  reason: string | null;
+}
+
+export interface TelegramLink {
+  code: string;
+  chat_url: string;
+  group_url: string;
+  expires_at: number;
+}
+
+export interface TelegramLinkState {
+  status: "pending" | "linked";
+  chat_title: string | null;
+}
+
+const channelShape = check.shape({ id: check.string, kind: check.string, owner: check.boolean, name: check.string });
+const decodeChannels = decoder<ChannelList>(
+  "ChannelList",
+  check.shape({ channels: check.arrayOf(channelShape), telegram: check.shape({ available: check.boolean }), max: check.number }),
+);
+const decodeChannel = decoder<{ channel: Channel }>("Channel", check.shape({ channel: channelShape }));
+const decodeTest = decoder<ChannelTest>("ChannelTest", check.shape({ status: check.string, retryable: check.boolean }));
+const decodeLink = decoder<TelegramLink>(
+  "TelegramLink",
+  check.shape({ code: check.string, chat_url: check.string, group_url: check.string }),
+);
+const decodeLinkState = decoder<TelegramLinkState>("TelegramLinkState", check.shape({ status: check.string }));
+
+const channelsUrl = () => `${config.alertsApiUrl}/alerts/channels`;
+const channelUrl = (id: string) => `${channelsUrl()}/${encodeURIComponent(id)}`;
+
+export const listChannels = (token: string) => api.request(channelsUrl(), "GET", token, undefined, decodeChannels);
+
+export const createChannel = (token: string, body: NewChannel) =>
+  api.request(channelsUrl(), "POST", token, body, decodeChannel).then((r) => r.channel);
+
+export const updateChannel = (token: string, id: string, patch: ChannelPatch) =>
+  api.request(channelUrl(id), "PATCH", token, patch, decodeChannel).then((r) => r.channel);
+
+export const removeChannel = (token: string, id: string) =>
+  api.request<null>(channelUrl(id), "DELETE", token);
+
+export const testChannel = (token: string, id: string) =>
+  api.request(`${channelUrl(id)}/test`, "POST", token, undefined, decodeTest);
+
+export const startTelegramLink = (token: string) =>
+  api.request(`${channelsUrl()}/telegram/links`, "POST", token, undefined, decodeLink);
+
+export const checkTelegramLink = (token: string, code: string) =>
+  api.request(`${channelsUrl()}/telegram/links/${encodeURIComponent(code)}`, "GET", token, undefined, decodeLinkState);
 // --- Alert thresholds (ticket 40) ---
 
 export type ThresholdKind = "bool" | "int" | "choice";

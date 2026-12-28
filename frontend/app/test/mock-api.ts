@@ -44,6 +44,12 @@
 // /alerts/{id}/acknowledge|resolve over `MOCK_ALERTS` (texts in English for every
 // `locale`), seeded with the same first WABA 1001 connection; `alerts` off: 403
 // feature_disabled; resolved Alerts answer 409 alert_resolved.
+// Channels (ticket 25): /alerts/channels CRUD per Workspace (owner email first, not
+// removable; webhook URLs must be on hooks.slack.com / discord.com, returned masked),
+// POST .../{id}/test (outcome from `setChannelTestOutcome`, 429 channel_test_cooldown on a
+// second test within the cooldown unless `MockApi.testCooldown` is 0), Telegram links
+// (`setTelegramAvailable`, a link turns `linked` after `telegramLinkAfter` checks or with
+// `linkTelegram(code, title)`); `alert_channels` off: 403 feature_disabled.
 // Alert thresholds (ticket 40): GET /alerts/settings, PUT /alerts/settings/thresholds/{key}
 // over `MOCK_ALERT_THRESHOLDS` with per-Workspace overrides kept for the session (null
 // clears; 422 threshold_invalid_value, 404 threshold_not_found); `setThresholdsEditable(false)`
@@ -88,7 +94,7 @@ import type {
 import type { Finding, LintRequest, LintResult, LintReview, LintUsage, ReviewFailure } from "../src/lib/lint-api";
 import type { AppealDraft, AppealPack } from "../src/lib/appeal-api";
 import type { TemplateDetail } from "../src/lib/templates-api";
-import type { AlertDetail, AlertThreshold, ThresholdValue } from "../src/lib/alerts-api";
+import type { AlertDetail, AlertThreshold, AlertType, Channel, ChannelTest, ThresholdValue } from "../src/lib/alerts-api";
 
 const body = (text: string, extra: object[] = []) => [{ type: "BODY", text }, ...extra];
 
@@ -184,7 +190,7 @@ export const MOCK_ALERTS: AlertDetail[] = [
       first_seen: false, created_at: 1798400000, updated_at: 1798400000, repeats: 0, acknowledged: null, resolved: null,
     },
     playbook: playbookImpending,
-    deliveries: [{ channel: "email", status: "delivered", attempts: 1, last_attempt_at: 1798400000, next_attempt_at: null, delivered_at: 1798400000 }],
+    deliveries: [{ channel_id: "owner-email", channel_name: null, channel: "email", status: "delivered", attempts: 1, last_attempt_at: 1798400000, next_attempt_at: null, delivered_at: 1798400000, last_error: null }],
   },
   {
     alert: {
@@ -204,7 +210,10 @@ export const MOCK_ALERTS: AlertDetail[] = [
         { text: "If the Template is transactional, appeal the change in WhatsApp Manager by 2027-02-17.", link: { kind: "appeal", path: "/templates/appeal/?id=3004&revision=2", label: "Open the Appeal Pack" } },
       ],
     },
-    deliveries: [{ channel: "email", status: "failed", attempts: 6, last_attempt_at: 1798540000, next_attempt_at: null, delivered_at: null }],
+    deliveries: [
+      { channel_id: "owner-email", channel_name: null, channel: "email", status: "delivered", attempts: 1, last_attempt_at: 1798500000, next_attempt_at: null, delivered_at: 1798500000, last_error: null },
+      { channel_id: "c0ffee00000000000000000000000001", channel_name: "#ops-alerts", channel: "slack", status: "failed", attempts: 6, last_attempt_at: 1798540000, next_attempt_at: null, delivered_at: null, last_error: "HTTP 404: no_service" },
+    ],
   },
 ];
 
@@ -338,7 +347,18 @@ export const MOCK_FEATURES = {
   appeal_pack: true,
   appeal_pack_ai_text: true,
   alerts: true,
+  alert_channels: true,
 } as const;
+
+/** Most Channels per Workspace (owner email included), as the backend. */
+export const MOCK_CHANNEL_MAX = 20;
+const CHANNEL_LOCALES = ["en", "es-419", "pt-BR", "id", "zh-CN", "vi"];
+const WEBHOOK_HOSTS: Record<string, RegExp> = {
+  slack: /^https:\/\/hooks\.slack\.com\/services\//,
+  discord: /^https:\/\/(discord|discordapp)\.com\/api\/webhooks\//,
+};
+const maskWebhook = (url: string) => `${new URL(url).host}/…${url.slice(-4)}`;
+const ALERT_TYPE_NAMES: AlertType[] = ["reclassification_impending", "reclassification_applied"];
 
 /** The AI appeal text the fake model drafts. */
 export const MOCK_APPEAL_TEXT = "Hello Meta Support team, please review the Category of shipping_notice. [Your name]";
@@ -428,6 +448,11 @@ function thresholdValid(th: AlertThreshold, v: ThresholdValue): boolean {
 const ALERTS_API = /^https?:\/\/[^/]+\/alerts(\?.*)?$/;
 const ALERT_API = /^https?:\/\/[^/]+\/alerts\/[^/?]+(\?.*)?$/;
 const ALERT_ACTION_API = /^https?:\/\/[^/]+\/alerts\/[^/?]+\/(acknowledge|resolve)(\?.*)?$/;
+const CHANNELS_API = /^https?:\/\/[^/]+\/alerts\/channels$/;
+const CHANNEL_API = /^https?:\/\/[^/]+\/alerts\/channels\/[^/]+$/;
+const CHANNEL_TEST_API = /^https?:\/\/[^/]+\/alerts\/channels\/[^/]+\/test$/;
+const TELEGRAM_LINKS_API = /^https?:\/\/[^/]+\/alerts\/channels\/telegram\/links$/;
+const TELEGRAM_LINK_API = /^https?:\/\/[^/]+\/alerts\/channels\/telegram\/links\/[^/]+$/;
 const REVIEW_API = /^https?:\/\/[^/]+\/templates\/lint\/reviews\/[^/]+$/;
 const APPEAL_API = /^https?:\/\/[^/]+\/templates\/catalog\/[^/?]+\/appeal-pack(\?.*)?$/;
 const APPEAL_DRAFT_API = /^https?:\/\/[^/]+\/templates\/catalog\/[^/?]+\/appeal-pack\/draft(\?.*)?$/;
@@ -637,6 +662,202 @@ export class MockApi {
 
   /** Alerts per Workspace id, newest first (`MOCK_ALERTS` arrive with the first connection). */
   readonly alerts = new Map<string, AlertDetail[]>();
+
+  /** Stored Channels per Workspace id (the owner email only once changed). */
+  readonly channels = new Map<string, Channel[]>();
+  private channelSeq = 0;
+  private telegramAvailable = true;
+  /** Checks until a pending Telegram link turns `linked` by itself (0 = never). */
+  telegramLinkAfter = 1;
+  private readonly telegramLinks = new Map<string, { workspaceId: string; checks: number; chat: string | null }>();
+  private channelTestOutcome: ChannelTest = { status: "delivered", retryable: false, reason: null };
+  /** Test-send cooldown in calls (1 = a second test of the same Channel is refused once). */
+  testCooldown = 0;
+  private readonly lastTests = new Set<string>();
+  /** Channel ids tested, in order. */
+  readonly channelTests: string[] = [];
+
+  /** The product Telegram bot is configured (default true). */
+  setTelegramAvailable(available: boolean): void {
+    this.telegramAvailable = available;
+  }
+
+  /** The chat `title` sent `/start <code>` to the bot. */
+  linkTelegram(code: string, title = "Ops team"): void {
+    const link = this.telegramLinks.get(code);
+    if (link) link.chat = title;
+  }
+
+  /** How the next "Send test" ends (default delivered). */
+  setChannelTestOutcome(outcome: ChannelTest): void {
+    this.channelTestOutcome = outcome;
+  }
+
+  private ownerChannel(profile: Profile): Channel {
+    const stored = (this.channels.get(profile.workspace.id) ?? []).find((c) => c.owner);
+    const base: Channel = stored ?? {
+      id: "owner-email", kind: "email", owner: true, name: "", target: null, locale: null, alert_types: null, created_at: 0, updated_at: 0,
+    };
+    return { ...base, target: profile.user.email };
+  }
+
+  private channelList(profile: Profile): Channel[] {
+    return [this.ownerChannel(profile), ...(this.channels.get(profile.workspace.id) ?? []).filter((c) => !c.owner)];
+  }
+
+  /** Validates a Channel body; a Response is the error. */
+  private channelFields(
+    b: Record<string, unknown>,
+    kind: string,
+    workspaceId: string,
+    creating: boolean,
+  ): Partial<Channel> | Response {
+    const out: Partial<Channel> = {};
+    if (b.name !== undefined || creating) {
+      const name = typeof b.name === "string" ? b.name.trim() : "";
+      if (!name || name.length > 60) return error(400, "invalid_channel_name");
+      out.name = name;
+    }
+    if (b.locale !== undefined) {
+      if (b.locale !== null && !CHANNEL_LOCALES.includes(String(b.locale))) return error(400, "invalid_locale");
+      out.locale = (b.locale as string | null) || null;
+    }
+    if (b.alert_types !== undefined) {
+      const types = b.alert_types as string[] | null;
+      if (types !== null && types.some((x) => !ALERT_TYPE_NAMES.includes(x as AlertType))) return error(400, "invalid_alert_type");
+      out.alert_types = types as AlertType[] | null;
+    }
+    const targets = ["email", "webhook_url", "telegram_link"].filter((k) => b[k] !== undefined);
+    if (targets.length > 1 || (creating && targets.length === 0)) return error(400, "invalid_channel");
+    if (b.email !== undefined) {
+      if (kind !== "email") return error(400, "invalid_channel");
+      const email = String(b.email).trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return error(400, "invalid_email");
+      out.target = email;
+    }
+    if (b.webhook_url !== undefined) {
+      const pattern = WEBHOOK_HOSTS[kind];
+      if (!pattern) return error(400, "invalid_channel");
+      const url = String(b.webhook_url).trim();
+      if (!pattern.test(url)) return error(400, "invalid_webhook_url");
+      out.target = maskWebhook(url);
+    }
+    if (b.telegram_link !== undefined) {
+      if (kind !== "telegram") return error(400, "invalid_channel");
+      if (!this.telegramAvailable) return error(503, "telegram_unavailable");
+      const link = this.telegramLinks.get(String(b.telegram_link));
+      if (!link || link.workspaceId !== workspaceId) return error(404, "telegram_link_not_found");
+      if (!link.chat) return error(409, "telegram_link_pending");
+      out.target = link.chat;
+      this.telegramLinks.delete(String(b.telegram_link));
+    }
+    return out;
+  }
+
+  private channelHandlers() {
+    const gate = (request: Request): Profile | Response => {
+      const profile = this.authed(request);
+      if (profile instanceof Response) return profile;
+      if (!this.features.alerts || !this.features.alert_channels) return error(403, "feature_disabled");
+      return profile;
+    };
+    return [
+      http.get(CHANNELS_API, ({ request }) => {
+        const profile = gate(request);
+        if (profile instanceof Response) return profile;
+        return HttpResponse.json({ channels: this.channelList(profile), telegram: { available: this.telegramAvailable }, max: MOCK_CHANNEL_MAX });
+      }),
+      http.post(CHANNELS_API, async ({ request }) => {
+        const profile = gate(request);
+        if (profile instanceof Response) return profile;
+        const b = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+        if (!b || typeof b.kind !== "string") return error(400, "invalid_body");
+        if (!["email", "slack", "discord", "telegram"].includes(b.kind)) return error(400, "invalid_channel");
+        if (b.kind === "telegram" && !this.telegramAvailable) return error(503, "telegram_unavailable");
+        if (this.channelList(profile).length >= MOCK_CHANNEL_MAX) return error(409, "channel_limit_reached");
+        const fields = this.channelFields(b, b.kind, profile.workspace.id, true);
+        if (fields instanceof Response) return fields;
+        this.channelSeq += 1;
+        const now = 1798600000 + this.channelSeq;
+        const channel: Channel = {
+          id: `c0ffee${String(this.channelSeq).padStart(26, "0")}`,
+          kind: b.kind as Channel["kind"],
+          owner: false,
+          name: fields.name ?? "",
+          target: fields.target ?? null,
+          locale: fields.locale ?? null,
+          alert_types: fields.alert_types ?? null,
+          created_at: now,
+          updated_at: now,
+        };
+        const list = this.channels.get(profile.workspace.id) ?? [];
+        this.channels.set(profile.workspace.id, [...list, channel]);
+        return HttpResponse.json({ channel }, { status: 201 });
+      }),
+      http.patch(CHANNEL_API, async ({ request }) => {
+        const profile = gate(request);
+        if (profile instanceof Response) return profile;
+        const id = decodeURIComponent(new URL(request.url).pathname.split("/").pop() ?? "");
+        const b = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+        if (!b) return error(400, "invalid_body");
+        const current = this.channelList(profile).find((c) => c.id === id);
+        if (!current) return error(404, "channel_not_found");
+        if (current.owner && ["name", "email", "webhook_url", "telegram_link"].some((k) => b[k] !== undefined))
+          return error(409, "channel_not_editable");
+        const fields = this.channelFields(b, current.kind, profile.workspace.id, false);
+        if (fields instanceof Response) return fields;
+        const next: Channel = { ...current, ...fields, updated_at: current.updated_at + 1 };
+        const list = (this.channels.get(profile.workspace.id) ?? []).filter((c) => c.id !== id);
+        this.channels.set(profile.workspace.id, current.owner ? [next, ...list] : [...list, next].sort((a, c) => a.created_at - c.created_at));
+        return HttpResponse.json({ channel: current.owner ? { ...next, target: profile.user.email } : next });
+      }),
+      http.delete(CHANNEL_API, ({ request }) => {
+        const profile = gate(request);
+        if (profile instanceof Response) return profile;
+        const id = decodeURIComponent(new URL(request.url).pathname.split("/").pop() ?? "");
+        if (id === "owner-email") return error(409, "channel_not_removable");
+        const list = this.channels.get(profile.workspace.id) ?? [];
+        if (!list.some((c) => c.id === id)) return error(404, "channel_not_found");
+        this.channels.set(profile.workspace.id, list.filter((c) => c.id !== id));
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post(CHANNEL_TEST_API, ({ request }) => {
+        const profile = gate(request);
+        if (profile instanceof Response) return profile;
+        const parts = new URL(request.url).pathname.split("/");
+        parts.pop();
+        const id = decodeURIComponent(parts.pop() ?? "");
+        if (!this.channelList(profile).some((c) => c.id === id)) return error(404, "channel_not_found");
+        const key = `${profile.workspace.id}:${id}`;
+        if (this.testCooldown > 0 && this.lastTests.has(key)) return error(429, "channel_test_cooldown");
+        this.lastTests.add(key);
+        this.channelTests.push(id);
+        return HttpResponse.json(this.channelTestOutcome);
+      }),
+      http.post(TELEGRAM_LINKS_API, ({ request }) => {
+        const profile = gate(request);
+        if (profile instanceof Response) return profile;
+        if (!this.telegramAvailable) return error(503, "telegram_unavailable");
+        const code = `tg${String(this.telegramLinks.size + 1).padStart(30, "0")}`;
+        this.telegramLinks.set(code, { workspaceId: profile.workspace.id, checks: 0, chat: null });
+        return HttpResponse.json(
+          { code, chat_url: `https://t.me/WabaWatchdogBot?start=${code}`, group_url: `https://t.me/WabaWatchdogBot?startgroup=${code}`, expires_at: 1798601800 },
+          { status: 201 },
+        );
+      }),
+      http.get(TELEGRAM_LINK_API, ({ request }) => {
+        const profile = gate(request);
+        if (profile instanceof Response) return profile;
+        if (!this.telegramAvailable) return error(503, "telegram_unavailable");
+        const code = decodeURIComponent(new URL(request.url).pathname.split("/").pop() ?? "");
+        const link = this.telegramLinks.get(code);
+        if (!link || link.workspaceId !== profile.workspace.id) return error(404, "telegram_link_not_found");
+        link.checks += 1;
+        if (!link.chat && this.telegramLinkAfter > 0 && link.checks >= this.telegramLinkAfter) link.chat = "Ops team";
+        return HttpResponse.json(link.chat ? { status: "linked", chat_title: link.chat } : { status: "pending", chat_title: null });
+      }),
+    ];
+  }
 
   private readonly thresholdDefs: AlertThreshold[] = structuredClone(MOCK_ALERT_THRESHOLDS);
   /** Alert threshold overrides per Workspace id, by key. */
@@ -1165,6 +1386,8 @@ export class MockApi {
         }
         return HttpResponse.json(body);
       }),
+      // Before ALERT_API: `/alerts/channels` would match `/alerts/{id}`.
+      ...this.channelHandlers(),
       http.get(ALERTS_API, ({ request }) => {
         const profile = this.authed(request);
         if (profile instanceof Response) return profile;

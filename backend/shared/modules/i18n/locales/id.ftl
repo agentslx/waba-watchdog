@@ -48,3 +48,9 @@ playbook-step-confirm-use = Tidak perlu tindakan mendesak. Pastikan template mas
 playbook-link-template = Lihat riwayat template
 playbook-link-lint = Periksa dengan Lint
 playbook-link-appeal = Buka Paket Banding
+
+## Alert Channels (ticket 25)
+channel-test-title = Pesan uji dari WABA Watchdog
+channel-test-body = Saluran ini sudah siap: Peringatan untuk saluran “{ $channel }” akan masuk ke sini.
+channel-test-link = Kelola saluran
+channel-footer = Anda menerima Peringatan ini karena saluran ini ditambahkan ke ruang kerja WABA Watchdog. WABA Watchdog hanya menganalisis dan memberi saran: kami tidak pernah mengubah apa pun di akun WhatsApp Anda.

@@ -7,6 +7,7 @@ const PAGES = [
   { path: "", section: "dashboard", nav: "dashboard" },
   { path: "alerts/", section: "alerts", nav: "alerts" },
   { path: "alerts/view/", section: "alertDetail", nav: "alerts" },
+  { path: "alerts/channels/", section: "alertChannels", nav: "alerts" },
   { path: "templates/", section: "templates", nav: "templates" },
   { path: "templates/lint/", section: "lint", nav: "templates" },
   { path: "templates/view/", section: "templateDetail", nav: "templates" },
@@ -32,6 +33,8 @@ for (const locale of APP_LOCALES) {
 
   test.describe(`locale ${locale}`, () => {
     test("every page renders translated", async ({ page }) => {
+      // One full page load per app page: more than the default 30 s on a loaded machine.
+      test.setTimeout(120_000);
       for (const { path, section, nav: navKey } of PAGES) {
         await page.goto(`/${locale}/${path}`);
         await expect(page.locator("html")).toHaveAttribute("lang", locale);
