@@ -123,6 +123,25 @@ fn alert(kind: AlertKind) -> Alert {
     let s = match kind {
         AlertKind::ReclassificationImpending => impending(1),
         AlertKind::ReclassificationApplied => applied(1),
+        AlertKind::QualityDowngrade => {
+            use shared_entities::phone_quality::{
+                PhoneQualityChanged, QualityChangeKind, QualityRating,
+            };
+            let q = PhoneQualityChanged {
+                workspace_id: WS.into(),
+                waba_id: "1001".into(),
+                phone_number_id: "2001".into(),
+                display_phone_number: None,
+                verified_name: None,
+                kind: QualityChangeKind::Downgrade,
+                from_rating: Some(QualityRating::Green),
+                to_rating: QualityRating::Red,
+                detected_at: T0,
+                revision: 2,
+                first_seen: false,
+            };
+            return Alert::from_quality("a1".into(), "sig", &q, q.from_rating, T0);
+        }
     };
     Alert::from_reclassification("a1".into(), "sig", &s, T0)
 }
@@ -153,6 +172,8 @@ fn routing_sends_each_alert_type_only_to_the_channels_that_take_it() {
         ids(&alert(AlertKind::ReclassificationApplied)),
         vec![OWNER_EMAIL, "c1"]
     );
+    // Quality Alerts (ticket 27) follow the same per-Channel routing.
+    assert_eq!(ids(&alert(AlertKind::QualityDowngrade)), vec![OWNER_EMAIL]);
     // Whether an Alert goes to Channels at all is the Alert Thresholds'
     // call, before routing: first-read Alerts only with
     // `reclassification_notify_first_seen`; then routing per Channel applies.

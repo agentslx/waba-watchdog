@@ -148,15 +148,28 @@ impl Entity for ConnectionHealthRow {
     }
 }
 
-/// A Phone Number under its WABA.
+/// A Phone Number under its WABA, with its Quality Rating state (ticket
+/// 27: `ingest` owns it; written by connect, the hourly quality poll and
+/// the push refresh, conditional on the version read).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WabaPhoneNumberRow {
     pub waba_id: String,
     pub phone_number_id: String,
     pub display_phone_number: Option<String>,
     pub verified_name: Option<String>,
+    /// Meta's raw value as last read (`UNKNOWN` kept).
     pub quality_rating: Option<String>,
     pub discovered_at: i64,
+    /// Last known rating (`GREEN|YELLOW|RED`), kept through `UNKNOWN`.
+    #[serde(default)]
+    pub quality_known: Option<String>,
+    /// 0 = never assessed (only connect wrote the rating); +1 per change.
+    #[serde(default)]
+    pub quality_revision: u32,
+    #[serde(default)]
+    pub quality_checked_at: Option<i64>,
+    #[serde(default)]
+    pub quality_changed_at: Option<i64>,
 }
 
 impl Entity for WabaPhoneNumberRow {

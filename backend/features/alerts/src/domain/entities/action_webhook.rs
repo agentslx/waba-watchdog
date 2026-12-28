@@ -2,13 +2,16 @@
 //! POSTs to the customer's own automation, and its signature.
 //!
 //! Advisory only: the payload carries a *suggested* action (e.g. `pause`)
-//! and its scope (WABA, Template). WABA Watchdog never performs it; the
+//! and its scope (WABA plus Template or Phone Number). WABA Watchdog never performs it; the
 //! customer's automation decides. Customer docs: app page
 //! `/alerts/channels/action-webhook` (payload schema, verification, n8n and
 //! Make recipes).
 //!
 //! Schema (version [`SCHEMA_VERSION`]; a breaking change bumps it, new
-//! fields may be added any time): see [`ActionPayload`].
+//! fields may be added any time): see [`ActionPayload`]. `facts` and the
+//! filled `scope` fields depend on `alert.type` (Reclassification: Template;
+//! `quality_downgrade`: Phone Number). v1 was not published before ticket
+//! 27, so the quality fields joined v1 without a bump.
 //!
 //! Signature: `X-Watchdog-Signature: v1=<hex HMAC-SHA256(secret,
 //! "<timestamp>.<raw body>")>` with `X-Watchdog-Timestamp: <unix seconds>`
@@ -24,6 +27,8 @@ use serde::Serialize;
 use sha2::Sha256;
 
 use crate::domain::entities::alert::{Alert, AlertFacts, AlertKind, AlertState};
+use shared_entities::phone_quality::QualityRating;
+
 use crate::domain::entities::message::{AppLink, MessageEvent, OutgoingMessage};
 
 pub const SCHEMA_VERSION: u32 = 1;
@@ -46,7 +51,8 @@ pub const ADVISORY_NOTICE: &str = "Advisory only: WABA Watchdog never acts on yo
 pub enum ActionKind {
     /// Pause sending (campaigns, flows) that use the Template.
     Pause,
-    /// Look at the Template before Meta applies the change.
+    /// Look at the Template before Meta applies the change, or at what is
+    /// sent from a Phone Number whose Quality Rating dropped.
     Review,
     /// Nothing to do automatically; for information.
     None,
@@ -55,7 +61,8 @@ pub enum ActionKind {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SuggestedAction {
     pub action: ActionKind,
-    /// What the action applies to: `template` (see the payload `scope`).
+    /// What the action applies to: `template` | `phone_number` (see the
+    /// payload `scope`).
     pub target: &'static str,
     /// Stable reason code, e.g. `reclassified_to_marketing`.
     pub reason: &'static str,
@@ -63,10 +70,18 @@ pub struct SuggestedAction {
 
 /// The suggestion for one Alert. A resolved Alert suggests nothing.
 pub fn suggest(alert: &Alert) -> SuggestedAction {
-    let (action, reason) = match &alert.facts {
+    let (action, target, reason) = match &alert.facts {
+        AlertFacts::Quality(q) => {
+            let (action, reason) = match q.to_rating {
+                QualityRating::Red => (ActionKind::Review, "quality_dropped_to_red"),
+                QualityRating::Yellow => (ActionKind::Review, "quality_dropped_to_yellow"),
+                QualityRating::Green => (ActionKind::None, "quality_changed"),
+            };
+            (action, "phone_number", reason)
+        }
         AlertFacts::Reclassification(r) => {
             let marketing = r.to_is("MARKETING");
-            match (alert.kind, marketing) {
+            let (action, reason) = match (alert.kind, marketing) {
                 (AlertKind::ReclassificationApplied, true) => {
                     (ActionKind::Pause, "reclassified_to_marketing")
                 }
@@ -78,7 +93,10 @@ pub fn suggest(alert: &Alert) -> SuggestedAction {
                 (AlertKind::ReclassificationImpending, false) => {
                     (ActionKind::None, "reclassification_announced")
                 }
-            }
+                // Not a Reclassification kind; cannot carry these facts.
+                (AlertKind::QualityDowngrade, _) => (ActionKind::None, "reclassified"),
+            };
+            (action, "template", reason)
         }
     };
     let action = if alert.state == AlertState::Resolved {
@@ -88,18 +106,22 @@ pub fn suggest(alert: &Alert) -> SuggestedAction {
     };
     SuggestedAction {
         action,
-        target: "template",
+        target,
         reason,
     }
 }
 
-/// Where the suggestion applies. Ids are Meta's strings.
+/// Where the suggestion applies. Ids are Meta's strings. Template fields
+/// are set for Reclassification Alerts, Phone Number fields for quality
+/// Alerts; the others are `null`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Scope {
     pub waba_id: String,
     pub template_id: Option<String>,
     pub template_name: Option<String>,
     pub template_language: Option<String>,
+    pub phone_number_id: Option<String>,
+    pub display_phone_number: Option<String>,
 }
 
 fn scope(alert: &Alert) -> Scope {
@@ -109,6 +131,16 @@ fn scope(alert: &Alert) -> Scope {
             template_id: Some(r.template.template_id.clone()),
             template_name: Some(r.template.name.clone()),
             template_language: r.template.language.clone(),
+            phone_number_id: None,
+            display_phone_number: None,
+        },
+        AlertFacts::Quality(q) => Scope {
+            waba_id: q.phone.waba_id.clone(),
+            template_id: None,
+            template_name: None,
+            template_language: None,
+            phone_number_id: Some(q.phone.phone_number_id.clone()),
+            display_phone_number: q.phone.display_phone_number.clone(),
         },
     }
 }
@@ -160,15 +192,52 @@ pub struct AlertJson {
     pub url: String,
 }
 
+/// Facts per Alert type (read `alert.type`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(untagged)]
+pub enum FactsJson {
+    Reclassification(ReclassificationFactsJson),
+    Quality(QualityFactsJson),
+}
+
 /// Reclassification facts (Meta's Category spelling).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct FactsJson {
+pub struct ReclassificationFactsJson {
     pub from_category: Option<String>,
     pub to_category: String,
     pub applies_at: Option<String>,
     pub detected_at: String,
     /// Applied: last day to appeal with Meta.
     pub appeal_until: Option<String>,
+}
+
+/// Quality Rating facts (Meta's spelling: `GREEN` | `YELLOW` | `RED`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct QualityFactsJson {
+    /// Rating before the drop; `null` on the first reading of the number.
+    pub from_quality: Option<&'static str>,
+    pub to_quality: &'static str,
+    pub detected_at: String,
+    /// Found on the first reading (connect / first poll); may be older.
+    pub first_seen: bool,
+}
+
+fn facts(alert: &Alert) -> FactsJson {
+    match &alert.facts {
+        AlertFacts::Reclassification(r) => FactsJson::Reclassification(ReclassificationFactsJson {
+            from_category: r.from_category.clone(),
+            to_category: r.to_category.clone(),
+            applies_at: r.applies_at.map(rfc3339),
+            detected_at: rfc3339(r.detected_at),
+            appeal_until: alert.appeal_until().map(rfc3339),
+        }),
+        AlertFacts::Quality(q) => FactsJson::Quality(QualityFactsJson {
+            from_quality: q.from_rating.map(QualityRating::as_str),
+            to_quality: q.to_rating.as_str(),
+            detected_at: rfc3339(q.detected_at),
+            first_seen: q.first_seen,
+        }),
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -208,7 +277,6 @@ pub fn payload(m: &OutgoingMessage, link: &dyn Fn(&AppLink) -> String, now: i64)
     let MessageEvent::Alert { alert, rendered } = &m.event else {
         return base("test", format!("test-{now}"), None);
     };
-    let AlertFacts::Reclassification(r) = &alert.facts;
     ActionPayload {
         suggested_action: suggest(alert),
         scope: Some(scope(alert)),
@@ -224,13 +292,7 @@ pub fn payload(m: &OutgoingMessage, link: &dyn Fn(&AppLink) -> String, now: i64)
                 alert_id: alert.id.clone(),
             }),
         }),
-        facts: Some(FactsJson {
-            from_category: r.from_category.clone(),
-            to_category: r.to_category.clone(),
-            applies_at: r.applies_at.map(rfc3339),
-            detected_at: rfc3339(r.detected_at),
-            appeal_until: alert.appeal_until().map(rfc3339),
-        }),
+        facts: Some(facts(alert)),
         playbook: Some(PlaybookJson {
             what: rendered.what.clone(),
             why: rendered.why.clone(),

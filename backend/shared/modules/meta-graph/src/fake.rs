@@ -267,6 +267,24 @@ impl FakeMeta {
         }
     }
 
+    /// Changes a Phone Number of a WABA in place (merges the JSON fields),
+    /// e.g. Meta lowers its `quality_rating` between two polls.
+    pub fn update_phone(&self, waba_id: &str, phone_id: &str, fields: Value) {
+        let mut state = self.state();
+        let Some(waba) = state.wabas.get_mut(waba_id) else {
+            return;
+        };
+        for p in &mut waba.phone_numbers {
+            if p["id"] == phone_id
+                && let (Some(target), Some(patch)) = (p.as_object_mut(), fields.as_object())
+            {
+                for (k, v) in patch {
+                    target.insert(k.clone(), v.clone());
+                }
+            }
+        }
+    }
+
     /// A Meta app: `app_id|app_secret` is accepted as its app access token.
     pub fn add_app(&self, app_id: &str, app_secret: &str) {
         self.state()

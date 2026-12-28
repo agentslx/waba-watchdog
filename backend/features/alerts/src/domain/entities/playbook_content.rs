@@ -4,14 +4,16 @@
 //! always the fallback (also for a locale the operator did not edit).
 //!
 //! Texts are plain text with placeholders `{template}`, `{from}`, `{to}`,
-//! `{waba}`, `{deadline}` (filled per Alert; `{deadline}` = the appeal
-//! deadline of an Applied Reclassification, empty otherwise). Every save is
+//! `{waba}`, `{deadline}`, `{phone}` (filled per Alert; `{deadline}` = the
+//! appeal deadline of an Applied Reclassification, `{phone}` = the Phone
+//! Number of a quality Alert, `{template}` empty there; empty otherwise). Every save is
 //! a new immutable [`PlaybookVersion`]; Alerts keep the version current at
 //! their creation.
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+use shared_entities::phone_quality::{PhoneQualityChanged, QualityChangeKind, QualityRating};
 use shared_entities::reclassification::{ReclassificationDetected, ReclassificationKind};
 
 use crate::domain::entities::alert::Alert;
@@ -20,7 +22,7 @@ use crate::domain::entities::playbook::{PlaybookVariant, Step};
 /// Locales the operator writes (the app's launch locales).
 pub const CONTENT_LOCALES: [&str; 6] = ["en", "es-419", "pt-BR", "id", "zh-CN", "vi"];
 /// Placeholders a text may use.
-pub const PLACEHOLDERS: [&str; 5] = ["template", "from", "to", "waba", "deadline"];
+pub const PLACEHOLDERS: [&str; 6] = ["template", "from", "to", "waba", "deadline", "phone"];
 /// Longest text (characters).
 pub const MAX_TEXT_CHARS: usize = 1000;
 
@@ -192,8 +194,31 @@ pub struct PlaybookVersion {
 }
 
 /// A made-up Alert of `variant` for the editor preview (Template
-/// `order_update`, WABA `1001`, Utility -> Marketing / Utility).
+/// `order_update`, WABA `1001`, Utility -> Marketing / Utility; quality:
+/// Phone Number `+1 555 0100`, GREEN -> YELLOW / RED).
 pub fn sample_alert(variant: PlaybookVariant, now: i64) -> Alert {
+    let id = format!("{:010}preview", now.max(0));
+    let to_rating = match variant {
+        PlaybookVariant::QualityYellow => Some(QualityRating::Yellow),
+        PlaybookVariant::QualityRed => Some(QualityRating::Red),
+        _ => None,
+    };
+    if let Some(to_rating) = to_rating {
+        let s = PhoneQualityChanged {
+            workspace_id: "preview".into(),
+            waba_id: "1001".into(),
+            phone_number_id: "2001".into(),
+            display_phone_number: Some("+1 555 0100".into()),
+            verified_name: Some("Acme".into()),
+            kind: QualityChangeKind::Downgrade,
+            from_rating: Some(QualityRating::Green),
+            to_rating,
+            detected_at: now,
+            revision: 1,
+            first_seen: false,
+        };
+        return Alert::from_quality(id, "preview", &s, Some(QualityRating::Green), now);
+    }
     let (kind, from, to) = match variant {
         PlaybookVariant::ImpendingMarketing => {
             (ReclassificationKind::Impending, "UTILITY", "MARKETING")
@@ -204,7 +229,9 @@ pub fn sample_alert(variant: PlaybookVariant, now: i64) -> Alert {
         PlaybookVariant::AppliedMarketing => {
             (ReclassificationKind::Applied, "UTILITY", "MARKETING")
         }
-        PlaybookVariant::AppliedOther => (ReclassificationKind::Applied, "MARKETING", "UTILITY"),
+        PlaybookVariant::AppliedOther
+        | PlaybookVariant::QualityYellow
+        | PlaybookVariant::QualityRed => (ReclassificationKind::Applied, "MARKETING", "UTILITY"),
     };
     let s = ReclassificationDetected {
         workspace_id: "preview".into(),
@@ -220,5 +247,5 @@ pub fn sample_alert(variant: PlaybookVariant, now: i64) -> Alert {
         revision: 1,
         first_seen: false,
     };
-    Alert::from_reclassification(format!("{:010}preview", now.max(0)), "preview", &s, now)
+    Alert::from_reclassification(id, "preview", &s, now)
 }

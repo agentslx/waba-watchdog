@@ -15,6 +15,7 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+use shared_entities::phone_quality::QualityRating;
 
 use crate::domain::entities::alert::{Alert, AlertFacts, Severity};
 
@@ -134,7 +135,15 @@ pub const RECLASSIFICATION_MIN_SEVERITY: &str = "reclassification_min_severity";
 /// Reclassifications would flood the inbox.
 pub const RECLASSIFICATION_NOTIFY_FIRST_SEEN: &str = "reclassification_notify_first_seen";
 
+/// Quality Alerts with a rating above this one (`yellow` = every drop,
+/// `red` = only drops to RED) are shown in the app but not sent.
+pub const QUALITY_MIN_RATING: &str = "quality_min_rating";
+/// Also send a low rating found on the first read of a Phone Number
+/// (connect, first poll). Off by default, like Reclassifications.
+pub const QUALITY_NOTIFY_FIRST_SEEN: &str = "quality_notify_first_seen";
+
 const SEVERITIES: &[&str] = &["info", "warning", "critical"];
+const QUALITY_RATINGS: &[&str] = &["yellow", "red"];
 
 /// Every Alert Threshold of the product, in display order.
 pub static REGISTRY: &[ThresholdDef] = &[
@@ -149,6 +158,19 @@ pub static REGISTRY: &[ThresholdDef] = &[
     ThresholdDef {
         key: RECLASSIFICATION_NOTIFY_FIRST_SEEN,
         rule: "reclassification",
+        kind: ThresholdKind::Bool { default: false },
+    },
+    ThresholdDef {
+        key: QUALITY_MIN_RATING,
+        rule: "quality",
+        kind: ThresholdKind::Choice {
+            default: "yellow",
+            options: QUALITY_RATINGS,
+        },
+    },
+    ThresholdDef {
+        key: QUALITY_NOTIFY_FIRST_SEEN,
+        rule: "quality",
         kind: ThresholdKind::Bool { default: false },
     },
 ];
@@ -322,7 +344,6 @@ fn rank_of(name: &str) -> u8 {
 /// minimum severity; not when found on the first read of a Template unless
 /// the Workspace asked for those too. The app always shows it.
 pub fn reclassification_delivers(alert: &Alert, t: &Thresholds) -> bool {
-    #[allow(irrefutable_let_patterns)]
     let first_seen = matches!(&alert.facts, AlertFacts::Reclassification(r) if r.first_seen);
     if first_seen && !t.bool(RECLASSIFICATION_NOTIFY_FIRST_SEEN) {
         return false;
@@ -330,10 +351,29 @@ pub fn reclassification_delivers(alert: &Alert, t: &Thresholds) -> bool {
     rank(alert.severity()) >= rank_of(t.choice(RECLASSIFICATION_MIN_SEVERITY))
 }
 
+/// Is this new quality Alert sent to Channels? Not when its rating is
+/// above the minimum (`red` = only RED drops); not when found on the first
+/// read of a Phone Number unless the Workspace asked for those too.
+pub fn quality_delivers(alert: &Alert, t: &Thresholds) -> bool {
+    let Some(q) = alert.quality() else {
+        return false;
+    };
+    if q.first_seen && !t.bool(QUALITY_NOTIFY_FIRST_SEEN) {
+        return false;
+    }
+    let min = match t.choice(QUALITY_MIN_RATING) {
+        "red" => QualityRating::Red,
+        _ => QualityRating::Yellow,
+    };
+    // `rank`: RED 0 < YELLOW 1 < GREEN 2; lower is worse.
+    q.to_rating.rank() <= min.rank()
+}
+
 /// Is this new Alert sent to Channels, given the Workspace's thresholds?
 /// One arm per Alert type.
 pub fn delivers(alert: &Alert, t: &Thresholds) -> bool {
     match &alert.facts {
         AlertFacts::Reclassification(_) => reclassification_delivers(alert, t),
+        AlertFacts::Quality(_) => quality_delivers(alert, t),
     }
 }

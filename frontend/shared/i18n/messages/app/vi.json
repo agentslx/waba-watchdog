@@ -69,8 +69,10 @@
     },
     "types": {
       "reclassification_impending": "Sắp bị phân loại lại",
-      "reclassification_applied": "Đã bị phân loại lại"
-    }
+      "reclassification_applied": "Đã bị phân loại lại",
+      "quality_downgrade": "Xếp hạng chất lượng giảm"
+    },
+    "qualityTo": "xuống"
   },
   "alertDetail": {
     "title": "Cảnh báo",
@@ -96,7 +98,12 @@
       "detected": "Phát hiện lúc",
       "appliesAt": "Có hiệu lực",
       "appealUntil": "Kháng nghị trước",
-      "none": "Chưa có"
+      "none": "Chưa có",
+      "phoneNumber": "Số điện thoại",
+      "verifiedName": "Tên đã xác minh",
+      "fromQuality": "Xếp hạng trước đó",
+      "toQuality": "Xếp hạng hiện tại",
+      "notKnown": "Chưa rõ"
     },
     "playbookTitle": "Playbook",
     "whatTitle": "Chuyện gì đã xảy ra",
@@ -127,12 +134,16 @@
       "resolved": "{email} đã xử lý lúc {date}",
       "superseded": "Đã xử lý lúc {date}: được thay bằng một cảnh báo mới hơn về mẫu tin nhắn này.",
       "openNewer": "Xem cảnh báo mới hơn",
-      "repeats": "{count, plural, other {Ghi nhận lại # lần}}"
+      "repeats": "{count, plural, other {Ghi nhận lại # lần}}",
+      "recovered": "Tự động xử lý lúc {date}: xếp hạng chất lượng đã phục hồi về {rating}.",
+      "recoveredUnknown": "Tự động xử lý lúc {date}: xếp hạng chất lượng đã phục hồi.",
+      "supersededQuality": "Đã xử lý lúc {date}: được thay bằng một cảnh báo mới hơn về số điện thoại này."
     },
     "deliveryFailedTitle": "Một số kênh không nhận được cảnh báo này",
     "deliveryFailedBody": "Có thể bạn chưa nhận được cảnh báo này qua các kênh đó. Hãy kiểm tra kênh và gửi thử.",
     "manageChannels": "Quản lý kênh",
-    "lastError": "Lý do: {reason}"
+    "lastError": "Lý do: {reason}",
+    "notEmailedQuality": "Chúng tôi phát hiện xếp hạng này khi đọc số điện thoại lần đầu, nên cảnh báo chỉ hiển thị tại đây và không gửi email."
   },
   "alertChannels": {
     "title": "Kênh",
@@ -261,20 +272,21 @@
         "notice": "Một thông báo ngắn bằng tiếng Anh rằng đây chỉ là khuyến nghị.",
         "locale": "Ngôn ngữ của văn bản (tiêu đề, tóm tắt, Playbook), là ngôn ngữ của kênh.",
         "workspaceId": "Id không gian làm việc của bạn (null với test).",
-        "suggestedAction": "action (pause, review hoặc none), target (template) và reason, một mã cố định như reclassified_to_marketing.",
-        "scope": "Đối tượng của đề xuất: waba_id, template_id, template_name và template_language (null với test).",
+        "suggestedAction": "action (pause, review hoặc none), target (template hoặc phone_number) và reason, một mã cố định như reclassified_to_marketing hoặc quality_dropped_to_red.",
+        "scope": "Đối tượng của đề xuất: waba_id, kèm template_id, template_name và template_language với cảnh báo về mẫu tin nhắn, hoặc phone_number_id và display_phone_number với cảnh báo chất lượng. Trường không áp dụng là null (tất cả là null với test).",
         "alert": "id, type, severity, state, created_at, title, summary và url (cảnh báo trong WABA Watchdog).",
-        "facts": "Với thay đổi phân loại: from_category, to_category, applies_at, detected_at và appeal_until.",
+        "facts": "Tùy theo alert.type. Thay đổi phân loại: from_category, to_category, applies_at, detected_at và appeal_until. quality_downgrade: from_quality (null ở lần đọc đầu tiên), to_quality (GREEN, YELLOW hoặc RED), detected_at và first_seen.",
         "playbook": "what (chuyện gì đã xảy ra), why (vì sao quan trọng) và steps, mỗi bước có text và url tùy chọn."
       },
       "actionsTitle": "Giá trị của suggested_action.action",
       "actions": {
         "pause": "Cân nhắc tạm dừng việc gửi đang dùng mẫu tin nhắn này, ví dụ vì Meta nay tính phí nó theo Marketing.",
-        "review": "Xem lại mẫu tin nhắn sớm, ví dụ vì Meta đã thông báo sẽ chuyển nó sang Marketing.",
+        "review": "Xem lại mẫu tin nhắn sớm, ví dụ vì Meta đã thông báo sẽ chuyển nó sang Marketing; hoặc kiểm tra nội dung gửi từ số điện thoại, vì xếp hạng chất lượng của số đó đã giảm.",
         "none": "Chỉ để thông tin; không cần làm gì tự động."
       },
       "versioning": "Chúng tôi có thể thêm trường bất cứ lúc nào, vì vậy hãy bỏ qua các trường bạn không biết. Thay đổi không tương thích sẽ có schema_version mới.",
-      "example": "Payload mẫu"
+      "example": "Payload mẫu",
+      "exampleQuality": "Ví dụ khi xếp hạng chất lượng giảm (chỉ các trường khác biệt)"
     },
     "verify": {
       "title": "Kiểm tra chữ ký",
@@ -348,6 +360,18 @@
       "reclassification_notify_first_seen": {
         "label": "Gửi các trường hợp phân loại lại phát hiện ở lần đọc đầu tiên",
         "description": "Gửi cả các trường hợp phân loại lại chúng tôi phát hiện khi đọc mẫu tin nhắn lần đầu (khi bạn kết nối WABA hoặc ở lần đồng bộ đầu tiên). Khi tắt, chúng chỉ hiển thị trong ứng dụng, để một WABA mới có nhiều lần phân loại lại cũ không làm tràn hộp thư của bạn."
+      },
+      "quality_min_rating": {
+        "label": "Mức xếp hạng chất lượng thấp nhất được gửi đến kênh",
+        "description": "Mỗi lần xếp hạng chất lượng giảm đều có cảnh báo trong ứng dụng. Chọn những lần giảm nào cũng được gửi đến các kênh của bạn: mọi lần giảm xuống chất lượng trung bình hoặc thấp, hay chỉ khi giảm xuống chất lượng thấp.",
+        "options": {
+          "yellow": "Trung bình và thấp (gửi tất cả)",
+          "red": "Chỉ chất lượng thấp"
+        }
+      },
+      "quality_notify_first_seen": {
+        "label": "Gửi xếp hạng thấp phát hiện ở lần đọc đầu tiên",
+        "description": "Gửi cả xếp hạng trung bình hoặc thấp chúng tôi phát hiện khi đọc số điện thoại lần đầu (khi bạn kết nối WABA hoặc ở lần đồng bộ đầu tiên). Khi tắt, xếp hạng này chỉ hiển thị trong ứng dụng."
       }
     }
   },
@@ -1126,7 +1150,9 @@
     "removed": "Đã gỡ bỏ kết nối ứng dụng Meta.",
     "loadFailed": "Không tải được các kết nối ứng dụng Meta của bạn.",
     "retry": "Thử lại",
-    "orToken": "Hoặc kết nối bằng token người dùng hệ thống:"
+    "orToken": "Hoặc kết nối bằng token người dùng hệ thống:",
+    "qualitySince": "Giữ xếp hạng này từ {date}",
+    "qualityChecked": "Kiểm tra lúc {date}"
   },
   "webhook": {
     "setUp": "Thiết lập chế độ Webhook",

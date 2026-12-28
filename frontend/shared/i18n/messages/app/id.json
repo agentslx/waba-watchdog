@@ -69,8 +69,10 @@
     },
     "types": {
       "reclassification_impending": "Reklasifikasi akan terjadi",
-      "reclassification_applied": "Reklasifikasi diterapkan"
-    }
+      "reclassification_applied": "Reklasifikasi diterapkan",
+      "quality_downgrade": "Rating kualitas turun"
+    },
+    "qualityTo": "menjadi"
   },
   "alertDetail": {
     "title": "Peringatan",
@@ -96,7 +98,12 @@
       "detected": "Terdeteksi",
       "appliesAt": "Berlaku",
       "appealUntil": "Banding hingga",
-      "none": "Belum diatur"
+      "none": "Belum diatur",
+      "phoneNumber": "Nomor telepon",
+      "verifiedName": "Nama terverifikasi",
+      "fromQuality": "Rating sebelumnya",
+      "toQuality": "Rating saat ini",
+      "notKnown": "Tidak diketahui"
     },
     "playbookTitle": "Playbook",
     "whatTitle": "Apa yang terjadi",
@@ -127,12 +134,16 @@
       "resolved": "Diselesaikan oleh {email} pada {date}",
       "superseded": "Selesai pada {date}: digantikan oleh Peringatan yang lebih baru tentang template ini.",
       "openNewer": "Lihat Peringatan yang lebih baru",
-      "repeats": "{count, plural, other {Terdeteksi lagi # kali}}"
+      "repeats": "{count, plural, other {Terdeteksi lagi # kali}}",
+      "recovered": "Selesai otomatis pada {date}: rating kualitas pulih menjadi {rating}.",
+      "recoveredUnknown": "Selesai otomatis pada {date}: rating kualitas sudah pulih.",
+      "supersededQuality": "Selesai pada {date}: digantikan oleh Peringatan yang lebih baru tentang nomor telepon ini."
     },
     "deliveryFailedTitle": "Beberapa saluran tidak menerima Peringatan ini",
     "deliveryFailedBody": "Peringatan ini mungkin tidak sampai kepada Anda lewat saluran tersebut. Periksa salurannya dan kirim pesan uji.",
     "manageChannels": "Kelola saluran",
-    "lastError": "Alasan: {reason}"
+    "lastError": "Alasan: {reason}",
+    "notEmailedQuality": "Kami menemukan rating ini saat pertama kali membaca nomor telepon, jadi hanya ditampilkan di sini dan tidak dikirim lewat email."
   },
   "alertChannels": {
     "title": "Saluran",
@@ -261,20 +272,21 @@
         "notice": "Pemberitahuan singkat dalam bahasa Inggris bahwa ini hanya saran.",
         "locale": "Bahasa teks (judul, ringkasan, Playbook), yaitu bahasa saluran.",
         "workspaceId": "Id ruang kerja Anda (null untuk test).",
-        "suggestedAction": "action (pause, review, atau none), target (template), dan reason, kode tetap seperti reclassified_to_marketing.",
-        "scope": "Hal yang disarankan: waba_id, template_id, template_name, dan template_language (null untuk test).",
+        "suggestedAction": "action (pause, review, atau none), target (template atau phone_number), dan reason, kode tetap seperti reclassified_to_marketing atau quality_dropped_to_red.",
+        "scope": "Hal yang disarankan: waba_id, lalu template_id, template_name, dan template_language untuk Alert Template, atau phone_number_id dan display_phone_number untuk Alert kualitas. Kolom yang tidak berlaku bernilai null (semuanya null untuk test).",
         "alert": "id, type, severity, state, created_at, title, summary, dan url (Peringatan di WABA Watchdog).",
-        "facts": "Untuk reklasifikasi: from_category, to_category, applies_at, detected_at, dan appeal_until.",
+        "facts": "Bergantung pada alert.type. Reklasifikasi: from_category, to_category, applies_at, detected_at, dan appeal_until. quality_downgrade: from_quality (null pada pembacaan pertama), to_quality (GREEN, YELLOW, atau RED), detected_at, dan first_seen.",
         "playbook": "what (apa yang terjadi), why (mengapa penting), dan steps, masing-masing dengan text dan url opsional."
       },
       "actionsTitle": "Nilai suggested_action.action",
       "actions": {
         "pause": "Pertimbangkan untuk menjeda pengiriman yang memakai Template ini, misalnya karena Meta kini menagihnya sebagai Marketing.",
-        "review": "Tinjau Template ini segera, misalnya karena Meta mengumumkan perpindahan ke Marketing.",
+        "review": "Tinjau Template ini segera, misalnya karena Meta mengumumkan perpindahan ke Marketing; atau periksa pesan yang dikirim dari nomor telepon ini, karena rating kualitasnya turun.",
         "none": "Hanya informasi; tidak ada yang perlu dilakukan otomatis."
       },
       "versioning": "Kami dapat menambahkan field kapan saja, jadi abaikan field yang tidak Anda kenal. Perubahan yang tidak kompatibel mendapat schema_version baru.",
-      "example": "Contoh payload"
+      "example": "Contoh payload",
+      "exampleQuality": "Contoh untuk rating kualitas yang turun (hanya kolom yang berbeda)"
     },
     "verify": {
       "title": "Periksa tanda tangan",
@@ -348,6 +360,18 @@
       "reclassification_notify_first_seen": {
         "label": "Kirim reklasifikasi yang ditemukan pada pembacaan pertama",
         "description": "Kirim juga reklasifikasi yang kami temukan saat pertama kali membaca template (saat Anda menghubungkan WABA atau pada polling pertamanya). Jika nonaktif, reklasifikasi tersebut hanya ditampilkan di aplikasi, agar WABA baru dengan banyak reklasifikasi lama tidak membanjiri kotak masuk Anda."
+      },
+      "quality_min_rating": {
+        "label": "Peringkat kualitas terendah yang dikirim ke kanal",
+        "description": "Peringatan peringkat kualitas ditampilkan di aplikasi untuk setiap penurunan. Pilih penurunan mana yang juga dikirim ke kanal Anda: setiap penurunan ke kualitas sedang atau rendah, atau hanya penurunan ke kualitas rendah.",
+        "options": {
+          "yellow": "Sedang dan rendah (kirim semua)",
+          "red": "Hanya rendah"
+        }
+      },
+      "quality_notify_first_seen": {
+        "label": "Kirim peringkat rendah yang ditemukan pada pembacaan pertama",
+        "description": "Kirim juga peringkat sedang atau rendah yang kami temukan saat pertama kali membaca nomor telepon (saat Anda menghubungkan WABA atau pada polling pertamanya). Jika nonaktif, peringkat tersebut hanya ditampilkan di aplikasi."
       }
     }
   },
@@ -1126,7 +1150,9 @@
     "removed": "Koneksi Aplikasi Meta telah dihapus.",
     "loadFailed": "Kami tidak dapat memuat Koneksi Aplikasi Meta Anda.",
     "retry": "Coba lagi",
-    "orToken": "Atau hubungkan dengan token pengguna sistem:"
+    "orToken": "Atau hubungkan dengan token pengguna sistem:",
+    "qualitySince": "Rating sejak {date}",
+    "qualityChecked": "Diperiksa {date}"
   },
   "webhook": {
     "setUp": "Siapkan mode Webhook",

@@ -67,11 +67,11 @@ Dependency rule: `domain` depends on no infra crate. Enforced in CI.
 
 | Lambda | Owns |
 |---|---|
-| `ingest` | Data acquisition for every Data Mode. Meta webhook GET verify / POST (no user auth; verify HMAC on raw body, dedupe, store raw, publish to bus). Meta App Connections (encrypted credentials, Data Mode), WABA claims, discovered WABAs / Phone Numbers, `/connections` (owner auth). Runs the Template poll and publishes what Meta returns as Observations; stores no Template state. Product part, so `workspace` stays generic (ADR-0008). |
+| `ingest` | Data acquisition for every Data Mode. Meta webhook GET verify / POST (no user auth; verify HMAC on raw body, dedupe, store raw, publish to bus). Meta App Connections (encrypted credentials, Data Mode), WABA claims, discovered WABAs / Phone Numbers, `/connections` (owner auth). Runs the Template poll and publishes what Meta returns as Observations; stores no Template state. Owns Phone Number Quality Rating state (ticket 27, section 5). Product part, so `workspace` stays generic (ADR-0008). |
 | `auth` | Users (internal ids), Login Identities, login codes, sessions and refresh tokens, Google OIDC, Two-Step Verification (TOTP, Recovery Codes), access token signing (ADR-0009) |
 | `workspace` | Profiles (user record: email, language), Workspaces, Members, settings (default Workspace Currency from `workspace.currency_suggested`), onboarding |
 | `templates` | Template state + snapshots, Category history, Reclassification detection, Lint (rules + LLM), Appeal Pack |
-| `spend` | Message billing state, Rate Card, FX, Estimated vs Meta-Reported Spend, Budgets, BSP Reconciliation, Frequency-Cap Failure counts, Quality Rating |
+| `spend` | Message billing state, Rate Card, FX, Estimated vs Meta-Reported Spend, Budgets, BSP Reconciliation, Frequency-Cap Failure counts |
 | `alerts` | Alert rules, Channels, outbox delivery, Action Webhooks, Playbooks, history |
 | `billing` | Plans, Entitlements, trial, Paddle webhooks, Discount Codes |
 | `admin` | Admin APIs: workspaces/users, plans and overrides, rate card upload, lint rules, alert defaults, playbook content, feature flags, system health |
@@ -102,6 +102,14 @@ Template state ownership (ticket 22):
 - Category webhooks (ticket 24): `templates` also consumes `observation.template_category_update` and maps it to the same reading (impending: current Category + `correct_category`; applied: new Category + `previous_category`; no status/content). One detection for both sources: whichever arrives first makes the revision and the signal, the other finds nothing new.
 - Coverage Watermark (ticket 24, `ingest`, table `coverage_watermark`, one row per (WABA, kind, writer `push|poll`)): watermark = later of the push arrival and the last poll (source), plus Meta's last pushed event time. `poll-templates` is the Safety Poll (never skipped). `poll-templates-month-end` is routine: it skips a WABA only when its Data Mode receives push, Meta already pushed `template_category` for it once, push health is `healthy` with no failed subscription, and the watermark is <= 26 h old. Otherwise it polls.
 - Why not `templates` polling Meta: it would need `ingest` tables and the token cipher keys (least privilege).
+
+Quality Rating ownership (ticket 27; earlier plan: `spend`):
+- `ingest` owns the current Quality Rating per Phone Number, on the Phone Number row (`waba_phone_number`: raw `quality_rating`, last known rating, revision, checked/changed times). Reason: it holds the token, already stores the discovered Phone Numbers, and only it can re-read Meta when a webhook arrives. `spend` keeps money only.
+- Poll: one schedule `poll-quality` (hourly). The 04:00 UTC run is the daily Safety Poll; the other runs are routine and use the Coverage Watermark (kind `phone_quality`) with the same skip rule as Templates.
+- Webhook: `phone_number_quality_update` becomes `observation.phone_quality_update` (natural key, first writer wins). Meta's payload has no rating (only `event` `FLAGGED`/`UNFLAGGED`/`DOWNGRADE`/`UPGRADE`/..., limits, and the display number), so `ingest` subscribes to its own Observation and re-reads that WABA's Phone Numbers at once.
+- Rules (`domain/entities/phone_quality.rs`): RED < YELLOW < GREEN; `UNKNOWN` is stored but never ranked (last known rating kept). Lower = downgrade, higher = recovery. First assessment of a number already below GREEN = `first_seen` downgrade (shown in the app, not delivered). Each stored change gets the next revision; `phone_quality.changed` (`shared_entities::phone_quality`, event id `phone_quality:{ws}:{phone}:{revision}`) is published before the conditional save (version check: poll vs push refresh, first writer wins, the loser re-reads and finds nothing new).
+- `alerts`: Alert type `quality_downgrade`, one active per Phone Number. Same rating again joins; a further drop supersedes and keeps where the drop started; a recovery back to that rating (GREEN if unknown) resolves it with reason `recovered`; a partial recovery keeps it open. Severity: RED critical, YELLOW warning. Flag `quality_monitoring` (default on) gates poll, refresh and Alerts.
+- Not done: messaging limit tier alerts (the webhook's `DOWNGRADE` event and limits are kept in the Observation only).
 
 Retention (DynamoDB TTL): raw payloads 30d; dedupe keys 7d; per-`wamid` billing state 35d; category history, template snapshots, alerts, daily spend counters kept.
 

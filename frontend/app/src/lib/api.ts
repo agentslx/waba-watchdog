@@ -118,6 +118,10 @@ export interface PhoneNumberInfo {
   verified_name: string | null;
   /** GREEN, YELLOW, RED, UNKNOWN. */
   quality_rating: string | null;
+  /** Unix seconds: last time the rating was read from Meta (hourly poll or webhook). */
+  quality_checked_at?: number | null;
+  /** Unix seconds: when the rating last changed. */
+  quality_changed_at?: number | null;
 }
 
 /** `healthy` | `awaiting_first_event` | `stale` | `failing`. */

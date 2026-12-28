@@ -4,10 +4,11 @@
 //! [`Alert::dedupe_key`] and `usecases::raise_alert`).
 
 use serde::{Deserialize, Serialize};
+use shared_entities::phone_quality::{PhoneQualityChanged, QualityRating};
 use shared_entities::reclassification::{ReclassificationDetected, ReclassificationKind};
 
 /// Alert types (rules). Ticket 23 starts with the Reclassification ones;
-/// Frequency-Cap, Quality and Budget Alerts add variants here.
+/// Frequency-Cap and Budget Alerts add variants here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AlertKind {
@@ -16,12 +17,16 @@ pub enum AlertKind {
     ReclassificationImpending,
     /// Meta changed the Category.
     ReclassificationApplied,
+    /// A Phone Number's Quality Rating went down (ticket 27). Resolves
+    /// itself when the rating recovers.
+    QualityDowngrade,
 }
 
 impl AlertKind {
-    pub const ALL: [AlertKind; 2] = [
+    pub const ALL: [AlertKind; 3] = [
         AlertKind::ReclassificationImpending,
         AlertKind::ReclassificationApplied,
+        AlertKind::QualityDowngrade,
     ];
 
     /// Wire and catalog name (`reclassification_impending`, ...).
@@ -29,6 +34,7 @@ impl AlertKind {
         match self {
             Self::ReclassificationImpending => "reclassification_impending",
             Self::ReclassificationApplied => "reclassification_applied",
+            Self::QualityDowngrade => "quality_downgrade",
         }
     }
 
@@ -105,6 +111,9 @@ pub enum Resolution {
     /// A newer Alert about the same Template replaced it (e.g. the
     /// Impending Reclassification was Applied).
     Superseded,
+    /// The product resolved it: the fact behind it is gone (the Quality
+    /// Rating is back where the drop started).
+    Recovered,
 }
 
 impl Resolution {
@@ -112,6 +121,7 @@ impl Resolution {
         match self {
             Self::ByUser => "by_user",
             Self::Superseded => "superseded",
+            Self::Recovered => "recovered",
         }
     }
 }
@@ -124,12 +134,16 @@ pub struct Acknowledged {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Resolved {
-    /// `None` when the product resolved it ([`Resolution::Superseded`]).
+    /// `None` when the product resolved it ([`Resolution::Superseded`],
+    /// [`Resolution::Recovered`]).
     pub by: Option<Actor>,
     pub at: i64,
     pub reason: Resolution,
     /// The Alert that replaced it (superseded only).
     pub superseded_by: Option<String>,
+    /// The Quality Rating it recovered to (recovered only).
+    #[serde(default)]
+    pub recovered_to: Option<QualityRating>,
 }
 
 /// The Template a Reclassification Alert is about. Ids are Meta's strings.
@@ -164,11 +178,44 @@ impl ReclassificationFacts {
     }
 }
 
+/// The Phone Number a quality Alert is about. Ids are Meta's strings.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PhoneRef {
+    pub waba_id: String,
+    pub phone_number_id: String,
+    pub display_phone_number: Option<String>,
+    pub verified_name: Option<String>,
+}
+
+/// What `ingest` saw (`phone_quality.changed`, downgrade).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct QualityFacts {
+    pub phone: PhoneRef,
+    /// Where the drop started (the last known rating before the first
+    /// downgrade of this Alert); `None` = not known (first reading). The
+    /// Alert resolves once the rating is back here (`None`: GREEN).
+    pub from_rating: Option<QualityRating>,
+    pub to_rating: QualityRating,
+    pub detected_at: i64,
+    /// Revision of the Phone Number's quality state in `ingest`.
+    pub revision: u32,
+    /// Found on the first reading of the number (connect / first poll).
+    pub first_seen: bool,
+}
+
+impl QualityFacts {
+    /// The rating that ends the Alert.
+    pub fn recovers_at(&self) -> QualityRating {
+        self.from_rating.unwrap_or(QualityRating::Green)
+    }
+}
+
 /// Facts per Alert type.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "type")]
 pub enum AlertFacts {
     Reclassification(ReclassificationFacts),
+    Quality(QualityFacts),
 }
 
 /// Meta's appeal window for a Reclassification (days after it applied).
@@ -245,23 +292,72 @@ impl Alert {
         }
     }
 
-    pub fn reclassification(&self) -> &ReclassificationFacts {
+    pub fn reclassification(&self) -> Option<&ReclassificationFacts> {
         match &self.facts {
-            AlertFacts::Reclassification(r) => r,
+            AlertFacts::Reclassification(r) => Some(r),
+            AlertFacts::Quality(_) => None,
+        }
+    }
+
+    pub fn quality(&self) -> Option<&QualityFacts> {
+        match &self.facts {
+            AlertFacts::Quality(q) => Some(q),
+            AlertFacts::Reclassification(_) => None,
+        }
+    }
+
+    /// Builds the open quality Alert for one downgrade. `from_rating` is
+    /// where the drop started (the caller keeps the one of an Alert it
+    /// supersedes).
+    pub fn from_quality(
+        id: String,
+        signal_id: &str,
+        s: &PhoneQualityChanged,
+        from_rating: Option<QualityRating>,
+        now: i64,
+    ) -> Alert {
+        Alert {
+            id,
+            workspace_id: s.workspace_id.clone(),
+            kind: AlertKind::QualityDowngrade,
+            state: AlertState::Open,
+            facts: AlertFacts::Quality(QualityFacts {
+                phone: PhoneRef {
+                    waba_id: s.waba_id.clone(),
+                    phone_number_id: s.phone_number_id.clone(),
+                    display_phone_number: s.display_phone_number.clone(),
+                    verified_name: s.verified_name.clone(),
+                },
+                from_rating,
+                to_rating: s.to_rating,
+                detected_at: s.detected_at,
+                revision: s.revision,
+                first_seen: s.first_seen,
+            }),
+            signal_id: signal_id.to_owned(),
+            created_at: now,
+            updated_at: now,
+            acknowledged: None,
+            resolved: None,
+            repeats: 0,
+            playbook_version: None,
         }
     }
 
     /// At most one active Alert per key: a signal whose key has an active
-    /// Alert about the same fact joins it. Per Alert type and Template.
+    /// Alert about the same fact joins it. Per Alert type and Template /
+    /// Phone Number.
     pub fn dedupe_key(&self) -> String {
         match &self.facts {
             AlertFacts::Reclassification(r) => {
                 format!("{}:{}", self.kind.as_str(), r.template.template_id)
             }
+            AlertFacts::Quality(q) => quality_key(&q.phone.phone_number_id),
         }
     }
 
-    /// Same fact as `other` (same key, same target Category): a repeat.
+    /// Same fact as `other` (same key, same target Category or rating): a
+    /// repeat.
     pub fn same_fact(&self, other: &Alert) -> bool {
         match (&self.facts, &other.facts) {
             (AlertFacts::Reclassification(a), AlertFacts::Reclassification(b)) => {
@@ -269,6 +365,10 @@ impl Alert {
                     && a.template.template_id == b.template.template_id
                     && a.to_category.eq_ignore_ascii_case(&b.to_category)
             }
+            (AlertFacts::Quality(a), AlertFacts::Quality(b)) => {
+                a.phone.phone_number_id == b.phone.phone_number_id && a.to_rating == b.to_rating
+            }
+            _ => false,
         }
     }
 
@@ -286,21 +386,80 @@ impl Alert {
     }
 
     pub fn severity(&self) -> Severity {
-        let r = self.reclassification();
-        match (self.kind, r.to_is("MARKETING")) {
-            (AlertKind::ReclassificationApplied, true) => Severity::Critical,
-            (AlertKind::ReclassificationImpending, true) => Severity::Warning,
-            _ => Severity::Info,
+        match &self.facts {
+            AlertFacts::Reclassification(r) => match (self.kind, r.to_is("MARKETING")) {
+                (AlertKind::ReclassificationApplied, true) => Severity::Critical,
+                (AlertKind::ReclassificationImpending, true) => Severity::Warning,
+                _ => Severity::Info,
+            },
+            AlertFacts::Quality(q) => match q.to_rating {
+                QualityRating::Red => Severity::Critical,
+                QualityRating::Yellow => Severity::Warning,
+                QualityRating::Green => Severity::Info,
+            },
         }
     }
 
     /// Applied: last day to appeal with Meta (detection + 60 days).
     pub fn appeal_until(&self) -> Option<i64> {
-        match self.kind {
-            AlertKind::ReclassificationApplied => {
-                Some(self.reclassification().detected_at + APPEAL_WINDOW_DAYS * DAY)
+        match (self.kind, self.reclassification()) {
+            (AlertKind::ReclassificationApplied, Some(r)) => {
+                Some(r.detected_at + APPEAL_WINDOW_DAYS * DAY)
             }
-            AlertKind::ReclassificationImpending => None,
+            _ => None,
         }
+    }
+
+    /// Found on the first read of its Template or Phone Number.
+    pub fn first_seen(&self) -> bool {
+        match &self.facts {
+            AlertFacts::Reclassification(r) => r.first_seen,
+            AlertFacts::Quality(q) => q.first_seen,
+        }
+    }
+}
+
+/// Active key of the quality Alert of one Phone Number.
+pub fn quality_key(phone_number_id: &str) -> String {
+    format!(
+        "{}:{}",
+        AlertKind::QualityDowngrade.as_str(),
+        phone_number_id
+    )
+}
+
+/// What a quality signal does to the Phone Number's active quality Alert.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QualityDecision {
+    /// Open a new Alert (it supersedes the active one, if any) with this
+    /// start of the drop.
+    Open { from_rating: Option<QualityRating> },
+    /// Same rating as the active Alert: a repeat.
+    Join,
+    /// The rating is back where the drop started: resolve (`recovered`).
+    Resolve,
+    /// Nothing to do: a recovery with no active Alert, or only part of the
+    /// way back (the Alert stays until the rating is back).
+    Ignore,
+}
+
+/// The quality rule (spec: an Alert on any downgrade; it resolves itself
+/// when the rating recovers).
+pub fn quality_decision(active: Option<&QualityFacts>, s: &PhoneQualityChanged) -> QualityDecision {
+    use shared_entities::phone_quality::QualityChangeKind::{Downgrade, Recovery};
+    match (s.kind, active) {
+        (Downgrade, None) => QualityDecision::Open {
+            from_rating: s.from_rating,
+        },
+        (Downgrade, Some(a)) if a.to_rating == s.to_rating => QualityDecision::Join,
+        // A further drop (or a new one after a missed recovery): escalate,
+        // keeping where the drop started.
+        (Downgrade, Some(a)) => QualityDecision::Open {
+            from_rating: a.from_rating,
+        },
+        (Recovery, Some(a)) if s.to_rating.rank() >= a.recovers_at().rank() => {
+            QualityDecision::Resolve
+        }
+        (Recovery, _) => QualityDecision::Ignore,
     }
 }

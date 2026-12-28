@@ -54,6 +54,23 @@ playbook-step-confirm-use = No urgent action is needed. Check that the Template 
 playbook-link-template = View Template history
 playbook-link-lint = Run a Lint
 playbook-link-appeal = Open the Appeal Pack
+alert-quality-title = Quality Rating dropped: { $phone }
+alert-quality-summary = The Quality Rating of { $phone } went from { $from } to { $to }.
+alert-quality-green = high (GREEN)
+alert-quality-yellow = medium (YELLOW)
+alert-quality-red = low (RED)
+alert-quality-unrated = not rated
+playbook-quality-yellow-what = The Quality Rating of { $phone } (WABA { $waba }) went from { $from } to { $to }.
+playbook-quality-yellow-why = Meta rates quality from how people reacted to your recent messages: blocks, reports and low read rates. A medium rating is a warning. If it falls to low, Meta can stop raising this number's messaging limit or restrict the number.
+playbook-quality-red-what = The Quality Rating of { $phone } (WABA { $waba }) went from { $from } to { $to }.
+playbook-quality-red-why = A low rating means many people blocked or reported your recent messages. Meta can lower this number's messaging limit or restrict it, so your next messages may not reach your customers.
+playbook-quality-first-seen = This was the rating when we first read the Phone Number, so the drop may have happened before you connected the WABA.
+playbook-step-review-recent-sends = Find what you sent just before the drop: which Templates, to which lists and how often.
+playbook-step-pause-cold-sends = Pause or slow down Marketing messages, above all to people who have not heard from you recently.
+playbook-step-check-opt-in = Send only to people who opted in, and make opting out easy (for example with a stop button).
+playbook-step-check-quality-insights = In WhatsApp Manager, open Phone numbers, then Insights, to see Meta's quality details for this number.
+playbook-step-review-phone-number = Check the Phone Number and its Quality Rating here. This Alert resolves itself when the rating is back.
+playbook-link-phone_number = View the Phone Number
 
 ## Alert Channels (ticket 25): 'send test' and the footer of Alerts sent to added Channels.
 channel-test-title = Test message from WABA Watchdog

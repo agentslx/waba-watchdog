@@ -69,8 +69,10 @@
     },
     "types": {
       "reclassification_impending": "Reclassificação prevista",
-      "reclassification_applied": "Reclassificação aplicada"
-    }
+      "reclassification_applied": "Reclassificação aplicada",
+      "quality_downgrade": "Classificação de qualidade caiu"
+    },
+    "qualityTo": "para"
   },
   "alertDetail": {
     "title": "Alerta",
@@ -96,7 +98,12 @@
       "detected": "Detectado",
       "appliesAt": "Entra em vigor",
       "appealUntil": "Recorrer até",
-      "none": "Não definido"
+      "none": "Não definido",
+      "phoneNumber": "Número de telefone",
+      "verifiedName": "Nome verificado",
+      "fromQuality": "Classificação anterior",
+      "toQuality": "Classificação atual",
+      "notKnown": "Desconhecida"
     },
     "playbookTitle": "Playbook",
     "whatTitle": "O que aconteceu",
@@ -127,12 +134,16 @@
       "resolved": "Resolvido por {email} em {date}",
       "superseded": "Resolvido em {date}: um Alerta mais recente sobre este modelo o substituiu.",
       "openNewer": "Ver o Alerta mais recente",
-      "repeats": "{count, plural, one {Detectado novamente # vez} other {Detectado novamente # vezes}}"
+      "repeats": "{count, plural, one {Detectado novamente # vez} other {Detectado novamente # vezes}}",
+      "recovered": "Resolvido automaticamente em {date}: a classificação de qualidade voltou para {rating}.",
+      "recoveredUnknown": "Resolvido automaticamente em {date}: a classificação de qualidade se recuperou.",
+      "supersededQuality": "Resolvido em {date}: um Alerta mais recente sobre este número de telefone o substituiu."
     },
     "deliveryFailedTitle": "Alguns canais não receberam este Alerta",
     "deliveryFailedBody": "Este Alerta pode não ter chegado até você por esse canal. Confira o canal e envie um teste.",
     "manageChannels": "Gerenciar canais",
-    "lastError": "Motivo: {reason}"
+    "lastError": "Motivo: {reason}",
+    "notEmailedQuality": "Identificamos essa classificação na primeira leitura do número de telefone, por isso ela aparece só aqui e não foi enviada por e-mail."
   },
   "alertChannels": {
     "title": "Canais",
@@ -261,20 +272,21 @@
         "notice": "Um aviso curto em inglês de que se trata apenas de uma recomendação.",
         "locale": "Idioma dos textos (título, resumo, Playbook): o idioma do canal.",
         "workspaceId": "O id do seu espaço de trabalho (null no test).",
-        "suggestedAction": "action (pause, review ou none), target (template) e reason, um código estável como reclassified_to_marketing.",
-        "scope": "A que a sugestão se refere: waba_id, template_id, template_name e template_language (null no test).",
+        "suggestedAction": "action (pause, review ou none), target (template ou phone_number) e reason, um código estável como reclassified_to_marketing ou quality_dropped_to_red.",
+        "scope": "A que a sugestão se refere: waba_id e, além disso, template_id, template_name e template_language nos alertas de modelos, ou phone_number_id e display_phone_number nos alertas de qualidade. Campos que não se aplicam vêm como null (todos null no test).",
         "alert": "id, type, severity, state, created_at, title, summary e url (o Alerta no WABA Watchdog).",
-        "facts": "Para reclassificações: from_category, to_category, applies_at, detected_at e appeal_until.",
+        "facts": "Depende de alert.type. Reclassificações: from_category, to_category, applies_at, detected_at e appeal_until. quality_downgrade: from_quality (null na primeira leitura), to_quality (GREEN, YELLOW ou RED), detected_at e first_seen.",
         "playbook": "what (o que aconteceu), why (por que importa) e steps, cada um com text e uma url opcional."
       },
       "actionsTitle": "Valores de suggested_action.action",
       "actions": {
         "pause": "Considere pausar os envios que usam este modelo, por exemplo porque a Meta agora o cobra como Marketing.",
-        "review": "Revise o modelo em breve, por exemplo porque a Meta anunciou a mudança para Marketing.",
+        "review": "Revise o modelo em breve, por exemplo porque a Meta anunciou a mudança para Marketing; ou verifique o que é enviado pelo número de telefone, porque a classificação de qualidade caiu.",
         "none": "Apenas informativo; nada a fazer automaticamente."
       },
       "versioning": "Podemos adicionar campos a qualquer momento, então ignore os que você não conhece. Uma mudança incompatível recebe um novo schema_version.",
-      "example": "Exemplo de payload"
+      "example": "Exemplo de payload",
+      "exampleQuality": "Exemplo de queda na classificação de qualidade (apenas os campos que mudam)"
     },
     "verify": {
       "title": "Conferir a assinatura",
@@ -348,6 +360,18 @@
       "reclassification_notify_first_seen": {
         "label": "Enviar reclassificações encontradas na primeira leitura",
         "description": "Envia também as reclassificações que encontramos na primeira leitura de um modelo (ao conectar uma WABA ou na primeira consulta). Desativado, elas aparecem só no app, para que uma WABA nova com muitas reclassificações antigas não lote sua caixa de entrada."
+      },
+      "quality_min_rating": {
+        "label": "Classificação de qualidade mínima enviada aos canais",
+        "description": "Alertas de classificação de qualidade aparecem no app a cada queda. Escolha quais quedas também são enviadas aos seus canais: todas as quedas para qualidade média ou baixa, ou somente as quedas para qualidade baixa.",
+        "options": {
+          "yellow": "Média e baixa (enviar todas)",
+          "red": "Somente baixa"
+        }
+      },
+      "quality_notify_first_seen": {
+        "label": "Enviar classificações baixas encontradas na primeira leitura",
+        "description": "Envia também uma classificação média ou baixa que encontramos na primeira leitura de um número de telefone (ao conectar uma WABA ou na primeira consulta). Desativado, ela aparece só no app."
       }
     }
   },
@@ -1126,7 +1150,9 @@
     "removed": "A conexão de app da Meta foi removida.",
     "loadFailed": "Não conseguimos carregar suas conexões de apps da Meta.",
     "retry": "Tentar novamente",
-    "orToken": "Ou conecte com um token de usuário do sistema:"
+    "orToken": "Ou conecte com um token de usuário do sistema:",
+    "qualitySince": "Classificação desde {date}",
+    "qualityChecked": "Verificada em {date}"
   },
   "webhook": {
     "setUp": "Configurar o modo Webhook",

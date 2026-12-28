@@ -29,6 +29,10 @@ pub const BSP_RECONCILIATION: &str = "bsp_reconciliation";
 /// Alerts: Alerts from signals, Playbooks, delivery to Channels, Alerts
 /// page (ticket 23).
 pub const ALERTS: &str = "alerts";
+/// Phone Number Quality Rating monitoring: hourly poll, quality webhooks,
+/// downgrade Alerts that resolve on recovery (ticket 27).
+pub const QUALITY_MONITORING: &str = "quality_monitoring";
+
 /// Alert Channels beyond the owner email: Slack, Discord, Telegram, email
 /// recipients, routing per Alert type, per-Channel language (ticket 25).
 pub const ALERT_CHANNELS: &str = "alert_channels";
@@ -72,6 +76,7 @@ pub const CATALOG: &[FlagDef] = &[
     llm(APPEAL_PACK_AI_TEXT),
     basic(BSP_RECONCILIATION),
     basic(ALERTS),
+    basic(QUALITY_MONITORING),
     basic(ALERT_CHANNELS),
     basic(ACTION_WEBHOOK),
 ];

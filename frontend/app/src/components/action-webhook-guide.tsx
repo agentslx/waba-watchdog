@@ -50,7 +50,9 @@ export const EXAMPLE_PAYLOAD = `{
     "waba_id": "102290129340398",
     "template_id": "1234567890",
     "template_name": "order_update",
-    "template_language": "en_US"
+    "template_language": "en_US",
+    "phone_number_id": null,
+    "display_phone_number": null
   },
   "alert": {
     "id": "1800007200a1b2c3d4e5f6a7b8",
@@ -70,6 +72,25 @@ export const EXAMPLE_PAYLOAD = `{
     "appeal_until": "2027-03-16T10:00:00Z"
   },
   "playbook": { "what": "…", "why": "…", "steps": [{ "text": "…", "url": "https://app.example/…" }] }
+}`;
+
+export const EXAMPLE_QUALITY = `{
+  "suggested_action": { "action": "review", "target": "phone_number", "reason": "quality_dropped_to_red" },
+  "scope": {
+    "waba_id": "102290129340398",
+    "template_id": null,
+    "template_name": null,
+    "template_language": null,
+    "phone_number_id": "106540352242922",
+    "display_phone_number": "+1 555-0100"
+  },
+  "alert": { "type": "quality_downgrade", "severity": "critical", "…": "…" },
+  "facts": {
+    "from_quality": "YELLOW",
+    "to_quality": "RED",
+    "detected_at": "2027-01-15T10:00:00Z",
+    "first_seen": false
+  }
 }`;
 
 export const NODE_EXAMPLE = `import crypto from "node:crypto";
@@ -184,6 +205,8 @@ export function ActionWebhookGuide() {
         </dl>
         <p className="text-sm text-muted-foreground">{t("payload.versioning")}</p>
         <Code code={EXAMPLE_PAYLOAD} label={t("payload.example")} />
+        <p className="text-sm text-foreground">{t("payload.exampleQuality")}</p>
+        <Code code={EXAMPLE_QUALITY} label={t("payload.exampleQuality")} />
       </Section>
 
       <Section id="verify" title={t("verify.title")}>

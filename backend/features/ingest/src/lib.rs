@@ -38,6 +38,7 @@ use crate::data::coverage_impl::DbCoverageWatermarks;
 use crate::data::datasources::meta_graph_datasource::GraphMetaApi;
 use crate::data::feature_flags::SharedFeatureFlags;
 use crate::data::health_impl::DbHealthStore;
+use crate::data::quality_impl::{BusQualitySignals, DbPhoneQuality};
 use crate::data::repository_impl::{
     BusObservationPublisher, DbConnectionRepository, DbObservationRepository, DbPayloadRepository,
 };
@@ -46,7 +47,7 @@ use crate::domain::entities::recipient::PhoneHashKey;
 use crate::domain::entities::tech_provider::ProductApp;
 use crate::presentation::connections_handler::{self, ConnectionsState};
 use crate::presentation::lambda_handler::{self, AppState};
-use crate::presentation::schedule_handler::Jobs;
+use crate::presentation::schedule_handler::{Jobs, OnQualityPush};
 
 /// Live handles the feature runs on. `main.rs` builds it with
 /// [`Infra::from_config`]; tests build it directly (`Db::memory()`, a test
@@ -80,9 +81,24 @@ impl Infra {
     }
 }
 
-/// Scheduled jobs (Template polling). Used by `main.rs` and Seam-1 tests.
+/// Scheduled jobs (Template and quality polling). Used by `main.rs` and
+/// Seam-1 tests.
 pub fn jobs(infra: &Infra) -> Arc<dyn infra_runtime::ScheduleHandler> {
+    job_runner(infra)
+}
+
+/// SNS handler (`observation.phone_quality_update`: push refresh of the
+/// WABA's Quality Ratings). Used by `main.rs` and Seam-1 tests.
+pub fn events(infra: &Infra) -> Arc<dyn infra_event_bus::EventHandler> {
+    Arc::new(OnQualityPush {
+        jobs: job_runner(infra),
+    })
+}
+
+fn job_runner(infra: &Infra) -> Arc<Jobs> {
     Arc::new(Jobs {
+        quality: Arc::new(DbPhoneQuality::new(infra.db.clone())),
+        quality_signals: Arc::new(BusQualitySignals::new(infra.bus.clone())),
         targets: Arc::new(infra.connections()),
         graph: Arc::new(GraphMetaApi::new(infra.graph.clone())),
         observations: Arc::new(DbObservationRepository::new(infra.db.clone())),

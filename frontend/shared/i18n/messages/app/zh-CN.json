@@ -69,8 +69,10 @@
     },
     "types": {
       "reclassification_impending": "即将重新分类",
-      "reclassification_applied": "已重新分类"
-    }
+      "reclassification_applied": "已重新分类",
+      "quality_downgrade": "质量评级下降"
+    },
+    "qualityTo": "降至"
   },
   "alertDetail": {
     "title": "告警",
@@ -96,7 +98,12 @@
       "detected": "检测时间",
       "appliesAt": "生效日期",
       "appealUntil": "申诉截止",
-      "none": "未设置"
+      "none": "未设置",
+      "phoneNumber": "电话号码",
+      "verifiedName": "认证名称",
+      "fromQuality": "之前评级",
+      "toQuality": "当前评级",
+      "notKnown": "未知"
     },
     "playbookTitle": "Playbook",
     "whatTitle": "发生了什么",
@@ -127,12 +134,16 @@
       "resolved": "{email} 于 {date} 解决",
       "superseded": "已于 {date} 解决：被关于此模板的更新告警取代。",
       "openNewer": "查看更新的告警",
-      "repeats": "{count, plural, other {再次检测到 # 次}}"
+      "repeats": "{count, plural, other {再次检测到 # 次}}",
+      "recovered": "已于 {date} 自动解决：质量评级已恢复为{rating}。",
+      "recoveredUnknown": "已于 {date} 自动解决：质量评级已恢复。",
+      "supersededQuality": "已于 {date} 解决：被关于此电话号码的更新告警取代。"
     },
     "deliveryFailedTitle": "部分渠道未收到此告警",
     "deliveryFailedBody": "您可能未通过这些渠道收到此告警。请检查渠道并发送测试消息。",
     "manageChannels": "管理渠道",
-    "lastError": "原因：{reason}"
+    "lastError": "原因：{reason}",
+    "notEmailedQuality": "这是我们首次读取该电话号码时发现的评级，因此只在此处显示，未发送邮件。"
   },
   "alertChannels": {
     "title": "渠道",
@@ -261,20 +272,21 @@
         "notice": "一段简短的英文说明，表明内容仅供参考。",
         "locale": "文本（标题、摘要、Playbook）的语言，即该渠道的语言。",
         "workspaceId": "您的工作区 ID（test 时为 null）。",
-        "suggestedAction": "action（pause、review 或 none）、target（template）和 reason（固定代码，例如 reclassified_to_marketing）。",
-        "scope": "建议针对的对象：waba_id、template_id、template_name 和 template_language（test 时为 null）。",
+        "suggestedAction": "action（pause、review 或 none）、target（template 或 phone_number）和 reason（固定代码，例如 reclassified_to_marketing 或 quality_dropped_to_red）。",
+        "scope": "建议针对的对象：waba_id；模板告警另含 template_id、template_name 和 template_language，质量告警另含 phone_number_id 和 display_phone_number。不适用的字段为 null（test 时全部为 null）。",
         "alert": "id、type、severity、state、created_at、title、summary 和 url（该告警在 WABA Watchdog 中的页面）。",
-        "facts": "重新分类时包含：from_category、to_category、applies_at、detected_at 和 appeal_until。",
+        "facts": "取决于 alert.type。重新分类：from_category、to_category、applies_at、detected_at 和 appeal_until。quality_downgrade：from_quality（首次读取时为 null）、to_quality（GREEN、YELLOW 或 RED）、detected_at 和 first_seen。",
         "playbook": "what（发生了什么）、why（为何重要）和 steps，每一步含 text 和可选的 url。"
       },
       "actionsTitle": "suggested_action.action 的取值",
       "actions": {
         "pause": "建议考虑暂停使用此模板的发送，例如因为 Meta 现在按 Marketing 计费。",
-        "review": "建议尽快检查此模板，例如因为 Meta 已宣布将其改为 Marketing。",
+        "review": "建议尽快检查此模板，例如因为 Meta 已宣布将其改为 Marketing；或因电话号码的质量评级下降，检查从该号码发送的内容。",
         "none": "仅供知悉，无需自动处理。"
       },
       "versioning": "我们可能随时新增字段，请忽略您不认识的字段。不兼容的变更会使用新的 schema_version。",
-      "example": "Payload 示例"
+      "example": "Payload 示例",
+      "exampleQuality": "质量评级下降示例（仅列出不同的字段）"
     },
     "verify": {
       "title": "校验签名",
@@ -348,6 +360,18 @@
       "reclassification_notify_first_seen": {
         "label": "发送首次读取时发现的重新分类",
         "description": "同时发送我们首次读取模板时发现的重新分类（在您连接 WABA 时或首次轮询时）。关闭后，这些重新分类只在应用中显示，避免含有大量旧重新分类的新 WABA 塞满您的收件箱。"
+      },
+      "quality_min_rating": {
+        "label": "发送到通知渠道的最低质量评级",
+        "description": "每次质量评级下降都会在应用中显示告警。请选择哪些下降也发送到您的通知渠道：所有降至中等或低质量的情况，或仅降至低质量的情况。",
+        "options": {
+          "yellow": "中等和低质量（全部发送）",
+          "red": "仅低质量"
+        }
+      },
+      "quality_notify_first_seen": {
+        "label": "发送首次读取时发现的低评级",
+        "description": "同时发送我们首次读取电话号码时发现的中等或低质量评级（在您连接 WABA 时或首次轮询时）。关闭后，仅在应用中显示。"
       }
     }
   },
@@ -1126,7 +1150,9 @@
     "removed": "Meta 应用连接已移除。",
     "loadFailed": "无法加载您的 Meta 应用连接。",
     "retry": "重试",
-    "orToken": "或使用系统用户令牌连接："
+    "orToken": "或使用系统用户令牌连接：",
+    "qualitySince": "自 {date} 起保持此评级",
+    "qualityChecked": "检查时间：{date}"
   },
   "webhook": {
     "setUp": "设置 Webhook 模式",

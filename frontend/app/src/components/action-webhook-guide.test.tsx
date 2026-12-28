@@ -5,7 +5,7 @@ import { APP_LOCALES, APP_MESSAGES } from "@waba/i18n";
 import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { renderIn } from "../../test/render";
-import { ActionWebhookGuide, HEADERS, NODE_EXAMPLE } from "./action-webhook-guide";
+import { ActionWebhookGuide, EXAMPLE_PAYLOAD, EXAMPLE_QUALITY, HEADERS, NODE_EXAMPLE } from "./action-webhook-guide";
 
 afterEach(cleanup);
 
@@ -25,8 +25,16 @@ describe("ActionWebhookGuide", () => {
       expect(screen.getByLabelText(g.verify.example)).toHaveTextContent("timingSafeEqual");
       expect(screen.getByText(g.n8n.step2)).toBeInTheDocument();
       expect(screen.getByText(g.make.step1)).toBeInTheDocument();
+      expect(screen.getByLabelText(g.payload.exampleQuality)).toHaveTextContent("quality_dropped_to_red");
     });
   }
+
+  it("the example payloads are valid JSON with the same scope fields", () => {
+    const full = JSON.parse(EXAMPLE_PAYLOAD);
+    const quality = JSON.parse(EXAMPLE_QUALITY);
+    expect(Object.keys(quality.scope)).toEqual(Object.keys(full.scope));
+    expect(quality.suggested_action.target).toBe("phone_number");
+  });
 
   it("the Node.js example verifies a real signature and refuses changes and old timestamps", () => {
     const body = '{"a":1}';

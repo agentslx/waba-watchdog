@@ -69,8 +69,10 @@
     },
     "types": {
       "reclassification_impending": "Reclassification coming",
-      "reclassification_applied": "Reclassification applied"
-    }
+      "reclassification_applied": "Reclassification applied",
+      "quality_downgrade": "Quality Rating dropped"
+    },
+    "qualityTo": "to"
   },
   "alertDetail": {
     "title": "Alert",
@@ -96,7 +98,12 @@
       "detected": "Detected",
       "appliesAt": "Takes effect",
       "appealUntil": "Appeal until",
-      "none": "Not set"
+      "none": "Not set",
+      "phoneNumber": "Phone Number",
+      "verifiedName": "Verified name",
+      "fromQuality": "Rating before",
+      "toQuality": "Rating now",
+      "notKnown": "Not known"
     },
     "playbookTitle": "Playbook",
     "whatTitle": "What happened",
@@ -127,12 +134,16 @@
       "resolved": "Resolved by {email} on {date}",
       "superseded": "Resolved on {date}: a newer Alert about this Template replaced it.",
       "openNewer": "View the newer Alert",
-      "repeats": "{count, plural, one {Reported again # time} other {Reported again # times}}"
+      "repeats": "{count, plural, one {Reported again # time} other {Reported again # times}}",
+      "recovered": "Resolved automatically on {date}: the Quality Rating recovered to {rating}.",
+      "recoveredUnknown": "Resolved automatically on {date}: the Quality Rating recovered.",
+      "supersededQuality": "Resolved on {date}: a newer Alert about this Phone Number replaced it."
     },
     "deliveryFailedTitle": "Some Channels did not get this Alert",
     "deliveryFailedBody": "This Alert may not have reached you there. Check the Channel and send a test.",
     "manageChannels": "Manage Channels",
-    "lastError": "Reason: {reason}"
+    "lastError": "Reason: {reason}",
+    "notEmailedQuality": "We found this rating when we first read the Phone Number, so it is shown here only and was not emailed."
   },
   "alertChannels": {
     "title": "Channels",
@@ -261,20 +272,21 @@
         "notice": "A short advisory notice in English.",
         "locale": "Language of the texts (title, summary, Playbook), the Channel's language.",
         "workspaceId": "Your Workspace id (null for test).",
-        "suggestedAction": "action (pause, review or none), target (template) and reason, a stable code such as reclassified_to_marketing.",
-        "scope": "What the suggestion is about: waba_id, template_id, template_name and template_language (null for test).",
+        "suggestedAction": "action (pause, review or none), target (template or phone_number) and reason, a stable code such as reclassified_to_marketing or quality_dropped_to_red.",
+        "scope": "What the suggestion is about: waba_id, then template_id, template_name and template_language for Template Alerts, or phone_number_id and display_phone_number for quality Alerts. Fields that don't apply are null (all null for test).",
         "alert": "id, type, severity, state, created_at, title, summary and url (the Alert in WABA Watchdog).",
-        "facts": "For Reclassifications: from_category, to_category, applies_at, detected_at and appeal_until.",
+        "facts": "Depends on alert.type. Reclassifications: from_category, to_category, applies_at, detected_at and appeal_until. quality_downgrade: from_quality (null on the first reading), to_quality (GREEN, YELLOW or RED), detected_at and first_seen.",
         "playbook": "what (what happened), why (why it matters) and steps, each with text and an optional url."
       },
       "actionsTitle": "Values of suggested_action.action",
       "actions": {
         "pause": "Consider pausing the sending that uses this Template, for example because Meta now bills it as Marketing.",
-        "review": "Review the Template soon, for example because Meta announced a move to Marketing.",
+        "review": "Review the Template soon, for example because Meta announced a move to Marketing; or check what is sent from the Phone Number, because its Quality Rating dropped.",
         "none": "For information only; nothing to do automatically."
       },
       "versioning": "We may add fields at any time, so ignore fields you don't know. A breaking change gets a new schema_version.",
-      "example": "Example payload"
+      "example": "Example payload",
+      "exampleQuality": "Example for a Quality Rating drop (only the fields that differ)"
     },
     "verify": {
       "title": "Check the signature",
@@ -348,6 +360,18 @@
       "reclassification_notify_first_seen": {
         "label": "Send Reclassifications found on the first read",
         "description": "Also send Reclassifications we find the first time we read a Template (when you connect a WABA or at its first poll). When off, they are shown in the app only, so a new WABA with many old Reclassifications does not flood your inbox."
+      },
+      "quality_min_rating": {
+        "label": "Lowest Quality Rating sent to Channels",
+        "description": "Quality Rating Alerts are shown in the app for every drop. Choose which drops are also sent to your Channels: every drop to Medium or Low, or only drops to Low.",
+        "options": {
+          "yellow": "Medium and Low (send all)",
+          "red": "Low only"
+        }
+      },
+      "quality_notify_first_seen": {
+        "label": "Send low ratings found on the first read",
+        "description": "Also send a Medium or Low rating we find the first time we read a Phone Number (when you connect a WABA or at its first poll). When off, it is shown in the app only."
       }
     }
   },
@@ -1126,7 +1150,9 @@
     "removed": "The Meta App Connection was removed.",
     "loadFailed": "We couldn't load your Meta App Connections.",
     "retry": "Try again",
-    "orToken": "Or connect with a system user token:"
+    "orToken": "Or connect with a system user token:",
+    "qualitySince": "Rating since {date}",
+    "qualityChecked": "Checked {date}"
   },
   "webhook": {
     "setUp": "Set up Webhook mode",

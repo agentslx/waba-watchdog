@@ -30,6 +30,7 @@ use infra_cipher::Keyring;
 use infra_db::Db;
 use infra_i18n::Catalog;
 use serde_json::{Value, json};
+use shared_entities::phone_quality::{PhoneQualityChanged, QualityChangeKind, QualityRating};
 use shared_entities::reclassification::ReclassificationKind;
 
 const SECRET: &str = "whsec_test_0123456789abcdef";
@@ -83,7 +84,8 @@ fn applied_marketing_suggests_pausing_the_template_and_says_it_is_advisory() {
         p["scope"],
         json!({
             "waba_id": "1001", "template_id": "3001",
-            "template_name": "order_update", "template_language": "en_US"
+            "template_name": "order_update", "template_language": "en_US",
+            "phone_number_id": null, "display_phone_number": null
         })
     );
     let a = &p["alert"];
@@ -145,6 +147,72 @@ fn suggested_action_follows_the_alert() {
     let mut resolved = alert_of(Applied, "MARKETING");
     resolved.state = AlertState::Resolved;
     assert_eq!(suggest(&resolved).action, ActionKind::None);
+}
+
+fn quality_alert(from: Option<QualityRating>, to: QualityRating) -> Alert {
+    let s = PhoneQualityChanged {
+        workspace_id: WS.into(),
+        waba_id: "1001".into(),
+        phone_number_id: "2001".into(),
+        display_phone_number: Some("+1 555-0100".into()),
+        verified_name: Some("Acme".into()),
+        kind: QualityChangeKind::Downgrade,
+        from_rating: from,
+        to_rating: to,
+        detected_at: T0,
+        revision: 3,
+        first_seen: false,
+    };
+    Alert::from_quality("q1".into(), "sig", &s, from, T0)
+}
+
+#[test]
+fn quality_downgrade_suggests_reviewing_the_phone_number() {
+    use QualityRating::*;
+    let alert = quality_alert(Some(Yellow), Red);
+    let p = json_of(&message_for(&alert), T0 + 5);
+
+    assert_eq!(p["event"], "alert.opened");
+    assert_eq!(p["advisory"], true);
+    assert_eq!(
+        p["suggested_action"],
+        json!({"action": "review", "target": "phone_number", "reason": "quality_dropped_to_red"})
+    );
+    assert_eq!(
+        p["scope"],
+        json!({
+            "waba_id": "1001", "template_id": null, "template_name": null,
+            "template_language": null, "phone_number_id": "2001",
+            "display_phone_number": "+1 555-0100"
+        })
+    );
+    assert_eq!(p["alert"]["type"], "quality_downgrade");
+    assert_eq!(p["alert"]["severity"], "critical");
+    assert_eq!(
+        p["facts"],
+        json!({
+            "from_quality": "YELLOW", "to_quality": "RED",
+            "detected_at": "2027-01-15T10:00:00Z", "first_seen": false
+        })
+    );
+    assert!(!p["playbook"]["steps"].as_array().unwrap().is_empty());
+
+    let s = suggest(&quality_alert(Some(Green), Yellow));
+    assert_eq!(
+        (s.action, s.target, s.reason),
+        (
+            ActionKind::Review,
+            "phone_number",
+            "quality_dropped_to_yellow"
+        )
+    );
+    let first = json_of(&message_for(&quality_alert(None, Yellow)), T0);
+    assert_eq!(first["facts"]["from_quality"], Value::Null);
+
+    let mut recovered = quality_alert(Some(Green), Red);
+    recovered.state = AlertState::Resolved;
+    let s = suggest(&recovered);
+    assert_eq!((s.action, s.target), (ActionKind::None, "phone_number"));
 }
 
 #[test]

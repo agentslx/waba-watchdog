@@ -9,7 +9,9 @@ mod common;
 use alerts::domain::entities::action_webhook::{VerifyError, verify};
 use common::seam1::*;
 use common::{T0, applied};
+use infra_event_bus::Envelope;
 use serde_json::{Value, json};
+use shared_entities::phone_quality::{self, PhoneQualityChanged, QualityChangeKind, QualityRating};
 use shared_entities::reclassification::ReclassificationDetected;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, ResponseTemplate};
@@ -164,6 +166,53 @@ async fn an_alert_reaches_the_action_webhook_signed_with_its_secret() {
         .find(|d| d["channel_id"] == id.as_str())
         .unwrap_or_else(|| panic!("{deliveries:?}"));
     assert_eq!(ours["status"], "delivered");
+}
+
+#[tokio::test]
+async fn a_quality_downgrade_reaches_the_action_webhook_scoped_to_the_phone_number() {
+    let (app, ws) = setup().await;
+    let (_, secret) = app.add_hook(HOOK).await;
+    let down = PhoneQualityChanged {
+        workspace_id: ws.clone(),
+        waba_id: "1001".into(),
+        phone_number_id: "2001".into(),
+        display_phone_number: Some("+1 555-0100".into()),
+        verified_name: Some("Acme".into()),
+        kind: QualityChangeKind::Downgrade,
+        from_rating: Some(QualityRating::Yellow),
+        to_rating: QualityRating::Red,
+        detected_at: T0,
+        revision: 2,
+        first_seen: false,
+    };
+    let env = Envelope::new(
+        phone_quality::event_types::PHONE_QUALITY_CHANGED,
+        phone_quality::VERSION,
+        down.detected_at,
+        &down,
+    )
+    .unwrap()
+    .with_id(down.event_id())
+    .workspace(&ws);
+    app.clock.set(T0 + 30);
+    app.deliver_sns(&env).await;
+
+    let got = app.received(HOOK).await;
+    assert_eq!(got.len(), 1);
+    let r = &got[0];
+    assert_eq!(
+        verify(&secret, &r.timestamp, &r.signature, &r.body, T0 + 30),
+        Ok(())
+    );
+    let p: Value = serde_json::from_str(&r.body).unwrap();
+    assert_eq!(p["alert"]["type"], "quality_downgrade");
+    assert_eq!(
+        p["suggested_action"],
+        json!({"action": "review", "target": "phone_number", "reason": "quality_dropped_to_red"})
+    );
+    assert_eq!(p["scope"]["phone_number_id"], "2001");
+    assert_eq!(p["scope"]["template_id"], Value::Null);
+    assert_eq!(p["facts"]["to_quality"], "RED");
 }
 
 #[tokio::test]

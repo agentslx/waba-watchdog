@@ -358,7 +358,9 @@ async fn the_editor_lists_variants_with_built_in_texts_in_every_locale() {
             "impending_marketing",
             "impending_other",
             "applied_marketing",
-            "applied_other"
+            "applied_other",
+            "quality_yellow",
+            "quality_red"
         ]
     );
     assert_eq!(items[2]["alert_type"], "reclassification_applied");
@@ -380,7 +382,7 @@ async fn the_editor_lists_variants_with_built_in_texts_in_every_locale() {
     assert_eq!(d.status, 200, "{}", d.body);
     assert_eq!(
         d.body["placeholders"],
-        json!(["template", "from", "to", "waba", "deadline"])
+        json!(["template", "from", "to", "waba", "deadline", "phone"])
     );
     for l in ["en", "es-419", "pt-BR", "id", "zh-CN", "vi"] {
         let b = &d.body["built_in"][l];
@@ -444,7 +446,7 @@ async fn saved_texts_apply_to_new_alerts_per_locale_with_built_in_fallback() {
     app.deliver_sns(&envelope(&s)).await;
     let list = app.get("/alerts", Some(OWNER)).await;
     let new_id = list.body["alerts"][0]["id"].as_str().unwrap().to_owned();
-    assert_ne!(new_id, before);
+    assert_ne!(new_id, before, "{}", list.body);
 
     let vi = app
         .get(&format!("/alerts/{new_id}?locale=vi"), Some(OWNER))
