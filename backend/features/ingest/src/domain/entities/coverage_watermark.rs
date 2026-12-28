@@ -31,14 +31,18 @@ pub const COVERAGE_MAX_AGE_SECS: i64 = 26 * 3600;
 pub enum DataKind {
     /// Template Category state (`template_category_update`, Template poll).
     TemplateCategory,
+    /// Phone Number Quality Rating (`phone_number_quality_update`, quality
+    /// poll; ticket 27).
+    PhoneQuality,
 }
 
 impl DataKind {
-    pub const ALL: &'static [DataKind] = &[DataKind::TemplateCategory];
+    pub const ALL: &'static [DataKind] = &[DataKind::TemplateCategory, DataKind::PhoneQuality];
 
     pub fn as_str(self) -> &'static str {
         match self {
             DataKind::TemplateCategory => "template_category",
+            DataKind::PhoneQuality => "phone_quality",
         }
     }
 
@@ -52,6 +56,7 @@ impl DataKind {
             Observation::TemplateCategoryUpdate(u) => {
                 Some((u.template.waba_id.clone(), DataKind::TemplateCategory))
             }
+            Observation::PhoneQualityUpdate(u) => Some((u.waba_id.clone(), DataKind::PhoneQuality)),
             _ => None,
         }
     }

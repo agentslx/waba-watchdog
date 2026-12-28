@@ -367,7 +367,11 @@ describe("domain list", () => {
     expect(ingest.schedules).toEqual([
       { name: "poll-templates", expression: "cron(0 3 * * ? *)" },
       { name: "poll-templates-month-end", expression: "cron(0 0/6 24-31 * ? *)" },
+      // Quality Rating (27): hourly; the 04:00 UTC run is the Safety Poll.
+      { name: "poll-quality", expression: "cron(0 * * * ? *)" },
     ]);
+    // Its own quality webhook Observations: re-read the rating at once.
+    expect(ingest.subscribes).toEqual(["observation.phone_quality_update"]);
     // Trial expiry (09) and override expiry (12).
     expect(billing.schedules).toEqual([
       { name: "end-expired-trials", expression: "rate(1 hour)" },
@@ -515,7 +519,7 @@ describe("domain list", () => {
   it("wires alerts (23): signals in, email out, outbox schedule, app deep links", async () => {
     const { domains } = await import("../src/domains.js");
     const alerts = domains.find((d) => d.name === "alerts")!;
-    expect(alerts.subscribes).toEqual(["reclassification.detected"]);
+    expect(alerts.subscribes).toEqual(["reclassification.detected", "phone_quality.changed"]);
     expect(alerts.publishes).toBeUndefined();
     expect(alerts.sendsEmail).toBe(true);
     expect(alerts.schedules).toEqual([{ name: "deliver-alerts", expression: "rate(5 minutes)" }]);

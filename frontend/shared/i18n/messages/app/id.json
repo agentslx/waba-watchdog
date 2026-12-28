@@ -69,8 +69,10 @@
     },
     "types": {
       "reclassification_impending": "Reklasifikasi akan terjadi",
-      "reclassification_applied": "Reklasifikasi diterapkan"
-    }
+      "reclassification_applied": "Reklasifikasi diterapkan",
+      "quality_downgrade": "Rating kualitas turun"
+    },
+    "qualityTo": "menjadi"
   },
   "alertDetail": {
     "title": "Peringatan",
@@ -96,7 +98,12 @@
       "detected": "Terdeteksi",
       "appliesAt": "Berlaku",
       "appealUntil": "Banding hingga",
-      "none": "Belum diatur"
+      "none": "Belum diatur",
+      "phoneNumber": "Nomor telepon",
+      "verifiedName": "Nama terverifikasi",
+      "fromQuality": "Rating sebelumnya",
+      "toQuality": "Rating saat ini",
+      "notKnown": "Tidak diketahui"
     },
     "playbookTitle": "Playbook",
     "whatTitle": "Apa yang terjadi",
@@ -127,8 +134,12 @@
       "resolved": "Diselesaikan oleh {email} pada {date}",
       "superseded": "Selesai pada {date}: digantikan oleh Peringatan yang lebih baru tentang template ini.",
       "openNewer": "Lihat Peringatan yang lebih baru",
-      "repeats": "{count, plural, other {Terdeteksi lagi # kali}}"
-    }
+      "repeats": "{count, plural, other {Terdeteksi lagi # kali}}",
+      "recovered": "Selesai otomatis pada {date}: rating kualitas pulih menjadi {rating}.",
+      "recoveredUnknown": "Selesai otomatis pada {date}: rating kualitas sudah pulih.",
+      "supersededQuality": "Selesai pada {date}: digantikan oleh Peringatan yang lebih baru tentang nomor telepon ini."
+    },
+    "notEmailedQuality": "Kami menemukan rating ini saat pertama kali membaca nomor telepon, jadi hanya ditampilkan di sini dan tidak dikirim lewat email."
   },
   "templates": {
     "title": "Template",
@@ -890,7 +901,9 @@
     "removed": "Koneksi Aplikasi Meta telah dihapus.",
     "loadFailed": "Kami tidak dapat memuat Koneksi Aplikasi Meta Anda.",
     "retry": "Coba lagi",
-    "orToken": "Atau hubungkan dengan token pengguna sistem:"
+    "orToken": "Atau hubungkan dengan token pengguna sistem:",
+    "qualitySince": "Rating sejak {date}",
+    "qualityChecked": "Diperiksa {date}"
   },
   "webhook": {
     "setUp": "Siapkan mode Webhook",

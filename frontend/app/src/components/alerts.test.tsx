@@ -28,6 +28,7 @@ afterAll(() => server.close());
 const EMAIL = "owner@acme.example";
 const IMPENDING = "1798400000aaaa000000000001";
 const APPLIED = "1798500000bbbb000000000002";
+const QUALITY = "1798600000cccc000000000003";
 
 function renderWith(ui: ReactElement, locale: AppLocale = "en", connected = true) {
   if (!api.profile(EMAIL)) api.seed(EMAIL);
@@ -56,19 +57,26 @@ describe("AlertList", () => {
     renderWith(<AlertList />);
     const list = await screen.findByRole("list", { name: m.listLabel });
     let items = within(list).getAllByRole("listitem");
-    expect(items).toHaveLength(2);
-    expect(items[0]).toHaveTextContent("Template reclassified: shipping_notice");
-    expect(items[0]).toHaveTextContent(m.states.acknowledged);
-    expect(items[0]).toHaveTextContent("Reported again 1 time");
-    expect(items[1]).toHaveTextContent("Reclassification coming: order_update");
-    expect(items[1]).toHaveTextContent(m.states.open);
-    expect(within(items[1]!).getByRole("link")).toHaveAttribute("href", expect.stringContaining(`/alerts/view/?id=${IMPENDING}`));
+    expect(items).toHaveLength(3);
+    expect(items[0]).toHaveTextContent("Quality Rating dropped: +1 555-0101");
+    expect(items[0]).toHaveTextContent("Acme Sales");
+    expect(items[0]).toHaveTextContent(APP_MESSAGES.en.connections.quality.GREEN);
+    expect(items[0]).toHaveTextContent(APP_MESSAGES.en.connections.quality.YELLOW);
+    expect(items[1]).toHaveTextContent("Template reclassified: shipping_notice");
+    expect(items[1]).toHaveTextContent(m.states.acknowledged);
+    expect(items[1]).toHaveTextContent("Reported again 1 time");
+    expect(items[2]).toHaveTextContent("Reclassification coming: order_update");
+    expect(items[2]).toHaveTextContent(m.states.open);
+    expect(within(items[2]!).getByRole("link")).toHaveAttribute("href", expect.stringContaining(`/alerts/view/?id=${IMPENDING}`));
 
     const user = userEvent.setup();
     await user.selectOptions(screen.getByLabelText(m.filters.state), "open");
-    await waitFor(() => expect(within(screen.getByRole("list", { name: m.listLabel })).getAllByRole("listitem")).toHaveLength(1));
+    await waitFor(() => expect(within(screen.getByRole("list", { name: m.listLabel })).getAllByRole("listitem")).toHaveLength(2));
     items = within(screen.getByRole("list", { name: m.listLabel })).getAllByRole("listitem");
-    expect(items[0]).toHaveTextContent("order_update");
+    expect(items[1]).toHaveTextContent("order_update");
+
+    await user.selectOptions(screen.getByLabelText(m.filters.type), "quality_downgrade");
+    await waitFor(() => expect(within(screen.getByRole("list", { name: m.listLabel })).getAllByRole("listitem")).toHaveLength(1));
 
     await user.selectOptions(screen.getByLabelText(m.filters.type), "reclassification_applied");
     expect(await screen.findByText(m.emptyFiltered)).toBeInTheDocument();
@@ -128,6 +136,35 @@ describe("AlertDetail", () => {
       "href",
       expect.stringContaining("/templates/appeal/?id=3004&revision=2"),
     );
+  });
+
+  it("shows a quality Alert with the Phone Number, the rating drop and the deep link (vi)", async () => {
+    const d = APP_MESSAGES.vi.alertDetail;
+    const q = APP_MESSAGES.vi.connections.quality;
+    window.history.replaceState(null, "", `/vi/alerts/view/?id=${QUALITY}`);
+    renderWith(<AlertDetail />, "vi");
+    expect(await screen.findByRole("heading", { name: /Quality Rating dropped: \+1 555-0101/ })).toBeInTheDocument();
+    expect(screen.getByText(d.facts.phoneNumber)).toBeInTheDocument();
+    expect(screen.getByText(d.facts.fromQuality).nextSibling).toHaveTextContent(q.GREEN);
+    expect(screen.getByText(d.facts.toQuality).nextSibling).toHaveTextContent(q.YELLOW);
+    expect(screen.queryByText(d.facts.template)).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View the Phone Number" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("/settings/#phone-2002"),
+    );
+  });
+
+  it("says a quality Alert resolved itself when the rating recovered", async () => {
+    if (!api.profile(EMAIL)) api.seed(EMAIL);
+    api.seedConnection(EMAIL);
+    const ws = api.profile(EMAIL)!.workspace.id;
+    const found = api.alerts.get(ws)!.find((a) => a.alert.id === QUALITY)!;
+    found.alert.state = "resolved";
+    found.alert.resolved = { at: 1798700000, by: null, reason: "recovered", superseded_by: null, recovered_to: "GREEN" };
+    window.history.replaceState(null, "", `/en/alerts/view/?id=${QUALITY}`);
+    renderWith(<AlertDetail />);
+    expect(await screen.findByText(/Resolved automatically on .*: the Quality Rating recovered to High quality\./)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: APP_MESSAGES.en.alertDetail.resolve })).not.toBeInTheDocument();
   });
 
   it("says when the Alert does not exist", async () => {

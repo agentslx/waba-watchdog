@@ -167,7 +167,8 @@ const playbookImpending = {
 /**
  * Alerts the backend opens for the flagged `MOCK_TEMPLATES` (seeded with the first WABA
  * 1001 connection): an open Impending one for `order_update` (emailed), and an Applied
- * one for `shipping_notice` that is acknowledged and whose email failed.
+ * one for `shipping_notice` that is acknowledged and whose email failed; plus an open
+ * quality Alert (ticket 27) for Phone Number 2002 (GREEN -> YELLOW, newest).
  */
 export const MOCK_ALERTS: AlertDetail[] = [
   {
@@ -178,6 +179,7 @@ export const MOCK_ALERTS: AlertDetail[] = [
       template: { waba_id: "1001", id: "3001", name: "order_update", language: "en_US" },
       from_category: "UTILITY", to_category: "MARKETING", applies_at: null, detected_at: 1798400000, appeal_until: null,
       first_seen: false, created_at: 1798400000, updated_at: 1798400000, repeats: 0, acknowledged: null, resolved: null,
+      phone_number: null, from_quality: null, to_quality: null,
     },
     playbook: playbookImpending,
     deliveries: [{ channel: "email", status: "delivered", attempts: 1, last_attempt_at: 1798400000, next_attempt_at: null, delivered_at: 1798400000 }],
@@ -191,6 +193,7 @@ export const MOCK_ALERTS: AlertDetail[] = [
       from_category: "UTILITY", to_category: "MARKETING", applies_at: null, detected_at: 1798500000, appeal_until: 1803684000,
       first_seen: false, created_at: 1798500000, updated_at: 1798510000, repeats: 1,
       acknowledged: { at: 1798510000, by: "teammate@acme.example" }, resolved: null,
+      phone_number: null, from_quality: null, to_quality: null,
     },
     playbook: {
       what: "Meta moved the Template shipping_notice (WABA 1001) from Utility to Marketing.",
@@ -202,6 +205,29 @@ export const MOCK_ALERTS: AlertDetail[] = [
     },
     deliveries: [{ channel: "email", status: "failed", attempts: 6, last_attempt_at: 1798540000, next_attempt_at: null, delivered_at: null }],
   },
+  {
+    // Ticket 27: Phone Number 2002 dropped from GREEN to YELLOW (open, emailed).
+    alert: {
+      id: "1798600000cccc000000000003", type: "quality_downgrade", state: "open", severity: "warning",
+      title: "Quality Rating dropped: +1 555-0101",
+      summary: "The Quality Rating of +1 555-0101 (Acme Sales) dropped from GREEN to YELLOW.",
+      template: null, from_category: null, to_category: null,
+      phone_number: { waba_id: "1001", id: "2002", display_phone_number: "+1 555-0101", verified_name: "Acme Sales" },
+      from_quality: "GREEN", to_quality: "YELLOW",
+      applies_at: null, detected_at: 1798600000, appeal_until: null,
+      first_seen: false, created_at: 1798600000, updated_at: 1798600000, repeats: 0, acknowledged: null, resolved: null,
+    },
+    playbook: {
+      what: "The Quality Rating of +1 555-0101 (Acme Sales, WABA 1001) dropped from GREEN to YELLOW.",
+      why: "Meta rates quality from recent user feedback such as blocks and reports. If it keeps falling, Meta may limit this Phone Number.",
+      steps: [
+        { text: "Look at what this Phone Number sent in the last days: new campaigns, new audiences, more messages.", link: null },
+        { text: "Pause or slow down Marketing sends to users who did not opt in recently.", link: null },
+        { text: "Check the rating and its history for this Phone Number.", link: { kind: "phone_number", path: "/settings/#phone-2002", label: "View the Phone Number" } },
+      ],
+    },
+    deliveries: [{ channel: "email", status: "delivered", attempts: 1, last_attempt_at: 1798600000, next_attempt_at: null, delivered_at: 1798600000 }],
+  },
 ];
 
 /** WABA 1001 as the fake Meta discovers it. */
@@ -210,8 +236,8 @@ export const MOCK_WABA: ConnectedWaba = {
   name: "Acme Support",
   currency: "EUR",
   phone_numbers: [
-    { id: "2001", display_phone_number: "+1 555-0100", verified_name: "Acme", quality_rating: "GREEN" },
-    { id: "2002", display_phone_number: "+1 555-0101", verified_name: "Acme Sales", quality_rating: "YELLOW" },
+    { id: "2001", display_phone_number: "+1 555-0100", verified_name: "Acme", quality_rating: "GREEN", quality_checked_at: 1798600000, quality_changed_at: 1798300000 },
+    { id: "2002", display_phone_number: "+1 555-0101", verified_name: "Acme Sales", quality_rating: "YELLOW", quality_checked_at: 1798600000, quality_changed_at: 1798600000 },
   ],
   template_count: 3,
   discovered_at: 1798300000,
@@ -223,7 +249,9 @@ export const MOCK_WABA_2: ConnectedWaba = {
   id: "1002",
   name: "Acme Brasil",
   currency: "BRL",
-  phone_numbers: [{ id: "2003", display_phone_number: "+55 11 5555-0100", verified_name: "Acme BR", quality_rating: "GREEN" }],
+  phone_numbers: [
+    { id: "2003", display_phone_number: "+55 11 5555-0100", verified_name: "Acme BR", quality_rating: "GREEN", quality_checked_at: null, quality_changed_at: null },
+  ],
   template_count: 0,
   discovered_at: 1798300000,
   health: { state: "healthy", last_event_at: null, last_poll_at: 1798300000, last_error: null, subscription: null },
@@ -334,6 +362,7 @@ export const MOCK_FEATURES = {
   appeal_pack: true,
   appeal_pack_ai_text: true,
   alerts: true,
+  quality_monitoring: true,
 } as const;
 
 /** The AI appeal text the fake model drafts. */
@@ -1136,7 +1165,7 @@ export class MockApi {
           a.acknowledged = { at: now, by: profile.user.email };
         } else if (action === "resolve") {
           a.state = "resolved";
-          a.resolved = { at: now, by: profile.user.email, reason: "by_user", superseded_by: null };
+          a.resolved = { at: now, by: profile.user.email, reason: "by_user", superseded_by: null, recovered_to: null };
         }
         a.updated_at = now;
         return HttpResponse.json({ alert: a });

@@ -62,7 +62,7 @@ async fn an_impending_reclassification_opens_an_alert_with_an_owner_email_delive
     assert_eq!(alert.state, AlertState::Open);
     assert_eq!(alert.workspace_id, WS);
     assert_eq!(alert.signal_id, "reclassification:ws-1:3001:3:impending");
-    let r = alert.reclassification();
+    let r = alert.reclassification().unwrap();
     assert_eq!(r.template.template_id, "3001");
     assert_eq!(r.template.name, "order_update");
     assert_eq!(r.from_category.as_deref(), Some("UTILITY"));
@@ -123,6 +123,7 @@ async fn after_the_alert_is_resolved_a_new_signal_opens_a_new_one() {
         at: T0 + 10,
         reason: Resolution::ByUser,
         superseded_by: None,
+        recovered_to: None,
     });
     w.alerts.update(&resolved, &stored.rev).await.unwrap();
 

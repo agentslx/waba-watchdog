@@ -26,6 +26,7 @@ import {
 import { useAuth } from "@/lib/auth/context";
 import { useFeature } from "@/lib/features";
 import { useWorkspaceZone } from "./template-monitor";
+import { QualityBadge } from "./waba-summary";
 
 export const STATE_TONE: Record<AlertState, Tone> = { open: "danger", acknowledged: "warning", resolved: "success" };
 
@@ -49,6 +50,26 @@ export function AlertsDisabled() {
     <Callout tone="info" icon={<CircleAlert className="size-5" />} title={t("disabledTitle")} role="status">
       {t("disabledBody")}
     </Callout>
+  );
+}
+
+/** A quality Alert's Phone Number (number, verified name) and its drop as rating badges. */
+export function QualityDrop({ alert }: { alert: Alert }) {
+  const t = useTranslations("alerts");
+  const p = alert.phone_number;
+  if (!p) return null;
+  return (
+    <span className="flex flex-wrap items-center gap-2 text-sm">
+      <bdi className="font-mono">{p.display_phone_number ?? p.id}</bdi>
+      {p.verified_name ? (
+        <span className="text-muted-foreground">
+          <bdi>{p.verified_name}</bdi>
+        </span>
+      ) : null}
+      {alert.from_quality ? <QualityBadge rating={alert.from_quality} /> : null}
+      {alert.from_quality ? <span className="text-muted-foreground">{t("qualityTo")}</span> : null}
+      <QualityBadge rating={alert.to_quality} />
+    </span>
   );
 }
 
@@ -157,6 +178,7 @@ function List({ onDisabled }: { onDisabled(): void }) {
                   <StateBadge state={a.state} />
                 </p>
                 <p className="text-sm text-muted-foreground">{a.summary}</p>
+                {a.phone_number ? <QualityDrop alert={a} /> : null}
                 <p className="text-xs text-muted-foreground">
                   {t("raised", { date: formatDateTime(locale, a.created_at * 1000, zone) })}
                   {a.repeats > 0 ? ` · ${t("repeats", { count: a.repeats })}` : null}

@@ -181,13 +181,16 @@ pub struct PollReport {
     pub duplicates: usize,
 }
 
-/// One run over every connected WABA. `Err` only for storage or bus
-/// failures (the run is retried; already published states are deduped).
-/// Is the WABA covered for a routine poll? Read errors count as not
-/// covered (poll).
-async fn covered(ports: &PollPorts<'_>, target: &PollTarget, now: i64) -> bool {
-    let health = match ports
-        .health_reader
+/// Is the WABA covered for a routine poll of `kind`? Read errors count as
+/// not covered (poll).
+pub async fn covered(
+    health_reader: &dyn HealthReader,
+    coverage: &dyn CoverageWatermarks,
+    target: &PollTarget,
+    kind: DataKind,
+    now: i64,
+) -> bool {
+    let health = match health_reader
         .waba_health(&target.connection_id, &target.waba_id)
         .await
     {
@@ -197,11 +200,7 @@ async fn covered(ports: &PollPorts<'_>, target: &PollTarget, now: i64) -> bool {
             return false;
         }
     };
-    let marks = match ports
-        .coverage
-        .marks(&target.waba_id, DataKind::TemplateCategory)
-        .await
-    {
+    let marks = match coverage.marks(&target.waba_id, kind).await {
         Ok(m) => m,
         Err(e) => {
             tracing::warn!(waba_id = %target.waba_id, error = %e, "watermark read failed, polling");
@@ -218,6 +217,8 @@ async fn covered(ports: &PollPorts<'_>, target: &PollTarget, now: i64) -> bool {
     )
 }
 
+/// One run over every connected WABA. `Err` only for storage or bus
+/// failures (the run is retried; already published states are deduped).
 pub async fn poll_templates(
     ports: &PollPorts<'_>,
     run: PollRun,
@@ -238,7 +239,14 @@ pub async fn poll_templates(
             }
             if run == PollRun::Routine
                 && target.data_mode.receives_push()
-                && covered(ports, &target, now).await
+                && covered(
+                    ports.health_reader,
+                    ports.coverage,
+                    &target,
+                    DataKind::TemplateCategory,
+                    now,
+                )
+                .await
             {
                 report.covered += 1;
                 continue;

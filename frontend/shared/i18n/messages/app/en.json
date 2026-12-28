@@ -69,8 +69,10 @@
     },
     "types": {
       "reclassification_impending": "Reclassification coming",
-      "reclassification_applied": "Reclassification applied"
-    }
+      "reclassification_applied": "Reclassification applied",
+      "quality_downgrade": "Quality Rating dropped"
+    },
+    "qualityTo": "to"
   },
   "alertDetail": {
     "title": "Alert",
@@ -96,7 +98,12 @@
       "detected": "Detected",
       "appliesAt": "Takes effect",
       "appealUntil": "Appeal until",
-      "none": "Not set"
+      "none": "Not set",
+      "phoneNumber": "Phone Number",
+      "verifiedName": "Verified name",
+      "fromQuality": "Rating before",
+      "toQuality": "Rating now",
+      "notKnown": "Not known"
     },
     "playbookTitle": "Playbook",
     "whatTitle": "What happened",
@@ -127,8 +134,12 @@
       "resolved": "Resolved by {email} on {date}",
       "superseded": "Resolved on {date}: a newer Alert about this Template replaced it.",
       "openNewer": "View the newer Alert",
-      "repeats": "{count, plural, one {Reported again # time} other {Reported again # times}}"
-    }
+      "repeats": "{count, plural, one {Reported again # time} other {Reported again # times}}",
+      "recovered": "Resolved automatically on {date}: the Quality Rating recovered to {rating}.",
+      "recoveredUnknown": "Resolved automatically on {date}: the Quality Rating recovered.",
+      "supersededQuality": "Resolved on {date}: a newer Alert about this Phone Number replaced it."
+    },
+    "notEmailedQuality": "We found this rating when we first read the Phone Number, so it is shown here only and was not emailed."
   },
   "templates": {
     "title": "Templates",
@@ -890,7 +901,9 @@
     "removed": "The Meta App Connection was removed.",
     "loadFailed": "We couldn't load your Meta App Connections.",
     "retry": "Try again",
-    "orToken": "Or connect with a system user token:"
+    "orToken": "Or connect with a system user token:",
+    "qualitySince": "Rating since {date}",
+    "qualityChecked": "Checked {date}"
   },
   "webhook": {
     "setUp": "Set up Webhook mode",

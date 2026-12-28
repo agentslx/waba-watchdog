@@ -3,16 +3,27 @@
 // POST /alerts/{id}/acknowledge|resolve. Alert texts (title, summary, Playbook) come
 // rendered from the backend in `locale`, so the app and the email say the same.
 // Ids are strings; times are Unix seconds. Advisory only: nothing here acts on Meta.
+// Quality Alerts (ticket 27, `quality_downgrade`) are about a Phone Number, not a Template:
+// `template` is null and `phone_number`, `from_quality`, `to_quality` are set; they resolve
+// by themselves when the rating recovers (`resolved.reason` `recovered`).
 import { check, createJsonApi, decoder, JsonApiError } from "@waba/auth";
 import { API_ERROR_CODES } from "./api";
 import type { Auth } from "./auth/context";
 import { config } from "./config";
 
 export type AlertState = "open" | "acknowledged" | "resolved";
-export type AlertType = "reclassification_impending" | "reclassification_applied";
+export type AlertType = "reclassification_impending" | "reclassification_applied" | "quality_downgrade";
 export type AlertSeverity = "info" | "warning" | "critical";
 export const ALERT_STATES: AlertState[] = ["open", "acknowledged", "resolved"];
-export const ALERT_TYPES: AlertType[] = ["reclassification_impending", "reclassification_applied"];
+export const ALERT_TYPES: AlertType[] = ["reclassification_impending", "reclassification_applied", "quality_downgrade"];
+
+/** The Phone Number a quality Alert is about. */
+export interface AlertPhoneNumber {
+  waba_id: string;
+  id: string;
+  display_phone_number: string | null;
+  verified_name: string | null;
+}
 
 export interface Alert {
   id: string;
@@ -21,9 +32,16 @@ export interface Alert {
   severity: AlertSeverity;
   title: string;
   summary: string;
-  template: { waba_id: string; id: string; name: string; language: string | null };
+  /** Reclassification Alerts only (null for quality Alerts). */
+  template: { waba_id: string; id: string; name: string; language: string | null } | null;
   from_category: string | null;
-  to_category: string;
+  to_category: string | null;
+  /** Quality Alerts only (null otherwise). */
+  phone_number: AlertPhoneNumber | null;
+  /** Quality Rating before the drop (GREEN, YELLOW, RED); null when not known before. */
+  from_quality: string | null;
+  /** Quality Rating after the drop (YELLOW, RED). */
+  to_quality: string | null;
   applies_at: number | null;
   detected_at: number;
   /** Applied only: last day to appeal with Meta. */
@@ -34,14 +52,23 @@ export interface Alert {
   updated_at: number;
   repeats: number;
   acknowledged: { at: number; by: string } | null;
-  /** `by` null + reason `superseded`: a newer Alert about the Template replaced it. */
-  resolved: { at: number; by: string | null; reason: "by_user" | "superseded"; superseded_by: string | null } | null;
+  /**
+   * `by` null + reason `superseded`: a newer Alert about the same Template or Phone Number
+   * replaced it; reason `recovered`: the Quality Rating recovered (`recovered_to`).
+   */
+  resolved: {
+    at: number;
+    by: string | null;
+    reason: "by_user" | "superseded" | "recovered";
+    superseded_by: string | null;
+    recovered_to?: string | null;
+  } | null;
 }
 
 export interface PlaybookStep {
   text: string;
   /** App path without the locale prefix (`/templates/view?id=...`). */
-  link: { kind: "template" | "lint" | "appeal"; path: string; label: string } | null;
+  link: { kind: "template" | "lint" | "appeal" | "phone_number"; path: string; label: string } | null;
 }
 
 export interface Playbook {

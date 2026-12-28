@@ -69,8 +69,10 @@
     },
     "types": {
       "reclassification_impending": "Reclasificación próxima",
-      "reclassification_applied": "Reclasificación aplicada"
-    }
+      "reclassification_applied": "Reclasificación aplicada",
+      "quality_downgrade": "Bajó la calificación de calidad"
+    },
+    "qualityTo": "a"
   },
   "alertDetail": {
     "title": "Alerta",
@@ -96,7 +98,12 @@
       "detected": "Detectada",
       "appliesAt": "Entra en vigor",
       "appealUntil": "Apelar hasta",
-      "none": "Sin definir"
+      "none": "Sin definir",
+      "phoneNumber": "Número de teléfono",
+      "verifiedName": "Nombre verificado",
+      "fromQuality": "Calificación anterior",
+      "toQuality": "Calificación actual",
+      "notKnown": "Desconocida"
     },
     "playbookTitle": "Playbook",
     "whatTitle": "Qué pasó",
@@ -127,8 +134,12 @@
       "resolved": "Resuelta por {email} el {date}",
       "superseded": "Resuelta el {date}: la reemplazó una Alerta más reciente sobre esta plantilla.",
       "openNewer": "Ver la Alerta más reciente",
-      "repeats": "{count, plural, one {Detectada de nuevo # vez} other {Detectada de nuevo # veces}}"
-    }
+      "repeats": "{count, plural, one {Detectada de nuevo # vez} other {Detectada de nuevo # veces}}",
+      "recovered": "Resuelta automáticamente el {date}: la calificación de calidad se recuperó a {rating}.",
+      "recoveredUnknown": "Resuelta automáticamente el {date}: la calificación de calidad se recuperó.",
+      "supersededQuality": "Resuelta el {date}: la reemplazó una Alerta más reciente sobre este número de teléfono."
+    },
+    "notEmailedQuality": "Detectamos esta calificación la primera vez que leímos el número de teléfono, por eso solo aparece aquí y no se envió por correo."
   },
   "templates": {
     "title": "Plantillas",
@@ -890,7 +901,9 @@
     "removed": "Se eliminó la conexión de app de Meta.",
     "loadFailed": "No pudimos cargar tus conexiones de apps de Meta.",
     "retry": "Intentar de nuevo",
-    "orToken": "O conéctate con un token de usuario del sistema:"
+    "orToken": "O conéctate con un token de usuario del sistema:",
+    "qualitySince": "Calificación desde el {date}",
+    "qualityChecked": "Revisada el {date}"
   },
   "webhook": {
     "setUp": "Configurar el modo Webhook",

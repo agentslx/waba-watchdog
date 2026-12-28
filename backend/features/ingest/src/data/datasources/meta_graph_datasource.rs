@@ -34,6 +34,17 @@ fn template(t: MessageTemplate) -> Template {
     }
 }
 
+fn phone(p: infra_meta_graph::PhoneNumber) -> PhoneNumber {
+    PhoneNumber {
+        phone_number_id: p.id,
+        display_phone_number: p.display_phone_number,
+        verified_name: p.verified_name,
+        quality_rating: p.quality_rating,
+        quality_checked_at: None,
+        quality_changed_at: None,
+    }
+}
+
 fn graph_error(e: Error) -> GraphError {
     match e {
         Error::InvalidToken => GraphError::InvalidToken,
@@ -89,15 +100,7 @@ impl MetaGraph for GraphMetaApi {
             name: waba.name,
             currency: waba.currency,
             timezone_id: waba.timezone_id,
-            phone_numbers: phones
-                .into_iter()
-                .map(|p| PhoneNumber {
-                    phone_number_id: p.id,
-                    display_phone_number: p.display_phone_number,
-                    verified_name: p.verified_name,
-                    quality_rating: p.quality_rating,
-                })
-                .collect(),
+            phone_numbers: phones.into_iter().map(phone).collect(),
             templates: templates.into_iter().map(template).collect(),
         })
     }
@@ -113,6 +116,19 @@ impl MetaGraph for GraphMetaApi {
             .await
             .map_err(graph_error)?;
         Ok(templates.into_iter().map(template).collect())
+    }
+
+    async fn phone_numbers(
+        &self,
+        token: &SystemUserToken,
+        waba_id: &str,
+    ) -> Result<Vec<PhoneNumber>, GraphError> {
+        let phones = self
+            .graph
+            .phone_numbers(token.expose(), waba_id)
+            .await
+            .map_err(graph_error)?;
+        Ok(phones.into_iter().map(phone).collect())
     }
 
     async fn check_waba(&self, token: &SystemUserToken, waba_id: &str) -> Result<(), GraphError> {

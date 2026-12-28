@@ -4,6 +4,8 @@
 // value). The Alert with its Playbook (what happened, why it matters, next steps with deep
 // links to the Template detail and Lint), its facts, who acknowledged or resolved it, and
 // the delivery per Channel (pending / delivered / failed). Acknowledge and resolve here.
+// Quality Alerts (ticket 27) show the Phone Number and the rating drop instead of the
+// Template; they resolve by themselves when the rating recovers.
 // Advisory only: nothing changes in the customer's WhatsApp account.
 import { formatDate, formatDateTime } from "@waba/i18n";
 import { Button, Callout, Card, Spinner } from "@waba/ui";
@@ -22,6 +24,16 @@ import { useAuth } from "@/lib/auth/context";
 import { useFeature } from "@/lib/features";
 import { AlertsDisabled, alertCodeOf, alertHref, SeverityIcon, StateBadge } from "./alert-list";
 import { CategoryName, useWorkspaceZone } from "./template-monitor";
+import { QualityBadge } from "./waba-summary";
+
+/** "Resolved automatically on <date>: the Quality Rating recovered to <rating>." */
+function RecoveredLine({ at, rating }: { at: string; rating: string | null }) {
+  const t = useTranslations("alertDetail.history");
+  const tq = useTranslations("connections.quality");
+  if (rating === "GREEN" || rating === "YELLOW" || rating === "RED")
+    return <>{t("recovered", { date: at, rating: tq(rating) })}</>;
+  return <>{t("recoveredUnknown", { date: at })}</>;
+}
 
 const linkClass = "inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-2 hover:underline";
 
@@ -162,13 +174,34 @@ function DetailView({ id, onDisabled }: { id: string | null; onDisabled(): void 
               {te(actionError)}
             </Callout>
           ) : null}
-          {a.first_seen ? <p className="text-sm text-muted-foreground">{t("notEmailed")}</p> : null}
+          {a.first_seen ? (
+            <p className="text-sm text-muted-foreground">{a.phone_number ? t("notEmailedQuality") : t("notEmailed")}</p>
+          ) : null}
           <dl className="grid gap-3 sm:grid-cols-3">
-            {fact(t("facts.template"), <bdi>{a.template.name}</bdi>)}
-            {fact(t("facts.waba"), <bdi>{a.template.waba_id}</bdi>)}
-            {fact(t("facts.language"), a.template.language ?? t("facts.none"))}
-            {fact(t("facts.from"), <CategoryName category={a.from_category} />)}
-            {fact(t("facts.to"), <CategoryName category={a.to_category} />)}
+            {a.template ? (
+              <>
+                {fact(t("facts.template"), <bdi>{a.template.name}</bdi>)}
+                {fact(t("facts.waba"), <bdi>{a.template.waba_id}</bdi>)}
+                {fact(t("facts.language"), a.template.language ?? t("facts.none"))}
+                {fact(t("facts.from"), <CategoryName category={a.from_category} />)}
+                {fact(t("facts.to"), <CategoryName category={a.to_category} />)}
+              </>
+            ) : null}
+            {a.phone_number ? (
+              <>
+                {fact(
+                  t("facts.phoneNumber"),
+                  <bdi className="font-mono">{a.phone_number.display_phone_number ?? a.phone_number.id}</bdi>,
+                )}
+                {fact(
+                  t("facts.verifiedName"),
+                  a.phone_number.verified_name ? <bdi>{a.phone_number.verified_name}</bdi> : t("facts.none"),
+                )}
+                {fact(t("facts.waba"), <bdi>{a.phone_number.waba_id}</bdi>)}
+                {fact(t("facts.fromQuality"), a.from_quality ? <QualityBadge rating={a.from_quality} /> : t("facts.notKnown"))}
+                {fact(t("facts.toQuality"), <QualityBadge rating={a.to_quality} />)}
+              </>
+            ) : null}
             {fact(t("facts.detected"), dateTime(a.detected_at))}
             {a.applies_at ? fact(t("facts.appliesAt"), date(a.applies_at)) : null}
             {a.appeal_until ? fact(t("facts.appealUntil"), date(a.appeal_until)) : null}
@@ -245,9 +278,13 @@ function DetailView({ id, onDisabled }: { id: string | null; onDisabled(): void 
             ) : null}
             {a.resolved ? (
               <li>
-                {a.resolved.reason === "superseded" || !a.resolved.by
-                  ? t("history.superseded", { date: dateTime(a.resolved.at) })
-                  : t("history.resolved", { email: a.resolved.by, date: dateTime(a.resolved.at) })}
+                {a.resolved.reason === "recovered" ? (
+                  <RecoveredLine at={dateTime(a.resolved.at)} rating={a.resolved.recovered_to ?? null} />
+                ) : a.resolved.reason === "superseded" || !a.resolved.by ? (
+                  t(a.phone_number ? "history.supersededQuality" : "history.superseded", { date: dateTime(a.resolved.at) })
+                ) : (
+                  t("history.resolved", { email: a.resolved.by, date: dateTime(a.resolved.at) })
+                )}
                 {a.resolved.superseded_by ? (
                   <>
                     {" "}

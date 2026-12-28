@@ -69,8 +69,10 @@
     },
     "types": {
       "reclassification_impending": "Sắp bị phân loại lại",
-      "reclassification_applied": "Đã bị phân loại lại"
-    }
+      "reclassification_applied": "Đã bị phân loại lại",
+      "quality_downgrade": "Xếp hạng chất lượng giảm"
+    },
+    "qualityTo": "xuống"
   },
   "alertDetail": {
     "title": "Cảnh báo",
@@ -96,7 +98,12 @@
       "detected": "Phát hiện lúc",
       "appliesAt": "Có hiệu lực",
       "appealUntil": "Kháng nghị trước",
-      "none": "Chưa có"
+      "none": "Chưa có",
+      "phoneNumber": "Số điện thoại",
+      "verifiedName": "Tên đã xác minh",
+      "fromQuality": "Xếp hạng trước đó",
+      "toQuality": "Xếp hạng hiện tại",
+      "notKnown": "Chưa rõ"
     },
     "playbookTitle": "Playbook",
     "whatTitle": "Chuyện gì đã xảy ra",
@@ -127,8 +134,12 @@
       "resolved": "{email} đã xử lý lúc {date}",
       "superseded": "Đã xử lý lúc {date}: được thay bằng một cảnh báo mới hơn về mẫu tin nhắn này.",
       "openNewer": "Xem cảnh báo mới hơn",
-      "repeats": "{count, plural, other {Ghi nhận lại # lần}}"
-    }
+      "repeats": "{count, plural, other {Ghi nhận lại # lần}}",
+      "recovered": "Tự động xử lý lúc {date}: xếp hạng chất lượng đã phục hồi về {rating}.",
+      "recoveredUnknown": "Tự động xử lý lúc {date}: xếp hạng chất lượng đã phục hồi.",
+      "supersededQuality": "Đã xử lý lúc {date}: được thay bằng một cảnh báo mới hơn về số điện thoại này."
+    },
+    "notEmailedQuality": "Chúng tôi phát hiện xếp hạng này khi đọc số điện thoại lần đầu, nên cảnh báo chỉ hiển thị tại đây và không gửi email."
   },
   "templates": {
     "title": "Mẫu tin nhắn",
@@ -890,7 +901,9 @@
     "removed": "Đã gỡ bỏ kết nối ứng dụng Meta.",
     "loadFailed": "Không tải được các kết nối ứng dụng Meta của bạn.",
     "retry": "Thử lại",
-    "orToken": "Hoặc kết nối bằng token người dùng hệ thống:"
+    "orToken": "Hoặc kết nối bằng token người dùng hệ thống:",
+    "qualitySince": "Giữ xếp hạng này từ {date}",
+    "qualityChecked": "Kiểm tra lúc {date}"
   },
   "webhook": {
     "setUp": "Thiết lập chế độ Webhook",

@@ -29,6 +29,9 @@ pub const BSP_RECONCILIATION: &str = "bsp_reconciliation";
 /// Alerts: Alerts from signals, Playbooks, delivery to Channels, Alerts
 /// page (ticket 23).
 pub const ALERTS: &str = "alerts";
+/// Phone Number Quality Rating monitoring: hourly poll, quality webhooks,
+/// downgrade Alerts that resolve on recovery (ticket 27).
+pub const QUALITY_MONITORING: &str = "quality_monitoring";
 
 const fn basic(name: &'static str) -> FlagDef {
     FlagDef {
@@ -65,4 +68,5 @@ pub const CATALOG: &[FlagDef] = &[
     llm(APPEAL_PACK_AI_TEXT),
     basic(BSP_RECONCILIATION),
     basic(ALERTS),
+    basic(QUALITY_MONITORING),
 ];

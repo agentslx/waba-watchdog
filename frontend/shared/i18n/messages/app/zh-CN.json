@@ -69,8 +69,10 @@
     },
     "types": {
       "reclassification_impending": "即将重新分类",
-      "reclassification_applied": "已重新分类"
-    }
+      "reclassification_applied": "已重新分类",
+      "quality_downgrade": "质量评级下降"
+    },
+    "qualityTo": "降至"
   },
   "alertDetail": {
     "title": "告警",
@@ -96,7 +98,12 @@
       "detected": "检测时间",
       "appliesAt": "生效日期",
       "appealUntil": "申诉截止",
-      "none": "未设置"
+      "none": "未设置",
+      "phoneNumber": "电话号码",
+      "verifiedName": "认证名称",
+      "fromQuality": "之前评级",
+      "toQuality": "当前评级",
+      "notKnown": "未知"
     },
     "playbookTitle": "Playbook",
     "whatTitle": "发生了什么",
@@ -127,8 +134,12 @@
       "resolved": "{email} 于 {date} 解决",
       "superseded": "已于 {date} 解决：被关于此模板的更新告警取代。",
       "openNewer": "查看更新的告警",
-      "repeats": "{count, plural, other {再次检测到 # 次}}"
-    }
+      "repeats": "{count, plural, other {再次检测到 # 次}}",
+      "recovered": "已于 {date} 自动解决：质量评级已恢复为{rating}。",
+      "recoveredUnknown": "已于 {date} 自动解决：质量评级已恢复。",
+      "supersededQuality": "已于 {date} 解决：被关于此电话号码的更新告警取代。"
+    },
+    "notEmailedQuality": "这是我们首次读取该电话号码时发现的评级，因此只在此处显示，未发送邮件。"
   },
   "templates": {
     "title": "模板",
@@ -890,7 +901,9 @@
     "removed": "Meta 应用连接已移除。",
     "loadFailed": "无法加载您的 Meta 应用连接。",
     "retry": "重试",
-    "orToken": "或使用系统用户令牌连接："
+    "orToken": "或使用系统用户令牌连接：",
+    "qualitySince": "自 {date} 起保持此评级",
+    "qualityChecked": "检查时间：{date}"
   },
   "webhook": {
     "setUp": "设置 Webhook 模式",

@@ -43,6 +43,7 @@ export const MOCK_FLAG_CATALOG: ReadonlyArray<Pick<Flag, "name" | "default" | "s
   { name: "waba_connections", default: true, scope: "workspace", client_visible: true, costly: false },
   { name: "template_monitoring", default: true, scope: "workspace", client_visible: true, costly: false },
   { name: "tech_provider", default: false, scope: "workspace", client_visible: true, costly: false },
+  { name: "quality_monitoring", default: true, scope: "workspace", client_visible: true, costly: false },
   { name: "maintenance_banner", default: false, scope: "global", client_visible: false, costly: false },
 ];
 const DISCOUNT_CODE = /^[A-Za-z0-9]{1,32}$/;

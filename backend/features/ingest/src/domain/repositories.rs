@@ -3,14 +3,17 @@ use shared_entities::observation::Observation;
 use shared_entities::regional_band::BandCountries;
 
 use crate::domain::entities::connection::{
-    AppSecret, ConnectionView, DataMode, DiscoveredWaba, SystemUserToken, Template, TokenScope,
+    AppSecret, ConnectionView, DataMode, DiscoveredWaba, PhoneNumber, SystemUserToken, Template,
+    TokenScope,
 };
 use crate::domain::entities::connection_health::{HealthScope, Signal, WabaHealth};
 use crate::domain::entities::coverage_watermark::{CoverageMarks, DataKind};
 use crate::domain::entities::meta_app_connection::MetaAppConnection;
 use crate::domain::entities::observation_scope::ObservationScope;
+use crate::domain::entities::phone_quality::QualityState;
 use crate::domain::entities::raw_payload::RawPayload;
 use crate::domain::entities::tech_provider::{ProductApp, SignupCode};
+use shared_entities::phone_quality::PhoneQualityChanged;
 
 #[derive(Debug, thiserror::Error)]
 #[error("repository error: {0}")]
@@ -142,6 +145,13 @@ pub trait MetaGraph: Send + Sync {
         token: &SystemUserToken,
         waba_id: &str,
     ) -> Result<Vec<Template>, GraphError>;
+
+    /// Every Phone Number of the WABA with its Quality Rating (all pages).
+    async fn phone_numbers(
+        &self,
+        token: &SystemUserToken,
+        waba_id: &str,
+    ) -> Result<Vec<PhoneNumber>, GraphError>;
 
     /// The token can read this WABA (one cheap call).
     async fn check_waba(&self, token: &SystemUserToken, waba_id: &str) -> Result<(), GraphError>;
@@ -339,4 +349,62 @@ pub trait PollTargets: Send + Sync {
         &self,
         cursor: Option<String>,
     ) -> Result<(Vec<PollTarget>, Option<String>), RepositoryError>;
+
+    /// One WABA of one connection (get by key), if connected with a
+    /// usable token.
+    async fn find(
+        &self,
+        connection_id: &str,
+        waba_id: &str,
+    ) -> Result<Option<PollTarget>, RepositoryError>;
+}
+
+/// Opaque version of a stored item (optimistic concurrency); only the
+/// repository that made it can read it.
+#[derive(Clone)]
+pub struct RowVersion(pub std::sync::Arc<dyn std::any::Any + Send + Sync>);
+
+impl std::fmt::Debug for RowVersion {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("RowVersion(..)")
+    }
+}
+
+/// The stored Quality Rating state of one Phone Number. `version: None`:
+/// no row yet (a number Meta added after connect).
+#[derive(Debug, Clone, Default)]
+pub struct StoredQuality {
+    pub state: QualityState,
+    pub version: Option<RowVersion>,
+}
+
+/// Quality Rating state per Phone Number (on the Phone Number row, under
+/// its WABA). Writes are conditional on the version read: first writer
+/// wins between a poll and a push refresh.
+#[async_trait]
+pub trait PhoneQualityStore: Send + Sync {
+    async fn load(
+        &self,
+        waba_id: &str,
+        phone_number_id: &str,
+    ) -> Result<StoredQuality, RepositoryError>;
+
+    /// Stores the reading (names, raw rating, `checked_at`) and `next` if
+    /// given (a change: `changed_at`), if the row is still at `expected`.
+    /// `Ok(false)`: another writer won; re-read.
+    async fn save(
+        &self,
+        waba_id: &str,
+        reading: &PhoneNumber,
+        next: Option<&QualityState>,
+        at: i64,
+        expected: &StoredQuality,
+    ) -> Result<bool, RepositoryError>;
+}
+
+/// Hands Quality Rating changes to `alerts` (event bus,
+/// `phone_quality.changed`, envelope id = the signal's event id).
+#[async_trait]
+pub trait QualitySignals: Send + Sync {
+    async fn publish(&self, signal: &PhoneQualityChanged) -> Result<(), PublishError>;
 }
