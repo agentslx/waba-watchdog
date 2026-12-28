@@ -6,9 +6,10 @@ rust-version.workspace = true
 publish.workspace = true
 
 # The one outbound HTTP client config (reqwest, rustls) for every feature and module.
+# `public_client`: the same, for customer-chosen URLs (public addresses only).
 [dependencies]
 reqwest.workspace = true
+tokio.workspace = true
 
 [dev-dependencies]
-tokio.workspace = true
 wiremock.workspace = true

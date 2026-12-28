@@ -50,6 +50,20 @@ pub struct MessageLink {
     pub target: AppLink,
 }
 
+/// What a message is about. Text Channels only use the rendered texts;
+/// the Action Webhook builds its structured payload from it
+/// (`action_webhook::payload`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MessageEvent {
+    /// An Alert and its rendered Playbook, as sent.
+    Alert {
+        alert: Box<Alert>,
+        rendered: Box<RenderedAlert>,
+    },
+    /// The 'send test' message.
+    Test,
+}
+
 /// What a Channel sends.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OutgoingMessage {
@@ -58,6 +72,7 @@ pub struct OutgoingMessage {
     pub body: String,
     pub severity: Severity,
     pub links: Vec<MessageLink>,
+    pub event: MessageEvent,
 }
 
 impl OutgoingMessage {
@@ -96,6 +111,10 @@ impl OutgoingMessage {
             body,
             severity: alert.severity(),
             links,
+            event: MessageEvent::Alert {
+                alert: Box::new(alert.clone()),
+                rendered: Box::new(r.clone()),
+            },
         }
     }
 }

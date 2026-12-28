@@ -36,6 +36,10 @@ pub const QUALITY_MONITORING: &str = "quality_monitoring";
 /// Alert Channels beyond the owner email: Slack, Discord, Telegram, email
 /// recipients, routing per Alert type, per-Channel language (ticket 25).
 pub const ALERT_CHANNELS: &str = "alert_channels";
+/// Action Webhook Channels: a signed, advisory JSON POST with a suggested
+/// action to the customer's automation (ticket 26; on top of
+/// `alert_channels`).
+pub const ACTION_WEBHOOK: &str = "action_webhook";
 
 const fn basic(name: &'static str) -> FlagDef {
     FlagDef {
@@ -74,4 +78,5 @@ pub const CATALOG: &[FlagDef] = &[
     basic(ALERTS),
     basic(QUALITY_MONITORING),
     basic(ALERT_CHANNELS),
+    basic(ACTION_WEBHOOK),
 ];

@@ -6,7 +6,7 @@ mod common;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-use alerts::data::channels_impl::{DbChannels, NotifierWebhookUrls};
+use alerts::data::channels_impl::{DbChannels, NotifierWebhookUrls, RandomSecrets};
 use alerts::data::renderer::CatalogRenderer;
 use alerts::domain::entities::alert::{Alert, AlertKind};
 use alerts::domain::entities::channel::{
@@ -105,6 +105,7 @@ impl World {
             repo: &self.repo,
             urls: &self.urls,
             telegram: &self.telegram,
+            secrets: &RandomSecrets,
         }
     }
 

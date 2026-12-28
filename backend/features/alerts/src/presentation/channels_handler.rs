@@ -7,11 +7,16 @@
 //! | `PATCH /alerts/channels/{id}`              | change name, `locale` (null clears), `alert_types` (null = every type), target |
 //! | `DELETE /alerts/channels/{id}`             | remove (not the owner email) -> 204           |
 //! | `POST /alerts/channels/{id}/test`          | send a test message now -> `{status, retryable, reason}` |
+//! | `POST /alerts/channels/{id}/signing-secret` | Action Webhook: new signing secret -> `{channel, signing_secret}` (old one stops at once) |
 //! | `POST /alerts/channels/telegram/links`     | new Telegram link code + bot deep links -> 201 |
 //! | `GET /alerts/channels/telegram/links/{code}` | `pending` \| `linked` (+ chat title)        |
 //!
 //! Flags `alerts` and `alert_channels` off -> 403 `feature_disabled` (after
-//! auth). Webhook URLs are never returned (masked: host + last 4). Errors:
+//! auth); flag `action_webhook` off -> 403 `feature_disabled` for adding an
+//! Action Webhook or rotating its secret (and its Deliveries are skipped).
+//! Webhook URLs are never returned (masked: host + last 4); an Action
+//! Webhook's signing secret only once, in the create / rotate answer
+//! (`signing_secret`). Errors:
 //! 400 `invalid_body`, `invalid_channel_name`, `invalid_locale`,
 //! `invalid_alert_type`, `invalid_email`, `invalid_webhook_url`,
 //! `invalid_channel`; 404 `channel_not_found`, `telegram_link_not_found`;
@@ -27,14 +32,14 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use infra_auth::AuthUser;
 use infra_runtime::http::{error_response as error, json_body};
-use shared_entities::flag_catalog::ALERT_CHANNELS;
+use shared_entities::flag_catalog::{ACTION_WEBHOOK, ALERT_CHANNELS};
 
-use crate::domain::entities::channel::{ChannelKind, ChannelSettings, OWNER_EMAIL};
+use crate::domain::entities::channel::{Address, ChannelKind, ChannelSettings, OWNER_EMAIL};
 use crate::domain::entities::delivery::SendOutcome;
 use crate::domain::entities::telegram_link::{LinkState, valid_code};
 use crate::domain::usecases::manage_channels::{
     ChannelDeps, ChannelError, ChannelPatch, MAX_CHANNELS, TargetInput, TestDeps, create_channel,
-    delete_channel, list_channels, send_test, update_channel,
+    delete_channel, list_channels, rotate_signing_secret, send_test, update_channel,
 };
 use crate::presentation::channel_schemas::{
     ChannelJson, ChannelListJson, ChannelOneJson, CreateChannelBody, LinkCheckJson, LinkJson,
@@ -50,6 +55,7 @@ pub fn routes() -> Router<AppState> {
             axum::routing::patch(update).delete(remove),
         )
         .route("/alerts/channels/{id}/test", post(test))
+        .route("/alerts/channels/{id}/signing-secret", post(rotate_secret))
         .route("/alerts/channels/telegram/links", post(start_link))
         .route("/alerts/channels/telegram/links/{code}", get(check_link))
 }
@@ -60,6 +66,7 @@ impl AppState {
             repo: self.channel_repo.as_ref(),
             urls: self.webhook_urls.as_ref(),
             telegram: self.telegram.as_ref(),
+            secrets: self.secrets.as_ref(),
         }
     }
 }
@@ -102,6 +109,34 @@ async fn owner_address(state: &AppState, ws: &str) -> Result<Option<String>, Res
         }),
         Ok(None) => Ok(None),
         Err(e) => Err(internal(e)),
+    }
+}
+
+/// The answer of create / update / rotate; `show_secret`: include the
+/// Action Webhook signing secret (it was just made).
+async fn one_of(state: &AppState, s: &ChannelSettings, show_secret: bool) -> Response {
+    let channel = match json_of(state, s).await {
+        Ok(c) => c,
+        Err(r) => return r,
+    };
+    let signing_secret = match &s.address {
+        Some(Address::ActionWebhook { signing_secret, .. }) if show_secret => {
+            Some(signing_secret.clone())
+        }
+        _ => None,
+    };
+    Json(ChannelOneJson {
+        channel,
+        signing_secret,
+    })
+    .into_response()
+}
+
+async fn action_webhook_on(state: &AppState, ws: &str) -> Result<(), Response> {
+    if state.flags.enabled(ACTION_WEBHOOK, ws).await {
+        Ok(())
+    } else {
+        Err(error(StatusCode::FORBIDDEN, "feature_disabled"))
     }
 }
 
@@ -170,6 +205,11 @@ async fn create(
     let Some(kind) = ChannelKind::parse(&b.kind) else {
         return error(StatusCode::BAD_REQUEST, "invalid_channel");
     };
+    if kind == ChannelKind::ActionWebhook
+        && let Err(r) = action_webhook_on(&state, &ws).await
+    {
+        return r;
+    }
     let target = match target(b.email, b.webhook_url, b.telegram_link) {
         Ok(t) => t,
         Err(r) => return r,
@@ -183,10 +223,13 @@ async fn create(
     let id = uuid::Uuid::new_v4().simple().to_string();
     let now = state.clock.now();
     match create_channel(&state.channel_deps(), &ws, kind, patch, &id, now).await {
-        Ok(s) => match json_of(&state, &s).await {
-            Ok(channel) => (StatusCode::CREATED, Json(ChannelOneJson { channel })).into_response(),
-            Err(r) => r,
-        },
+        Ok(s) => {
+            let mut res = one_of(&state, &s, true).await;
+            if res.status() == StatusCode::OK {
+                *res.status_mut() = StatusCode::CREATED;
+            }
+            res
+        }
         Err(e) => fail(e),
     }
 }
@@ -219,10 +262,7 @@ async fn update(
         target,
     };
     match update_channel(&state.channel_deps(), &ws, &id, patch, state.clock.now()).await {
-        Ok(s) => match json_of(&state, &s).await {
-            Ok(channel) => Json(ChannelOneJson { channel }).into_response(),
-            Err(r) => r,
-        },
+        Ok(s) => one_of(&state, &s, false).await,
         Err(e) => fail(e),
     }
 }
@@ -290,6 +330,27 @@ async fn test(
             },
         })
         .into_response(),
+        Err(e) => fail(e),
+    }
+}
+
+async fn rotate_secret(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+    Path(id): Path<String>,
+) -> Response {
+    let ws = match channels_workspace(&state, user.id.as_str()).await {
+        Ok(ws) => ws,
+        Err(r) => return r,
+    };
+    if let Err(r) = action_webhook_on(&state, &ws).await {
+        return r;
+    }
+    if !valid_id(&id) {
+        return error(StatusCode::NOT_FOUND, "channel_not_found");
+    }
+    match rotate_signing_secret(&state.channel_deps(), &ws, &id, state.clock.now()).await {
+        Ok(s) => one_of(&state, &s, true).await,
         Err(e) => fail(e),
     }
 }

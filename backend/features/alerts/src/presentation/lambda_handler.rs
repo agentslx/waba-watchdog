@@ -31,7 +31,7 @@ use crate::domain::entities::alert::{Actor, Alert, AlertKind, AlertState};
 use crate::domain::repositories::{
     AlertFilter, AlertRenderer, AlertRepository, AlertSender, ChannelDirectory, ChannelRepository,
     ChannelTexts, DeliveryHealth, FeatureFlags, OutboxRepository, PlaybookRepository,
-    TelegramLinks, ThresholdRepository, WebhookUrls, WorkspaceDirectory,
+    SecretGenerator, TelegramLinks, ThresholdRepository, WebhookUrls, WorkspaceDirectory,
 };
 use crate::domain::usecases::deliver::DeliverDeps;
 use crate::domain::usecases::manage_alert::{ActError, Action, act};
@@ -54,6 +54,8 @@ pub struct AppState {
     pub channel_repo: Arc<dyn ChannelRepository>,
     pub webhook_urls: Arc<dyn WebhookUrls>,
     pub telegram: Arc<dyn TelegramLinks>,
+    /// Action Webhook signing secrets.
+    pub secrets: Arc<dyn SecretGenerator>,
     pub texts: Arc<dyn ChannelTexts>,
     pub workspaces: Arc<dyn WorkspaceDirectory>,
     pub renderer: Arc<dyn AlertRenderer>,

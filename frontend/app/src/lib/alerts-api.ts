@@ -81,8 +81,8 @@ export interface Playbook {
   steps: PlaybookStep[];
 }
 
-export type ChannelKind = "email" | "slack" | "discord" | "telegram";
-export const CHANNEL_KINDS: ChannelKind[] = ["slack", "discord", "telegram", "email"];
+export type ChannelKind = "email" | "slack" | "discord" | "telegram" | "action_webhook";
+export const CHANNEL_KINDS: ChannelKind[] = ["slack", "discord", "telegram", "email", "action_webhook"];
 
 export interface Delivery {
   /** `owner-email` or an added Channel's id. */
@@ -223,6 +223,7 @@ export interface NewChannel {
   locale: string | null;
   alert_types: AlertType[] | null;
   email?: string;
+  /** Slack / Discord webhook URL, or the Action Webhook's HTTPS endpoint. */
   webhook_url?: string;
   telegram_link?: string;
 }
@@ -253,7 +254,12 @@ const decodeChannels = decoder<ChannelList>(
   "ChannelList",
   check.shape({ channels: check.arrayOf(channelShape), telegram: check.shape({ available: check.boolean }), max: check.number }),
 );
-const decodeChannel = decoder<{ channel: Channel }>("Channel", check.shape({ channel: channelShape }));
+/** Create / update / rotate answer; `signing_secret`: Action Webhook only, shown once (create, rotate). */
+export interface ChannelSaved {
+  channel: Channel;
+  signing_secret?: string;
+}
+const decodeChannel = decoder<ChannelSaved>("Channel", check.shape({ channel: channelShape }));
 const decodeTest = decoder<ChannelTest>("ChannelTest", check.shape({ status: check.string, retryable: check.boolean }));
 const decodeLink = decoder<TelegramLink>(
   "TelegramLink",
@@ -266,11 +272,14 @@ const channelUrl = (id: string) => `${channelsUrl()}/${encodeURIComponent(id)}`;
 
 export const listChannels = (token: string) => api.request(channelsUrl(), "GET", token, undefined, decodeChannels);
 
-export const createChannel = (token: string, body: NewChannel) =>
-  api.request(channelsUrl(), "POST", token, body, decodeChannel).then((r) => r.channel);
+export const createChannel = (token: string, body: NewChannel) => api.request(channelsUrl(), "POST", token, body, decodeChannel);
 
 export const updateChannel = (token: string, id: string, patch: ChannelPatch) =>
-  api.request(channelUrl(id), "PATCH", token, patch, decodeChannel).then((r) => r.channel);
+  api.request(channelUrl(id), "PATCH", token, patch, decodeChannel);
+
+/** Action Webhook: a new signing secret, in effect at once (the old one stops working). */
+export const rotateSigningSecret = (token: string, id: string) =>
+  api.request(`${channelUrl(id)}/signing-secret`, "POST", token, undefined, decodeChannel);
 
 export const removeChannel = (token: string, id: string) =>
   api.request<null>(channelUrl(id), "DELETE", token);

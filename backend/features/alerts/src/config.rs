@@ -28,7 +28,8 @@ use infra_cipher::Keyring;
 use infra_db::DbConfig;
 use infra_i18n::Catalog;
 use infra_notifier::{
-    ChannelKind, DiscordWebhook, Dispatcher, Notifier, Secret, SesEmail, SlackWebhook, TelegramBot,
+    ActionWebhook, ChannelKind, DiscordWebhook, Dispatcher, Notifier, Secret, SesEmail,
+    SlackWebhook, TelegramBot,
 };
 
 use crate::data::sender::DevLogNotifier;
@@ -114,7 +115,14 @@ impl Infra {
                 ChannelKind::Slack,
                 Arc::new(SlackWebhook::new(http.clone())),
             )
-            .route(ChannelKind::Discord, Arc::new(DiscordWebhook::new(http)));
+            .route(ChannelKind::Discord, Arc::new(DiscordWebhook::new(http)))
+            // Customer-chosen URLs: public addresses only (SSRF guard).
+            .route(
+                ChannelKind::ActionWebhook,
+                Arc::new(ActionWebhook::new(infra_http::public_client(
+                    infra_http::DEFAULT_TIMEOUT,
+                ))),
+            );
         if let Some(t) = &telegram {
             dispatcher = dispatcher.route(ChannelKind::Telegram, t.bot.clone());
         }

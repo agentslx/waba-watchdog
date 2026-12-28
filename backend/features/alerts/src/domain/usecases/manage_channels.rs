@@ -5,7 +5,10 @@
 //!   routing and language change; it is never removed.
 //! - Added Channels: Slack / Discord (incoming webhook URL on the
 //!   Channel's own host, a secret: shown masked), Telegram (a chat linked
-//!   with a one-time code), email (one recipient each). At most
+//!   with a one-time code), email (one recipient each), Action Webhook
+//!   (any public HTTPS URL, a secret; its own signing secret, generated
+//!   here, shown once, kept when the URL changes, replaced by
+//!   [`rotate_signing_secret`]). At most
 //!   [`MAX_CHANNELS`] per Workspace, owner email included.
 //! - Routing: every Alert type (`alert_types: None`, also later types) or
 //!   a chosen list (empty = paused). Language: one of the launch locales
@@ -20,8 +23,8 @@ use crate::domain::entities::channel::{
 use crate::domain::entities::delivery::SendOutcome;
 use crate::domain::entities::telegram_link::{LinkState, valid_code};
 use crate::domain::repositories::{
-    AlertSender, ChannelDirectory, ChannelRepository, ChannelTexts, StoreError, TelegramLinks,
-    WebhookUrls,
+    AlertSender, ChannelDirectory, ChannelRepository, ChannelTexts, SecretGenerator, StoreError,
+    TelegramLinks, WebhookUrls,
 };
 
 pub const MAX_CHANNELS: usize = 20;
@@ -91,7 +94,8 @@ impl ChannelError {
 #[derive(Clone, PartialEq, Eq)]
 pub enum TargetInput {
     Email(String),
-    /// Slack or Discord incoming webhook URL (a secret).
+    /// Slack or Discord incoming webhook URL, or the Action Webhook's
+    /// endpoint (a secret).
     WebhookUrl(String),
     /// Code of a finished Telegram link.
     TelegramLink(String),
@@ -121,6 +125,7 @@ pub struct ChannelDeps<'a> {
     pub repo: &'a dyn ChannelRepository,
     pub urls: &'a dyn WebhookUrls,
     pub telegram: &'a dyn TelegramLinks,
+    pub secrets: &'a dyn SecretGenerator,
 }
 
 /// Every Channel of the Workspace: owner email first (stored or default),
@@ -197,15 +202,35 @@ pub fn valid_email(email: &str) -> bool {
 }
 
 /// Address (+ Telegram chat title) for `kind`; `Some(code)` when a
-/// Telegram link code was used (to consume after saving).
+/// Telegram link code was used (to consume after saving). `current`: the
+/// address before the change (an Action Webhook keeps its signing secret).
 async fn resolve_target(
     deps: &ChannelDeps<'_>,
     workspace_id: &str,
     kind: ChannelKind,
     target: TargetInput,
+    current: Option<&Address>,
     now: i64,
 ) -> Result<(Address, Option<String>, Option<String>), ChannelError> {
     match (kind, target) {
+        (ChannelKind::ActionWebhook, TargetInput::WebhookUrl(url)) => {
+            let url = url.trim().to_owned();
+            if !deps.urls.allowed(kind, &url) {
+                return Err(ChannelError::InvalidWebhookUrl);
+            }
+            let signing_secret = match current {
+                Some(Address::ActionWebhook { signing_secret, .. }) => signing_secret.clone(),
+                _ => deps.secrets.signing_secret(),
+            };
+            Ok((
+                Address::ActionWebhook {
+                    url,
+                    signing_secret,
+                },
+                None,
+                None,
+            ))
+        }
         (ChannelKind::Email, TargetInput::Email(e)) => {
             let e = e.trim().to_ascii_lowercase();
             if !valid_email(&e) {
@@ -269,7 +294,8 @@ pub async fn create_channel(
     if count >= MAX_CHANNELS {
         return Err(ChannelError::LimitReached);
     }
-    let (address, chat_title, code) = resolve_target(deps, workspace_id, kind, target, now).await?;
+    let (address, chat_title, code) =
+        resolve_target(deps, workspace_id, kind, target, None, now).await?;
     let settings = ChannelSettings {
         workspace_id: workspace_id.to_owned(),
         channel: Channel {
@@ -323,8 +349,15 @@ pub async fn update_channel(
     }
     let mut code = None;
     if let Some(target) = patch.target {
-        let (address, chat_title, c) =
-            resolve_target(deps, workspace_id, s.channel.kind, target, now).await?;
+        let (address, chat_title, c) = resolve_target(
+            deps,
+            workspace_id,
+            s.channel.kind,
+            target,
+            s.address.as_ref(),
+            now,
+        )
+        .await?;
         s.address = Some(address);
         s.chat_title = chat_title;
         code = c;
@@ -334,6 +367,33 @@ pub async fn update_channel(
     if let Some(code) = code {
         deps.telegram.consume(&code).await;
     }
+    Ok(s)
+}
+
+/// A new signing secret for an Action Webhook, in effect at once (the old
+/// one stops working). Returns the Channel with the new secret (shown once).
+pub async fn rotate_signing_secret(
+    deps: &ChannelDeps<'_>,
+    workspace_id: &str,
+    channel_id: &str,
+    now: i64,
+) -> Result<ChannelSettings, ChannelError> {
+    if channel_id == OWNER_EMAIL {
+        return Err(ChannelError::NotEditable);
+    }
+    let Some(stored) = deps.repo.get(workspace_id, channel_id).await? else {
+        return Err(ChannelError::NotFound);
+    };
+    let mut s = stored.item;
+    let Some(Address::ActionWebhook { url, .. }) = s.address.take() else {
+        return Err(ChannelError::NotEditable);
+    };
+    s.address = Some(Address::ActionWebhook {
+        url,
+        signing_secret: deps.secrets.signing_secret(),
+    });
+    s.updated_at = now;
+    deps.repo.save(&s, Some(&stored.rev)).await?;
     Ok(s)
 }
 

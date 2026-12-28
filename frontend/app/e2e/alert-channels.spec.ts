@@ -48,6 +48,40 @@ for (const locale of ["en", "vi"] as const) {
     await expect(list.getByRole("listitem")).toHaveCount(3);
   });
 
+  test(`Action Webhook: advisory, secret once, guide with recipes (${locale})`, async ({ page, signIn }) => {
+    const aw = c.actionWebhook;
+    const g = m.actionWebhookGuide;
+    await signIn(`action-webhook-${locale}@acme.example`);
+    await page.goto(`/${locale}/alerts/channels/`);
+    await page.getByRole("button", { name: c.add }).click();
+    const form = page.getByRole("form", { name: c.addTitle });
+    await form.getByLabel(c.kind).selectOption("action_webhook");
+    await expect(form.getByText(aw.advisoryBody)).toBeVisible();
+    await form.getByLabel(c.name).fill("n8n");
+    await form.getByLabel(aw.url).fill("https://n8n.acme.example/webhook/3f2a");
+    await form.getByRole("button", { name: c.save }).click();
+    const secret = page.getByLabel(aw.secretLabel, { exact: true });
+    await expect(secret).toHaveValue(/^whsec_/);
+    const first = await secret.inputValue();
+    const list = page.getByRole("list", { name: c.listLabel });
+    await expect(list.getByText("n8n.acme.example/…3f2a")).toBeVisible();
+    await expect(list.getByText(aw.badge)).toBeVisible();
+
+    await page.getByRole("button", { name: `${aw.rotate} n8n` }).click();
+    await page.getByRole("button", { name: aw.rotateYes }).click();
+    await expect(secret).toHaveValue(/^whsec_/);
+    await expect(secret).not.toHaveValue(first);
+
+    await list.getByRole("link", { name: aw.guide }).click();
+    await expect(page).toHaveURL(new RegExp(`/${locale}/alerts/channels/action-webhook/?$`));
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(g.title);
+    await expect(page.getByText(g.advisoryBody)).toBeVisible();
+    await expect(page.getByRole("heading", { name: g.n8n.title })).toBeVisible();
+    await expect(page.getByRole("heading", { name: g.make.title })).toBeVisible();
+    await page.getByRole("link", { name: g.back }).click();
+    await expect(page).toHaveURL(new RegExp(`/${locale}/alerts/channels/?$`));
+  });
+
   test(`a failed delivery shows on the Alert (${locale})`, async ({ page, signIn, api }) => {
     const email = `channels-failed-${locale}@acme.example`;
     await signIn(email);

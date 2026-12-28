@@ -12,7 +12,7 @@ use shared_entities::phone_quality::QualityRating;
 use crate::domain::entities::alert::Severity;
 use crate::domain::entities::alert::{Alert, AlertFacts, AlertKind, QualityFacts};
 use crate::domain::entities::message::{
-    AppLink, MessageLabels, MessageLink, OutgoingMessage, RenderedAlert, RenderedStep,
+    AppLink, MessageEvent, MessageLabels, MessageLink, OutgoingMessage, RenderedAlert, RenderedStep,
 };
 use crate::domain::entities::playbook::{Playbook, PlaybookVariant};
 use crate::domain::entities::playbook_content::{LocaleTexts, PLACEHOLDERS, fill};
@@ -278,6 +278,7 @@ impl ChannelTexts for CatalogRenderer {
                 label: t("channel-test-link", Args::new()),
                 target: AppLink::Channels,
             }],
+            event: MessageEvent::Test,
         }
     }
 

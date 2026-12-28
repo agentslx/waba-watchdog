@@ -253,8 +253,9 @@
       "appeal_pack_ai_text": "LLM-drafted appeal text in the Appeal Pack.",
       "bsp_reconciliation": "BSP Reconciliation of a BSP invoice.",
       "alerts": "Alerts: Reclassification Alerts with Playbooks, delivered by email, and the Alerts page.",
-      "quality_monitoring": "Phone Number Quality Rating polling and webhooks, quality downgrade Alerts with auto-resolve on recovery.",
-      "alert_channels": "Alert Channels: Slack, Discord, Telegram and email recipients, routing per Alert type and language per Channel."
+      "alert_channels": "Alert Channels: Slack, Discord, Telegram and email recipients, routing per Alert type and language per Channel.",
+      "action_webhook": "Action Webhook Channels: a signed, advisory JSON message with a suggested action to the customer's own automation (needs Alert Channels).",
+      "quality_monitoring": "Phone Number Quality Rating polling and webhooks, quality downgrade Alerts with auto-resolve on recovery."
     }
   },
   "audit": {

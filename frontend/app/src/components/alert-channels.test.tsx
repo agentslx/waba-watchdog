@@ -168,6 +168,51 @@ describe("AlertChannels", { timeout: 30_000 }, () => {
     expect(await screen.findByText(APP_MESSAGES.en.errors.channel_test_cooldown)).toBeInTheDocument();
   });
 
+  it("adds an Action Webhook: advisory notice, secret shown once, new secret on demand", async () => {
+    renderWith();
+    const user = userEvent.setup();
+    const aw = m.actionWebhook;
+    await list();
+    await user.click(screen.getByRole("button", { name: m.add }));
+    const form = screen.getByRole("form", { name: m.addTitle });
+    await user.selectOptions(within(form).getByLabelText(m.kind), "action_webhook");
+    expect(within(form).getByText(aw.advisoryBody)).toBeInTheDocument();
+    expect(within(form).getByRole("link", { name: aw.guide })).toHaveAttribute("href", expect.stringContaining("/alerts/channels/action-webhook"));
+    await user.type(within(form).getByLabelText(m.name), "n8n");
+    await user.type(within(form).getByLabelText(aw.url), "https://localhost/hook");
+    await user.click(within(form).getByRole("button", { name: m.save }));
+    expect(await within(form).findByText(APP_MESSAGES.en.errors.invalid_webhook_url)).toBeInTheDocument();
+    await user.clear(within(form).getByLabelText(aw.url));
+    await user.type(within(form).getByLabelText(aw.url), "https://n8n.acme.example/webhook/3f2a");
+    await user.click(within(form).getByRole("button", { name: m.save }));
+
+    const secret = await screen.findByLabelText(aw.secretLabel);
+    expect(secret).toHaveValue(api.signingSecrets[0]);
+    expect(screen.getByText(aw.secretOnce)).toBeInTheDocument();
+    const card = within(await list()).getAllByRole("listitem")[1]!;
+    expect(card).toHaveTextContent(aw.badge);
+    expect(card).toHaveTextContent("n8n.acme.example/…3f2a");
+    await user.click(screen.getByRole("button", { name: aw.secretDone }));
+    expect(screen.queryByLabelText(aw.secretLabel)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: `${aw.rotate} n8n` }));
+    expect(screen.getByText(aw.rotateConfirm)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: aw.rotateYes }));
+    expect(await screen.findByLabelText(aw.secretLabel)).toHaveValue(api.signingSecrets[1]);
+    expect(api.signingSecrets).toHaveLength(2);
+  });
+
+  it("hides the Action Webhook type while its flag is off", async () => {
+    api.setFeature("action_webhook", false);
+    renderWith();
+    const user = userEvent.setup();
+    await list();
+    await user.click(screen.getByRole("button", { name: m.add }));
+    const kinds = within(screen.getByRole("form", { name: m.addTitle })).getByLabelText(m.kind);
+    expect(within(kinds).queryByRole("option", { name: m.kinds.action_webhook })).not.toBeInTheDocument();
+    expect(within(kinds).getByRole("option", { name: m.kinds.slack })).toBeInTheDocument();
+  });
+
   it("is not available while the flag is off, and hides the link", async () => {
     api.setFeature("alert_channels", false);
     renderWith("en", <><ChannelsLink /><AlertChannels /></>);
