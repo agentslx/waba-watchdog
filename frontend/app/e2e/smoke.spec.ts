@@ -8,6 +8,7 @@ const PAGES = [
   { path: "alerts/", section: "alerts", nav: "alerts" },
   { path: "alerts/view/", section: "alertDetail", nav: "alerts" },
   { path: "alerts/channels/", section: "alertChannels", nav: "alerts" },
+  { path: "alerts/channels/action-webhook/", section: "actionWebhookGuide", nav: "alerts" },
   { path: "templates/", section: "templates", nav: "templates" },
   { path: "templates/lint/", section: "lint", nav: "templates" },
   { path: "templates/view/", section: "templateDetail", nav: "templates" },

@@ -151,7 +151,8 @@
       "email": "邮件",
       "slack": "Slack",
       "discord": "Discord",
-      "telegram": "Telegram"
+      "telegram": "Telegram",
+      "action_webhook": "操作 Webhook"
     },
     "kind": "渠道类型",
     "name": "名称",
@@ -201,6 +202,110 @@
       "linked": "已关联到 {chat}",
       "relink": "关联其他聊天",
       "required": "请先关联一个 Telegram 聊天。"
+    },
+    "actionWebhook": {
+      "badge": "仅供参考",
+      "cardHint": "向您自己的自动化系统发送带签名、附有建议操作的消息。WABA Watchdog 从不自行执行该操作。",
+      "url": "端点 URL",
+      "urlHelp": "粘贴您自动化系统的公网 https:// 地址，例如 n8n 或 Make 的 Webhook。私有网络地址会被拒绝。",
+      "advisoryTitle": "仅供参考",
+      "advisoryBody": "操作 Webhook 会把每条告警连同建议操作（例如暂停使用某个模板的营销活动）发送到您的自动化系统。WABA Watchdog 从不在您的 WhatsApp 账号中暂停、修改或发送任何内容，由您的自动化系统决定如何处理。",
+      "guide": "设置指南：payload、签名、n8n 和 Make",
+      "secretTitle": "签名密钥",
+      "secretOnce": "请立即复制并保存到您的自动化系统中。密钥只显示一次，用于确认每个请求确实来自 WABA Watchdog。",
+      "secretLabel": "签名密钥",
+      "copy": "复制",
+      "copied": "已复制",
+      "secretDone": "我已保存",
+      "rotate": "生成新签名密钥",
+      "rotateConfirm": "要生成新的签名密钥吗？当前密钥会立即失效，请用新密钥更新您的自动化系统。",
+      "rotateYes": "生成新密钥",
+      "rotateFailed": "无法生成新的签名密钥",
+      "cancel": "取消"
+    }
+  },
+  "actionWebhookGuide": {
+    "title": "操作 Webhook 指南",
+    "description": "将 WABA Watchdog 告警接入您自己的自动化系统：我们发送什么、如何校验签名，以及现成的 n8n 和 Make 方案。",
+    "back": "渠道",
+    "advisoryTitle": "仅供参考",
+    "advisoryBody": "每个请求都只是建议。WABA Watchdog 从不替您暂停营销活动、修改模板或发送消息。您的自动化系统读取 suggested_action，自行决定是否以及如何处理。",
+    "how": {
+      "title": "工作原理",
+      "step1": "添加一个类型为操作 Webhook 的渠道，填入您自动化系统的公网 https:// URL。",
+      "step2": "保存后立即复制显示的签名密钥。密钥只显示一次，您可以随时生成新的密钥。",
+      "step3": "在您的自动化系统中，使用每个请求前先校验其签名和时间戳。",
+      "step4": "读取 suggested_action 和 scope，再由您自己决定如何处理，例如在 BSP 或 CRM 中暂停使用该模板的营销活动。",
+      "step5": "在渠道上点击“发送测试”来检验设置。测试请求的事件为 test，不包含任何建议。"
+    },
+    "request": {
+      "title": "请求",
+      "intro": "我们通过 HTTPS 发送 POST 请求，正文为 JSON（Content-Type: application/json），并带有以下请求头：",
+      "headers": {
+        "timestamp": "我们签名请求的时间，单位为 Unix 秒。每次尝试都会更新。",
+        "signature": "v1= 加上以您的签名密钥为键、对“时间戳 + 点号 + 原始正文”计算的 HMAC-SHA256 十六进制值。",
+        "event": "新告警为 alert.opened，发送测试为 test。",
+        "delivery": "此消息的 ID，重试时保持不变，可用于忽略重复请求。"
+      },
+      "answer": "请在 10 秒内返回任意 2xx 状态码。遇到超时、408、429 或 5xx 时，我们会以逐步拉长的间隔重试，最长约 9 小时；其他响应以及重定向会在告警上将该次投递标记为失败。"
+    },
+    "payload": {
+      "title": "Payload（架构版本 1）",
+      "intro": "正文为紧凑格式的 JSON。时间采用 ISO 8601 和 UTC；Meta 的 ID 均为字符串。",
+      "fields": {
+        "schemaVersion": "此架构的版本，目前为 1。",
+        "event": "alert.opened 或 test。",
+        "id": "与请求头 X-Watchdog-Delivery 相同。",
+        "sentAt": "本次尝试的签名时间。",
+        "advisory": "始终为 true：这是建议，而非指令。",
+        "notice": "一段简短的英文说明，表明内容仅供参考。",
+        "locale": "文本（标题、摘要、Playbook）的语言，即该渠道的语言。",
+        "workspaceId": "您的工作区 ID（test 时为 null）。",
+        "suggestedAction": "action（pause、review 或 none）、target（template）和 reason（固定代码，例如 reclassified_to_marketing）。",
+        "scope": "建议针对的对象：waba_id、template_id、template_name 和 template_language（test 时为 null）。",
+        "alert": "id、type、severity、state、created_at、title、summary 和 url（该告警在 WABA Watchdog 中的页面）。",
+        "facts": "重新分类时包含：from_category、to_category、applies_at、detected_at 和 appeal_until。",
+        "playbook": "what（发生了什么）、why（为何重要）和 steps，每一步含 text 和可选的 url。"
+      },
+      "actionsTitle": "suggested_action.action 的取值",
+      "actions": {
+        "pause": "建议考虑暂停使用此模板的发送，例如因为 Meta 现在按 Marketing 计费。",
+        "review": "建议尽快检查此模板，例如因为 Meta 已宣布将其改为 Marketing。",
+        "none": "仅供知悉，无需自动处理。"
+      },
+      "versioning": "我们可能随时新增字段，请忽略您不认识的字段。不兼容的变更会使用新的 schema_version。",
+      "example": "Payload 示例"
+    },
+    "verify": {
+      "title": "校验签名",
+      "step1": "在解析之前，按收到的原样读取原始正文。",
+      "step2": "拼接文本：X-Watchdog-Timestamp 的值、一个点号，然后是原始正文。",
+      "step3": "以您的签名密钥（完整字符串，包括 whsec_）为键，计算该文本的 HMAC-SHA256，以十六进制编码，并在前面加上 v1=。",
+      "step4": "以恒定时间与 X-Watchdog-Signature 比较，不一致则拒绝请求。",
+      "step5": "拒绝与您的时钟相差超过 5 分钟的时间戳，并跳过已处理过的 ID。",
+      "example": "Node.js 示例"
+    },
+    "n8n": {
+      "title": "n8n 方案",
+      "step1": "添加 Webhook 节点：方法 POST，立即响应。将其生产 URL 复制到渠道中。",
+      "step2": "添加 Crypto 节点：操作 Hmac，类型 SHA256，属性名 hmac，secret 填您的签名密钥，编码 hex，值如下。",
+      "step3": "添加 IF 节点并使用下方条件，只让带有效签名且未过期的请求继续。",
+      "step4": "添加 Switch 节点，按 body.suggested_action.action 分出 pause、review 和 none 三个输出。",
+      "step5": "在 pause 分支中调用您自己的系统，例如在 BSP 或 CRM 中暂停使用 body.scope.template_name 的营销活动，或先请人审批。",
+      "step6": "激活工作流，然后在 WABA Watchdog 的渠道上点击“发送测试”。",
+      "expression": "Crypto 节点的值：",
+      "condition": "IF 节点的条件（boolean，is true）："
+    },
+    "make": {
+      "title": "Make 方案",
+      "step1": "添加 Webhooks > Custom webhook 触发器。在高级设置中开启 Get request headers 和 JSON pass-through，然后将其地址复制到渠道中。",
+      "step2": "添加 Tools > Set multiple variables 模块，设置下方变量。",
+      "step3": "在其后添加过滤器并使用下方条件（文本运算符 Equal to），只让带有效签名的请求继续。同时检查时间戳未超过 5 分钟。",
+      "step4": "添加 JSON > Parse JSON 模块，解析 Webhook 的 value。",
+      "step5": "添加 Router，为 suggested_action.action 的每个取值各设一条路由；在 pause 路由中调用您自己的系统或请人审批。",
+      "step6": "开启场景，然后在 WABA Watchdog 的渠道上点击“发送测试”。",
+      "variables": "变量（模块 1 为 Webhook）：",
+      "condition": "过滤条件："
     }
   },
   "alertThresholds": {
@@ -612,7 +717,7 @@
     "invalid_channel_name": "请输入 1 到 60 个字符的名称。",
     "invalid_locale": "请选择列表中的一种语言。",
     "invalid_alert_type": "请选择列表中的告警类型。",
-    "invalid_webhook_url": "这不是此渠道类型的 Webhook URL。请粘贴 Slack 或 Discord 提供的完整 https:// URL。",
+    "invalid_webhook_url": "此 URL 不能用于该渠道类型。Slack 和 Discord 需要其提供的完整 https:// Webhook URL；操作 Webhook 需要一个公网 https:// 地址。",
     "invalid_channel": "请填写此渠道的发送目标。",
     "telegram_unavailable": "Telegram 暂时不可用。",
     "telegram_link_pending": "Telegram 尚未收到您的消息。请在机器人聊天中点击“开始”，然后重试。",

@@ -151,7 +151,8 @@
       "email": "Email",
       "slack": "Slack",
       "discord": "Discord",
-      "telegram": "Telegram"
+      "telegram": "Telegram",
+      "action_webhook": "Webhook aksi"
     },
     "kind": "Jenis saluran",
     "name": "Nama",
@@ -201,6 +202,110 @@
       "linked": "Tertaut ke {chat}",
       "relink": "Tautkan chat lain",
       "required": "Tautkan chat Telegram terlebih dahulu."
+    },
+    "actionWebhook": {
+      "badge": "Hanya saran",
+      "cardHint": "Mengirim pesan bertanda tangan berisi saran tindakan ke otomasi milik Anda. WABA Watchdog tidak pernah menjalankan tindakan itu sendiri.",
+      "url": "URL endpoint",
+      "urlHelp": "Tempel alamat https:// publik otomasi Anda, misalnya webhook n8n atau Make. Alamat di jaringan privat ditolak.",
+      "advisoryTitle": "Hanya saran",
+      "advisoryBody": "Webhook aksi mengirimkan setiap Peringatan ke otomasi Anda beserta saran tindakan, misalnya menjeda kampanye yang memakai sebuah Template. WABA Watchdog tidak pernah menjeda, mengubah, atau mengirim apa pun di akun WhatsApp Anda; otomasi Anda yang memutuskan.",
+      "guide": "Panduan penyiapan: payload, tanda tangan, n8n, dan Make",
+      "secretTitle": "Kunci rahasia tanda tangan",
+      "secretOnce": "Salin sekarang dan simpan di otomasi Anda. Kunci ini hanya ditampilkan sekali; gunakan untuk memastikan setiap permintaan benar-benar berasal dari WABA Watchdog.",
+      "secretLabel": "Kunci rahasia tanda tangan",
+      "copy": "Salin",
+      "copied": "Tersalin",
+      "secretDone": "Sudah saya simpan",
+      "rotate": "Kunci rahasia baru",
+      "rotateConfirm": "Buat kunci rahasia tanda tangan baru? Kunci saat ini langsung berhenti berlaku, jadi perbarui otomasi Anda dengan kunci yang baru.",
+      "rotateYes": "Buat kunci baru",
+      "rotateFailed": "Kunci rahasia tanda tangan baru tidak dapat dibuat",
+      "cancel": "Batal"
+    }
+  },
+  "actionWebhookGuide": {
+    "title": "Panduan Webhook aksi",
+    "description": "Hubungkan Peringatan WABA Watchdog ke otomasi Anda: apa yang kami kirim, cara memeriksa tanda tangan, serta resep siap pakai untuk n8n dan Make.",
+    "back": "Saluran",
+    "advisoryTitle": "Hanya saran",
+    "advisoryBody": "Setiap permintaan adalah saran. WABA Watchdog tidak pernah menjeda kampanye, mengubah Template, atau mengirim pesan atas nama Anda. Otomasi Anda membaca suggested_action lalu memutuskan apakah dan bagaimana bertindak.",
+    "how": {
+      "title": "Cara kerjanya",
+      "step1": "Tambahkan saluran berjenis Webhook aksi dengan URL https:// publik otomasi Anda.",
+      "step2": "Salin kunci rahasia tanda tangan yang muncul tepat setelah menyimpan. Kunci ini hanya ditampilkan sekali; Anda dapat membuat yang baru kapan saja.",
+      "step3": "Di otomasi Anda, periksa tanda tangan dan stempel waktu setiap permintaan sebelum menggunakannya.",
+      "step4": "Baca suggested_action dan scope, lalu putuskan sendiri tindakannya, misalnya menjeda kampanye yang memakai Template tersebut di BSP atau CRM Anda.",
+      "step5": "Gunakan Kirim uji pada saluran untuk mencoba penyiapan. Permintaan uji memiliki event test dan tidak menyarankan apa pun."
+    },
+    "request": {
+      "title": "Permintaan",
+      "intro": "Kami mengirim POST melalui HTTPS dengan body JSON (Content-Type: application/json) dan header berikut:",
+      "headers": {
+        "timestamp": "Waktu kami menandatangani permintaan, dalam detik Unix. Berubah di setiap percobaan.",
+        "signature": "v1= diikuti HMAC-SHA256 dalam heksadesimal dari stempel waktu, sebuah titik, dan body mentah, dengan kunci rahasia tanda tangan Anda sebagai kunci.",
+        "event": "alert.opened untuk Peringatan baru, test untuk Kirim uji.",
+        "delivery": "Id pesan ini. Tetap sama saat dikirim ulang, jadi gunakan untuk mengabaikan duplikat."
+      },
+      "answer": "Balas dengan status 2xx apa pun dalam 10 detik. Jika waktu habis atau jawabannya 408, 429, atau 5xx, kami mencoba lagi dengan jeda yang makin panjang hingga sekitar 9 jam; jawaban lain, juga pengalihan (redirect), menandai pengiriman gagal pada Peringatan."
+    },
+    "payload": {
+      "title": "Payload (skema versi 1)",
+      "intro": "Body berupa JSON ringkas. Waktu dalam ISO 8601 dan UTC; id Meta berupa string.",
+      "fields": {
+        "schemaVersion": "Versi skema ini, saat ini 1.",
+        "event": "alert.opened atau test.",
+        "id": "Sama dengan header X-Watchdog-Delivery.",
+        "sentAt": "Waktu percobaan ini ditandatangani.",
+        "advisory": "Selalu true: ini saran, bukan perintah.",
+        "notice": "Pemberitahuan singkat dalam bahasa Inggris bahwa ini hanya saran.",
+        "locale": "Bahasa teks (judul, ringkasan, Playbook), yaitu bahasa saluran.",
+        "workspaceId": "Id ruang kerja Anda (null untuk test).",
+        "suggestedAction": "action (pause, review, atau none), target (template), dan reason, kode tetap seperti reclassified_to_marketing.",
+        "scope": "Hal yang disarankan: waba_id, template_id, template_name, dan template_language (null untuk test).",
+        "alert": "id, type, severity, state, created_at, title, summary, dan url (Peringatan di WABA Watchdog).",
+        "facts": "Untuk reklasifikasi: from_category, to_category, applies_at, detected_at, dan appeal_until.",
+        "playbook": "what (apa yang terjadi), why (mengapa penting), dan steps, masing-masing dengan text dan url opsional."
+      },
+      "actionsTitle": "Nilai suggested_action.action",
+      "actions": {
+        "pause": "Pertimbangkan untuk menjeda pengiriman yang memakai Template ini, misalnya karena Meta kini menagihnya sebagai Marketing.",
+        "review": "Tinjau Template ini segera, misalnya karena Meta mengumumkan perpindahan ke Marketing.",
+        "none": "Hanya informasi; tidak ada yang perlu dilakukan otomatis."
+      },
+      "versioning": "Kami dapat menambahkan field kapan saja, jadi abaikan field yang tidak Anda kenal. Perubahan yang tidak kompatibel mendapat schema_version baru.",
+      "example": "Contoh payload"
+    },
+    "verify": {
+      "title": "Periksa tanda tangan",
+      "step1": "Baca body mentah persis seperti yang diterima, sebelum diurai.",
+      "step2": "Susun teksnya: nilai X-Watchdog-Timestamp, sebuah titik, lalu body mentah.",
+      "step3": "Hitung HMAC-SHA256 dari teks itu dengan kunci rahasia tanda tangan Anda sebagai kunci (seluruh string, termasuk whsec_), dalam heksadesimal, lalu tambahkan v1= di depannya.",
+      "step4": "Bandingkan dengan X-Watchdog-Signature dalam waktu konstan. Tolak permintaan jika berbeda.",
+      "step5": "Tolak stempel waktu yang selisihnya lebih dari 5 menit dari jam Anda, dan lewati id yang sudah Anda proses.",
+      "example": "Contoh dalam Node.js"
+    },
+    "n8n": {
+      "title": "Resep n8n",
+      "step1": "Tambahkan node Webhook: metode POST, langsung merespons. Salin URL produksinya ke saluran.",
+      "step2": "Tambahkan node Crypto: aksi Hmac, tipe SHA256, nama properti hmac, kunci rahasia tanda tangan Anda sebagai secret, encoding hex, dan nilai di bawah.",
+      "step3": "Tambahkan node IF dengan kondisi di bawah, agar hanya permintaan yang bertanda tangan dan masih baru yang diteruskan.",
+      "step4": "Tambahkan node Switch pada body.suggested_action.action dengan output pause, review, dan none.",
+      "step5": "Pada pause, panggil sistem Anda sendiri, misalnya jeda kampanye yang memakai body.scope.template_name di BSP atau CRM Anda, atau minta persetujuan seseorang terlebih dahulu.",
+      "step6": "Aktifkan workflow, lalu tekan Kirim uji pada saluran di WABA Watchdog.",
+      "expression": "Nilai node Crypto:",
+      "condition": "Kondisi node IF (boolean, is true):"
+    },
+    "make": {
+      "title": "Resep Make",
+      "step1": "Tambahkan pemicu Webhooks > Custom webhook. Di pengaturan lanjutannya, aktifkan Get request headers dan JSON pass-through, lalu salin alamatnya ke saluran.",
+      "step2": "Tambahkan modul Tools > Set multiple variables dengan variabel di bawah.",
+      "step3": "Tambahkan filter setelahnya dengan kondisi di bawah (operator teks Equal to), agar hanya permintaan bertanda tangan yang diteruskan. Periksa juga bahwa stempel waktunya belum lebih dari 5 menit.",
+      "step4": "Tambahkan modul JSON > Parse JSON pada value dari webhook.",
+      "step5": "Tambahkan Router dengan satu rute per nilai suggested_action.action; pada pause, panggil sistem Anda sendiri atau minta persetujuan seseorang.",
+      "step6": "Aktifkan skenario, lalu tekan Kirim uji pada saluran di WABA Watchdog.",
+      "variables": "Variabel (modul 1 adalah webhook):",
+      "condition": "Kondisi filter:"
     }
   },
   "alertThresholds": {
@@ -612,7 +717,7 @@
     "invalid_channel_name": "Masukkan nama sepanjang 1 hingga 60 karakter.",
     "invalid_locale": "Pilih salah satu bahasa yang tersedia.",
     "invalid_alert_type": "Pilih salah satu jenis Peringatan yang tersedia.",
-    "invalid_webhook_url": "Ini bukan URL webhook untuk jenis saluran ini. Tempel URL https:// lengkap dari Slack atau Discord.",
+    "invalid_webhook_url": "URL ini tidak dapat dipakai untuk jenis saluran ini. Slack dan Discord memerlukan URL webhook https:// lengkap yang mereka berikan; Webhook aksi memerlukan alamat https:// publik.",
     "invalid_channel": "Isi tujuan pengiriman saluran ini.",
     "telegram_unavailable": "Telegram sedang tidak tersedia.",
     "telegram_link_pending": "Telegram belum menerima pesan Anda. Tekan Start di chat bot, lalu coba lagi.",

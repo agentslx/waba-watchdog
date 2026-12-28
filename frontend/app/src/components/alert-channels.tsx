@@ -8,9 +8,13 @@
 // URLs are secrets: entered once, shown masked (`target`). Flags `alerts` and
 // `alert_channels`: `=== false` or a backend 403 `feature_disabled` shows "not available".
 // Advisory only: we only send messages, never act on the customer's WhatsApp account.
+// Action Webhook (ticket 26, flag `action_webhook`, hidden only when `=== false`): any
+// public HTTPS URL; its signing secret is shown once after adding it or after "New signing
+// secret" (`SigningSecret`), never again; the form, card and guide say it is advisory.
+import { CopyButton } from "@waba/auth/two-step";
 import { APP_LOCALES, LOCALE_INFO } from "@waba/i18n";
 import { Badge, Button, Callout, Card, describedBy, Field, Input, Select, Spinner } from "@waba/ui";
-import { ArrowLeft, CircleAlert, CircleCheck, ExternalLink, Plus, Send } from "lucide-react";
+import { ArrowLeft, BookOpen, CircleAlert, CircleCheck, ExternalLink, KeyRound, Plus, Send } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@/i18n/navigation";
@@ -29,6 +33,7 @@ import {
   createChannel,
   listChannels,
   removeChannel,
+  rotateSigningSecret,
   startTelegramLink,
   type TelegramLink,
   testChannel,
@@ -44,6 +49,8 @@ const linkClass = "inline-flex items-center gap-1 text-sm font-medium text-prima
 export const TELEGRAM_POLL_MS = 3000;
 
 export const CHANNELS_PATH = "/alerts/channels";
+/** Customer guide of the Action Webhook (payload, signature, n8n and Make recipes). */
+export const ACTION_WEBHOOK_GUIDE_PATH = "/alerts/channels/action-webhook";
 
 /** "Manage Channels" on the Alerts page header (no nav item: shell rule). */
 export function ChannelsLink() {
@@ -98,6 +105,8 @@ function ChannelsView({ pollMs, onDisabled }: { pollMs: number; onDisabled(): vo
   const [attempt, setAttempt] = useState(0);
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** A just-made Action Webhook signing secret (shown once, under its Channel). */
+  const [secret, setSecret] = useState<{ channelId: string; value: string } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -161,6 +170,11 @@ function ChannelsView({ pollMs, onDisabled }: { pollMs: number; onDisabled(): vo
             ) : (
               <ChannelCard
                 channel={c}
+                secret={secret?.channelId === c.id ? secret.value : null}
+                onSecret={(value) => {
+                  setNotice(null);
+                  setSecret(value ? { channelId: c.id, value } : null);
+                }}
                 onEdit={() => {
                   setNotice(null);
                   setEditing(c.id);
@@ -180,10 +194,11 @@ function ChannelsView({ pollMs, onDisabled }: { pollMs: number; onDisabled(): vo
           telegramAvailable={data.telegram.available}
           pollMs={pollMs}
           onCancel={() => setEditing(null)}
-          onSaved={(next) => {
+          onSaved={(next, signingSecret) => {
             replace(next);
             setEditing(null);
             setNotice(t("saved"));
+            setSecret(signingSecret ? { channelId: next.id, value: signingSecret } : null);
           }}
         />
       ) : (
@@ -211,7 +226,19 @@ function useTypeLabel() {
   return (k: AlertType) => ta(k);
 }
 
-function ChannelCard({ channel: c, onEdit, onRemoved }: { channel: Channel; onEdit(): void; onRemoved(): void }) {
+function ChannelCard({
+  channel: c,
+  secret,
+  onSecret,
+  onEdit,
+  onRemoved,
+}: {
+  channel: Channel;
+  secret: string | null;
+  onSecret(value: string | null): void;
+  onEdit(): void;
+  onRemoved(): void;
+}) {
   const t = useTranslations("alertChannels");
   const te = useTranslations("errors");
   const typeLabel = useTypeLabel();
@@ -254,8 +281,10 @@ function ChannelCard({ channel: c, onEdit, onRemoved }: { channel: Channel; onEd
           <h2 className="flex flex-wrap items-center gap-2 text-base font-semibold text-foreground">
             <bdi>{name}</bdi>
             <Badge>{t(`kinds.${c.kind}`)}</Badge>
+            {c.kind === "action_webhook" ? <Badge tone="info">{t("actionWebhook.badge")}</Badge> : null}
           </h2>
           {c.owner ? <p className="text-xs text-muted-foreground">{t("ownerHint")}</p> : null}
+          {c.kind === "action_webhook" ? <p className="text-xs text-muted-foreground">{t("actionWebhook.cardHint")}</p> : null}
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -294,6 +323,7 @@ function ChannelCard({ channel: c, onEdit, onRemoved }: { channel: Channel; onEd
         </div>
       </dl>
       {test && test !== "busy" ? <TestResult result={test} /> : null}
+      {c.kind === "action_webhook" ? <SigningSecret channel={c} secret={secret} onSecret={onSecret} /> : null}
       {confirming ? (
         <div className="space-y-2 rounded-md border border-border p-3">
           <p className="text-sm text-foreground">{t("removeConfirm", { name: c.name })}</p>
@@ -354,12 +384,14 @@ function ChannelForm({
   telegramAvailable: boolean;
   pollMs: number;
   onCancel(): void;
-  onSaved(c: Channel): void;
+  onSaved(c: Channel, signingSecret?: string): void;
 }) {
   const t = useTranslations("alertChannels");
   const te = useTranslations("errors");
   const typeLabel = useTypeLabel();
   const auth = useAuth();
+  const actionWebhookOn = useFeature("action_webhook");
+  const kinds = CHANNEL_KINDS.filter((k) => k !== "action_webhook" || actionWebhookOn !== false);
   const prefix = channel ? `channel-${channel.id}` : "channel-new";
   const owner = channel?.owner ?? false;
   const [kind, setKind] = useState<ChannelKind>(channel?.kind ?? "slack");
@@ -380,7 +412,7 @@ function ChannelForm({
     const target: ChannelPatch = {};
     if (!owner) {
       if (kind === "email" && (!channel || email !== channel.target)) target.email = email;
-      if ((kind === "slack" || kind === "discord") && (!channel || webhook)) target.webhook_url = webhook;
+      if ((kind === "slack" || kind === "discord" || kind === "action_webhook") && (!channel || webhook)) target.webhook_url = webhook;
       if (kind === "telegram") {
         if (telegramCode) target.telegram_link = telegramCode;
         else if (!channel) return setError("telegram_required");
@@ -398,7 +430,7 @@ function ChannelForm({
             })
           : createChannel(token, { kind, name, locale: locale || null, alert_types, ...target }),
       );
-      onSaved(saved);
+      onSaved(saved.channel, saved.signing_secret);
     } catch (err) {
       setError(alertCodeOf(err));
       setSaving(false);
@@ -406,7 +438,8 @@ function ChannelForm({
   };
 
   const fieldError = error === "telegram_required" ? t("telegram.required") : error ? te(error) : undefined;
-  const webhookHint = `${kind === "slack" ? t("slackHelp") : t("discordHelp")} ${t("webhookSecret")}${channel ? ` ${t("webhookKeep")}` : ""}`;
+  const help = kind === "slack" ? t("slackHelp") : kind === "discord" ? t("discordHelp") : t("actionWebhook.urlHelp");
+  const webhookHint = `${help} ${t("webhookSecret")}${channel ? ` ${t("webhookKeep")}` : ""}`;
   const title = channel ? `${t("editTitle")}: ${owner ? t("ownerName") : channel.name}` : t("addTitle");
 
   return (
@@ -418,7 +451,7 @@ function ChannelForm({
         {channel ? null : (
           <Field id={`${prefix}-kind`} label={t("kind")}>
             <Select id={`${prefix}-kind`} value={kind} onChange={(e) => setKind(e.target.value as ChannelKind)}>
-              {CHANNEL_KINDS.map((k) => (
+              {kinds.map((k) => (
                 <option key={k} value={k}>
                   {t(`kinds.${k}`)}
                 </option>
@@ -456,8 +489,9 @@ function ChannelForm({
                 />
               </Field>
             ) : null}
-            {!owner && (kind === "slack" || kind === "discord") ? (
-              <Field id={`${prefix}-webhook`} label={t("webhookUrl")} hint={webhookHint}>
+            {!owner && kind === "action_webhook" ? <ActionWebhookNotice /> : null}
+            {!owner && (kind === "slack" || kind === "discord" || kind === "action_webhook") ? (
+              <Field id={`${prefix}-webhook`} label={kind === "action_webhook" ? t("actionWebhook.url") : t("webhookUrl")} hint={webhookHint}>
                 <Input
                   id={`${prefix}-webhook`}
                   type="password"
@@ -526,6 +560,102 @@ function ChannelForm({
         </div>
       </form>
     </Card>
+  );
+}
+
+/** Advisory notice + guide link in the Action Webhook form. */
+function ActionWebhookNotice() {
+  const t = useTranslations("alertChannels.actionWebhook");
+  return (
+    <Callout tone="info" icon={<CircleAlert className="size-5" />} title={t("advisoryTitle")}>
+      <p>{t("advisoryBody")}</p>
+      <p className="mt-2">
+        <GuideLink />
+      </p>
+    </Callout>
+  );
+}
+
+function GuideLink() {
+  const t = useTranslations("alertChannels.actionWebhook");
+  return (
+    <Link href={ACTION_WEBHOOK_GUIDE_PATH} className={linkClass}>
+      <BookOpen aria-hidden="true" className="size-4" />
+      {t("guide")}
+    </Link>
+  );
+}
+
+/** Action Webhook card part: the just-made signing secret (once), new secret, guide link. */
+function SigningSecret({ channel, secret, onSecret }: { channel: Channel; secret: string | null; onSecret(value: string | null): void }) {
+  const t = useTranslations("alertChannels.actionWebhook");
+  const te = useTranslations("errors");
+  const auth = useAuth();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<AlertErrorCode | null>(null);
+
+  const rotate = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const saved = await authorizedAlerts(auth, (token) => rotateSigningSecret(token, channel.id));
+      setConfirming(false);
+      onSecret(saved.signing_secret ?? null);
+    } catch (e) {
+      setError(alertCodeOf(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      {secret ? (
+        <Callout tone="warning" role="status" icon={<KeyRound className="size-5" />} title={t("secretTitle")}>
+          <p>{t("secretOnce")}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <Input
+              id={`secret-${channel.id}`}
+              aria-label={t("secretLabel")}
+              readOnly
+              value={secret}
+              className="min-w-0 flex-1 font-mono text-xs"
+              onFocus={(e) => e.target.select()}
+            />
+            <CopyButton text={secret} label={t("copy")} copiedLabel={t("copied")} />
+          </div>
+          <Button variant="secondary" className="mt-2" onClick={() => onSecret(null)}>
+            {t("secretDone")}
+          </Button>
+        </Callout>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-3">
+        <Button variant="secondary" aria-label={`${t("rotate")} ${channel.name}`} onClick={() => setConfirming(true)}>
+          <KeyRound aria-hidden="true" className="size-4" />
+          {t("rotate")}
+        </Button>
+        <GuideLink />
+      </div>
+      {confirming ? (
+        <div className="space-y-2 rounded-md border border-border p-3">
+          <p className="text-sm text-foreground">{t("rotateConfirm")}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={busy} onClick={() => void rotate()}>
+              {t("rotateYes")}
+            </Button>
+            <Button variant="secondary" onClick={() => setConfirming(false)}>
+              {t("cancel")}
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {error ? (
+        <Callout tone="danger" role="alert" icon={<CircleAlert className="size-5" />} title={t("rotateFailed")}>
+          {te(error)}
+        </Callout>
+      ) : null}
+    </div>
   );
 }
 

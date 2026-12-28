@@ -21,7 +21,8 @@ export type FeatureName =
   | "appeal_pack"
   | "appeal_pack_ai_text"
   | "alerts"
-  | "alert_channels";
+  | "alert_channels"
+  | "action_webhook";
 
 const STALE_MS = 30_000;
 

@@ -151,7 +151,8 @@
       "email": "Email",
       "slack": "Slack",
       "discord": "Discord",
-      "telegram": "Telegram"
+      "telegram": "Telegram",
+      "action_webhook": "Action Webhook"
     },
     "kind": "Channel type",
     "name": "Name",
@@ -201,6 +202,110 @@
       "linked": "Linked to {chat}",
       "relink": "Link another chat",
       "required": "Link a Telegram chat first."
+    },
+    "actionWebhook": {
+      "badge": "Advisory",
+      "cardHint": "Sends a signed message with a suggested action to your own automation. WABA Watchdog never performs the action itself.",
+      "url": "Endpoint URL",
+      "urlHelp": "Paste the public https:// address of your automation, for example an n8n or Make webhook. Addresses on private networks are refused.",
+      "advisoryTitle": "Advisory only",
+      "advisoryBody": "The Action Webhook sends your automation each Alert with a suggested action, such as pausing campaigns that use a Template. WABA Watchdog never pauses, edits or sends anything in your WhatsApp account; your automation decides what to do.",
+      "guide": "Setup guide: payload, signature, n8n and Make",
+      "secretTitle": "Signing secret",
+      "secretOnce": "Copy it now and store it in your automation. It is shown only once; use it to check that each request really comes from WABA Watchdog.",
+      "secretLabel": "Signing secret",
+      "copy": "Copy",
+      "copied": "Copied",
+      "secretDone": "I've saved it",
+      "rotate": "New signing secret",
+      "rotateConfirm": "Create a new signing secret? The current one stops working right away, so update your automation with the new one.",
+      "rotateYes": "Create new secret",
+      "rotateFailed": "A new signing secret couldn't be created",
+      "cancel": "Cancel"
+    }
+  },
+  "actionWebhookGuide": {
+    "title": "Action Webhook guide",
+    "description": "Connect WABA Watchdog Alerts to your own automation: what we send, how to check the signature, and ready-made n8n and Make recipes.",
+    "back": "Channels",
+    "advisoryTitle": "Advisory only",
+    "advisoryBody": "Every request is a suggestion. WABA Watchdog never pauses campaigns, edits Templates or sends messages for you. Your automation reads suggested_action and decides whether and how to act.",
+    "how": {
+      "title": "How it works",
+      "step1": "Add a Channel of the type Action Webhook with the public https:// URL of your automation.",
+      "step2": "Copy the signing secret shown right after saving. It is shown only once; you can create a new one at any time.",
+      "step3": "In your automation, check the signature and the timestamp of every request before you use it.",
+      "step4": "Read suggested_action and scope, then decide yourself what to do, for example pause the campaigns that use the Template in your BSP or CRM.",
+      "step5": "Use Send test on the Channel to try the setup. The test request has the event test and suggests nothing."
+    },
+    "request": {
+      "title": "The request",
+      "intro": "We send an HTTPS POST with a JSON body (Content-Type: application/json) and these headers:",
+      "headers": {
+        "timestamp": "When we signed the request, in Unix seconds. A new value on every attempt.",
+        "signature": "v1= followed by the hex HMAC-SHA256 of the timestamp, a dot and the raw body, keyed with your signing secret.",
+        "event": "alert.opened for a new Alert, test for Send test.",
+        "delivery": "The id of this message. It stays the same on retries, so use it to ignore duplicates."
+      },
+      "answer": "Answer with any 2xx status within 10 seconds. On a timeout, 408, 429 or 5xx we retry with growing pauses for up to about 9 hours; other answers, and redirects, mark the delivery as failed on the Alert."
+    },
+    "payload": {
+      "title": "Payload (schema version 1)",
+      "intro": "The body is compact JSON. Times are ISO 8601 in UTC; Meta ids are strings.",
+      "fields": {
+        "schemaVersion": "Version of this schema, now 1.",
+        "event": "alert.opened or test.",
+        "id": "Same as the X-Watchdog-Delivery header.",
+        "sentAt": "When this attempt was signed.",
+        "advisory": "Always true: this is a suggestion, not a command.",
+        "notice": "A short advisory notice in English.",
+        "locale": "Language of the texts (title, summary, Playbook), the Channel's language.",
+        "workspaceId": "Your Workspace id (null for test).",
+        "suggestedAction": "action (pause, review or none), target (template) and reason, a stable code such as reclassified_to_marketing.",
+        "scope": "What the suggestion is about: waba_id, template_id, template_name and template_language (null for test).",
+        "alert": "id, type, severity, state, created_at, title, summary and url (the Alert in WABA Watchdog).",
+        "facts": "For Reclassifications: from_category, to_category, applies_at, detected_at and appeal_until.",
+        "playbook": "what (what happened), why (why it matters) and steps, each with text and an optional url."
+      },
+      "actionsTitle": "Values of suggested_action.action",
+      "actions": {
+        "pause": "Consider pausing the sending that uses this Template, for example because Meta now bills it as Marketing.",
+        "review": "Review the Template soon, for example because Meta announced a move to Marketing.",
+        "none": "For information only; nothing to do automatically."
+      },
+      "versioning": "We may add fields at any time, so ignore fields you don't know. A breaking change gets a new schema_version.",
+      "example": "Example payload"
+    },
+    "verify": {
+      "title": "Check the signature",
+      "step1": "Read the raw body exactly as received, before parsing it.",
+      "step2": "Build the text: the X-Watchdog-Timestamp value, a dot, then the raw body.",
+      "step3": "Compute HMAC-SHA256 of that text with your signing secret as the key (the whole string, including whsec_), hex encoded, and put v1= in front.",
+      "step4": "Compare it with X-Watchdog-Signature in constant time. Refuse the request if they differ.",
+      "step5": "Refuse timestamps more than 5 minutes away from your clock, and skip ids you have already handled.",
+      "example": "Example in Node.js"
+    },
+    "n8n": {
+      "title": "n8n recipe",
+      "step1": "Add a Webhook node: method POST, respond immediately. Copy its production URL into the Channel.",
+      "step2": "Add a Crypto node: action Hmac, type SHA256, property name hmac, your signing secret as the secret, encoding hex, and the value below.",
+      "step3": "Add an IF node with the condition below, so only signed and fresh requests go on.",
+      "step4": "Add a Switch node on body.suggested_action.action with the outputs pause, review and none.",
+      "step5": "On pause, call your own systems, for example pause the campaign that uses body.scope.template_name in your BSP or CRM, or ask a person to approve it first.",
+      "step6": "Activate the workflow, then press Send test on the Channel in WABA Watchdog.",
+      "expression": "Value of the Crypto node:",
+      "condition": "Condition of the IF node (boolean, is true):"
+    },
+    "make": {
+      "title": "Make recipe",
+      "step1": "Add a Webhooks > Custom webhook trigger. In its advanced settings, turn on Get request headers and JSON pass-through, then copy its address into the Channel.",
+      "step2": "Add a Tools > Set multiple variables module with the variables below.",
+      "step3": "Add a filter after it with the condition below (text operator Equal to), so only signed requests go on. Also check that the timestamp is less than 5 minutes old.",
+      "step4": "Add a JSON > Parse JSON module on the webhook's value.",
+      "step5": "Add a Router with one route per suggested_action.action value; on pause, call your own systems or ask a person to approve it.",
+      "step6": "Turn the scenario on, then press Send test on the Channel in WABA Watchdog.",
+      "variables": "Variables (module 1 is the webhook):",
+      "condition": "Filter condition:"
     }
   },
   "alertThresholds": {
@@ -612,7 +717,7 @@
     "invalid_channel_name": "Enter a name of 1 to 60 characters.",
     "invalid_locale": "Choose one of the listed languages.",
     "invalid_alert_type": "Choose one of the listed Alert types.",
-    "invalid_webhook_url": "This is not a webhook URL for this Channel type. Paste the full https:// URL from Slack or Discord.",
+    "invalid_webhook_url": "This URL can't be used for this Channel type. Slack and Discord need the full https:// webhook URL they give you; an Action Webhook needs a public https:// address.",
     "invalid_channel": "Fill in where this Channel sends.",
     "telegram_unavailable": "Telegram is not available right now.",
     "telegram_link_pending": "Telegram has not received your message yet. Press Start in the bot chat, then try again.",

@@ -49,7 +49,9 @@
 // POST .../{id}/test (outcome from `setChannelTestOutcome`, 429 channel_test_cooldown on a
 // second test within the cooldown unless `MockApi.testCooldown` is 0), Telegram links
 // (`setTelegramAvailable`, a link turns `linked` after `telegramLinkAfter` checks or with
-// `linkTelegram(code, title)`); `alert_channels` off: 403 feature_disabled.
+// `linkTelegram(code, title)`); `alert_channels` off: 403 feature_disabled. Action Webhooks
+// (ticket 26): any public https URL, `signing_secret` in the create and POST
+// .../{id}/signing-secret answers (`signingSecrets` lists them); `action_webhook` off: 403.
 // Alert thresholds (ticket 40): GET /alerts/settings, PUT /alerts/settings/thresholds/{key}
 // over `MOCK_ALERT_THRESHOLDS` with per-Workspace overrides kept for the session (null
 // clears; 422 threshold_invalid_value, 404 threshold_not_found); `setThresholdsEditable(false)`
@@ -348,6 +350,7 @@ export const MOCK_FEATURES = {
   appeal_pack_ai_text: true,
   alerts: true,
   alert_channels: true,
+  action_webhook: true,
 } as const;
 
 /** Most Channels per Workspace (owner email included), as the backend. */
@@ -357,6 +360,8 @@ const WEBHOOK_HOSTS: Record<string, RegExp> = {
   slack: /^https:\/\/hooks\.slack\.com\/services\//,
   discord: /^https:\/\/(discord|discordapp)\.com\/api\/webhooks\//,
 };
+/** Action Webhook: any https URL except local / private hosts (the backend also checks DNS). */
+const PUBLIC_HTTPS = /^https:\/\/(?!localhost|127\.|10\.|192\.168\.|169\.254\.|\[)[^/:@]+\.[^/:@]+(:\d+)?(\/|$)/;
 const maskWebhook = (url: string) => `${new URL(url).host}/…${url.slice(-4)}`;
 const ALERT_TYPE_NAMES: AlertType[] = ["reclassification_impending", "reclassification_applied"];
 
@@ -451,6 +456,7 @@ const ALERT_ACTION_API = /^https?:\/\/[^/]+\/alerts\/[^/?]+\/(acknowledge|resolv
 const CHANNELS_API = /^https?:\/\/[^/]+\/alerts\/channels$/;
 const CHANNEL_API = /^https?:\/\/[^/]+\/alerts\/channels\/[^/]+$/;
 const CHANNEL_TEST_API = /^https?:\/\/[^/]+\/alerts\/channels\/[^/]+\/test$/;
+const SIGNING_SECRET_API = /^https?:\/\/[^/]+\/alerts\/channels\/[^/]+\/signing-secret$/;
 const TELEGRAM_LINKS_API = /^https?:\/\/[^/]+\/alerts\/channels\/telegram\/links$/;
 const TELEGRAM_LINK_API = /^https?:\/\/[^/]+\/alerts\/channels\/telegram\/links\/[^/]+$/;
 const REVIEW_API = /^https?:\/\/[^/]+\/templates\/lint\/reviews\/[^/]+$/;
@@ -689,6 +695,15 @@ export class MockApi {
   }
 
   /** How the next "Send test" ends (default delivered). */
+  /** Signing secrets handed out, in order (fake: `whsec_` + a counter). */
+  readonly signingSecrets: string[] = [];
+
+  private newSigningSecret(): string {
+    const secret = `whsec_${String(this.signingSecrets.length + 1).padStart(64, "0")}`;
+    this.signingSecrets.push(secret);
+    return secret;
+  }
+
   setChannelTestOutcome(outcome: ChannelTest): void {
     this.channelTestOutcome = outcome;
   }
@@ -736,7 +751,7 @@ export class MockApi {
       out.target = email;
     }
     if (b.webhook_url !== undefined) {
-      const pattern = WEBHOOK_HOSTS[kind];
+      const pattern = kind === "action_webhook" ? PUBLIC_HTTPS : WEBHOOK_HOSTS[kind];
       if (!pattern) return error(400, "invalid_channel");
       const url = String(b.webhook_url).trim();
       if (!pattern.test(url)) return error(400, "invalid_webhook_url");
@@ -772,7 +787,8 @@ export class MockApi {
         if (profile instanceof Response) return profile;
         const b = (await request.json().catch(() => null)) as Record<string, unknown> | null;
         if (!b || typeof b.kind !== "string") return error(400, "invalid_body");
-        if (!["email", "slack", "discord", "telegram"].includes(b.kind)) return error(400, "invalid_channel");
+        if (!["email", "slack", "discord", "telegram", "action_webhook"].includes(b.kind)) return error(400, "invalid_channel");
+        if (b.kind === "action_webhook" && !this.features.action_webhook) return error(403, "feature_disabled");
         if (b.kind === "telegram" && !this.telegramAvailable) return error(503, "telegram_unavailable");
         if (this.channelList(profile).length >= MOCK_CHANNEL_MAX) return error(409, "channel_limit_reached");
         const fields = this.channelFields(b, b.kind, profile.workspace.id, true);
@@ -792,7 +808,8 @@ export class MockApi {
         };
         const list = this.channels.get(profile.workspace.id) ?? [];
         this.channels.set(profile.workspace.id, [...list, channel]);
-        return HttpResponse.json({ channel }, { status: 201 });
+        if (channel.kind !== "action_webhook") return HttpResponse.json({ channel }, { status: 201 });
+        return HttpResponse.json({ channel, signing_secret: this.newSigningSecret() }, { status: 201 });
       }),
       http.patch(CHANNEL_API, async ({ request }) => {
         const profile = gate(request);
@@ -833,6 +850,18 @@ export class MockApi {
         this.lastTests.add(key);
         this.channelTests.push(id);
         return HttpResponse.json(this.channelTestOutcome);
+      }),
+      http.post(SIGNING_SECRET_API, ({ request }) => {
+        const profile = gate(request);
+        if (profile instanceof Response) return profile;
+        if (!this.features.action_webhook) return error(403, "feature_disabled");
+        const parts = new URL(request.url).pathname.split("/");
+        parts.pop();
+        const id = decodeURIComponent(parts.pop() ?? "");
+        const channel = this.channelList(profile).find((c) => c.id === id);
+        if (!channel) return error(404, "channel_not_found");
+        if (channel.kind !== "action_webhook") return error(409, "channel_not_editable");
+        return HttpResponse.json({ channel, signing_secret: this.newSigningSecret() });
       }),
       http.post(TELEGRAM_LINKS_API, ({ request }) => {
         const profile = gate(request);

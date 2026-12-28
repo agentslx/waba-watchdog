@@ -151,7 +151,8 @@
       "email": "Correo",
       "slack": "Slack",
       "discord": "Discord",
-      "telegram": "Telegram"
+      "telegram": "Telegram",
+      "action_webhook": "Webhook de acción"
     },
     "kind": "Tipo de canal",
     "name": "Nombre",
@@ -201,6 +202,110 @@
       "linked": "Vinculado con {chat}",
       "relink": "Vincular otro chat",
       "required": "Primero vincula un chat de Telegram."
+    },
+    "actionWebhook": {
+      "badge": "Solo recomendación",
+      "cardHint": "Envía un mensaje firmado con una acción sugerida a tu propia automatización. WABA Watchdog nunca ejecuta la acción por su cuenta.",
+      "url": "URL del endpoint",
+      "urlHelp": "Pega la dirección https:// pública de tu automatización, por ejemplo un webhook de n8n o Make. No se aceptan direcciones de redes privadas.",
+      "advisoryTitle": "Solo recomendaciones",
+      "advisoryBody": "El Webhook de acción envía a tu automatización cada Alerta con una acción sugerida, como pausar las campañas que usan una plantilla. WABA Watchdog nunca pausa, edita ni envía nada en tu cuenta de WhatsApp; tu automatización decide qué hacer.",
+      "guide": "Guía de configuración: payload, firma, n8n y Make",
+      "secretTitle": "Secreto de firma",
+      "secretOnce": "Cópialo ahora y guárdalo en tu automatización. Solo se muestra una vez; úsalo para comprobar que cada solicitud realmente viene de WABA Watchdog.",
+      "secretLabel": "Secreto de firma",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "secretDone": "Ya lo guardé",
+      "rotate": "Nuevo secreto de firma",
+      "rotateConfirm": "¿Crear un nuevo secreto de firma? El actual deja de funcionar de inmediato, así que actualiza tu automatización con el nuevo.",
+      "rotateYes": "Crear nuevo secreto",
+      "rotateFailed": "No se pudo crear un nuevo secreto de firma",
+      "cancel": "Cancelar"
+    }
+  },
+  "actionWebhookGuide": {
+    "title": "Guía del Webhook de acción",
+    "description": "Conecta las Alertas de WABA Watchdog con tu propia automatización: qué enviamos, cómo comprobar la firma y recetas listas para n8n y Make.",
+    "back": "Canales",
+    "advisoryTitle": "Solo recomendaciones",
+    "advisoryBody": "Cada solicitud es una sugerencia. WABA Watchdog nunca pausa campañas, edita plantillas ni envía mensajes por ti. Tu automatización lee suggested_action y decide si actúa y cómo.",
+    "how": {
+      "title": "Cómo funciona",
+      "step1": "Agrega un canal de tipo Webhook de acción con la URL https:// pública de tu automatización.",
+      "step2": "Copia el secreto de firma que aparece justo después de guardar. Solo se muestra una vez; puedes crear uno nuevo cuando quieras.",
+      "step3": "En tu automatización, comprueba la firma y la marca de tiempo de cada solicitud antes de usarla.",
+      "step4": "Lee suggested_action y scope y decide tú qué hacer, por ejemplo pausar en tu BSP o CRM las campañas que usan la plantilla.",
+      "step5": "Usa Enviar prueba en el canal para probar la configuración. La solicitud de prueba tiene el evento test y no sugiere nada."
+    },
+    "request": {
+      "title": "La solicitud",
+      "intro": "Enviamos un POST por HTTPS con un cuerpo JSON (Content-Type: application/json) y estos encabezados:",
+      "headers": {
+        "timestamp": "Cuándo firmamos la solicitud, en segundos Unix. Cambia en cada intento.",
+        "signature": "v1= seguido del HMAC-SHA256 en hexadecimal de la marca de tiempo, un punto y el cuerpo sin procesar, con tu secreto de firma como clave.",
+        "event": "alert.opened para una Alerta nueva, test para Enviar prueba.",
+        "delivery": "El id de este mensaje. No cambia en los reintentos, así que úsalo para descartar duplicados."
+      },
+      "answer": "Responde con cualquier estado 2xx en menos de 10 segundos. Ante un tiempo de espera agotado, 408, 429 o 5xx reintentamos con pausas cada vez más largas durante unas 9 horas; otras respuestas, y las redirecciones, marcan el envío como fallido en la Alerta."
+    },
+    "payload": {
+      "title": "Payload (versión 1 del esquema)",
+      "intro": "El cuerpo es JSON compacto. Las fechas están en ISO 8601 y UTC; los ids de Meta son cadenas de texto.",
+      "fields": {
+        "schemaVersion": "Versión de este esquema, ahora 1.",
+        "event": "alert.opened o test.",
+        "id": "Igual que el encabezado X-Watchdog-Delivery.",
+        "sentAt": "Cuándo se firmó este intento.",
+        "advisory": "Siempre true: es una sugerencia, no una orden.",
+        "notice": "Un aviso breve en inglés de que solo es una recomendación.",
+        "locale": "Idioma de los textos (título, resumen, Playbook): el idioma del canal.",
+        "workspaceId": "El id de tu espacio de trabajo (null en test).",
+        "suggestedAction": "action (pause, review o none), target (template) y reason, un código estable como reclassified_to_marketing.",
+        "scope": "A qué se refiere la sugerencia: waba_id, template_id, template_name y template_language (null en test).",
+        "alert": "id, type, severity, state, created_at, title, summary y url (la Alerta en WABA Watchdog).",
+        "facts": "Para las reclasificaciones: from_category, to_category, applies_at, detected_at y appeal_until.",
+        "playbook": "what (qué pasó), why (por qué importa) y steps, cada uno con text y una url opcional."
+      },
+      "actionsTitle": "Valores de suggested_action.action",
+      "actions": {
+        "pause": "Considera pausar los envíos que usan esta plantilla, por ejemplo porque Meta ahora la cobra como Marketing.",
+        "review": "Revisa la plantilla pronto, por ejemplo porque Meta anunció que pasará a Marketing.",
+        "none": "Solo informativo; no hay nada que hacer de forma automática."
+      },
+      "versioning": "Podemos agregar campos en cualquier momento, así que ignora los que no conozcas. Un cambio incompatible recibe un nuevo schema_version.",
+      "example": "Payload de ejemplo"
+    },
+    "verify": {
+      "title": "Comprobar la firma",
+      "step1": "Lee el cuerpo sin procesar tal como llega, antes de interpretarlo.",
+      "step2": "Arma el texto: el valor de X-Watchdog-Timestamp, un punto y luego el cuerpo sin procesar.",
+      "step3": "Calcula el HMAC-SHA256 de ese texto con tu secreto de firma como clave (la cadena completa, incluido whsec_), en hexadecimal, y antepón v1=.",
+      "step4": "Compáralo con X-Watchdog-Signature en tiempo constante. Rechaza la solicitud si no coinciden.",
+      "step5": "Rechaza marcas de tiempo con más de 5 minutos de diferencia con tu reloj y omite los ids que ya procesaste.",
+      "example": "Ejemplo en Node.js"
+    },
+    "n8n": {
+      "title": "Receta para n8n",
+      "step1": "Agrega un nodo Webhook: método POST, responder de inmediato. Copia su URL de producción en el canal.",
+      "step2": "Agrega un nodo Crypto: acción Hmac, tipo SHA256, nombre de propiedad hmac, tu secreto de firma como secreto, codificación hex y el valor de abajo.",
+      "step3": "Agrega un nodo IF con la condición de abajo, para que solo sigan las solicitudes firmadas y recientes.",
+      "step4": "Agrega un nodo Switch sobre body.suggested_action.action con las salidas pause, review y none.",
+      "step5": "En pause, llama a tus propios sistemas, por ejemplo pausa en tu BSP o CRM la campaña que usa body.scope.template_name, o pide antes la aprobación de una persona.",
+      "step6": "Activa el flujo de trabajo y luego presiona Enviar prueba en el canal en WABA Watchdog.",
+      "expression": "Valor del nodo Crypto:",
+      "condition": "Condición del nodo IF (booleano, es verdadero):"
+    },
+    "make": {
+      "title": "Receta para Make",
+      "step1": "Agrega un disparador Webhooks > Custom webhook. En su configuración avanzada, activa Get request headers y JSON pass-through, y copia su dirección en el canal.",
+      "step2": "Agrega un módulo Tools > Set multiple variables con las variables de abajo.",
+      "step3": "Agrega después un filtro con la condición de abajo (operador de texto Equal to), para que solo sigan las solicitudes firmadas. Comprueba también que la marca de tiempo tenga menos de 5 minutos.",
+      "step4": "Agrega un módulo JSON > Parse JSON sobre el value del webhook.",
+      "step5": "Agrega un Router con una ruta por cada valor de suggested_action.action; en pause, llama a tus propios sistemas o pide la aprobación de una persona.",
+      "step6": "Activa el escenario y luego presiona Enviar prueba en el canal en WABA Watchdog.",
+      "variables": "Variables (el módulo 1 es el webhook):",
+      "condition": "Condición del filtro:"
     }
   },
   "alertThresholds": {
@@ -612,7 +717,7 @@
     "invalid_channel_name": "Escribe un nombre de 1 a 60 caracteres.",
     "invalid_locale": "Elige uno de los idiomas de la lista.",
     "invalid_alert_type": "Elige uno de los tipos de Alerta de la lista.",
-    "invalid_webhook_url": "Esta no es una URL de webhook para este tipo de canal. Pega la URL completa https:// de Slack o Discord.",
+    "invalid_webhook_url": "Esta URL no sirve para este tipo de canal. Slack y Discord necesitan la URL de webhook https:// completa que te dan; un Webhook de acción necesita una dirección https:// pública.",
     "invalid_channel": "Indica a dónde envía este canal.",
     "telegram_unavailable": "Telegram no está disponible en este momento.",
     "telegram_link_pending": "Telegram aún no recibió tu mensaje. Presiona Iniciar en el chat del bot y vuelve a intentarlo.",
