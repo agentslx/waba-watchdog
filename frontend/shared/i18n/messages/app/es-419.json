@@ -288,7 +288,8 @@
       },
       "versioning": "Podemos agregar campos en cualquier momento, así que ignora los que no conozcas. Un cambio incompatible recibe un nuevo schema_version.",
       "example": "Payload de ejemplo",
-      "exampleQuality": "Ejemplo de una caída de la calificación de calidad (solo los campos que cambian)"
+      "exampleQuality": "Ejemplo de una caída de la calificación de calidad (solo los campos que cambian)",
+      "exampleFrequencyCap": "Ejemplo de un pico de fallos por límite de frecuencia (solo los campos que cambian)"
     },
     "verify": {
       "title": "Comprobar la firma",

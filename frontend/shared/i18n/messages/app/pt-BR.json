@@ -288,7 +288,8 @@
       },
       "versioning": "Podemos adicionar campos a qualquer momento, então ignore os que você não conhece. Uma mudança incompatível recebe um novo schema_version.",
       "example": "Exemplo de payload",
-      "exampleQuality": "Exemplo de queda na classificação de qualidade (apenas os campos que mudam)"
+      "exampleQuality": "Exemplo de queda na classificação de qualidade (apenas os campos que mudam)",
+      "exampleFrequencyCap": "Exemplo de um pico de falhas por limite de frequência (apenas os campos que mudam)"
     },
     "verify": {
       "title": "Conferir a assinatura",

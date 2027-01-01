@@ -123,12 +123,23 @@ impl FrequencyCapStore for DbFrequencyCapStore {
             Err(infra_db::Error::ConditionFailed) => return Ok(None),
             Err(e) => return Err(storage(e)),
         }
-        let row = self
+        // The marker and the increment are committed; only the read-back
+        // failed. Release the marker so a retry counts and publishes this
+        // message again (mirrors the publish-failure path); otherwise the
+        // marker would make the retry a no-op and the count would never be
+        // published.
+        let row = match self
             .db
             .table::<FrequencyCapWindowRow>()
             .get(&FrequencyCapWindowRow::key_of(workspace_id, waba_id, start))
             .await
-            .map_err(storage)?;
+        {
+            Ok(row) => row,
+            Err(e) => {
+                let _ = self.forget_failure(workspace_id, wamid).await;
+                return Err(storage(e));
+            }
+        };
         Ok(Some(row.map_or(1, |r| r.count)))
     }
 

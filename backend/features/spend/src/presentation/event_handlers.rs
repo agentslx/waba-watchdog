@@ -3,9 +3,13 @@
 //! - SNS `observation.message_status` v2 (from `ingest`) -> per-message
 //!   billing state and the Estimated Spend counters. A failed status with
 //!   error 131049 (Frequency-Cap Failure) also counts in its WABA's 15-minute
-//!   window and publishes `frequency_cap.counted` (ticket 33). Errors return
-//!   `HandlerError` so SNS retries; the handler is idempotent (bill once,
-//!   count once).
+//!   window and publishes `frequency_cap.counted` (ticket 33). Billing errors
+//!   return `HandlerError` so SNS retries; the handler is idempotent (bill
+//!   once, count once). Counting is best-effort (ticket 33 review): once the
+//!   billing write has committed, a counting or publish failure is only
+//!   warn-logged and never fails the handler, so core billing cannot retry
+//!   or DLQ behind an advisory counter. Trade-off: a counting outage may
+//!   miss counts (issue 33).
 //! - Schedule `update-fx` (daily, ticket 30) -> fetch today's ECB rates once
 //!   and store them globally (idempotent; skip when the date is stored).
 
@@ -49,7 +53,9 @@ impl EventHandler for OnSpendEvent {
             )
             .await?;
             if status.is_frequency_cap_failure() {
-                self.count_frequency_cap(&workspace_id, &status).await?;
+                // Best-effort: never fails the handler after billing
+                // committed (see count_frequency_cap).
+                self.count_frequency_cap(&workspace_id, &status).await;
             }
         }
         Ok(())
@@ -57,12 +63,12 @@ impl EventHandler for OnSpendEvent {
 }
 
 impl OnSpendEvent {
-    async fn count_frequency_cap(
-        &self,
-        workspace_id: &str,
-        status: &MessageStatus,
-    ) -> Result<(), HandlerError> {
-        let Some(count) = self
+    /// Counts one Frequency-Cap Failure and publishes `frequency_cap.counted`.
+    /// Best-effort (ticket 33 review): this runs after the billing write
+    /// committed, so no failure here may fail the handler - the status is
+    /// billed either way, and a counting outage may miss counts (issue 33).
+    async fn count_frequency_cap(&self, workspace_id: &str, status: &MessageStatus) {
+        let count = match self
             .state
             .frequency_cap
             .count_failure(
@@ -71,9 +77,20 @@ impl OnSpendEvent {
                 &status.wamid,
                 status.timestamp,
             )
-            .await?
-        else {
-            return Ok(());
+            .await
+        {
+            // A redelivered status was counted before: nothing to publish.
+            Ok(None) => return,
+            Ok(Some(count)) => count,
+            Err(e) => {
+                tracing::warn!(
+                    error = %e,
+                    waba_id = %status.waba_id,
+                    wamid = %status.wamid,
+                    "frequency-cap counting failed; skipped (best-effort, billing committed)"
+                );
+                return;
+            }
         };
         let counted = FrequencyCapCounted {
             workspace_id: workspace_id.to_owned(),
@@ -83,28 +100,44 @@ impl OnSpendEvent {
             window_minutes: frequency_cap::WINDOW_MINUTES as u32,
             count,
         };
-        let envelope = Envelope::new(
+        let envelope = match Envelope::new(
             frequency_cap::event_types::FREQUENCY_CAP_COUNTED,
             frequency_cap::VERSION,
             status.timestamp,
             &counted,
-        )?
-        .with_id(frequency_cap::failed_event_id(
-            workspace_id,
-            &status.waba_id,
-            &status.wamid,
-        ))
-        .workspace(workspace_id);
+        ) {
+            Ok(e) => e
+                .with_id(frequency_cap::failed_event_id(
+                    workspace_id,
+                    &status.waba_id,
+                    &status.wamid,
+                ))
+                .workspace(workspace_id),
+            Err(e) => {
+                tracing::warn!(
+                    error = %e,
+                    "frequency_cap.counted envelope failed; skipped (best-effort)"
+                );
+                return;
+            }
+        };
         if let Err(err) = self.state.bus.publish(&envelope).await {
-            // Let an SNS retry count this message again.
+            // Release the marker so a redelivered status counts this message
+            // again and publishes. The window counter keeps the first count,
+            // so such a retry counts the message twice - accepted inflation
+            // (issue 33).
             let _ = self
                 .state
                 .frequency_cap
                 .forget_failure(workspace_id, &status.wamid)
                 .await;
-            return Err(Box::new(err));
+            tracing::warn!(
+                error = %err,
+                waba_id = %status.waba_id,
+                wamid = %status.wamid,
+                "frequency_cap.counted publish failed; skipped (best-effort, billing committed)"
+            );
         }
-        Ok(())
     }
 }
 

@@ -76,6 +76,6 @@ channel-footer = 您收到此告警，是因为此渠道已添加到某个 WABA 
 alert-frequency-cap-title = 频次上限失败激增：WABA { $waba }
 alert-frequency-cap-summary = 在 { $window } 分钟的窗口内，WABA { $waba } 上有 { $count } 条消息因 Meta 的单用户 Marketing 上限而被拦截，发送失败。
 playbook-frequency-cap-what = WABA { $waba } 上有大量消息因 Meta 的单用户 Marketing 上限被拦截而失败（频次上限失败）。
-playbook-frequency-cap-why = Meta 限制每个人在短时间内能收到多少条 Marketing 消息。当发送量达到该上限时，Meta 不会将消息发给这个人，因此对方永远收不到。这种情况常发生在 Template 被重新归类为 Marketing 后，或营销活动一次性发送给大量联系人时。
+playbook-frequency-cap-why = Meta 限制每个人在短时间内能收到多少条 Marketing 消息。当发送量达到该上限时，Meta 不会将消息发给这个人，因此对方永远收不到。这种情况常发生在 Template 被重新归类为 Marketing 后，或营销活动一次性发送给大量联系人时。 该窗口以状态的发送时间为准，因此延迟到达的状态可能显示较早的窗口。
 playbook-step-pause-marketing = 暂停或放慢 Marketing 发送，直到激增停止。频次上限失败表示 Meta 将这些消息按营销消息拦截了。
 playbook-step-wait-for-cap-reset = 等 Marketing 上限窗口重置后，再向同一批人发送。Meta 的上限是按每个人在短时间内计算的。

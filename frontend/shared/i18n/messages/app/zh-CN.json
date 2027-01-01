@@ -288,7 +288,8 @@
       },
       "versioning": "我们可能随时新增字段，请忽略您不认识的字段。不兼容的变更会使用新的 schema_version。",
       "example": "Payload 示例",
-      "exampleQuality": "质量评级下降示例（仅列出不同的字段）"
+      "exampleQuality": "质量评级下降示例（仅列出不同的字段）",
+      "exampleFrequencyCap": "频次上限失败激增示例（仅列出不同的字段）"
     },
     "verify": {
       "title": "校验签名",

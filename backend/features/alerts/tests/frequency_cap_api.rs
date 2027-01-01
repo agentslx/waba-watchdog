@@ -174,6 +174,67 @@ async fn cooldown_suppresses_a_second_spike_within_an_hour_then_a_new_spike_fire
 }
 
 #[tokio::test]
+async fn ten_failures_in_each_of_two_windows_do_not_add_up() {
+    let app = app();
+    let ws = app.sign_up().await;
+    // Fixed-window semantics (not a rolling total): each 15-minute window
+    // counts on its own. 10 failures in window N (counts 1..=10) plus 10 in
+    // window N+1 (counts 1..=10) are 20 in total, but neither window reaches
+    // the default threshold of 20, so no Alert fires.
+    for i in 1..=10 {
+        app.deliver_sns(&event(&ws, "1001", i, T0, T0 + i, &format!("n{i}")))
+            .await;
+    }
+    for i in 1..=10 {
+        app.deliver_sns(&event(
+            &ws,
+            "1001",
+            i,
+            T0 + 900,
+            T0 + 900 + i,
+            &format!("m{i}"),
+        ))
+        .await;
+    }
+    assert!(
+        app.notifier.sent().is_empty(),
+        "two half-full windows must not add up"
+    );
+    let list = app.get("/alerts?type=frequency_cap", Some(OWNER)).await;
+    assert_eq!(list.body["alerts"].as_array().unwrap().len(), 0);
+}
+
+#[tokio::test]
+async fn resolving_by_hand_does_not_bypass_the_cooldown() {
+    let app = app();
+    let ws = app.sign_up().await;
+    spike(&app, &ws, "1001", T0, 1).await;
+    assert_eq!(app.notifier.sent().len(), 1);
+    let id = app
+        .get("/alerts?type=frequency_cap", Some(OWNER))
+        .await
+        .body["alerts"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    // A Member resolves the first spike by hand.
+    let resolved = app
+        .post(&format!("/alerts/{id}/resolve"), Some(OWNER))
+        .await;
+    assert_eq!(resolved.body["alert"]["state"], "resolved");
+
+    // A new spike 10 minutes later is still suppressed: the cooldown is per
+    // WABA and time based, so resolving the old Alert by hand does not end
+    // it.
+    app.clock.advance(600);
+    app.deliver_sns(&event(&ws, "1001", 20, T0 + 900, T0 + 600, "after-resolve"))
+        .await;
+    assert_eq!(app.notifier.sent().len(), 1);
+    let list = app.get("/alerts?type=frequency_cap", Some(OWNER)).await;
+    assert_eq!(list.body["alerts"].as_array().unwrap().len(), 1);
+}
+
+#[tokio::test]
 async fn wabas_are_isolated_for_counters_and_cooldown() {
     let app = app();
     let ws = app.sign_up().await;

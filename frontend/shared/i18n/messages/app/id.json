@@ -288,7 +288,8 @@
       },
       "versioning": "Kami dapat menambahkan field kapan saja, jadi abaikan field yang tidak Anda kenal. Perubahan yang tidak kompatibel mendapat schema_version baru.",
       "example": "Contoh payload",
-      "exampleQuality": "Contoh untuk rating kualitas yang turun (hanya kolom yang berbeda)"
+      "exampleQuality": "Contoh untuk rating kualitas yang turun (hanya kolom yang berbeda)",
+      "exampleFrequencyCap": "Contoh untuk lonjakan kegagalan batas frekuensi (hanya kolom yang berbeda)"
     },
     "verify": {
       "title": "Periksa tanda tangan",

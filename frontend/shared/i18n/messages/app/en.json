@@ -288,7 +288,8 @@
       },
       "versioning": "We may add fields at any time, so ignore fields you don't know. A breaking change gets a new schema_version.",
       "example": "Example payload",
-      "exampleQuality": "Example for a Quality Rating drop (only the fields that differ)"
+      "exampleQuality": "Example for a Quality Rating drop (only the fields that differ)",
+      "exampleFrequencyCap": "Example for a Frequency-Cap spike (only the fields that differ)"
     },
     "verify": {
       "title": "Check the signature",

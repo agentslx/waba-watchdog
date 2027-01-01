@@ -288,7 +288,8 @@
       },
       "versioning": "Chúng tôi có thể thêm trường bất cứ lúc nào, vì vậy hãy bỏ qua các trường bạn không biết. Thay đổi không tương thích sẽ có schema_version mới.",
       "example": "Payload mẫu",
-      "exampleQuality": "Ví dụ khi xếp hạng chất lượng giảm (chỉ các trường khác biệt)"
+      "exampleQuality": "Ví dụ khi xếp hạng chất lượng giảm (chỉ các trường khác biệt)",
+      "exampleFrequencyCap": "Ví dụ về đột biến lỗi do giới hạn tần suất (chỉ các trường khác biệt)"
     },
     "verify": {
       "title": "Kiểm tra chữ ký",

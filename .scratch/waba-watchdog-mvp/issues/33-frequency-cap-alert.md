@@ -24,4 +24,16 @@ Spec: `.scratch/waba-watchdog-mvp/spec.md`
 - Action Webhook: new type arm (`suggest` pause on `waba` with reason `frequency_cap_spike`, scope WABA, facts count/window). The Action Webhook guide text does not yet show this type.
 - Frontend: `AlertType`/`ALERT_TYPES` include `frequency_cap` (type filter and Channel routing); labels in all 6 locales. No new screen; the generic Alerts list/detail renders it.
 - Tests: `spend/tests/frequency_cap.rs` (counting, errors, redelivery, windows, WABA isolation, publish retry), `alerts/tests/frequency_cap_api.rs` (targeted flow, real 131049 -> spend -> alerts chain, cooldown, new spike after cooldown, per-WABA isolation, admin/workspace thresholds, flag off, fake clock), threshold registry/settings tests updated.
-- Open: the Action Webhook customer guide page does not yet document the frequency-cap payload; the `frequency_cap_window_minutes` setting cannot change the fixed 15-minute counter buckets.
+- Open: the `frequency_cap_window_minutes` setting cannot change the fixed 15-minute counter buckets (rendered read-only in the thresholds UI).
+
+**Review fixes (agent, second pass).**
+
+- **W1 lost publish after a successful count:** `count_failure`'s read-back after the committed marker+counter transaction can fail; the marker is now released (`forget_failure`) before the error is returned, mirroring the publish-failure path, so a retried status counts and publishes instead of hitting the marker and losing the count.
+- **W4 counting is best-effort (decided):** once the billing write committed, a frequency-cap table or publish failure is warn-logged and never fails the spend SNS handler, so core billing cannot retry or DLQ behind an advisory counter. The marker+counter transaction stays atomic. **Trade-off (accepted): a counting outage may miss counts** - a status whose count event is lost only resurfaces if a later status in the same window publishes (the window counter is cumulative), or if SNS redelivers the status.
+- **S1 accepted inflation:** when a read-back or publish failure releases the marker, a retry/redelivery counts the message again and the window counter is NOT decremented, so that message is counted twice in the window. Accepted; the transaction semantics stay as they are.
+- W2: alerts-side test that 10 failures in window N plus 10 in window N+1 do NOT fire (fixed-window semantics, not a rolling total).
+- W3: test that a manual resolve does not bypass the per-WABA cooldown (spike -> resolved by hand -> new spike within the hour -> still suppressed).
+- S2: deployment test asserts `alert_frequency_cap_cooldown` readwrite for alerts.
+- S3: `frequency_cap_window_minutes` (fixed range 15..15) renders disabled/read-only in the thresholds UI, with no save/clear buttons.
+- S4: the Playbook `why` text (6 backend Fluent locales) notes the window is the status's send time, so a late-arriving status can show an older window.
+- S5: the Action Webhook customer guide documents the frequency-cap payload (pause on `waba`, reason `frequency_cap_spike`, facts count/window), following the quality example pattern; UI strings in all 6 locales.

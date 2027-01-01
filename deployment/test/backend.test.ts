@@ -580,6 +580,8 @@ describe("domain list", () => {
       alert_channel_test: "readwrite",
       alert_telegram_link: "readwrite",
       alert_telegram_offset: "readwrite",
+      // Frequency-Cap spike cooldown per WABA (ticket 33).
+      alert_frequency_cap_cooldown: "readwrite",
     });
     const ctx = {
       stack: "dev",

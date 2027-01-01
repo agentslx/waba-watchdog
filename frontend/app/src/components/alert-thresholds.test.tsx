@@ -1,6 +1,7 @@
 // Alert thresholds (ticket 40) on the settings page against the MSW-mocked `alerts` API:
 // one row per known threshold, set and clear a Workspace override, read-only for
-// non-owners, errors, unknown keys skipped, "not available".
+// non-owners and for thresholds fixed to one value, errors, unknown keys skipped,
+// "not available".
 import { APP_MESSAGES, type AppLocale } from "@waba/i18n";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -86,6 +87,33 @@ describe("AlertThresholds", () => {
     expect(await within(row).findByText(m.saved)).toBeInTheDocument();
     expect(box).toBeChecked();
     expect(overrides()?.get(FIRST_SEEN)).toBe(true);
+  });
+
+  it("renders a threshold fixed to one value (the Frequency-Cap window) as read-only", async () => {
+    const m = APP_MESSAGES.en.alertThresholds;
+    api.addThreshold({
+      key: "frequency_cap_window_minutes",
+      rule: "frequency_cap",
+      kind: "int",
+      min: 15,
+      max: 15,
+      unit: "minutes",
+      code_default: 15,
+      default: 15,
+      override: null,
+      value: 15,
+      source: "code",
+    });
+    renderWith();
+    const item = m.items.frequency_cap_window_minutes;
+    const row = await screen.findByRole("form", { name: item.label });
+    const input = within(row).getByLabelText(item.label);
+    // The API accepts only 15 (fixed 15-minute buckets): disabled, nothing
+    // to save or clear.
+    expect(input).toBeDisabled();
+    expect(input).toHaveValue(15);
+    expect(within(row).queryByRole("button", { name: m.save })).toBeNull();
+    expect(within(row).queryByRole("button", { name: m.useDefault })).toBeNull();
   });
 
   it("is read-only for anyone but the Workspace owner", async () => {
