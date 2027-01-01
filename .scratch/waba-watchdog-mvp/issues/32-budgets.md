@@ -6,9 +6,9 @@ Spec: `.scratch/waba-watchdog-mvp/spec.md`
 
 **Blocked by:** 30, 23
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Budget settings UI
-- [ ] Evaluation on spend updates; once-per-day dedupe per threshold
-- [ ] Playbook for Budget Alerts
-- [ ] Seam-1 tests with fake clock across timezones (incl. +5:30)
+- [x] Budget settings UI
+- [x] Evaluation on spend updates; once-per-day dedupe per threshold
+- [x] Playbook for Budget Alerts
+- [x] Seam-1 tests with fake clock across timezones (incl. +5:30)

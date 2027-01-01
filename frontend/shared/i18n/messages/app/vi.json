@@ -71,7 +71,9 @@
     "types": {
       "reclassification_impending": "Sắp bị phân loại lại",
       "reclassification_applied": "Đã bị phân loại lại",
-      "quality_downgrade": "Xếp hạng chất lượng giảm"
+      "quality_downgrade": "Xếp hạng chất lượng giảm",
+      "budget_warning": "Ngân sách hằng ngày sắp đạt",
+      "budget_exceeded": "Đã đạt ngân sách hằng ngày"
     },
     "qualityTo": "xuống"
   },
@@ -104,7 +106,15 @@
       "verifiedName": "Tên đã xác minh",
       "fromQuality": "Xếp hạng trước đó",
       "toQuality": "Xếp hạng hiện tại",
-      "notKnown": "Chưa rõ"
+      "notKnown": "Chưa rõ",
+      "budget": "Ngân sách hằng ngày",
+      "budgetScope": "Phạm vi",
+      "budgetDate": "Ngày ngân sách",
+      "budgetPercent": "Ngưỡng",
+      "budgetSpent": "Đã chi",
+      "budgetAmount": "Ngân sách",
+      "budgetConversion": "Một phần chi tiêu không có tỷ giá và được đánh giá theo đơn vị tiền gốc.",
+      "budgetWorkspace": "Workspace"
     },
     "playbookTitle": "Playbook",
     "whatTitle": "Chuyện gì đã xảy ra",
@@ -373,6 +383,14 @@
       "quality_notify_first_seen": {
         "label": "Gửi xếp hạng thấp phát hiện ở lần đọc đầu tiên",
         "description": "Gửi cả xếp hạng trung bình hoặc thấp chúng tôi phát hiện khi đọc số điện thoại lần đầu (khi bạn kết nối WABA hoặc ở lần đồng bộ đầu tiên). Khi tắt, xếp hạng này chỉ hiển thị trong ứng dụng."
+      },
+      "budget_warning_percent": {
+        "label": "Cảnh báo ngân sách ở ngưỡng thấp hơn",
+        "description": "Gửi cảnh báo ngân sách khi Workspace hoặc WABA đạt tỷ lệ này của ngân sách hằng ngày. Mặc định là 80%."
+      },
+      "budget_exceeded_percent": {
+        "label": "Cảnh báo ngân sách ở giới hạn hằng ngày",
+        "description": "Gửi cảnh báo ngân sách khi Workspace hoặc WABA đạt tỷ lệ này của ngân sách hằng ngày. Mặc định là 100%."
       }
     }
   },
@@ -802,7 +820,10 @@
     "channel_not_removable": "Không thể xóa email của chủ sở hữu không gian làm việc.",
     "channel_test_cooldown": "Vừa gửi thử xong. Hãy chờ 30 giây trước khi gửi lần nữa.",
     "threshold_not_found": "Ngưỡng cảnh báo này không còn tồn tại. Vui lòng tải lại trang và thử lại.",
-    "threshold_invalid_value": "Giá trị này không được phép cho ngưỡng này."
+    "threshold_invalid_value": "Giá trị này không được phép cho ngưỡng này.",
+    "invalid_budget_amount": "Nhập ngân sách hằng ngày lớn hơn không.",
+    "invalid_waba": "Chọn một WABA hợp lệ.",
+    "invalid_budget_scope": "Chọn Workspace hoặc WABA cho ngân sách."
   },
   "onboarding": {
     "title": "Thiết lập không gian làm việc",
@@ -1303,5 +1324,30 @@
     "notSubscribedBody": "Meta chưa cho phép chúng tôi đăng ký webhook của WABA này. Hãy kiểm tra trong Cài đặt doanh nghiệp rằng WABA Watchdog vẫn có quyền truy cập WABA, rồi thử lại. Trong lúc đó, Polling vẫn tiếp tục chạy.",
     "retry": "Thử lại",
     "retrying": "Đang thử lại…"
+  },
+  "budgetSettings": {
+    "title": "Ngân sách hằng ngày",
+    "description": "Đặt ngân sách hằng ngày cho Workspace hoặc một WABA theo đơn vị tiền của Workspace. Cảnh báo ngân sách kích hoạt ở 80% và 100% ngân sách, mỗi ngưỡng một lần mỗi ngày, theo ngày địa phương của Workspace.",
+    "loading": "Đang tải ngân sách…",
+    "loadFailed": "Không thể tải ngân sách của bạn",
+    "retry": "Thử lại",
+    "readOnly": "Chỉ chủ sở hữu Workspace mới thay đổi được ngân sách.",
+    "disabled": "Ngân sách không khả dụng cho Workspace này.",
+    "workspaceLabel": "Ngân sách hằng ngày của Workspace",
+    "workspaceHint": "Áp dụng cho các WABA không có ngân sách riêng.",
+    "wabaLabel": "Ngân sách hằng ngày của {waba}",
+    "wabaHint": "Thay thế ngân sách Workspace cho WABA này.",
+    "amountLabel": "Số tiền ngân sách hằng ngày",
+    "amountHint": "Theo {currency}. Nhập số tiền lớn hơn không.",
+    "placeholder": "Không có ngân sách",
+    "save": "Lưu",
+    "saving": "Đang lưu…",
+    "clear": "Xóa ngân sách",
+    "clearing": "Đang xóa…",
+    "saved": "Đã lưu ngân sách.",
+    "cleared": "Đã xóa ngân sách.",
+    "saveFailed": "Không thể lưu ngân sách",
+    "current": "Ngân sách hiện tại: {amount}",
+    "wabaFallback": "WABA {waba}"
   }
 }

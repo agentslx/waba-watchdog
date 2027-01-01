@@ -71,7 +71,9 @@
     "types": {
       "reclassification_impending": "Reklasifikasi akan terjadi",
       "reclassification_applied": "Reklasifikasi diterapkan",
-      "quality_downgrade": "Rating kualitas turun"
+      "quality_downgrade": "Rating kualitas turun",
+      "budget_warning": "Anggaran harian hampir tercapai",
+      "budget_exceeded": "Anggaran harian tercapai"
     },
     "qualityTo": "menjadi"
   },
@@ -104,7 +106,15 @@
       "verifiedName": "Nama terverifikasi",
       "fromQuality": "Rating sebelumnya",
       "toQuality": "Rating saat ini",
-      "notKnown": "Tidak diketahui"
+      "notKnown": "Tidak diketahui",
+      "budget": "Anggaran harian",
+      "budgetScope": "Cakupan",
+      "budgetDate": "Hari anggaran",
+      "budgetPercent": "Ambang",
+      "budgetSpent": "Terpakai",
+      "budgetAmount": "Anggaran",
+      "budgetConversion": "Sebagian pengeluaran tidak memiliki kurs dan dinilai dalam mata uang aslinya.",
+      "budgetWorkspace": "Workspace"
     },
     "playbookTitle": "Playbook",
     "whatTitle": "Apa yang terjadi",
@@ -373,6 +383,14 @@
       "quality_notify_first_seen": {
         "label": "Kirim peringkat rendah yang ditemukan pada pembacaan pertama",
         "description": "Kirim juga peringkat sedang atau rendah yang kami temukan saat pertama kali membaca nomor telepon (saat Anda menghubungkan WABA atau pada polling pertamanya). Jika nonaktif, peringkat tersebut hanya ditampilkan di aplikasi."
+      },
+      "budget_warning_percent": {
+        "label": "Peringatan anggaran pada ambang bawah",
+        "description": "Kirim peringatan anggaran saat Workspace atau WABA mencapai persentase anggaran harian ini. Bawaannya 80%."
+      },
+      "budget_exceeded_percent": {
+        "label": "Peringatan anggaran pada batas harian",
+        "description": "Kirim peringatan anggaran saat Workspace atau WABA mencapai persentase anggaran harian ini. Bawaannya 100%."
       }
     }
   },
@@ -802,7 +820,10 @@
     "channel_not_removable": "Email pemilik ruang kerja tidak dapat dihapus.",
     "channel_test_cooldown": "Pesan uji baru saja dikirim. Tunggu 30 detik sebelum mengirim lagi.",
     "threshold_not_found": "Ambang Peringatan ini sudah tidak ada. Muat ulang halaman, lalu coba lagi.",
-    "threshold_invalid_value": "Nilai ini tidak diizinkan untuk ambang ini."
+    "threshold_invalid_value": "Nilai ini tidak diizinkan untuk ambang ini.",
+    "invalid_budget_amount": "Masukkan anggaran harian lebih dari nol.",
+    "invalid_waba": "Pilih WABA yang valid.",
+    "invalid_budget_scope": "Pilih Workspace atau WABA untuk anggaran."
   },
   "onboarding": {
     "title": "Siapkan ruang kerja Anda",
@@ -1303,5 +1324,30 @@
     "notSubscribedBody": "Meta tidak mengizinkan kami berlangganan webhook WABA ini. Pastikan di Pengaturan bisnis bahwa WABA Watchdog masih memiliki akses ke WABA tersebut, lalu coba lagi. Sementara itu, Polling tetap berjalan.",
     "retry": "Coba lagi",
     "retrying": "Mencoba lagi…"
+  },
+  "budgetSettings": {
+    "title": "Anggaran harian",
+    "description": "Atur anggaran harian untuk Workspace atau satu WABA dalam mata uang Workspace. Peringatan anggaran aktif pada 80% dan 100% anggaran, masing-masing sekali sehari, mengikuti tanggal lokal Workspace.",
+    "loading": "Memuat anggaran…",
+    "loadFailed": "Anggaran Anda tidak dapat dimuat",
+    "retry": "Coba lagi",
+    "readOnly": "Hanya pemilik Workspace yang dapat mengubah anggaran.",
+    "disabled": "Anggaran tidak tersedia untuk Workspace ini.",
+    "workspaceLabel": "Anggaran harian Workspace",
+    "workspaceHint": "Berlaku untuk WABA tanpa anggaran sendiri.",
+    "wabaLabel": "Anggaran harian untuk {waba}",
+    "wabaHint": "Menggantikan anggaran Workspace untuk WABA ini.",
+    "amountLabel": "Jumlah anggaran harian",
+    "amountHint": "Dalam {currency}. Masukkan jumlah lebih dari nol.",
+    "placeholder": "Tanpa anggaran",
+    "save": "Simpan",
+    "saving": "Menyimpan…",
+    "clear": "Hapus anggaran",
+    "clearing": "Menghapus…",
+    "saved": "Anggaran disimpan.",
+    "cleared": "Anggaran dihapus.",
+    "saveFailed": "Anggaran tidak dapat disimpan",
+    "current": "Anggaran saat ini: {amount}",
+    "wabaFallback": "WABA {waba}"
   }
 }

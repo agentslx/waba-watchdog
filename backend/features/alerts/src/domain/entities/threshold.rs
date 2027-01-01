@@ -15,6 +15,10 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+use shared_entities::budget::{
+    DEFAULT_EXCEEDED_PERCENT, DEFAULT_WARNING_PERCENT, EXCEEDED_PERCENT_KEY, MAX_PERCENT,
+    MIN_PERCENT, WARNING_PERCENT_KEY,
+};
 use shared_entities::phone_quality::QualityRating;
 
 use crate::domain::entities::alert::{Alert, AlertFacts, Severity};
@@ -172,6 +176,26 @@ pub static REGISTRY: &[ThresholdDef] = &[
         key: QUALITY_NOTIFY_FIRST_SEEN,
         rule: "quality",
         kind: ThresholdKind::Bool { default: false },
+    },
+    ThresholdDef {
+        key: WARNING_PERCENT_KEY,
+        rule: "budget",
+        kind: ThresholdKind::Int {
+            default: DEFAULT_WARNING_PERCENT,
+            min: MIN_PERCENT,
+            max: MAX_PERCENT,
+            unit: Unit::Percent,
+        },
+    },
+    ThresholdDef {
+        key: EXCEEDED_PERCENT_KEY,
+        rule: "budget",
+        kind: ThresholdKind::Int {
+            default: DEFAULT_EXCEEDED_PERCENT,
+            min: MIN_PERCENT,
+            max: MAX_PERCENT,
+            unit: Unit::Percent,
+        },
     },
 ];
 
@@ -375,5 +399,8 @@ pub fn delivers(alert: &Alert, t: &Thresholds) -> bool {
     match &alert.facts {
         AlertFacts::Reclassification(_) => reclassification_delivers(alert, t),
         AlertFacts::Quality(_) => quality_delivers(alert, t),
+        // Budget thresholds are the firing percentages themselves, not a
+        // delivery filter: every reached Budget Alert is delivered.
+        AlertFacts::Budget(_) => true,
     }
 }

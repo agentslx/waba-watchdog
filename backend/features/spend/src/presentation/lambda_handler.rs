@@ -32,22 +32,26 @@ use infra_auth::{AdminUser, AuthUser, SharedVerifier};
 use infra_clock::SharedClock;
 use infra_runtime::http::{error_response as error, json_body};
 
+use shared_entities::flag_catalog::BUDGETS;
+
 use crate::RateCardBookCache;
 use crate::domain::entities::rate_card::{MAX_CSV_BYTES, Operator, RateCardBook};
 use crate::domain::repositories::{
-    Dimension, FxRateRepository, MAX_DAYS_RANGE, PricingStore, RateCardRepository, RepoError,
-    SpendStore, WorkspaceInfo, WorkspaceSettingsInfo,
+    BudgetRepository, BudgetSignalPublisher, BudgetThresholds, Dimension, FxRateRepository,
+    MAX_DAYS_RANGE, PricingStore, RateCardRepository, RepoError, SpendStore, WorkspaceInfo,
+    WorkspaceSettingsInfo,
 };
 use crate::domain::usecases::bill_message::local_date;
+use crate::domain::usecases::budgets::{BudgetDeps, BudgetError, budgets_view, set_budget};
 use crate::domain::usecases::fx::{FxRateCache, convert_amount};
 use crate::domain::usecases::rate_cards::{
     UploadError, UploadRateCard, load_book, rate_card_detail, rate_card_history, upload_rate_card,
 };
 use crate::domain::usecases::reconcile::reconcile_days;
 use crate::presentation::schemas::{
-    BreakdownJson, BreakdownQuery, BreakdownRowJson, CsvErrorJson, DayJson, DaysJson, DaysQuery,
-    ReconcileDayJson, ReconcileJson, TodayJson, TotalsJson, UploadBody, VersionDetail, VersionJson,
-    VersionList,
+    BreakdownJson, BreakdownQuery, BreakdownRowJson, BudgetsJson, CsvErrorJson, DayJson, DaysJson,
+    DaysQuery, ReconcileDayJson, ReconcileJson, SetBudgetBody, TodayJson, TotalsJson, UploadBody,
+    VersionDetail, VersionJson, VersionList,
 };
 
 /// How long the SNS handler reuses a loaded Rate Card book.
@@ -60,6 +64,10 @@ pub struct AppState {
     pub fx: Arc<dyn FxRateRepository>,
     pub pricing: Arc<dyn PricingStore>,
     pub workspaces: Arc<dyn WorkspaceInfo>,
+    pub budgets: Arc<dyn BudgetRepository>,
+    pub budget_thresholds: Arc<dyn BudgetThresholds>,
+    pub budget_signals: Arc<dyn BudgetSignalPublisher>,
+    pub flags: Arc<infra_flags::Flags>,
     pub clock: SharedClock,
     pub verifier: SharedVerifier,
     pub book_cache: RateCardBookCache,
@@ -86,6 +94,17 @@ impl AppState {
     pub fn invalidate_rate_card_book(&self) {
         self.book_cache.invalidate();
     }
+
+    pub fn budget_deps(&self) -> BudgetDeps<'_> {
+        BudgetDeps {
+            budgets: self.budgets.as_ref(),
+            spend: self.spend.as_ref(),
+            fx: self.fx.as_ref(),
+            thresholds: self.budget_thresholds.as_ref(),
+            workspaces: self.workspaces.as_ref(),
+            signals: self.budget_signals.as_ref(),
+        }
+    }
 }
 
 impl FromRef<AppState> for SharedVerifier {
@@ -100,6 +119,7 @@ pub fn router(state: AppState) -> Router {
         .route("/spend/days", get(days))
         .route("/spend/breakdown", get(breakdown))
         .route("/spend/reconcile", get(reconcile))
+        .route("/spend/budgets", get(get_budgets).put(put_budget))
         .route("/spend/admin/rate-cards", get(list).post(upload))
         .route("/spend/admin/rate-cards/{id}", get(detail))
         // The CSV plus JSON escaping; larger files fail as `invalid_body`.
@@ -318,6 +338,71 @@ async fn reconcile(
         .map(ReconcileDayJson::from)
         .collect();
     Json(ReconcileJson { days }).into_response()
+}
+
+async fn get_budgets(State(state): State<AppState>, AuthUser(user): AuthUser) -> Response {
+    let (ws, can_edit) = match state.workspaces.membership(user.id.as_str()).await {
+        Ok(Some(m)) => m,
+        Ok(None) => return error(StatusCode::NOT_FOUND, "workspace_not_found"),
+        Err(e) => return internal(e),
+    };
+    if !state.flags.enabled(BUDGETS, Some(&ws)).await {
+        return error(StatusCode::FORBIDDEN, "feature_disabled");
+    }
+    match budgets_view(state.budgets.as_ref(), state.workspaces.as_ref(), &ws).await {
+        Ok(view) => Json(BudgetsJson::new(view, can_edit)).into_response(),
+        Err(e) => internal(e),
+    }
+}
+
+async fn put_budget(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+    body: Result<Json<SetBudgetBody>, JsonRejection>,
+) -> Response {
+    let (ws, owner) = match state.workspaces.membership(user.id.as_str()).await {
+        Ok(Some(m)) => m,
+        Ok(None) => return error(StatusCode::NOT_FOUND, "workspace_not_found"),
+        Err(e) => return internal(e),
+    };
+    if !state.flags.enabled(BUDGETS, Some(&ws)).await {
+        return error(StatusCode::FORBIDDEN, "feature_disabled");
+    }
+    if !owner {
+        return error(StatusCode::FORBIDDEN, "forbidden");
+    }
+    let body = match json_body(body) {
+        Ok(b) => b,
+        Err(r) => return r,
+    };
+    let Some(scope) = body.scope() else {
+        return error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_budget_scope");
+    };
+    let now = state.clock.now();
+    match set_budget(
+        state.budgets.as_ref(),
+        &ws,
+        scope,
+        body.waba_id.as_deref(),
+        body.amount_micros,
+        user.id.as_str(),
+        now,
+    )
+    .await
+    {
+        Ok(_) => match budgets_view(state.budgets.as_ref(), state.workspaces.as_ref(), &ws).await {
+            Ok(view) => Json(BudgetsJson::new(view, true)).into_response(),
+            Err(e) => internal(e),
+        },
+        Err(BudgetError::InvalidAmount) => {
+            error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_budget_amount")
+        }
+        Err(BudgetError::InvalidWaba) => error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_waba"),
+        Err(BudgetError::InvalidScope) => {
+            error(StatusCode::UNPROCESSABLE_ENTITY, "invalid_budget_scope")
+        }
+        Err(BudgetError::Store(e)) => internal(e),
+    }
 }
 
 fn repo_error(e: RepoError) -> Response {

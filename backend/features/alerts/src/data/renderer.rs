@@ -10,7 +10,7 @@ use infra_i18n::{Args, Catalog, Locale};
 use shared_entities::phone_quality::QualityRating;
 
 use crate::domain::entities::alert::Severity;
-use crate::domain::entities::alert::{Alert, AlertFacts, AlertKind, QualityFacts};
+use crate::domain::entities::alert::{Alert, AlertFacts, AlertKind, BudgetFacts, QualityFacts};
 use crate::domain::entities::message::{
     AppLink, MessageEvent, MessageLabels, MessageLink, OutgoingMessage, RenderedAlert, RenderedStep,
 };
@@ -41,6 +41,20 @@ pub fn category_name(category: &str) -> String {
     }
 }
 
+/// Money in micros as a short amount string (`1234.50 USD`), without
+/// locale grouping: Channel texts are plain text and every locale uses it.
+pub fn money_in(micros: i64, currency: &str) -> String {
+    let sign = if micros < 0 { "-" } else { "" };
+    let m = micros.unsigned_abs();
+    let frac = format!("{:06}", m % 1_000_000);
+    let frac = frac.trim_end_matches('0');
+    if frac.is_empty() {
+        format!("{sign}{} {currency}", m / 1_000_000)
+    } else {
+        format!("{sign}{}.{frac} {currency}", m / 1_000_000)
+    }
+}
+
 /// `YYYY-MM-DD` of `unix` in `timezone` (unknown zone: UTC).
 pub fn date_in(unix: i64, timezone: &str) -> String {
     let tz: Tz = timezone.parse().unwrap_or(Tz::UTC);
@@ -62,11 +76,15 @@ impl AlertRenderer for CatalogRenderer {
         let r = match &alert.facts {
             AlertFacts::Reclassification(r) => r,
             AlertFacts::Quality(q) => return self.render_quality(q, playbook, loc),
+            AlertFacts::Budget(b) => return self.render_budget(b, playbook, loc),
         };
         let kind = match alert.kind {
             AlertKind::ReclassificationImpending => "impending",
-            // Quality Alerts carry quality facts (rendered above).
-            AlertKind::ReclassificationApplied | AlertKind::QualityDowngrade => "applied",
+            // Quality and Budget Alerts carry other facts (rendered above).
+            AlertKind::ReclassificationApplied
+            | AlertKind::QualityDowngrade
+            | AlertKind::BudgetWarning
+            | AlertKind::BudgetExceeded => "applied",
         };
         let from = match &r.from_category {
             Some(c) => category_name(c),
@@ -194,6 +212,79 @@ impl CatalogRenderer {
             next_steps: t("alert-label-next-steps"),
             open_alert: t("alert-label-open"),
             footer: t("alert-email-footer"),
+        }
+    }
+
+    fn render_budget(&self, b: &BudgetFacts, playbook: &Playbook, loc: Locale) -> RenderedAlert {
+        let t = |key: &str, args: Args| self.catalog.render(loc, key, &args);
+        let scope = match (&b.scope, &b.waba_id) {
+            (shared_entities::budget::BudgetScope::Waba, Some(waba)) => {
+                t("budget-scope-waba", Args::new().str("waba", waba.clone()))
+            }
+            (shared_entities::budget::BudgetScope::Waba, None) => {
+                t("budget-scope-workspace", Args::new())
+            }
+            (shared_entities::budget::BudgetScope::Workspace, _) => {
+                t("budget-scope-workspace", Args::new())
+            }
+        };
+        let budget = money_in(b.budget_micros, &b.budget_currency);
+        let spent = money_in(b.spent_micros, &b.budget_currency);
+        let percent = format!("{}%", b.threshold_percent);
+        let date = b.local_date.clone();
+        let base = || {
+            Args::new()
+                .str("scope", scope.clone())
+                .str("budget", budget.clone())
+                .str("spent", spent.clone())
+                .str("percent", percent.clone())
+                .str("date", date.clone())
+        };
+        let variant = playbook.variant.as_str();
+        let custom = playbook.custom.as_ref().and_then(|c| c.get(loc.tag()));
+        let values = [
+            ("scope", scope.as_str()),
+            ("budget", budget.as_str()),
+            ("spent", spent.as_str()),
+            ("percent", percent.as_str()),
+            ("date", date.as_str()),
+            ("waba", b.waba_id.as_deref().unwrap_or("")),
+        ];
+        let own = |text: Option<&String>| text.map(|x| fill(x, &values));
+        let mut what = own(custom.and_then(|c| c.what.as_ref()))
+            .unwrap_or_else(|| t(&format!("playbook-{variant}-what"), base()));
+        if b.conversion_missing {
+            what = format!("{what} {}", t("budget-conversion-missing", Args::new()));
+        }
+        let steps = playbook
+            .steps
+            .iter()
+            .map(|s| {
+                let args = base();
+                RenderedStep {
+                    text: own(custom.and_then(|c| c.steps.get(s.step.key())))
+                        .unwrap_or_else(|| t(&format!("playbook-step-{}", s.step.as_str()), args)),
+                    link: s.link.clone().map(|l| {
+                        let label = t(&format!("playbook-link-{}", l.kind()), Args::new());
+                        (l, label)
+                    }),
+                }
+            })
+            .collect();
+        let kind = if b.threshold == shared_entities::budget::BudgetThresholdLevel::Exceeded {
+            "exceeded"
+        } else {
+            "warning"
+        };
+        RenderedAlert {
+            locale: loc.tag().to_owned(),
+            title: t(&format!("alert-budget-{kind}-title"), base()),
+            summary: t(&format!("alert-budget-{kind}-summary"), base()),
+            what,
+            why: own(custom.and_then(|c| c.why.as_ref()))
+                .unwrap_or_else(|| t(&format!("playbook-{variant}-why"), base())),
+            steps,
+            labels: self.labels(loc),
         }
     }
 

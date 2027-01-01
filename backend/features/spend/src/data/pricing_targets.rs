@@ -15,7 +15,7 @@ use crate::domain::repositories::{PricingTarget, PricingTargets, RepoError};
 /// Declared index of ingest's `connected_waba` table: every WABA, one
 /// partition sorted by WABA id.
 pub const ALL_WABAS: Index = Index::new("all_wabas");
-const ALL_WABAS_PARTITION: &str = "all";
+pub const ALL_WABAS_PARTITION: &str = "all";
 const PAGE_SIZE: usize = 50;
 const SYSTEM_USER_TOKEN_FIELD: &str = "system_user_token";
 
@@ -53,6 +53,8 @@ pub struct ConnectedWabaRow {
     pub connection_id: String,
     pub waba_id: String,
     pub workspace_id: String,
+    #[serde(default)]
+    pub name: Option<String>,
     #[serde(default)]
     pub currency: Option<String>,
 }

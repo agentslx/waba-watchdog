@@ -255,7 +255,8 @@
       "alerts": "Cảnh báo: cảnh báo phân loại lại kèm Playbook, gửi qua email, và trang Cảnh báo.",
       "alert_channels": "Kênh cảnh báo: Slack, Discord, Telegram và người nhận email, định tuyến theo loại cảnh báo và ngôn ngữ theo từng kênh.",
       "action_webhook": "Kênh Webhook hành động: gửi tin JSON có chữ ký, chỉ mang tính khuyến nghị, kèm hành động đề xuất đến hệ thống tự động hóa của khách hàng (cần bật Kênh cảnh báo).",
-      "quality_monitoring": "Theo dõi xếp hạng chất lượng của số điện thoại qua polling và webhook, cảnh báo khi chất lượng giảm và tự động xử lý khi chất lượng phục hồi."
+      "quality_monitoring": "Theo dõi xếp hạng chất lượng của số điện thoại qua polling và webhook, cảnh báo khi chất lượng giảm và tự động xử lý khi chất lượng phục hồi.",
+      "budgets": "Ngân sách hằng ngày theo Workspace hoặc WABA và cảnh báo ngân sách ở 80% và 100%."
     }
   },
   "audit": {
@@ -580,11 +581,20 @@
         "quality_notify_first_seen": {
           "label": "Gửi xếp hạng thấp phát hiện ở lần đọc đầu tiên",
           "description": "Gửi cả xếp hạng trung bình hoặc thấp phát hiện khi đọc số điện thoại lần đầu (lúc kết nối hoặc lần thăm dò đầu tiên). Khi tắt, chỉ hiển thị trong ứng dụng."
+        },
+        "budget_warning_percent": {
+          "label": "Ngưỡng cảnh báo ngân sách",
+          "description": "Tỷ lệ cảnh báo ngân sách cho ngưỡng thấp hơn (mặc định 80%)."
+        },
+        "budget_exceeded_percent": {
+          "label": "Ngưỡng giới hạn ngân sách",
+          "description": "Tỷ lệ cảnh báo ngân sách cho giới hạn hằng ngày (mặc định 100%)."
         }
       },
       "rules": {
         "reclassification": "Phân loại lại",
-        "quality": "Xếp hạng chất lượng"
+        "quality": "Xếp hạng chất lượng",
+        "budget": "Ngân sách"
       },
       "options": {
         "reclassification_min_severity": {
@@ -638,11 +648,15 @@
         "impending_marketing": "Sắp áp dụng, chuyển sang Marketing",
         "impending_other": "Sắp áp dụng, chuyển sang danh mục khác",
         "applied_marketing": "Đã áp dụng, chuyển sang Marketing",
-        "applied_other": "Đã áp dụng, chuyển sang danh mục khác"
+        "applied_other": "Đã áp dụng, chuyển sang danh mục khác",
+        "budget_warning": "Cảnh báo ngân sách",
+        "budget_exceeded": "Vượt ngân sách"
       },
       "alertTypes": {
         "reclassification_impending": "Sắp bị phân loại lại",
-        "reclassification_applied": "Đã bị phân loại lại"
+        "reclassification_applied": "Đã bị phân loại lại",
+        "budget_warning": "Ngân sách hằng ngày sắp đạt",
+        "budget_exceeded": "Đã đạt ngân sách hằng ngày"
       },
       "steps": {
         "lint_wording": "Kiểm tra bằng Lint",
@@ -652,7 +666,9 @@
         "resubmit_rewrite": "Gửi lại bản viết lại",
         "expect_cost": "Chuẩn bị cho chi phí cao hơn",
         "watch_frequency_cap": "Theo dõi lỗi do giới hạn tần suất",
-        "confirm_use": "Xác nhận mẫu tin nhắn vẫn phù hợp"
+        "confirm_use": "Xác nhận mẫu tin nhắn vẫn phù hợp",
+        "review_spend": "Xem chi tiêu hôm nay",
+        "raise_budget": "Tăng ngân sách"
       },
       "builtIn": "Tích hợp sẵn",
       "version": "Phiên bản {version}",

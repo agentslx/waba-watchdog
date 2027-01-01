@@ -12,6 +12,7 @@ use crate::domain::repositories::{
     WorkspaceSettingsInfo,
 };
 use crate::domain::usecases::bill_message::{Action, Billability, decide, local_date};
+use crate::domain::usecases::budgets::{BudgetDeps, evaluate_after_spend};
 use crate::domain::usecases::price_message::{
     MessageToPrice, Price, SERVICE_FREE_PER_MONTH, market_name, price_message, service_month,
 };
@@ -22,13 +23,16 @@ const DEFAULT_CURRENCY: &str = "USD";
 
 /// Records one status Observation for a Workspace. Safe to call more than
 /// once with the same status: a billed message stays billed once.
+#[allow(clippy::too_many_arguments)] // the orchestration entry passes every port explicitly
 pub async fn record_message_status(
     store: &dyn SpendStore,
     pricing: &dyn PricingStore,
     workspace_info: &dyn WorkspaceInfo,
     book: &RateCardBook,
+    budgets: &BudgetDeps<'_>,
     workspace_id: &str,
     status: &MessageStatus,
+    now: i64,
 ) -> Result<(), RepoError> {
     let event = StatusEvent::from_status(status);
     // Statuses before the WABA's pricing_analytics poll watermark were already
@@ -147,9 +151,12 @@ pub async fn record_message_status(
             );
             let final_state = billing.with_outcome(outcome);
             // A lost race means another delivery billed the message meanwhile.
-            let _ = store
+            let applied = store
                 .apply_billing(workspace_id, &final_state, service.as_ref(), &day_adds)
                 .await?;
+            if applied {
+                evaluate_after_spend(budgets, workspace_id, &final_state.waba_id, now).await?;
+            }
             Ok(())
         }
     }

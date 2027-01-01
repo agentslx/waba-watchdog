@@ -16,6 +16,7 @@
 //!   transaction (outbox pattern). Sending happens after (`deliver`).
 
 use sha2::{Digest, Sha256};
+use shared_entities::budget::BudgetThresholdReached;
 use shared_entities::phone_quality::PhoneQualityChanged;
 use shared_entities::reclassification::ReclassificationDetected;
 
@@ -79,6 +80,24 @@ pub async fn raise_reclassification(
         return Ok(Raised::Duplicate);
     }
     let alert = Alert::from_reclassification(alert_id(now, &digest(signal_id)), signal_id, s, now);
+    raise(deps, alert, now).await
+}
+
+/// Budget threshold signal (`budget.threshold_reached`, ticket 32) -> a
+/// Budget Alert for the Workspace or WABA local day. The stable event id
+/// (`day + scope + level`) drops redeliveries; `spend` also keeps a
+/// fired-marker per day and threshold.
+pub async fn raise_budget(
+    deps: &RaiseDeps<'_>,
+    signal_id: &str,
+    s: &BudgetThresholdReached,
+    now: i64,
+) -> Result<Raised, StoreError> {
+    let ws = s.workspace_id.as_str();
+    if deps.alerts.signal_seen(ws, signal_id).await? {
+        return Ok(Raised::Duplicate);
+    }
+    let alert = Alert::from_budget(alert_id(now, &digest(signal_id)), signal_id, s, now);
     raise(deps, alert, now).await
 }
 

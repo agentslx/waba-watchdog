@@ -10,6 +10,8 @@
 //!   must be https when deployed.
 //! - `META_GRAPH_URL`: Graph API base URL with version (default
 //!   `infra_meta_graph::DEFAULT_BASE_URL`).
+//! - `EVENT_BUS_TOPIC_ARN`: SNS topic for `budget.threshold_reached`; unset:
+//!   in-memory bus.
 //! - Secret `cipher_master_keys` (opens the stored Meta tokens for
 //!   `pricing_analytics` polling).
 
@@ -17,6 +19,7 @@ use std::sync::Arc;
 
 use infra_cipher::Keyring;
 use infra_db::DbConfig;
+use infra_event_bus::{EventBus, MemoryBus};
 use infra_fx::FxRates;
 use infra_meta_graph::GraphClient;
 
@@ -24,6 +27,7 @@ use crate::Infra;
 
 pub struct Config {
     pub db: DbConfig,
+    pub event_bus_topic_arn: Option<String>,
     pub fx_base_url: String,
     pub meta_graph_url: String,
 }
@@ -53,6 +57,9 @@ impl Config {
             .unwrap_or_else(|| infra_meta_graph::DEFAULT_BASE_URL.to_owned());
         Ok(Config {
             db: DbConfig::from_env()?,
+            event_bus_topic_arn: std::env::var("EVENT_BUS_TOPIC_ARN")
+                .ok()
+                .filter(|v| !v.is_empty()),
             fx_base_url: fx_base_url_in(|k| std::env::var(k).ok(), infra_env::deployed())?,
             meta_graph_url,
         })
@@ -65,19 +72,29 @@ impl Infra {
         let keys = secrets
             .get(infra_secrets::names::CIPHER_MASTER_KEYS)
             .await?;
+        let bus: Arc<dyn EventBus> = match &config.event_bus_topic_arn {
+            Some(arn) => Arc::new(infra_event_bus::sns::SnsBus::from_env(arn).await),
+            None => Arc::new(MemoryBus::new()),
+        };
         let http = infra_http::client(infra_http::DEFAULT_TIMEOUT);
         let fx_rates: Arc<dyn FxRates> = Arc::new(infra_fx::Frankfurter::new(
             http.clone(),
             &config.fx_base_url,
         ));
+        let db = config.db.connect().await?;
         Ok(Infra {
-            db: config.db.connect().await?,
+            db: db.clone(),
             verifier: infra_auth::from_env().await?,
             clock: Arc::new(infra_clock::SystemClock),
             book_cache: Default::default(),
             fx_rates,
             cipher: Arc::new(Keyring::parse(&keys)?),
             graph: GraphClient::new(http, &config.meta_graph_url),
+            bus,
+            flags: Arc::new(infra_flags::Flags::new(
+                db.clone(),
+                shared_entities::flag_catalog::CATALOG,
+            )),
         })
     }
 }

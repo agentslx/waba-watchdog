@@ -360,7 +360,9 @@ async fn the_editor_lists_variants_with_built_in_texts_in_every_locale() {
             "applied_marketing",
             "applied_other",
             "quality_yellow",
-            "quality_red"
+            "quality_red",
+            "budget_warning",
+            "budget_exceeded"
         ]
     );
     assert_eq!(items[2]["alert_type"], "reclassification_applied");
@@ -382,7 +384,10 @@ async fn the_editor_lists_variants_with_built_in_texts_in_every_locale() {
     assert_eq!(d.status, 200, "{}", d.body);
     assert_eq!(
         d.body["placeholders"],
-        json!(["template", "from", "to", "waba", "deadline", "phone"])
+        json!([
+            "template", "from", "to", "waba", "deadline", "phone", "budget", "spent", "percent",
+            "date", "scope"
+        ])
     );
     for l in ["en", "es-419", "pt-BR", "id", "zh-CN", "vi"] {
         let b = &d.body["built_in"][l];

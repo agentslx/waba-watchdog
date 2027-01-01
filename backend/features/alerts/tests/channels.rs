@@ -142,6 +142,31 @@ fn alert(kind: AlertKind) -> Alert {
             };
             return Alert::from_quality("a1".into(), "sig", &q, q.from_rating, T0);
         }
+        AlertKind::BudgetWarning | AlertKind::BudgetExceeded => {
+            let threshold = if kind == AlertKind::BudgetExceeded {
+                shared_entities::budget::BudgetThresholdLevel::Exceeded
+            } else {
+                shared_entities::budget::BudgetThresholdLevel::Warning
+            };
+            let b = shared_entities::budget::BudgetThresholdReached {
+                workspace_id: WS.into(),
+                local_date: "2027-01-15".into(),
+                scope: shared_entities::budget::BudgetScope::Workspace,
+                waba_id: None,
+                threshold,
+                threshold_percent: if kind == AlertKind::BudgetExceeded {
+                    100
+                } else {
+                    80
+                },
+                budget_currency: "USD".into(),
+                budget_micros: 100_000_000,
+                spent_micros: 90_000_000,
+                conversion_missing: false,
+                detected_at: T0,
+            };
+            return Alert::from_budget("a1".into(), "sig", &b, T0);
+        }
     };
     Alert::from_reclassification("a1".into(), "sig", &s, T0)
 }

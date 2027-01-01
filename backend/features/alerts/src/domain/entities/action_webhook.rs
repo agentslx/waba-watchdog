@@ -79,6 +79,13 @@ pub fn suggest(alert: &Alert) -> SuggestedAction {
             };
             (action, "phone_number", reason)
         }
+        AlertFacts::Budget(b) => {
+            let reason = match b.threshold {
+                shared_entities::budget::BudgetThresholdLevel::Exceeded => "budget_exceeded",
+                shared_entities::budget::BudgetThresholdLevel::Warning => "budget_warning",
+            };
+            (ActionKind::Review, "budget", reason)
+        }
         AlertFacts::Reclassification(r) => {
             let marketing = r.to_is("MARKETING");
             let (action, reason) = match (alert.kind, marketing) {
@@ -94,7 +101,9 @@ pub fn suggest(alert: &Alert) -> SuggestedAction {
                     (ActionKind::None, "reclassification_announced")
                 }
                 // Not a Reclassification kind; cannot carry these facts.
-                (AlertKind::QualityDowngrade, _) => (ActionKind::None, "reclassified"),
+                (AlertKind::QualityDowngrade, _)
+                | (AlertKind::BudgetWarning, _)
+                | (AlertKind::BudgetExceeded, _) => (ActionKind::None, "reclassified"),
             };
             (action, "template", reason)
         }
@@ -141,6 +150,14 @@ fn scope(alert: &Alert) -> Scope {
             template_language: None,
             phone_number_id: Some(q.phone.phone_number_id.clone()),
             display_phone_number: q.phone.display_phone_number.clone(),
+        },
+        AlertFacts::Budget(b) => Scope {
+            waba_id: b.waba_id.clone().unwrap_or_default(),
+            template_id: None,
+            template_name: None,
+            template_language: None,
+            phone_number_id: None,
+            display_phone_number: None,
         },
     }
 }
@@ -198,6 +215,22 @@ pub struct AlertJson {
 pub enum FactsJson {
     Reclassification(ReclassificationFactsJson),
     Quality(QualityFactsJson),
+    Budget(BudgetFactsJson),
+}
+
+/// Budget facts (ticket 32).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BudgetFactsJson {
+    /// `workspace` | `waba`
+    pub scope: &'static str,
+    pub waba_id: Option<String>,
+    pub local_date: String,
+    pub threshold_percent: i64,
+    pub budget_currency: String,
+    pub budget_micros: i64,
+    pub spent_micros: i64,
+    pub conversion_missing: bool,
+    pub detected_at: String,
 }
 
 /// Reclassification facts (Meta's Category spelling).
@@ -236,6 +269,17 @@ fn facts(alert: &Alert) -> FactsJson {
             to_quality: q.to_rating.as_str(),
             detected_at: rfc3339(q.detected_at),
             first_seen: q.first_seen,
+        }),
+        AlertFacts::Budget(b) => FactsJson::Budget(BudgetFactsJson {
+            scope: b.scope.as_str(),
+            waba_id: b.waba_id.clone(),
+            local_date: b.local_date.clone(),
+            threshold_percent: b.threshold_percent,
+            budget_currency: b.budget_currency.clone(),
+            budget_micros: b.budget_micros,
+            spent_micros: b.spent_micros,
+            conversion_missing: b.conversion_missing,
+            detected_at: rfc3339(b.detected_at),
         }),
     }
 }

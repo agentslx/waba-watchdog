@@ -409,6 +409,7 @@ describe("domain list", () => {
     const spend = by("spend");
     expect(spend.routes).toEqual([{ prefix: "/spend" }, { prefix: "/spend/admin/", access: true }]);
     expect(spend.subscribes).toEqual(["observation.message_status"]);
+    expect(spend.publishes).toBe(true);
     expect(spend.secrets).toEqual(["auth_verification_keys", "cipher_master_keys"]);
     expect(spend.schedules).toEqual([
       { name: "update-fx", expression: "cron(0 16 * * ? *)" },
@@ -424,6 +425,11 @@ describe("domain list", () => {
       connected_waba: "read",
       coverage_watermark: "readwrite",
       meta_reported_spend: "readwrite",
+      budget: "readwrite",
+      budget_fired: "readwrite",
+      alert_threshold_default: "read",
+      alert_threshold_override: "read",
+      feature_flag: "read",
       workspace: "read",
       user_profile: "read",
       member: "read",
@@ -539,7 +545,7 @@ describe("domain list", () => {
   it("wires alerts (23): signals in, email out, outbox schedule, app deep links", async () => {
     const { domains } = await import("../src/domains.js");
     const alerts = domains.find((d) => d.name === "alerts")!;
-    expect(alerts.subscribes).toEqual(["reclassification.detected", "phone_quality.changed"]);
+    expect(alerts.subscribes).toEqual(["reclassification.detected", "phone_quality.changed", "budget.threshold_reached"]);
     expect(alerts.publishes).toBeUndefined();
     expect(alerts.sendsEmail).toBe(true);
     expect(alerts.schedules).toEqual([{ name: "deliver-alerts", expression: "rate(5 minutes)" }]);

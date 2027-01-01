@@ -16,10 +16,21 @@ import type { Auth } from "./auth/context";
 import { config } from "./config";
 
 export type AlertState = "open" | "acknowledged" | "resolved";
-export type AlertType = "reclassification_impending" | "reclassification_applied" | "quality_downgrade";
+export type AlertType =
+  | "reclassification_impending"
+  | "reclassification_applied"
+  | "quality_downgrade"
+  | "budget_warning"
+  | "budget_exceeded";
 export type AlertSeverity = "info" | "warning" | "critical";
 export const ALERT_STATES: AlertState[] = ["open", "acknowledged", "resolved"];
-export const ALERT_TYPES: AlertType[] = ["reclassification_impending", "reclassification_applied", "quality_downgrade"];
+export const ALERT_TYPES: AlertType[] = [
+  "reclassification_impending",
+  "reclassification_applied",
+  "quality_downgrade",
+  "budget_warning",
+  "budget_exceeded",
+];
 
 /** The Phone Number a quality Alert is about. */
 export interface AlertPhoneNumber {
@@ -27,6 +38,18 @@ export interface AlertPhoneNumber {
   id: string;
   display_phone_number: string | null;
   verified_name: string | null;
+}
+
+export interface AlertBudget {
+  scope: "workspace" | "waba";
+  waba_id: string | null;
+  local_date: string;
+  threshold_percent: number;
+  budget_micros: number;
+  spent_micros: number;
+  currency: string;
+  /** True when some spend had no FX rate and was evaluated unconverted. */
+  conversion_missing: boolean;
 }
 
 export interface Alert {
@@ -46,6 +69,8 @@ export interface Alert {
   from_quality: string | null;
   /** Quality Rating after the drop (YELLOW, RED). */
   to_quality: string | null;
+  /** Budget Alerts only (null otherwise). */
+  budget: AlertBudget | null;
   applies_at: number | null;
   detected_at: number;
   /** Applied only: last day to appeal with Meta. */
@@ -72,7 +97,7 @@ export interface Alert {
 export interface PlaybookStep {
   text: string;
   /** App path without the locale prefix (`/templates/view?id=...`). */
-  link: { kind: "template" | "lint" | "appeal" | "phone_number"; path: string; label: string } | null;
+  link: { kind: "template" | "lint" | "appeal" | "phone_number" | "spend" | "budget"; path: string; label: string } | null;
 }
 
 export interface Playbook {

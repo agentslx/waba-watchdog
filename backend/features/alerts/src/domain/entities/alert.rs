@@ -4,6 +4,7 @@
 //! [`Alert::dedupe_key`] and `usecases::raise_alert`).
 
 use serde::{Deserialize, Serialize};
+use shared_entities::budget::{BudgetScope, BudgetThresholdLevel, BudgetThresholdReached};
 use shared_entities::phone_quality::{PhoneQualityChanged, QualityRating};
 use shared_entities::reclassification::{ReclassificationDetected, ReclassificationKind};
 
@@ -20,13 +21,19 @@ pub enum AlertKind {
     /// A Phone Number's Quality Rating went down (ticket 27). Resolves
     /// itself when the rating recovers.
     QualityDowngrade,
+    /// A daily Budget reached its lower threshold (default 80%).
+    BudgetWarning,
+    /// A daily Budget reached its limit threshold (default 100%).
+    BudgetExceeded,
 }
 
 impl AlertKind {
-    pub const ALL: [AlertKind; 3] = [
+    pub const ALL: [AlertKind; 5] = [
         AlertKind::ReclassificationImpending,
         AlertKind::ReclassificationApplied,
         AlertKind::QualityDowngrade,
+        AlertKind::BudgetWarning,
+        AlertKind::BudgetExceeded,
     ];
 
     /// Wire and catalog name (`reclassification_impending`, ...).
@@ -35,6 +42,8 @@ impl AlertKind {
             Self::ReclassificationImpending => "reclassification_impending",
             Self::ReclassificationApplied => "reclassification_applied",
             Self::QualityDowngrade => "quality_downgrade",
+            Self::BudgetWarning => "budget_warning",
+            Self::BudgetExceeded => "budget_exceeded",
         }
     }
 
@@ -210,12 +219,33 @@ impl QualityFacts {
     }
 }
 
+/// What `spend` evaluated when a daily Budget threshold was reached
+/// (ticket 32).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BudgetFacts {
+    pub scope: BudgetScope,
+    /// Set for `scope = waba`.
+    pub waba_id: Option<String>,
+    /// Workspace-local Budget day (`YYYY-MM-DD`).
+    pub local_date: String,
+    pub threshold: BudgetThresholdLevel,
+    /// Effective threshold percentage in effect when the Alert opened.
+    pub threshold_percent: i64,
+    pub budget_currency: String,
+    pub budget_micros: i64,
+    pub spent_micros: i64,
+    /// True when a spend row had no FX rate and was evaluated unconverted.
+    pub conversion_missing: bool,
+    pub detected_at: i64,
+}
+
 /// Facts per Alert type.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "type")]
 pub enum AlertFacts {
     Reclassification(ReclassificationFacts),
     Quality(QualityFacts),
+    Budget(BudgetFacts),
 }
 
 /// Meta's appeal window for a Reclassification (days after it applied).
@@ -295,14 +325,53 @@ impl Alert {
     pub fn reclassification(&self) -> Option<&ReclassificationFacts> {
         match &self.facts {
             AlertFacts::Reclassification(r) => Some(r),
-            AlertFacts::Quality(_) => None,
+            AlertFacts::Quality(_) | AlertFacts::Budget(_) => None,
         }
     }
 
     pub fn quality(&self) -> Option<&QualityFacts> {
         match &self.facts {
             AlertFacts::Quality(q) => Some(q),
-            AlertFacts::Reclassification(_) => None,
+            AlertFacts::Reclassification(_) | AlertFacts::Budget(_) => None,
+        }
+    }
+
+    pub fn budget(&self) -> Option<&BudgetFacts> {
+        match &self.facts {
+            AlertFacts::Budget(b) => Some(b),
+            AlertFacts::Reclassification(_) | AlertFacts::Quality(_) => None,
+        }
+    }
+
+    /// Builds the open Budget Alert for one threshold signal.
+    pub fn from_budget(id: String, signal_id: &str, s: &BudgetThresholdReached, now: i64) -> Alert {
+        Alert {
+            id,
+            workspace_id: s.workspace_id.clone(),
+            kind: match s.threshold {
+                BudgetThresholdLevel::Warning => AlertKind::BudgetWarning,
+                BudgetThresholdLevel::Exceeded => AlertKind::BudgetExceeded,
+            },
+            state: AlertState::Open,
+            facts: AlertFacts::Budget(BudgetFacts {
+                scope: s.scope,
+                waba_id: s.waba_id.clone(),
+                local_date: s.local_date.clone(),
+                threshold: s.threshold,
+                threshold_percent: s.threshold_percent,
+                budget_currency: s.budget_currency.clone(),
+                budget_micros: s.budget_micros,
+                spent_micros: s.spent_micros,
+                conversion_missing: s.conversion_missing,
+                detected_at: s.detected_at,
+            }),
+            signal_id: signal_id.to_owned(),
+            created_at: now,
+            updated_at: now,
+            acknowledged: None,
+            resolved: None,
+            repeats: 0,
+            playbook_version: None,
         }
     }
 
@@ -353,6 +422,13 @@ impl Alert {
                 format!("{}:{}", self.kind.as_str(), r.template.template_id)
             }
             AlertFacts::Quality(q) => quality_key(&q.phone.phone_number_id),
+            AlertFacts::Budget(b) => format!(
+                "{}:{}:{}:{}",
+                self.kind.as_str(),
+                b.scope.as_str(),
+                b.waba_id.as_deref().unwrap_or("-"),
+                b.local_date
+            ),
         }
     }
 
@@ -367,6 +443,13 @@ impl Alert {
             }
             (AlertFacts::Quality(a), AlertFacts::Quality(b)) => {
                 a.phone.phone_number_id == b.phone.phone_number_id && a.to_rating == b.to_rating
+            }
+            (AlertFacts::Budget(a), AlertFacts::Budget(b)) => {
+                self.kind == other.kind
+                    && a.scope == b.scope
+                    && a.waba_id == b.waba_id
+                    && a.local_date == b.local_date
+                    && a.threshold == b.threshold
             }
             _ => false,
         }
@@ -397,6 +480,10 @@ impl Alert {
                 QualityRating::Yellow => Severity::Warning,
                 QualityRating::Green => Severity::Info,
             },
+            AlertFacts::Budget(b) => match b.threshold {
+                BudgetThresholdLevel::Warning => Severity::Warning,
+                BudgetThresholdLevel::Exceeded => Severity::Critical,
+            },
         }
     }
 
@@ -415,6 +502,7 @@ impl Alert {
         match &self.facts {
             AlertFacts::Reclassification(r) => r.first_seen,
             AlertFacts::Quality(q) => q.first_seen,
+            AlertFacts::Budget(_) => false,
         }
     }
 }

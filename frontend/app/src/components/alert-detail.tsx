@@ -7,7 +7,7 @@
 // Quality Alerts (ticket 27) show the Phone Number and the rating drop instead of the
 // Template; they resolve by themselves when the rating recovers.
 // Advisory only: nothing changes in the customer's WhatsApp account.
-import { formatDate, formatDateTime } from "@waba/i18n";
+import { formatCurrency, formatDate, formatDateTime, formatPercent } from "@waba/i18n";
 import { Button, Callout, Card, Spinner } from "@waba/ui";
 import { ArrowLeft, Check, CheckCheck, CircleAlert, Mail, MessageSquare, TriangleAlert } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -22,6 +22,7 @@ import {
 } from "@/lib/alerts-api";
 import { useAuth } from "@/lib/auth/context";
 import { useFeature } from "@/lib/features";
+import { microsToAmount } from "@/lib/spend-api";
 import { CHANNELS_PATH } from "./alert-channels";
 import { AlertsDisabled, alertCodeOf, alertHref, SeverityIcon, StateBadge } from "./alert-list";
 import { CategoryName, useWorkspaceZone } from "./template-monitor";
@@ -202,6 +203,31 @@ function DetailView({ id, onDisabled }: { id: string | null; onDisabled(): void 
                 {fact(t("facts.waba"), <bdi>{a.phone_number.waba_id}</bdi>)}
                 {fact(t("facts.fromQuality"), a.from_quality ? <QualityBadge rating={a.from_quality} /> : t("facts.notKnown"))}
                 {fact(t("facts.toQuality"), <QualityBadge rating={a.to_quality} />)}
+              </>
+            ) : null}
+            {a.budget ? (
+              <>
+                {fact(
+                  t("facts.budgetScope"),
+                  a.budget.scope === "waba" && a.budget.waba_id ? (
+                    <bdi>{`WABA ${a.budget.waba_id}`}</bdi>
+                  ) : (
+                    t("facts.budgetWorkspace")
+                  ),
+                )}
+                {fact(t("facts.budgetDate"), <bdi>{a.budget.local_date}</bdi>)}
+                {fact(t("facts.budgetPercent"), formatPercent(locale, a.budget.threshold_percent / 100))}
+                {fact(
+                  t("facts.budgetSpent"),
+                  <bdi>{formatCurrency(locale, microsToAmount(a.budget.spent_micros), a.budget.currency)}</bdi>,
+                )}
+                {fact(
+                  t("facts.budgetAmount"),
+                  <bdi>{formatCurrency(locale, microsToAmount(a.budget.budget_micros), a.budget.currency)}</bdi>,
+                )}
+                {a.budget.conversion_missing ? (
+                  <p className="text-xs text-muted-foreground sm:col-span-3">{t("facts.budgetConversion")}</p>
+                ) : null}
               </>
             ) : null}
             {fact(t("facts.detected"), dateTime(a.detected_at))}
