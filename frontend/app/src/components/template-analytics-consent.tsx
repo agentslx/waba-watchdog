@@ -3,7 +3,8 @@
 // Per-template analytics consent (ticket 38, Workspace settings): Meta's
 // per-WABA opt-in is permanent once confirmed, so nothing is enabled without
 // an explicit, checked confirmation that says so. Consents are stored by the
-// `templates` API with who/when; the UI lists each connected WABA.
+// `templates` API with who/when; the UI lists each connected WABA. Only
+// owners get the Enable control: the API answers 403 to members.
 import { formatDate } from "@waba/i18n";
 import { Badge, Button, Callout, SettingsSection, Spinner } from "@waba/ui";
 import { CircleAlert, CircleCheck, ShieldAlert } from "lucide-react";
@@ -11,6 +12,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth/context";
 import { useFeature } from "@/lib/features";
+import { useProfile } from "@/lib/profile";
 import { type ApiErrorCode, authorized, listConnections, type MetaConnection } from "@/lib/api";
 import {
   type AnalyticsConsent,
@@ -38,7 +40,10 @@ export function TemplateAnalyticsConsent() {
   const t = useTranslations("templateAnalytics");
   const te = useTranslations("errors");
   const auth = useAuth();
+  const { profile } = useProfile();
   const featureOn = useFeature("template_monitoring");
+  // The API refuses members (403): the permanent opt-in stays owner-only.
+  const canEnable = profile.member.role === "owner";
   const [connections, setConnections] = useState<MetaConnection[] | null>(null);
   const [consents, setConsents] = useState<AnalyticsConsent[] | null>(null);
   const [error, setError] = useState<TemplateErrorCode | null>(null);
@@ -95,7 +100,12 @@ export function TemplateAnalyticsConsent() {
             const consent = consents.find((c) => c.waba_id === row.wabaId);
             return (
               <li key={`${row.connectionId}:${row.wabaId}`}>
-                <ConsentRow row={row} consent={consent} onConsented={onConsented} />
+                <ConsentRow
+                  row={row}
+                  consent={consent}
+                  canEnable={canEnable}
+                  onConsented={onConsented}
+                />
               </li>
             );
           })}
@@ -117,10 +127,13 @@ export function TemplateAnalyticsConsent() {
 function ConsentRow({
   row,
   consent,
+  canEnable,
   onConsented,
 }: {
   row: WabaRow;
   consent: AnalyticsConsent | undefined;
+  /** Owners only: the API answers 403 to members. */
+  canEnable: boolean;
   onConsented(consent: AnalyticsConsent): void;
 }) {
   const t = useTranslations("templateAnalytics");
@@ -215,11 +228,11 @@ function ConsentRow({
             </Button>
           </div>
         </form>
-      ) : (
+      ) : canEnable ? (
         <Button variant="secondary" onClick={() => setConfirming(true)}>
           {t("enable")}
         </Button>
-      )}
+      ) : null}
     </div>
   );
 }

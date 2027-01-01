@@ -629,6 +629,16 @@ impl Respond for Responder {
             return graph_error(400, 100, None, "Unsupported post request (fake)");
         }
         if edge == Some("template_analytics") {
+            // Like real Meta: the edge answers only after the WABA opted in
+            // (`is_enabled_for_insights`); before that a permission error.
+            if !waba.insights_enabled {
+                return graph_error(
+                    400,
+                    200,
+                    None,
+                    "Permissions error (fake: template insights not enabled)",
+                );
+            }
             let start = query(request, "start")
                 .and_then(|s| s.parse::<i64>().ok())
                 .unwrap_or_default();

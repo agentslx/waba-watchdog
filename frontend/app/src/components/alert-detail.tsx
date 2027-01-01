@@ -190,7 +190,13 @@ function DetailView({ id, onDisabled }: { id: string | null; onDisabled(): void 
                 {fact(t("facts.language"), a.template.language ?? t("facts.none"))}
                 {fact(t("facts.from"), <CategoryName category={a.from_category} />)}
                 {fact(t("facts.to"), <CategoryName category={a.to_category} />)}
-                {fact(costTitle, <CostImpactView impact={a.cost_impact ?? null} />)}
+                {fact(
+                  costTitle,
+                  <CostImpactView
+                    impact={a.cost_impact ?? null}
+                    unknownReason={a.cost_impact_unknown ?? null}
+                  />,
+                )}
               </>
             ) : null}
             {a.phone_number ? (

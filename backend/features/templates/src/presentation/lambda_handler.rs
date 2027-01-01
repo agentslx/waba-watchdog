@@ -138,6 +138,7 @@ impl AppState {
         crate::domain::usecases::template_analytics::CostPorts {
             store: self.analytics_store.as_ref(),
             data: self.analytics_cost.as_ref(),
+            targets: self.analytics_targets.as_ref(),
             workspaces: self.workspaces.as_ref(),
         }
     }

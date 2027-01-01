@@ -21,8 +21,11 @@
 //! - Webhook Data Mode: [`GraphClient::subscribe_app`] (`POST
 //!   /{waba}/subscribed_apps`, the app that owns the token) and
 //!   [`GraphClient::check_app_secret`] (App ID + App Secret as an app
-//!   access token). These are the only writes; they set up our own data
-//!   feed and never change the customer's messaging.
+//!   access token). They set up our own data feed and never change the
+//!   customer's messaging. The one other write is
+//!   [`GraphClient::enable_template_analytics`] (Meta's permanent
+//!   per-template analytics opt-in), called only after the Workspace's
+//!   explicit consent.
 //! - Tech Provider Data Mode (Embedded Signup): [`GraphClient::exchange_code`]
 //!   turns the signup's authorization code into a business token.
 //! - Tests: feature `fake` ([`fake::FakeMeta`], a wiremock Graph server).
@@ -187,9 +190,6 @@ pub struct MessageTemplate {
     pub components: Option<serde_json::Value>,
 }
 
-/// One `pricing_analytics` data point (HALF_HOUR granularity).
-/// `cost_micros` is `None` when Meta did not return cost (e.g. a Solution
-/// Partner credit line).
 /// One `template_analytics` daily data point for a Template.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TemplateAnalyticsPoint {

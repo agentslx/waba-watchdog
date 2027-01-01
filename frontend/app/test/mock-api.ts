@@ -217,6 +217,7 @@ export const MOCK_ALERTS: AlertDetail[] = [
         gap_min_micros: 21600, gap_max_micros: 21600, min_micros: 21600000, max_micros: 21600000,
         converted: false, rate_date: null,
       },
+      cost_impact_unknown: null,
       first_seen: false, created_at: 1798400000, updated_at: 1798400000, repeats: 0, acknowledged: null, resolved: null,
       phone_number: null, from_quality: null, to_quality: null,
     },
@@ -235,6 +236,7 @@ export const MOCK_ALERTS: AlertDetail[] = [
         gap_min_micros: 21600, gap_max_micros: 21600, min_micros: 5400000, max_micros: 5400000,
         converted: false, rate_date: null,
       },
+      cost_impact_unknown: null,
       first_seen: false, created_at: 1798500000, updated_at: 1798510000, repeats: 1,
       acknowledged: { at: 1798510000, by: "teammate@acme.example" }, resolved: null,
       phone_number: null, from_quality: null, to_quality: null,
@@ -263,6 +265,7 @@ export const MOCK_ALERTS: AlertDetail[] = [
       from_quality: "GREEN", to_quality: "YELLOW",
       applies_at: null, detected_at: 1798600000, appeal_until: null,
       cost_impact: null,
+      cost_impact_unknown: null,
       first_seen: false, created_at: 1798600000, updated_at: 1798600000, repeats: 0, acknowledged: null, resolved: null,
     },
     playbook: {

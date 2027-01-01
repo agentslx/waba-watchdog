@@ -36,23 +36,27 @@ export function TemplateVolumeLine({ volume }: { volume: TemplateVolume | null |
 }
 
 /**
- * Cost impact of a Reclassification. `volume` distinguishes an unknown volume
- * from a known volume without a Rate Card price gap; when omitted (Alert
- * payload), an absent impact is reported as unknown volume, never guessed.
+ * Cost impact of a Reclassification. When the impact is unknown, the copy says
+ * which fact was missing: `unknownReason` (the Alert payload's recorded
+ * reason) wins; the Template detail instead passes `volume`, which is null
+ * exactly when the volume was the missing fact. Never guessed.
  */
 export function CostImpactView({
   impact,
   volume,
+  unknownReason,
 }: {
   impact: CostImpact | null | undefined;
   volume?: TemplateVolume | null;
+  unknownReason?: "volume" | "gap" | null;
 }) {
   const t = useTranslations("templateAnalytics");
   const locale = useLocale();
   if (!impact) {
+    const gapWasMissing = unknownReason ? unknownReason === "gap" : Boolean(volume);
     return (
       <p className="text-sm text-muted-foreground">
-        {volume ? t("costUnknownGap") : t("costUnknownVolume")}
+        {gapWasMissing ? t("costUnknownGap") : t("costUnknownVolume")}
       </p>
     );
   }

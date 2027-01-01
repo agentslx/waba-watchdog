@@ -268,6 +268,14 @@ pub trait TemplateAnalyticsTargets: Send + Sync {
         connection_id: &str,
         waba_id: &str,
     ) -> Result<Option<AnalyticsTarget>, StoreError>;
+    /// Meta's billing currency of a connected WABA (`connected_waba`
+    /// mirror), when known. Cost impact prefers it when a Rate Card has
+    /// several currencies.
+    async fn waba_currency(
+        &self,
+        workspace_id: &str,
+        waba_id: &str,
+    ) -> Result<Option<String>, StoreError>;
 }
 
 /// Consent per WABA (who, when; kept forever) with an audit entry.
@@ -314,10 +322,11 @@ pub trait TemplateAnalyticsStore: Send + Sync {
         from_date: &str,
         to_date: &str,
     ) -> Result<Vec<VolumeDay>, StoreError>;
-    /// Counts one delivered message with a Template id once per `wamid`.
-    /// `true` when it was new and counted.
+    /// One atomic attempt to count a delivered message with a Template id
+    /// once per `wamid` (seen row + daily +1 in one transaction). The use
+    /// case (`record_webhook_volume`) retries [`VolumeAttempt::Conflict`].
     #[allow(clippy::too_many_arguments)]
-    async fn record_webhook_volume(
+    async fn try_record_webhook_volume(
         &self,
         workspace_id: &str,
         waba_id: &str,
@@ -325,7 +334,18 @@ pub trait TemplateAnalyticsStore: Send + Sync {
         wamid: &str,
         date: &str,
         at: i64,
-    ) -> Result<bool, StoreError>;
+    ) -> Result<VolumeAttempt, StoreError>;
+}
+
+/// Outcome of one atomic webhook-volume attempt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VolumeAttempt {
+    /// This attempt counted the message.
+    Counted,
+    /// The `wamid` was counted before.
+    Duplicate,
+    /// Another writer moved the daily row; the caller may retry.
+    Conflict,
 }
 
 /// Rate Cards and FX rates read for cost impact.

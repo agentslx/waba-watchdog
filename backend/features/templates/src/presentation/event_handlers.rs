@@ -27,8 +27,9 @@ use shared_entities::observation::{
     self, MessageStatus, MessageStatusKind, TemplateCategoryUpdate, TemplateState,
 };
 
-use crate::domain::entities::template_state::ObservedTemplate;
+use crate::domain::entities::template_state::{ObservedTemplate, valid_template_id};
 use crate::domain::usecases::record_template_state::record_template_state;
+use crate::domain::usecases::record_webhook_volume::record_webhook_volume;
 use shared_entities::lint::{self, LintReviewRequested};
 
 use crate::domain::usecases::ai_review::run_ai_review;
@@ -125,18 +126,26 @@ impl EventHandler for OnTemplatesEvent {
             let Some(template_id) = s.template_id.as_deref() else {
                 return Ok(());
             };
+            // The id becomes a sort key: anything but a Meta Template id
+            // (ASCII digits, 1-32) is skipped, never written.
+            if !valid_template_id(template_id) {
+                tracing::debug!(
+                    len = template_id.len(),
+                    "message status with an invalid Template id ignored"
+                );
+                return Ok(());
+            }
             let date = utc_date(s.timestamp);
-            self.state
-                .analytics_store
-                .record_webhook_volume(
-                    &ws,
-                    &s.waba_id,
-                    template_id,
-                    &s.wamid,
-                    &date,
-                    self.state.clock.now(),
-                )
-                .await?;
+            record_webhook_volume(
+                self.state.analytics_store.as_ref(),
+                &ws,
+                &s.waba_id,
+                template_id,
+                &s.wamid,
+                &date,
+                self.state.clock.now(),
+            )
+            .await?;
         }
         Ok(())
     }

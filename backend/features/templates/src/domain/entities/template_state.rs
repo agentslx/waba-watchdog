@@ -6,6 +6,12 @@
 use shared_entities::observation::{Reclassification, TemplateCategoryUpdate, TemplateState};
 use shared_entities::reclassification::ReclassificationKind;
 
+/// A Meta Template id: ASCII digits, 1-32. The catalog routes use it, and
+/// webhook volume must not write anything else as a sort key.
+pub fn valid_template_id(id: &str) -> bool {
+    (1..=32).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_digit())
+}
+
 /// One reading of a Template: a poll or discovery (full state), or a
 /// `template_category_update` webhook (Category part only). Both go
 /// through the same detection, so the same fact from either source makes

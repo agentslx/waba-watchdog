@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::cost_impact::CostImpact;
+use crate::cost_impact::{CostImpact, CostImpactUnknown};
 
 /// Payload schema version of every `reclassification.*` event type.
 pub const VERSION: u32 = 1;
@@ -61,9 +61,14 @@ pub struct ReclassificationDetected {
     /// so it may be older than the connection.
     pub first_seen: bool,
     /// Cost impact (Template volume × price gap) when volume and a Rate Card
-    /// gap are known; `None` = volume unknown (never guessed).
+    /// gap are known.
     #[serde(default)]
     pub cost_impact: Option<CostImpact>,
+    /// Why the cost impact is unknown, when it is: the Template volume, or
+    /// the Rate Card gap for the Categories. `None` when the impact is
+    /// known (or was never computed: older signals).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_impact_unknown: Option<CostImpactUnknown>,
 }
 
 impl ReclassificationDetected {

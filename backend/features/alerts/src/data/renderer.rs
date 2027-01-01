@@ -7,7 +7,7 @@ use chrono::DateTime;
 use chrono_tz::Tz;
 use infra_i18n::{Args, Catalog, Locale};
 
-use shared_entities::cost_impact::CostImpact;
+use shared_entities::cost_impact::{CostImpact, CostImpactUnknown};
 use shared_entities::phone_quality::QualityRating;
 
 use crate::domain::entities::alert::Severity;
@@ -59,10 +59,21 @@ fn money(micros: i64, currency: &str) -> String {
     format!("{} {currency}", format_micros(micros))
 }
 
-/// The cost impact sentence appended to the summary.
-fn cost_line(impact: Option<&CostImpact>, t: &dyn Fn(&str, Args) -> String) -> String {
+/// The cost impact sentence appended to the summary. The unknown copy says
+/// which fact was missing (volume, or the Rate Card gap), never a guess.
+fn cost_line(
+    impact: Option<&CostImpact>,
+    unknown: Option<CostImpactUnknown>,
+    t: &dyn Fn(&str, Args) -> String,
+) -> String {
     let Some(ci) = impact else {
-        return t("alert-cost-impact-unknown", Args::new());
+        return match unknown {
+            Some(CostImpactUnknown::Gap) => t("alert-cost-impact-gap-unknown", Args::new()),
+            // `None`: Alerts saved before the reason was recorded.
+            Some(CostImpactUnknown::Volume) | None => {
+                t("alert-cost-impact-volume-unknown", Args::new())
+            }
+        };
     };
     let days = ci.period_days.to_string();
     let volume = ci.volume.to_string();
@@ -168,7 +179,11 @@ impl AlertRenderer for CatalogRenderer {
         let summary = format!(
             "{} {}",
             t(&format!("alert-{kind}-summary"), base()),
-            cost_line(r.cost_impact.as_ref(), &|key, args| t(key, args))
+            cost_line(
+                r.cost_impact.as_ref(),
+                r.cost_impact_unknown,
+                &|key, args| t(key, args),
+            )
         );
         let steps = playbook
             .steps

@@ -35,6 +35,7 @@ pub fn signal(kind: ReclassificationKind, to: &str, revision: u32) -> Reclassifi
         revision,
         first_seen: false,
         cost_impact: None,
+        cost_impact_unknown: None,
     }
 }
 

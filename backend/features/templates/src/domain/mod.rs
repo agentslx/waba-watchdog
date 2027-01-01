@@ -21,6 +21,7 @@ pub mod usecases {
     pub mod llm_review;
     pub mod manage_rules;
     pub mod record_template_state;
+    pub mod record_webhook_volume;
     pub mod run_lint;
     pub mod template_analytics;
 }

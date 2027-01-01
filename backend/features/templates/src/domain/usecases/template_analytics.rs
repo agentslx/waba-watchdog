@@ -27,6 +27,27 @@ use crate::domain::repositories::{
     TemplateAnalyticsGraph, TemplateAnalyticsStore, TemplateAnalyticsTargets, WorkspaceLookup,
 };
 
+/// Cost impact outcome: known, or which fact was missing (never guessed).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CostImpactOutcome {
+    Known(CostImpact),
+    /// No Template volume: no analytics (no opt-in yet) and no delivered
+    /// message statuses with the Template id.
+    VolumeUnknown,
+    /// Volume known, but no Rate Card price gap for the Categories.
+    GapUnknown,
+}
+
+impl CostImpactOutcome {
+    /// The impact when it is known, else `None`.
+    pub fn impact(self) -> Option<CostImpact> {
+        match self {
+            Self::Known(i) => Some(i),
+            _ => None,
+        }
+    }
+}
+
 /// Scheduled job name (`{"schedule": "poll-template-analytics"}`, daily).
 pub const POLL_TEMPLATE_ANALYTICS_JOB: &str = "poll-template-analytics";
 /// Meta allows at most 10 Template ids per `template_analytics` call.
@@ -112,7 +133,17 @@ pub async fn give_consent(
             .get(workspace_id, waba_id)
             .await?
             .ok_or(StoreError::Conflict.into()),
-        Err(e) => Err(e.into()),
+        Err(e) => {
+            // Meta is permanently opted-in now, but this Workspace has no
+            // local consent record: visible for ops to repair by hand.
+            tracing::warn!(
+                workspace_id,
+                waba_id,
+                error = %e,
+                "Meta insights enabled but the consent could not be stored"
+            );
+            Err(e.into())
+        }
     }
 }
 
@@ -247,6 +278,7 @@ async fn poll_target(
 pub struct CostPorts<'a> {
     pub store: &'a dyn TemplateAnalyticsStore,
     pub data: &'a dyn CostImpactData,
+    pub targets: &'a dyn TemplateAnalyticsTargets,
     pub workspaces: &'a dyn WorkspaceLookup,
 }
 
@@ -276,10 +308,12 @@ pub async fn template_volume(
         .store
         .analytics_volumes(workspace_id, template_id, &from_date, &to_date)
         .await?;
-    let (volume, count) = sum_in_range(&analytics, &from_date, &to_date);
-    if count > 0 {
+    let (volume, days) = sum_in_range(&analytics, &from_date, &to_date);
+    if days > 0 {
         return Ok(Some(TemplateVolume {
-            period_days: shared_entities::cost_impact::PERIOD_DAYS,
+            // The days actually summed: partial coverage is shown honestly,
+            // never the full window.
+            period_days: days as u32,
             volume,
             source: VolumeSource::Analytics,
         }));
@@ -288,10 +322,10 @@ pub async fn template_volume(
         .store
         .webhook_volumes(workspace_id, template_id, &from_date, &to_date)
         .await?;
-    let (volume, count) = sum_in_range(&webhook, &from_date, &to_date);
-    if count > 0 {
+    let (volume, days) = sum_in_range(&webhook, &from_date, &to_date);
+    if days > 0 {
         return Ok(Some(TemplateVolume {
-            period_days: shared_entities::cost_impact::PERIOD_DAYS,
+            period_days: days as u32,
             volume,
             source: VolumeSource::Webhook,
         }));
@@ -299,35 +333,45 @@ pub async fn template_volume(
     Ok(None)
 }
 
-/// Cost impact of a Reclassification at `at`; `None` when volume or the
-/// Rate Card gap is unknown.
+/// Cost impact of a Reclassification at `at`, and which fact was missing
+/// when it is unknown. The WABA's Meta billing currency picks the Rate
+/// Card currency when the card has several (a card without it stays
+/// unknown, never a guessed currency).
 #[allow(clippy::too_many_arguments)]
 pub async fn cost_impact_of(
     ports: &CostPorts<'_>,
     workspace_id: &str,
+    waba_id: &str,
     template_id: &str,
     from_category: Option<&str>,
     to_category: &str,
     at: i64,
-) -> Result<Option<CostImpact>, StoreError> {
+) -> Result<CostImpactOutcome, StoreError> {
     let Some(volume) = template_volume(ports, workspace_id, template_id, at).await? else {
-        return Ok(None);
+        return Ok(CostImpactOutcome::VolumeUnknown);
     };
     let cards = ports.data.rate_cards().await?;
     let day = period_end(at);
     let fx = ports.data.fx_at_or_before(&day).await?;
     let workspace_currency = ports.workspaces.workspace_currency(workspace_id).await?;
-    Ok(cost_impact(
-        volume.volume,
-        volume.source,
-        from_category,
-        to_category,
-        &cards,
-        at,
-        None,
-        workspace_currency.as_deref(),
-        fx.as_ref(),
-    ))
+    let preferred = ports.targets.waba_currency(workspace_id, waba_id).await?;
+    Ok(
+        match cost_impact(
+            volume.volume,
+            volume.source,
+            volume.period_days,
+            from_category,
+            to_category,
+            &cards,
+            at,
+            preferred.as_deref(),
+            workspace_currency.as_deref(),
+            fx.as_ref(),
+        ) {
+            Some(impact) => CostImpactOutcome::Known(impact),
+            None => CostImpactOutcome::GapUnknown,
+        },
+    )
 }
 
 /// Test helper: sum points by (template, day) (re-exported for tests).

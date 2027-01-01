@@ -247,6 +247,7 @@ pub fn sample_alert(variant: PlaybookVariant, now: i64) -> Alert {
         revision: 1,
         first_seen: false,
         cost_impact: None,
+        cost_impact_unknown: None,
     };
     Alert::from_reclassification(id, "preview", &s, now)
 }

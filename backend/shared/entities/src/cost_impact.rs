@@ -41,6 +41,27 @@ impl VolumeSource {
     }
 }
 
+/// Which fact kept the cost impact unknown (never guessed).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CostImpactUnknown {
+    /// No Template volume: no analytics (no opt-in yet) and no delivered
+    /// message statuses with the Template id.
+    Volume,
+    /// Volume known, but no Rate Card price gap for the Categories (no
+    /// card, missing Category rates, or a currency the card does not have).
+    Gap,
+}
+
+impl CostImpactUnknown {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Volume => "volume",
+            Self::Gap => "gap",
+        }
+    }
+}
+
 /// Cost impact of one Reclassification, in `currency` micros.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CostImpact {
@@ -301,6 +322,7 @@ fn parse_scaled(raw: &str) -> Option<i128> {
 pub fn cost_impact(
     volume: i64,
     volume_source: VolumeSource,
+    period_days: u32,
     from_category: Option<&str>,
     to_category: &str,
     cards: &[RateCardSnapshot],
@@ -309,6 +331,8 @@ pub fn cost_impact(
     workspace_currency: Option<&str>,
     fx: Option<&FxSnapshot>,
 ) -> Option<CostImpact> {
+    // `period_days`: the days of volume actually summed; partial coverage
+    // is shown honestly, never the full window.
     let end = period_end(at);
     let card = effective_card(cards, &end)?;
     let gap = price_gap(card, from_category, to_category, preferred_currency)?;
@@ -333,7 +357,7 @@ pub fn cost_impact(
         rate_date = Some(fx.date.clone());
     }
     Some(CostImpact {
-        period_days: PERIOD_DAYS,
+        period_days,
         volume,
         volume_source,
         currency,
@@ -385,6 +409,7 @@ mod tests {
         let impact = cost_impact(
             1_000,
             VolumeSource::Analytics,
+            30,
             Some("UTILITY"),
             "MARKETING",
             &[card()],
@@ -408,6 +433,7 @@ mod tests {
             cost_impact(
                 10,
                 VolumeSource::Analytics,
+                30,
                 None,
                 "MARKETING",
                 &[card()],
@@ -422,6 +448,7 @@ mod tests {
             cost_impact(
                 10,
                 VolumeSource::Analytics,
+                30,
                 Some("UTILITY"),
                 "SERVICE",
                 &[card()],
@@ -445,6 +472,7 @@ mod tests {
         let impact = cost_impact(
             1_000,
             VolumeSource::Analytics,
+            30,
             Some("UTILITY"),
             "MARKETING",
             &[card()],

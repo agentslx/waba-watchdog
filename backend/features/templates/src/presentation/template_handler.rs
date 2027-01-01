@@ -24,6 +24,7 @@ use infra_auth::AuthUser;
 use infra_runtime::http::error_response as error;
 use shared_entities::flag_catalog::TEMPLATE_MONITORING;
 
+use crate::domain::entities::template_state::valid_template_id;
 use crate::domain::repositories::AnalyticsGraphError;
 use crate::domain::usecases::template_analytics::{
     ConsentError, ConsentPorts, cost_impact_of, give_consent, template_volume,
@@ -88,9 +89,7 @@ async fn detail(
         Ok(ws) => ws,
         Err(r) => return r,
     };
-    let valid =
-        (1..=32).contains(&template_id.len()) && template_id.bytes().all(|b| b.is_ascii_digit());
-    if !valid {
+    if !valid_template_id(&template_id) {
         return error(StatusCode::NOT_FOUND, "template_not_found");
     }
     let record = match state.states.get(&ws, &template_id).await {
@@ -116,8 +115,20 @@ async fn detail(
     };
     let cost_impact = match to.as_deref() {
         Some(to) => {
-            match cost_impact_of(&cost_deps, &ws, &template_id, from.as_deref(), to, now).await {
-                Ok(i) => i,
+            // The WABA's Meta currency picks the Rate Card currency when
+            // the card has several.
+            match cost_impact_of(
+                &cost_deps,
+                &ws,
+                &record.waba_id,
+                &template_id,
+                from.as_deref(),
+                to,
+                now,
+            )
+            .await
+            {
+                Ok(o) => o.impact(),
                 Err(e) => return internal(e),
             }
         }

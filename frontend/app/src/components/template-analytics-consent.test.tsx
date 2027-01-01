@@ -10,6 +10,7 @@ import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import { AuthContext } from "@/lib/auth/context";
 import { devIdentity, devToken } from "@/lib/auth/dev-token";
 import { FeaturesProvider } from "@/lib/features";
+import { ProfileProvider } from "@/lib/profile";
 import { MockApi } from "../../test/mock-api";
 import { renderIn } from "../../test/render";
 import { TemplateAnalyticsConsent } from "./template-analytics-consent";
@@ -25,9 +26,10 @@ afterAll(() => server.close());
 
 const EMAIL = "owner@acme.example";
 
-function renderWith(ui: ReactElement, locale: AppLocale = "en") {
+function renderWith(ui: ReactElement, locale: AppLocale = "en", role: "owner" | "member" = "owner") {
   if (!api.profile(EMAIL)) api.seed(EMAIL);
   api.seedConnection(EMAIL);
+  api.profile(EMAIL)!.member.role = role;
   const token = devToken(devIdentity(EMAIL, false));
   const auth = {
     status: "signedIn" as const,
@@ -41,7 +43,9 @@ function renderWith(ui: ReactElement, locale: AppLocale = "en") {
   renderIn(
     locale,
     <AuthContext.Provider value={auth}>
-      <FeaturesProvider>{ui}</FeaturesProvider>
+      <ProfileProvider initial={api.profile(EMAIL)!}>
+        <FeaturesProvider>{ui}</FeaturesProvider>
+      </ProfileProvider>
     </AuthContext.Provider>,
   );
 }
@@ -74,6 +78,13 @@ it("shows the permanent opt-in only after asking, then records the consent", asy
       }),
     ]),
   );
+  expect(screen.queryByRole("button", { name: t.enable })).not.toBeInTheDocument();
+});
+
+it("hides the Enable control from members (the API answers 403 to them)", async () => {
+  const t = APP_MESSAGES.en.templateAnalytics;
+  renderWith(<TemplateAnalyticsConsent />, "en", "member");
+  expect(await screen.findByText("Acme Support")).toBeVisible();
   expect(screen.queryByRole("button", { name: t.enable })).not.toBeInTheDocument();
 });
 

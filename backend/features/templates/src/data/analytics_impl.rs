@@ -20,13 +20,11 @@ use crate::data::datasources::template_state_datasource::TemplateStateRow;
 use crate::domain::entities::analytics::{AnalyticsConsent, AnalyticsTarget, MetaToken, VolumeDay};
 use crate::domain::repositories::{
     AnalyticsConsentRepository, CostImpactData, StoreError, TemplateAnalyticsStore,
-    TemplateAnalyticsTargets,
+    TemplateAnalyticsTargets, VolumeAttempt,
 };
 
 const PAGE_SIZE: usize = 50;
-const STATE_PAGE_SIZE: usize = 100;
 const SEEN_TTL_SECS: i64 = 35 * 86_400;
-const WRITE_RETRIES: usize = 4;
 const SYSTEM_USER_TOKEN_FIELD: &str = "system_user_token";
 const RATE_CARDS_PARTITION: &str = "rate_card";
 const FX_PARTITION: &str = "fx_rate";
@@ -163,6 +161,20 @@ impl TemplateAnalyticsTargets for DbAnalytics {
         }
         self.target_of(waba).await
     }
+
+    async fn waba_currency(
+        &self,
+        workspace_id: &str,
+        waba_id: &str,
+    ) -> Result<Option<String>, StoreError> {
+        let rows: Vec<ConnectedWabaTargetRow> = self
+            .all_pages(Query::index(ALL_WABAS, ALL_WABAS_PARTITION).between(waba_id, waba_id))
+            .await?;
+        Ok(rows
+            .into_iter()
+            .find(|r| r.workspace_id == workspace_id)
+            .and_then(|r| r.currency))
+    }
 }
 
 #[async_trait]
@@ -250,9 +262,7 @@ impl TemplateAnalyticsStore for DbAnalytics {
         workspace_id: &str,
         waba_id: &str,
     ) -> Result<Vec<String>, StoreError> {
-        let rows: Vec<TemplateStateRow> = self
-            .all_pages(Query::partition(workspace_id).limit(STATE_PAGE_SIZE))
-            .await?;
+        let rows: Vec<TemplateStateRow> = self.all_pages(Query::partition(workspace_id)).await?;
         Ok(rows
             .into_iter()
             .filter(|r| r.waba_id == waba_id)
@@ -359,7 +369,7 @@ impl TemplateAnalyticsStore for DbAnalytics {
             .collect())
     }
 
-    async fn record_webhook_volume(
+    async fn try_record_webhook_volume(
         &self,
         workspace_id: &str,
         waba_id: &str,
@@ -367,46 +377,44 @@ impl TemplateAnalyticsStore for DbAnalytics {
         wamid: &str,
         date: &str,
         at: i64,
-    ) -> Result<bool, StoreError> {
+    ) -> Result<VolumeAttempt, StoreError> {
         let seen_table = self.db.table::<TemplateWebhookVolumeSeenRow>();
         let daily_table = self.db.table::<TemplateWebhookVolumeDailyRow>();
         let seen_key = Key::new(workspace_id, wamid);
         let daily_key = TemplateWebhookVolumeDailyRow::key_of(workspace_id, template_id, date);
-        for _ in 0..WRITE_RETRIES {
-            if seen_table.get(&seen_key).await.map_err(storage)?.is_some() {
-                return Ok(false);
-            }
-            let current = daily_table
-                .get_versioned(&daily_key)
-                .await
-                .map_err(storage)?;
-            let mut tx = Transaction::new().put_if_absent(&TemplateWebhookVolumeSeenRow {
-                workspace_id: workspace_id.to_owned(),
-                wamid: wamid.to_owned(),
-                expires_at: at + SEEN_TTL_SECS,
-            });
-            tx = match current {
-                Some(versioned) => {
-                    let mut next = versioned.item.clone();
-                    next.delivered += 1;
-                    tx.put_if_version(&next, &versioned.version)
-                }
-                None => tx.put_if_absent(&TemplateWebhookVolumeDailyRow {
-                    workspace_id: workspace_id.to_owned(),
-                    waba_id: waba_id.to_owned(),
-                    template_id: template_id.to_owned(),
-                    date: date.to_owned(),
-                    delivered: 1,
-                }),
-            };
-            match self.db.transact(tx).await {
-                Ok(()) => return Ok(true),
-                Err(DbError::ConditionFailed) => continue,
-                Err(e) => return Err(storage(e)),
-            }
+        if seen_table.get(&seen_key).await.map_err(storage)?.is_some() {
+            return Ok(VolumeAttempt::Duplicate);
         }
-        // Another writer may have recorded the same wamid meanwhile.
-        Ok(seen_table.get(&seen_key).await.map_err(storage)?.is_none())
+        let current = daily_table
+            .get_versioned(&daily_key)
+            .await
+            .map_err(storage)?;
+        let mut tx = Transaction::new().put_if_absent(&TemplateWebhookVolumeSeenRow {
+            workspace_id: workspace_id.to_owned(),
+            wamid: wamid.to_owned(),
+            expires_at: at + SEEN_TTL_SECS,
+        });
+        tx = match current {
+            Some(versioned) => {
+                let mut next = versioned.item.clone();
+                next.delivered += 1;
+                tx.put_if_version(&next, &versioned.version)
+            }
+            None => tx.put_if_absent(&TemplateWebhookVolumeDailyRow {
+                workspace_id: workspace_id.to_owned(),
+                waba_id: waba_id.to_owned(),
+                template_id: template_id.to_owned(),
+                date: date.to_owned(),
+                delivered: 1,
+            }),
+        };
+        match self.db.transact(tx).await {
+            Ok(()) => Ok(VolumeAttempt::Counted),
+            // Another writer moved the daily row (or counted this wamid
+            // first): one atomic attempt, the use case decides to retry.
+            Err(DbError::ConditionFailed) => Ok(VolumeAttempt::Conflict),
+            Err(e) => Err(storage(e)),
+        }
     }
 }
 
