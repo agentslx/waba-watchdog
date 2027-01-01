@@ -1,6 +1,7 @@
 //! Repository implementations over the tables API, and the repo Rate Cards.
 
 pub mod builtin_rate_cards;
+pub mod frequency_cap_store;
 pub mod fx_source;
 pub mod fx_store;
 pub mod graph_pricing;

@@ -32,10 +32,11 @@ use infra_auth::SharedVerifier;
 use infra_cipher::Cipher;
 use infra_clock::SharedClock;
 use infra_db::Db;
-use infra_event_bus::EventHandler;
+use infra_event_bus::{EventBus, EventHandler};
 use infra_meta_graph::GraphClient;
 
 use crate::data::builtin_rate_cards::BUILTIN_RATE_CARDS;
+use crate::data::frequency_cap_store::DbFrequencyCapStore;
 use crate::data::fx_source::FxModuleSource;
 use crate::data::fx_store::DbFxRates;
 use crate::data::graph_pricing::GraphPricing;
@@ -119,6 +120,8 @@ pub struct Infra {
     pub cipher: Arc<dyn Cipher>,
     /// Read-only Graph API client (`pricing_analytics`).
     pub graph: GraphClient,
+    /// Publishes Frequency-Cap counts to `alerts`.
+    pub bus: Arc<dyn EventBus>,
 }
 
 fn state(infra: &Infra) -> AppState {
@@ -128,7 +131,9 @@ fn state(infra: &Infra) -> AppState {
         spend: Arc::new(DbSpendStore::new(db.clone())),
         fx: Arc::new(DbFxRates::new(db.clone())),
         pricing: Arc::new(DbPricingStore::new(db.clone())),
-        workspaces: Arc::new(DirectoryInfo::new(db)),
+        workspaces: Arc::new(DirectoryInfo::new(db.clone())),
+        frequency_cap: Arc::new(DbFrequencyCapStore::new(db)),
+        bus: infra.bus.clone(),
         clock: infra.clock.clone(),
         verifier: infra.verifier.clone(),
         book_cache: infra.book_cache.clone(),

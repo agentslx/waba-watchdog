@@ -75,3 +75,11 @@ channel-test-title = Mensagem de teste do WABA Watchdog
 channel-test-body = Este canal está configurado: os Alertas do canal “{ $channel }” chegarão aqui.
 channel-test-link = Gerenciar canais
 channel-footer = Você recebe este Alerta porque este canal foi adicionado a um espaço de trabalho do WABA Watchdog. O WABA Watchdog apenas analisa e recomenda: ele nunca altera nada na sua conta do WhatsApp.
+
+## Frequency-Cap Failure spike (ticket 33): per-WABA window count, cooldown.
+alert-frequency-cap-title = Falhas por limite de frequência aumentaram: WABA { $waba }
+alert-frequency-cap-summary = { $count } mensagens falharam porque o limite de Marketing por usuário da Meta as bloqueou no WABA { $waba } em uma janela de { $window } minutos.
+playbook-frequency-cap-what = Muitas mensagens no WABA { $waba } falharam porque o limite de Marketing por usuário da Meta as bloqueou (falhas por limite de frequência).
+playbook-frequency-cap-why = A Meta limita quantas mensagens Marketing cada pessoa recebe em um curto período. Quando um envio atinge esse limite, a Meta não entrega a mensagem à pessoa, então ela nunca a vê. Isso costuma acontecer depois que um Template é reclassificado como Marketing ou quando uma campanha envia para muitas pessoas de uma vez.
+playbook-step-pause-marketing = Pause ou reduza os envios Marketing até o pico parar. Falhas por limite de frequência significam que a Meta bloqueou essas mensagens como marketing.
+playbook-step-wait-for-cap-reset = Aguarde a janela do limite de Marketing reiniciar antes de enviar novamente para as mesmas pessoas. O limite da Meta é por pessoa em um curto período.

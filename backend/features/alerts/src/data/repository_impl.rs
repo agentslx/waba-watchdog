@@ -8,8 +8,8 @@ use infra_db::{Cursor, Db, Error, Query, Range, Transaction, Version};
 use workspace::directory::{Directory, DirectoryError};
 
 use crate::data::datasources::db_datasource::{
-    ALERTS_BY_KIND, ALERTS_BY_STATE, AlertActiveRow, AlertRow, AlertSignalRow, DUE, DUE_DELIVERIES,
-    DeliveryRow, kind_partition, state_partition,
+    ALERTS_BY_KIND, ALERTS_BY_STATE, AlertActiveRow, AlertFrequencyCapCooldownRow, AlertRow,
+    AlertSignalRow, DUE, DUE_DELIVERIES, DeliveryRow, kind_partition, state_partition,
 };
 use crate::domain::entities::alert::Alert;
 use crate::domain::entities::delivery::Delivery;
@@ -198,6 +198,49 @@ impl AlertRepository for DbAlerts {
                 next => return Ok((out, next.map(encode))),
             }
         }
+    }
+    async fn claim_frequency_cap_cooldown(
+        &self,
+        ws: &str,
+        waba_id: &str,
+        now: i64,
+        secs: i64,
+    ) -> Result<bool, StoreError> {
+        let row = AlertFrequencyCapCooldownRow {
+            workspace_id: ws.to_owned(),
+            waba_id: waba_id.to_owned(),
+            until: now + secs,
+        };
+        let table = self.db.table::<AlertFrequencyCapCooldownRow>();
+        match table.put_if_absent(&row).await {
+            Ok(_) => return Ok(true),
+            Err(Error::ConditionFailed) => {}
+            Err(e) => return Err(storage(e)),
+        }
+        // TTL deletion is lazy in DynamoDB: an ended cooldown may still be
+        // there.
+        let key = AlertFrequencyCapCooldownRow::key_of(ws, waba_id);
+        match table.get_versioned(&key).await.map_err(storage)? {
+            Some(v) if v.item.until <= now => match table.put_if_version(&row, &v.version).await {
+                Ok(_) => Ok(true),
+                Err(Error::ConditionFailed) => Ok(false),
+                Err(e) => Err(storage(e)),
+            },
+            Some(_) => Ok(false),
+            None => Ok(table.put_if_absent(&row).await.is_ok()),
+        }
+    }
+
+    async fn release_frequency_cap_cooldown(
+        &self,
+        ws: &str,
+        waba_id: &str,
+    ) -> Result<(), StoreError> {
+        self.db
+            .table::<AlertFrequencyCapCooldownRow>()
+            .delete(&AlertFrequencyCapCooldownRow::key_of(ws, waba_id))
+            .await
+            .map_err(storage)
     }
 }
 

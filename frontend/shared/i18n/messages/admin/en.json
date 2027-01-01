@@ -580,11 +580,24 @@
         "quality_notify_first_seen": {
           "label": "Send low ratings found on first read",
           "description": "Also send a Medium or Low rating found the first time a Phone Number is read (at connect or on the first poll). When off, it is shown in the app only."
+        },
+        "frequency_cap_failures": {
+          "label": "Frequency-Cap Failures that open an Alert",
+          "description": "A Workspace gets a Frequency-Cap spike Alert when a WABA reaches this many failures in one 15-minute window."
+        },
+        "frequency_cap_window_minutes": {
+          "label": "Frequency-Cap counting window",
+          "description": "Fixed at 15 minutes in this version."
+        },
+        "frequency_cap_cooldown_minutes": {
+          "label": "Frequency-Cap Alert cooldown",
+          "description": "After a Frequency-Cap spike Alert, no new spike Alert is sent for the same WABA during this many minutes."
         }
       },
       "rules": {
         "reclassification": "Reclassification",
-        "quality": "Quality Rating"
+        "quality": "Quality Rating",
+        "frequency_cap": "Frequency-Cap Failures"
       },
       "options": {
         "reclassification_min_severity": {
@@ -638,11 +651,13 @@
         "impending_marketing": "Impending, to Marketing",
         "impending_other": "Impending, to another Category",
         "applied_marketing": "Applied, to Marketing",
-        "applied_other": "Applied, to another Category"
+        "applied_other": "Applied, to another Category",
+        "frequency_cap": "Frequency-Cap Failure spike"
       },
       "alertTypes": {
         "reclassification_impending": "Reclassification coming",
-        "reclassification_applied": "Reclassification applied"
+        "reclassification_applied": "Reclassification applied",
+        "frequency_cap": "Frequency-Cap Failure spike"
       },
       "steps": {
         "lint_wording": "Run a Lint",
@@ -652,7 +667,9 @@
         "resubmit_rewrite": "Resubmit a rewrite",
         "expect_cost": "Expect a higher cost",
         "watch_frequency_cap": "Watch Frequency-Cap Failures",
-        "confirm_use": "Confirm the Template still fits"
+        "confirm_use": "Confirm the Template still fits",
+        "pause_marketing": "Pause Marketing sends",
+        "wait_for_cap_reset": "Wait for the cap window to reset"
       },
       "builtIn": "Built-in",
       "version": "Version {version}",

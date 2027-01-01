@@ -2,7 +2,8 @@
 //! POSTs to the customer's own automation, and its signature.
 //!
 //! Advisory only: the payload carries a *suggested* action (e.g. `pause`)
-//! and its scope (WABA plus Template or Phone Number). WABA Watchdog never performs it; the
+//! and its scope (WABA plus Template or Phone Number). WABA Watchdog never
+//! performs it; the
 //! customer's automation decides. Customer docs: app page
 //! `/alerts/channels/action-webhook` (payload schema, verification, n8n and
 //! Make recipes).
@@ -10,8 +11,9 @@
 //! Schema (version [`SCHEMA_VERSION`]; a breaking change bumps it, new
 //! fields may be added any time): see [`ActionPayload`]. `facts` and the
 //! filled `scope` fields depend on `alert.type` (Reclassification: Template;
-//! `quality_downgrade`: Phone Number). v1 was not published before ticket
-//! 27, so the quality fields joined v1 without a bump.
+//! `quality_downgrade`: Phone Number; `frequency_cap`: WABA). v1 was not
+//! published before ticket 27, so the quality fields joined v1 without a
+//! bump.
 //!
 //! Signature: `X-Watchdog-Signature: v1=<hex HMAC-SHA256(secret,
 //! "<timestamp>.<raw body>")>` with `X-Watchdog-Timestamp: <unix seconds>`
@@ -61,8 +63,8 @@ pub enum ActionKind {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SuggestedAction {
     pub action: ActionKind,
-    /// What the action applies to: `template` | `phone_number` (see the
-    /// payload `scope`).
+    /// What the action applies to: `template` | `phone_number` | `waba`
+    /// (see the payload `scope`).
     pub target: &'static str,
     /// Stable reason code, e.g. `reclassified_to_marketing`.
     pub reason: &'static str,
@@ -79,6 +81,7 @@ pub fn suggest(alert: &Alert) -> SuggestedAction {
             };
             (action, "phone_number", reason)
         }
+        AlertFacts::FrequencyCap(_) => (ActionKind::Pause, "waba", "frequency_cap_spike"),
         AlertFacts::Reclassification(r) => {
             let marketing = r.to_is("MARKETING");
             let (action, reason) = match (alert.kind, marketing) {
@@ -94,7 +97,9 @@ pub fn suggest(alert: &Alert) -> SuggestedAction {
                     (ActionKind::None, "reclassification_announced")
                 }
                 // Not a Reclassification kind; cannot carry these facts.
-                (AlertKind::QualityDowngrade, _) => (ActionKind::None, "reclassified"),
+                (AlertKind::QualityDowngrade, _) | (AlertKind::FrequencyCap, _) => {
+                    (ActionKind::None, "reclassified")
+                }
             };
             (action, "template", reason)
         }
@@ -141,6 +146,14 @@ fn scope(alert: &Alert) -> Scope {
             template_language: None,
             phone_number_id: Some(q.phone.phone_number_id.clone()),
             display_phone_number: q.phone.display_phone_number.clone(),
+        },
+        AlertFacts::FrequencyCap(f) => Scope {
+            waba_id: f.waba_id.clone(),
+            template_id: None,
+            template_name: None,
+            template_language: None,
+            phone_number_id: None,
+            display_phone_number: None,
         },
     }
 }
@@ -198,6 +211,7 @@ pub struct AlertJson {
 pub enum FactsJson {
     Reclassification(ReclassificationFactsJson),
     Quality(QualityFactsJson),
+    FrequencyCap(FrequencyCapFactsJson),
 }
 
 /// Reclassification facts (Meta's Category spelling).
@@ -222,6 +236,15 @@ pub struct QualityFactsJson {
     pub first_seen: bool,
 }
 
+/// Frequency-Cap spike facts (ticket 33).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FrequencyCapFactsJson {
+    pub count: i64,
+    pub window_start: String,
+    pub window_minutes: u32,
+    pub detected_at: String,
+}
+
 fn facts(alert: &Alert) -> FactsJson {
     match &alert.facts {
         AlertFacts::Reclassification(r) => FactsJson::Reclassification(ReclassificationFactsJson {
@@ -236,6 +259,12 @@ fn facts(alert: &Alert) -> FactsJson {
             to_quality: q.to_rating.as_str(),
             detected_at: rfc3339(q.detected_at),
             first_seen: q.first_seen,
+        }),
+        AlertFacts::FrequencyCap(f) => FactsJson::FrequencyCap(FrequencyCapFactsJson {
+            count: f.count,
+            window_start: rfc3339(f.window_start),
+            window_minutes: f.window_minutes,
+            detected_at: rfc3339(f.detected_at),
         }),
     }
 }

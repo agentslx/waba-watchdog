@@ -71,7 +71,8 @@
     "types": {
       "reclassification_impending": "Sắp bị phân loại lại",
       "reclassification_applied": "Đã bị phân loại lại",
-      "quality_downgrade": "Xếp hạng chất lượng giảm"
+      "quality_downgrade": "Xếp hạng chất lượng giảm",
+      "frequency_cap": "Lỗi do giới hạn tần suất tăng vọt"
     },
     "qualityTo": "xuống"
   },
@@ -373,6 +374,18 @@
       "quality_notify_first_seen": {
         "label": "Gửi xếp hạng thấp phát hiện ở lần đọc đầu tiên",
         "description": "Gửi cả xếp hạng trung bình hoặc thấp chúng tôi phát hiện khi đọc số điện thoại lần đầu (khi bạn kết nối WABA hoặc ở lần đồng bộ đầu tiên). Khi tắt, xếp hạng này chỉ hiển thị trong ứng dụng."
+      },
+      "frequency_cap_failures": {
+        "label": "Số lỗi giới hạn tần suất để mở Cảnh báo",
+        "description": "Khi một WABA đạt số lỗi giới hạn tần suất này (tin nhắn bị giới hạn Marketing theo từng người dùng của Meta chặn) trong một cửa sổ 15 phút, một Cảnh báo sẽ mở."
+      },
+      "frequency_cap_window_minutes": {
+        "label": "Cửa sổ đếm lỗi giới hạn tần suất",
+        "description": "Trong phiên bản này, cửa sổ đếm cố định là 15 phút."
+      },
+      "frequency_cap_cooldown_minutes": {
+        "label": "Thời gian chờ giữa các Cảnh báo giới hạn tần suất",
+        "description": "Sau khi một Cảnh báo tăng vọt lỗi giới hạn tần suất mở cho một WABA, không gửi thêm Cảnh báo tăng vọt mới cho WABA đó trong khoảng thời gian này."
       }
     }
   },

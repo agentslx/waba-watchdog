@@ -142,6 +142,15 @@ pub const QUALITY_MIN_RATING: &str = "quality_min_rating";
 /// (connect, first poll). Off by default, like Reclassifications.
 pub const QUALITY_NOTIFY_FIRST_SEEN: &str = "quality_notify_first_seen";
 
+/// Frequency-Cap Failures in one WABA window that open an Alert.
+pub const FREQUENCY_CAP_FAILURES: &str = "frequency_cap_failures";
+/// Window length of the Frequency-Cap counter (minutes). The counter buckets
+/// are fixed 15-minute windows (spec); this setting records the rule.
+pub const FREQUENCY_CAP_WINDOW_MINUTES: &str = "frequency_cap_window_minutes";
+/// Time after a Frequency-Cap spike Alert during which a new spike is not
+/// sent again for the same WABA (minutes).
+pub const FREQUENCY_CAP_COOLDOWN_MINUTES: &str = "frequency_cap_cooldown_minutes";
+
 const SEVERITIES: &[&str] = &["info", "warning", "critical"];
 const QUALITY_RATINGS: &[&str] = &["yellow", "red"];
 
@@ -172,6 +181,36 @@ pub static REGISTRY: &[ThresholdDef] = &[
         key: QUALITY_NOTIFY_FIRST_SEEN,
         rule: "quality",
         kind: ThresholdKind::Bool { default: false },
+    },
+    ThresholdDef {
+        key: FREQUENCY_CAP_FAILURES,
+        rule: "frequency_cap",
+        kind: ThresholdKind::Int {
+            default: 20,
+            min: 1,
+            max: 10_000,
+            unit: Unit::Count,
+        },
+    },
+    ThresholdDef {
+        key: FREQUENCY_CAP_WINDOW_MINUTES,
+        rule: "frequency_cap",
+        kind: ThresholdKind::Int {
+            default: 15,
+            min: 15,
+            max: 15,
+            unit: Unit::Minutes,
+        },
+    },
+    ThresholdDef {
+        key: FREQUENCY_CAP_COOLDOWN_MINUTES,
+        rule: "frequency_cap",
+        kind: ThresholdKind::Int {
+            default: 60,
+            min: 1,
+            max: 1_440,
+            unit: Unit::Minutes,
+        },
     },
 ];
 
@@ -375,5 +414,7 @@ pub fn delivers(alert: &Alert, t: &Thresholds) -> bool {
     match &alert.facts {
         AlertFacts::Reclassification(_) => reclassification_delivers(alert, t),
         AlertFacts::Quality(_) => quality_delivers(alert, t),
+        // The threshold and cooldown were checked when the Alert was created.
+        AlertFacts::FrequencyCap(f) => f.count >= t.int(FREQUENCY_CAP_FAILURES),
     }
 }

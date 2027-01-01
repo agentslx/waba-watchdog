@@ -10,7 +10,9 @@ use infra_i18n::{Args, Catalog, Locale};
 use shared_entities::phone_quality::QualityRating;
 
 use crate::domain::entities::alert::Severity;
-use crate::domain::entities::alert::{Alert, AlertFacts, AlertKind, QualityFacts};
+use crate::domain::entities::alert::{
+    Alert, AlertFacts, AlertKind, FrequencyCapFacts, QualityFacts,
+};
 use crate::domain::entities::message::{
     AppLink, MessageEvent, MessageLabels, MessageLink, OutgoingMessage, RenderedAlert, RenderedStep,
 };
@@ -62,11 +64,16 @@ impl AlertRenderer for CatalogRenderer {
         let r = match &alert.facts {
             AlertFacts::Reclassification(r) => r,
             AlertFacts::Quality(q) => return self.render_quality(q, playbook, loc),
+            AlertFacts::FrequencyCap(f) => {
+                return self.render_frequency_cap(f, playbook, loc);
+            }
         };
         let kind = match alert.kind {
             AlertKind::ReclassificationImpending => "impending",
-            // Quality Alerts carry quality facts (rendered above).
-            AlertKind::ReclassificationApplied | AlertKind::QualityDowngrade => "applied",
+            // Quality and Frequency-Cap Alerts carry their own facts.
+            AlertKind::ReclassificationApplied
+            | AlertKind::QualityDowngrade
+            | AlertKind::FrequencyCap => "applied",
         };
         let from = match &r.from_category {
             Some(c) => category_name(c),
@@ -250,6 +257,58 @@ impl CatalogRenderer {
             title: t("alert-quality-title", base()),
             summary: t("alert-quality-summary", base()),
             what,
+            why: own(custom.and_then(|c| c.why.as_ref()))
+                .unwrap_or_else(|| t(&format!("playbook-{variant}-why"), base())),
+            steps,
+            labels: self.labels(loc),
+        }
+    }
+}
+
+impl CatalogRenderer {
+    fn render_frequency_cap(
+        &self,
+        f: &FrequencyCapFacts,
+        playbook: &Playbook,
+        loc: Locale,
+    ) -> RenderedAlert {
+        let t = |key: &str, args: Args| self.catalog.render(loc, key, &args);
+        let count = f.count.max(0).to_string();
+        let window = f.window_minutes.to_string();
+        let base = || {
+            Args::new()
+                .str("waba", f.waba_id.clone())
+                .str("count", count.clone())
+                .str("window", window.clone())
+        };
+        let variant = playbook.variant.as_str();
+        // Operator texts of this locale replace the built-in ones.
+        let custom = playbook.custom.as_ref().and_then(|c| c.get(loc.tag()));
+        let values = [
+            ("waba", f.waba_id.as_str()),
+            ("count", count.as_str()),
+            ("window", window.as_str()),
+        ];
+        let own = |text: Option<&String>| text.map(|x| fill(x, &values));
+        let steps = playbook
+            .steps
+            .iter()
+            .map(|s| RenderedStep {
+                text: own(custom.and_then(|c| c.steps.get(s.step.key()))).unwrap_or_else(|| {
+                    t(&format!("playbook-step-{}", s.step.as_str()), Args::new())
+                }),
+                link: s.link.clone().map(|l| {
+                    let label = t(&format!("playbook-link-{}", l.kind()), Args::new());
+                    (l, label)
+                }),
+            })
+            .collect();
+        RenderedAlert {
+            locale: loc.tag().to_owned(),
+            title: t("alert-frequency-cap-title", base()),
+            summary: t("alert-frequency-cap-summary", base()),
+            what: own(custom.and_then(|c| c.what.as_ref()))
+                .unwrap_or_else(|| t(&format!("playbook-{variant}-what"), base())),
             why: own(custom.and_then(|c| c.why.as_ref()))
                 .unwrap_or_else(|| t(&format!("playbook-{variant}-why"), base())),
             steps,

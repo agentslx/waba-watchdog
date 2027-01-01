@@ -18,6 +18,9 @@
 //! - `alert_playbook_version`: operator Playbook texts, one immutable row
 //!   per saved version, `<variant>` / `<version:010>` (reverse query =
 //!   newest). Kept: Alerts point at their version.
+//! - `alert_frequency_cap_cooldown`: one cooldown marker per WABA for
+//!   Frequency-Cap spike Alerts, `<workspace>` / `<waba_id>`, TTL at the end
+//!   of the cooldown.
 
 use infra_db::{Entity, Index, Key};
 use serde::{Deserialize, Serialize};
@@ -194,6 +197,31 @@ impl Entity for AlertSignalRow {
 
     fn expires_at(&self) -> Option<i64> {
         Some(self.at + SIGNAL_RETENTION_SECS)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlertFrequencyCapCooldownRow {
+    pub workspace_id: String,
+    pub waba_id: String,
+    pub until: i64,
+}
+
+impl AlertFrequencyCapCooldownRow {
+    pub fn key_of(workspace_id: &str, waba_id: &str) -> Key {
+        Key::new(workspace_id, waba_id)
+    }
+}
+
+impl Entity for AlertFrequencyCapCooldownRow {
+    const TABLE: &'static str = "alert_frequency_cap_cooldown";
+
+    fn key(&self) -> Key {
+        Self::key_of(&self.workspace_id, &self.waba_id)
+    }
+
+    fn expires_at(&self) -> Option<i64> {
+        Some(self.until)
     }
 }
 

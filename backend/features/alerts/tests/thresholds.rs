@@ -186,9 +186,16 @@ fn the_product_registry_is_well_formed() {
             "reclassification_min_severity",
             "reclassification_notify_first_seen",
             "quality_min_rating",
-            "quality_notify_first_seen"
+            "quality_notify_first_seen",
+            "frequency_cap_failures",
+            "frequency_cap_window_minutes",
+            "frequency_cap_cooldown_minutes"
         ]
     );
+    let t = resolve(REGISTRY, &BTreeMap::new(), &BTreeMap::new());
+    assert_eq!(t.int("frequency_cap_failures"), 20);
+    assert_eq!(t.int("frequency_cap_window_minutes"), 15);
+    assert_eq!(t.int("frequency_cap_cooldown_minutes"), 60);
 }
 
 #[test]

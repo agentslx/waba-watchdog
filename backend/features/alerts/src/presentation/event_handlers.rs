@@ -10,6 +10,10 @@
 //!   escalate or resolve (`recovered`) the Phone Number's quality Alert
 //!   (`raise_quality`). Ignored while `alerts` or `quality_monitoring` is
 //!   off for the Workspace.
+//! - `frequency_cap.counted` v1 (from `spend`, ticket 33) -> open a
+//!   Frequency-Cap spike Alert for the WABA when the window count reaches
+//!   the Workspace threshold, with the cooldown in `raise_frequency_cap`.
+//!   Ignored while `alerts` is off for the Workspace.
 //!
 //! Schedule:
 //! - `deliver-alerts` (every 5 minutes) -> due outbox Deliveries (retries,
@@ -19,11 +23,14 @@ use async_trait::async_trait;
 use infra_event_bus::{Envelope, EventHandler, HandlerError};
 use infra_runtime::{ScheduleEvent, ScheduleHandler};
 use shared_entities::flag_catalog::{ALERTS, QUALITY_MONITORING};
+use shared_entities::frequency_cap::{self, FrequencyCapCounted};
 use shared_entities::phone_quality::{self, PhoneQualityChanged};
 use shared_entities::reclassification::{self, ReclassificationDetected};
 
 use crate::domain::usecases::deliver::{deliver_all, deliver_due};
-use crate::domain::usecases::raise_alert::{Raised, raise_quality, raise_reclassification};
+use crate::domain::usecases::raise_alert::{
+    Raised, raise_frequency_cap, raise_quality, raise_reclassification,
+};
 use crate::presentation::lambda_handler::AppState;
 
 /// Schedule name of the outbox run.
@@ -79,6 +86,21 @@ impl EventHandler for OnAlertsEvent {
             if let Raised::Resolved { alert_id } = &raised {
                 tracing::info!(alert_id = %alert_id, "quality Alert resolved: rating recovered");
             }
+            self.first_attempt(raised, now).await;
+        } else if e.event_type == frequency_cap::event_types::FREQUENCY_CAP_COUNTED
+            && e.version == frequency_cap::VERSION
+        {
+            let s: FrequencyCapCounted = e.decode()?;
+            if !self.state.flags.enabled(ALERTS, &s.workspace_id).await {
+                return Ok(());
+            }
+            let now = self.state.clock.now();
+            let signal_id = if e.id.is_empty() {
+                s.event_id()
+            } else {
+                e.id.clone()
+            };
+            let raised = raise_frequency_cap(&self.state.raise_deps(), &signal_id, &s, now).await?;
             self.first_attempt(raised, now).await;
         }
         Ok(())

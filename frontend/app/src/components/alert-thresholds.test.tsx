@@ -117,8 +117,8 @@ describe("AlertThresholds", () => {
 
   it("skips thresholds the catalog does not name yet", async () => {
     api.addThreshold({
-      key: "frequency_cap_failures",
-      rule: "frequency_cap",
+      key: "later_ticket_threshold",
+      rule: "budget",
       kind: "int",
       min: 1,
       max: 1000,
@@ -132,7 +132,7 @@ describe("AlertThresholds", () => {
     renderWith();
     await screen.findByRole("form", { name: APP_MESSAGES.en.alertThresholds.items[SEVERITY].label });
     expect(screen.getAllByRole("form")).toHaveLength(2);
-    expect(screen.queryByText(/frequency_cap_failures/)).toBeNull();
+    expect(screen.queryByText(/later_ticket_threshold/)).toBeNull();
   });
 
   it("shows the not available state when the feature is off", async () => {

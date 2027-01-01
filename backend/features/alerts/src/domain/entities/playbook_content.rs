@@ -13,6 +13,7 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+use shared_entities::frequency_cap::FrequencyCapCounted;
 use shared_entities::phone_quality::{PhoneQualityChanged, QualityChangeKind, QualityRating};
 use shared_entities::reclassification::{ReclassificationDetected, ReclassificationKind};
 
@@ -198,6 +199,17 @@ pub struct PlaybookVersion {
 /// Phone Number `+1 555 0100`, GREEN -> YELLOW / RED).
 pub fn sample_alert(variant: PlaybookVariant, now: i64) -> Alert {
     let id = format!("{:010}preview", now.max(0));
+    if variant == PlaybookVariant::FrequencyCap {
+        let s = FrequencyCapCounted {
+            workspace_id: "preview".into(),
+            waba_id: "1001".into(),
+            occurred_at: now,
+            window_start: now - now.rem_euclid(900),
+            window_minutes: 15,
+            count: 20,
+        };
+        return Alert::from_frequency_cap(id, "preview", &s, now);
+    }
     let to_rating = match variant {
         PlaybookVariant::QualityYellow => Some(QualityRating::Yellow),
         PlaybookVariant::QualityRed => Some(QualityRating::Red),
@@ -231,7 +243,8 @@ pub fn sample_alert(variant: PlaybookVariant, now: i64) -> Alert {
         }
         PlaybookVariant::AppliedOther
         | PlaybookVariant::QualityYellow
-        | PlaybookVariant::QualityRed => (ReclassificationKind::Applied, "MARKETING", "UTILITY"),
+        | PlaybookVariant::QualityRed
+        | PlaybookVariant::FrequencyCap => (ReclassificationKind::Applied, "MARKETING", "UTILITY"),
     };
     let s = ReclassificationDetected {
         workspace_id: "preview".into(),

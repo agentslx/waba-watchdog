@@ -17,6 +17,7 @@ use std::sync::Arc;
 
 use infra_cipher::Keyring;
 use infra_db::DbConfig;
+use infra_event_bus::{EventBus, MemoryBus};
 use infra_fx::FxRates;
 use infra_meta_graph::GraphClient;
 
@@ -26,6 +27,7 @@ pub struct Config {
     pub db: DbConfig,
     pub fx_base_url: String,
     pub meta_graph_url: String,
+    pub event_bus_topic_arn: Option<String>,
 }
 
 /// `FX_BASE_URL` from any variable source (tests): https, or http only for
@@ -51,10 +53,15 @@ impl Config {
             .map(|v| v.trim().trim_end_matches('/').to_owned())
             .filter(|v| !v.is_empty())
             .unwrap_or_else(|| infra_meta_graph::DEFAULT_BASE_URL.to_owned());
+        let event_bus_topic_arn = std::env::var("EVENT_BUS_TOPIC_ARN")
+            .ok()
+            .map(|v| v.trim().to_owned())
+            .filter(|v| !v.is_empty());
         Ok(Config {
             db: DbConfig::from_env()?,
             fx_base_url: fx_base_url_in(|k| std::env::var(k).ok(), infra_env::deployed())?,
             meta_graph_url,
+            event_bus_topic_arn,
         })
     }
 }
@@ -70,6 +77,10 @@ impl Infra {
             http.clone(),
             &config.fx_base_url,
         ));
+        let bus: Arc<dyn EventBus> = match &config.event_bus_topic_arn {
+            Some(arn) => Arc::new(infra_event_bus::sns::SnsBus::from_env(arn).await),
+            None => Arc::new(MemoryBus::new()),
+        };
         Ok(Infra {
             db: config.db.connect().await?,
             verifier: infra_auth::from_env().await?,
@@ -78,6 +89,7 @@ impl Infra {
             fx_rates,
             cipher: Arc::new(Keyring::parse(&keys)?),
             graph: GraphClient::new(http, &config.meta_graph_url),
+            bus,
         })
     }
 }

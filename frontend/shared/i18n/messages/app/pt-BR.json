@@ -71,7 +71,8 @@
     "types": {
       "reclassification_impending": "Reclassificação prevista",
       "reclassification_applied": "Reclassificação aplicada",
-      "quality_downgrade": "Classificação de qualidade caiu"
+      "quality_downgrade": "Classificação de qualidade caiu",
+      "frequency_cap": "Aumento de falhas por limite de frequência"
     },
     "qualityTo": "para"
   },
@@ -373,6 +374,18 @@
       "quality_notify_first_seen": {
         "label": "Enviar classificações baixas encontradas na primeira leitura",
         "description": "Envia também uma classificação média ou baixa que encontramos na primeira leitura de um número de telefone (ao conectar uma WABA ou na primeira consulta). Desativado, ela aparece só no app."
+      },
+      "frequency_cap_failures": {
+        "label": "Falhas por limite de frequência que abrem um Alerta",
+        "description": "Quando um WABA atinge essa quantidade de falhas por limite de frequência (mensagens bloqueadas pelo limite de Marketing por usuário da Meta) em uma janela de 15 minutos, um Alerta é aberto."
+      },
+      "frequency_cap_window_minutes": {
+        "label": "Janela de contagem de falhas por limite de frequência",
+        "description": "Nesta versão, a janela de contagem é fixa em 15 minutos."
+      },
+      "frequency_cap_cooldown_minutes": {
+        "label": "Espera entre Alertas de limite de frequência",
+        "description": "Depois que um Alerta de aumento de falhas por limite de frequência é aberto para um WABA, nenhum novo Alerta desse tipo é enviado para esse WABA durante esse período."
       }
     }
   },

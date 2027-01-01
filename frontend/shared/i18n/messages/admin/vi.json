@@ -580,11 +580,24 @@
         "quality_notify_first_seen": {
           "label": "Gửi xếp hạng thấp phát hiện ở lần đọc đầu tiên",
           "description": "Gửi cả xếp hạng trung bình hoặc thấp phát hiện khi đọc số điện thoại lần đầu (lúc kết nối hoặc lần thăm dò đầu tiên). Khi tắt, chỉ hiển thị trong ứng dụng."
+        },
+        "frequency_cap_failures": {
+          "label": "Số lỗi giới hạn tần suất để mở Cảnh báo",
+          "description": "Không gian làm việc nhận Cảnh báo tăng vọt lỗi giới hạn tần suất khi một WABA đạt số lỗi này trong một cửa sổ 15 phút."
+        },
+        "frequency_cap_window_minutes": {
+          "label": "Cửa sổ đếm lỗi giới hạn tần suất",
+          "description": "Cố định 15 phút trong phiên bản này."
+        },
+        "frequency_cap_cooldown_minutes": {
+          "label": "Thời gian chờ của Cảnh báo giới hạn tần suất",
+          "description": "Sau một Cảnh báo tăng vọt lỗi giới hạn tần suất, không gửi Cảnh báo tăng vọt mới cho cùng WABA trong số phút này."
         }
       },
       "rules": {
         "reclassification": "Phân loại lại",
-        "quality": "Xếp hạng chất lượng"
+        "quality": "Xếp hạng chất lượng",
+        "frequency_cap": "Lỗi do giới hạn tần suất"
       },
       "options": {
         "reclassification_min_severity": {
@@ -638,11 +651,13 @@
         "impending_marketing": "Sắp áp dụng, chuyển sang Marketing",
         "impending_other": "Sắp áp dụng, chuyển sang danh mục khác",
         "applied_marketing": "Đã áp dụng, chuyển sang Marketing",
-        "applied_other": "Đã áp dụng, chuyển sang danh mục khác"
+        "applied_other": "Đã áp dụng, chuyển sang danh mục khác",
+        "frequency_cap": "Lỗi do giới hạn tần suất tăng vọt"
       },
       "alertTypes": {
         "reclassification_impending": "Sắp bị phân loại lại",
-        "reclassification_applied": "Đã bị phân loại lại"
+        "reclassification_applied": "Đã bị phân loại lại",
+        "frequency_cap": "Lỗi do giới hạn tần suất tăng vọt"
       },
       "steps": {
         "lint_wording": "Kiểm tra bằng Lint",
@@ -652,7 +667,9 @@
         "resubmit_rewrite": "Gửi lại bản viết lại",
         "expect_cost": "Chuẩn bị cho chi phí cao hơn",
         "watch_frequency_cap": "Theo dõi lỗi do giới hạn tần suất",
-        "confirm_use": "Xác nhận mẫu tin nhắn vẫn phù hợp"
+        "confirm_use": "Xác nhận mẫu tin nhắn vẫn phù hợp",
+        "pause_marketing": "Tạm dừng gửi Marketing",
+        "wait_for_cap_reset": "Chờ cửa sổ giới hạn đặt lại"
       },
       "builtIn": "Tích hợp sẵn",
       "version": "Phiên bản {version}",

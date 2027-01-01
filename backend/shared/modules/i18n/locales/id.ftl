@@ -71,3 +71,11 @@ channel-test-title = Pesan uji dari WABA Watchdog
 channel-test-body = Saluran ini sudah siap: Peringatan untuk saluran “{ $channel }” akan masuk ke sini.
 channel-test-link = Kelola saluran
 channel-footer = Anda menerima Peringatan ini karena saluran ini ditambahkan ke ruang kerja WABA Watchdog. WABA Watchdog hanya menganalisis dan memberi saran: kami tidak pernah mengubah apa pun di akun WhatsApp Anda.
+
+## Frequency-Cap Failure spike (ticket 33): per-WABA window count, cooldown.
+alert-frequency-cap-title = Kegagalan batas frekuensi melonjak: WABA { $waba }
+alert-frequency-cap-summary = { $count } pesan gagal karena batas Marketing per pengguna dari Meta memblokirnya di WABA { $waba } dalam jendela { $window } menit.
+playbook-frequency-cap-what = Banyak pesan di WABA { $waba } gagal karena batas Marketing per pengguna dari Meta memblokirnya (kegagalan batas frekuensi).
+playbook-frequency-cap-why = Meta membatasi berapa banyak pesan Marketing yang diterima setiap orang dalam waktu singkat. Saat pengiriman mencapai batas itu, Meta tidak mengirimkan pesan kepada orang tersebut, sehingga mereka tidak pernah melihatnya. Ini sering terjadi setelah Template direklasifikasi menjadi Marketing atau saat kampanye mengirim ke banyak orang sekaligus.
+playbook-step-pause-marketing = Hentikan sementara atau perlambat pengiriman Marketing sampai lonjakan berhenti. Kegagalan batas frekuensi berarti Meta memblokir pesan-pesan ini sebagai pemasaran.
+playbook-step-wait-for-cap-reset = Tunggu jendela batas Marketing direset sebelum mengirim lagi ke orang yang sama. Batas dari Meta berlaku per orang dalam waktu singkat.

@@ -71,7 +71,8 @@
     "types": {
       "reclassification_impending": "Reclassification coming",
       "reclassification_applied": "Reclassification applied",
-      "quality_downgrade": "Quality Rating dropped"
+      "quality_downgrade": "Quality Rating dropped",
+      "frequency_cap": "Frequency-Cap Failure spike"
     },
     "qualityTo": "to"
   },
@@ -373,6 +374,18 @@
       "quality_notify_first_seen": {
         "label": "Send low ratings found on the first read",
         "description": "Also send a Medium or Low rating we find the first time we read a Phone Number (when you connect a WABA or at its first poll). When off, it is shown in the app only."
+      },
+      "frequency_cap_failures": {
+        "label": "Frequency-Cap Failures that open an Alert",
+        "description": "When a WABA reaches this many Frequency-Cap Failures (messages blocked by Meta's per-user Marketing cap) in one 15-minute window, an Alert opens."
+      },
+      "frequency_cap_window_minutes": {
+        "label": "Frequency-Cap counting window",
+        "description": "The counting window is fixed at 15 minutes in this version."
+      },
+      "frequency_cap_cooldown_minutes": {
+        "label": "Frequency-Cap Alert cooldown",
+        "description": "After a Frequency-Cap spike Alert opens for a WABA, no new spike Alert is sent for that WABA during this time."
       }
     }
   },

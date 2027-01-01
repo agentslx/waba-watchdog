@@ -1,8 +1,11 @@
 //! Non-HTTP entry points of the `spend` Lambda.
 //!
 //! - SNS `observation.message_status` v2 (from `ingest`) -> per-message
-//!   billing state and the Estimated Spend counters. Errors return
-//!   `HandlerError` so SNS retries; the handler is idempotent (bill once).
+//!   billing state and the Estimated Spend counters. A failed status with
+//!   error 131049 (Frequency-Cap Failure) also counts in its WABA's 15-minute
+//!   window and publishes `frequency_cap.counted` (ticket 33). Errors return
+//!   `HandlerError` so SNS retries; the handler is idempotent (bill once,
+//!   count once).
 //! - Schedule `update-fx` (daily, ticket 30) -> fetch today's ECB rates once
 //!   and store them globally (idempotent; skip when the date is stored).
 
@@ -12,6 +15,7 @@ use async_trait::async_trait;
 use infra_clock::SharedClock;
 use infra_event_bus::{Envelope, EventHandler, HandlerError};
 use infra_runtime::{ScheduleEvent, ScheduleHandler};
+use shared_entities::frequency_cap::{self, FrequencyCapCounted};
 use shared_entities::observation::{self, MessageStatus};
 
 use crate::domain::repositories::{FxRateRepository, FxRateSource};
@@ -44,6 +48,61 @@ impl EventHandler for OnSpendEvent {
                 &status,
             )
             .await?;
+            if status.is_frequency_cap_failure() {
+                self.count_frequency_cap(&workspace_id, &status).await?;
+            }
+        }
+        Ok(())
+    }
+}
+
+impl OnSpendEvent {
+    async fn count_frequency_cap(
+        &self,
+        workspace_id: &str,
+        status: &MessageStatus,
+    ) -> Result<(), HandlerError> {
+        let Some(count) = self
+            .state
+            .frequency_cap
+            .count_failure(
+                workspace_id,
+                &status.waba_id,
+                &status.wamid,
+                status.timestamp,
+            )
+            .await?
+        else {
+            return Ok(());
+        };
+        let counted = FrequencyCapCounted {
+            workspace_id: workspace_id.to_owned(),
+            waba_id: status.waba_id.clone(),
+            occurred_at: status.timestamp,
+            window_start: frequency_cap::window_start(status.timestamp),
+            window_minutes: frequency_cap::WINDOW_MINUTES as u32,
+            count,
+        };
+        let envelope = Envelope::new(
+            frequency_cap::event_types::FREQUENCY_CAP_COUNTED,
+            frequency_cap::VERSION,
+            status.timestamp,
+            &counted,
+        )?
+        .with_id(frequency_cap::failed_event_id(
+            workspace_id,
+            &status.waba_id,
+            &status.wamid,
+        ))
+        .workspace(workspace_id);
+        if let Err(err) = self.state.bus.publish(&envelope).await {
+            // Let an SNS retry count this message again.
+            let _ = self
+                .state
+                .frequency_cap
+                .forget_failure(workspace_id, &status.wamid)
+                .await;
+            return Err(Box::new(err));
         }
         Ok(())
     }

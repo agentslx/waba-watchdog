@@ -26,16 +26,19 @@ pub enum PlaybookVariant {
     QualityYellow,
     /// Quality Rating down to RED (Low).
     QualityRed,
+    /// Frequency-Cap Failures spiked on a WABA (ticket 33).
+    FrequencyCap,
 }
 
 impl PlaybookVariant {
-    pub const ALL: [PlaybookVariant; 6] = [
+    pub const ALL: [PlaybookVariant; 7] = [
         PlaybookVariant::ImpendingMarketing,
         PlaybookVariant::ImpendingOther,
         PlaybookVariant::AppliedMarketing,
         PlaybookVariant::AppliedOther,
         PlaybookVariant::QualityYellow,
         PlaybookVariant::QualityRed,
+        PlaybookVariant::FrequencyCap,
     ];
 
     /// Wire and storage name (`impending_marketing`, ...).
@@ -47,6 +50,7 @@ impl PlaybookVariant {
             Self::AppliedOther => "applied_other",
             Self::QualityYellow => "quality_yellow",
             Self::QualityRed => "quality_red",
+            Self::FrequencyCap => "frequency_cap",
         }
     }
 
@@ -60,6 +64,7 @@ impl PlaybookVariant {
             Self::ImpendingMarketing | Self::ImpendingOther => AlertKind::ReclassificationImpending,
             Self::AppliedMarketing | Self::AppliedOther => AlertKind::ReclassificationApplied,
             Self::QualityYellow | Self::QualityRed => AlertKind::QualityDowngrade,
+            Self::FrequencyCap => AlertKind::FrequencyCap,
         }
     }
 
@@ -94,6 +99,11 @@ impl PlaybookVariant {
                 Step::CheckQualityInsights,
                 Step::ReviewPhoneNumber,
             ],
+            Self::FrequencyCap => &[
+                Step::PauseMarketing,
+                Step::WaitForCapReset,
+                Step::CheckOptIn,
+            ],
         }
     }
 
@@ -106,6 +116,7 @@ impl PlaybookVariant {
             Self::AppliedOther => "applied-other",
             Self::QualityYellow => "quality-yellow",
             Self::QualityRed => "quality-red",
+            Self::FrequencyCap => "frequency-cap",
         }
     }
 }
@@ -139,10 +150,14 @@ pub enum Step {
     CheckQualityInsights,
     /// Look at the Phone Number and its rating here.
     ReviewPhoneNumber,
+    /// Pause or slow down Marketing sends while messages hit the cap.
+    PauseMarketing,
+    /// Wait for the marketing cap window to reset before sending again.
+    WaitForCapReset,
 }
 
 impl Step {
-    pub const ALL: [Step; 13] = [
+    pub const ALL: [Step; 15] = [
         Step::LintWording,
         Step::SplitPromotion,
         Step::ReviewTemplate,
@@ -156,6 +171,8 @@ impl Step {
         Step::CheckOptIn,
         Step::CheckQualityInsights,
         Step::ReviewPhoneNumber,
+        Step::PauseMarketing,
+        Step::WaitForCapReset,
     ];
 
     /// Wire and storage name (`lint_wording`, ...).
@@ -174,6 +191,8 @@ impl Step {
             Self::CheckOptIn => "check_opt_in",
             Self::CheckQualityInsights => "check_quality_insights",
             Self::ReviewPhoneNumber => "review_phone_number",
+            Self::PauseMarketing => "pause_marketing",
+            Self::WaitForCapReset => "wait_for_cap_reset",
         }
     }
 
@@ -197,6 +216,8 @@ impl Step {
             Self::CheckOptIn => "check-opt-in",
             Self::CheckQualityInsights => "check-quality-insights",
             Self::ReviewPhoneNumber => "review-phone-number",
+            Self::PauseMarketing => "pause-marketing",
+            Self::WaitForCapReset => "wait-for-cap-reset",
         }
     }
 }
@@ -286,13 +307,14 @@ pub fn variant_for(alert: &Alert) -> PlaybookVariant {
             QualityRating::Red => PlaybookVariant::QualityRed,
             _ => PlaybookVariant::QualityYellow,
         },
+        AlertFacts::FrequencyCap(_) => PlaybookVariant::FrequencyCap,
         AlertFacts::Reclassification(r) => match (alert.kind, r.to_is("MARKETING")) {
             (AlertKind::ReclassificationImpending, true) => PlaybookVariant::ImpendingMarketing,
             (AlertKind::ReclassificationImpending, false) => PlaybookVariant::ImpendingOther,
             (AlertKind::ReclassificationApplied, true) => PlaybookVariant::AppliedMarketing,
-            (AlertKind::ReclassificationApplied, false) | (AlertKind::QualityDowngrade, _) => {
-                PlaybookVariant::AppliedOther
-            }
+            (AlertKind::ReclassificationApplied, false)
+            | (AlertKind::QualityDowngrade, _)
+            | (AlertKind::FrequencyCap, _) => PlaybookVariant::AppliedOther,
         },
     }
 }
@@ -317,6 +339,17 @@ pub fn playbook_for(alert: &Alert) -> Playbook {
                             .then(|| phone.clone())
                             .flatten(),
                     })
+                    .collect(),
+                custom: None,
+            };
+        }
+        AlertFacts::FrequencyCap(_) => {
+            return Playbook {
+                variant,
+                steps: variant
+                    .steps()
+                    .iter()
+                    .map(|&step| PlaybookStep { step, link: None })
                     .collect(),
                 custom: None,
             };

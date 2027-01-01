@@ -95,6 +95,23 @@ pub trait AlertRepository: Send + Sync {
         cursor: Option<&str>,
         limit: usize,
     ) -> Result<(Vec<Alert>, Option<String>), StoreError>;
+
+    /// Claims the Frequency-Cap spike cooldown of one WABA for `secs`.
+    /// `false` while a cooldown is still running.
+    async fn claim_frequency_cap_cooldown(
+        &self,
+        workspace_id: &str,
+        waba_id: &str,
+        now: i64,
+        secs: i64,
+    ) -> Result<bool, StoreError>;
+
+    /// Releases the cooldown after the Alert could not be saved (SNS retry).
+    async fn release_frequency_cap_cooldown(
+        &self,
+        workspace_id: &str,
+        waba_id: &str,
+    ) -> Result<(), StoreError>;
 }
 
 /// The outbox.

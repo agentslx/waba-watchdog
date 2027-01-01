@@ -71,7 +71,8 @@
     "types": {
       "reclassification_impending": "Reklasifikasi akan terjadi",
       "reclassification_applied": "Reklasifikasi diterapkan",
-      "quality_downgrade": "Rating kualitas turun"
+      "quality_downgrade": "Rating kualitas turun",
+      "frequency_cap": "Lonjakan kegagalan batas frekuensi"
     },
     "qualityTo": "menjadi"
   },
@@ -373,6 +374,18 @@
       "quality_notify_first_seen": {
         "label": "Kirim peringkat rendah yang ditemukan pada pembacaan pertama",
         "description": "Kirim juga peringkat sedang atau rendah yang kami temukan saat pertama kali membaca nomor telepon (saat Anda menghubungkan WABA atau pada polling pertamanya). Jika nonaktif, peringkat tersebut hanya ditampilkan di aplikasi."
+      },
+      "frequency_cap_failures": {
+        "label": "Kegagalan batas frekuensi yang membuka Alert",
+        "description": "Saat sebuah WABA mencapai sebanyak ini kegagalan batas frekuensi (pesan yang diblokir batas Marketing per pengguna dari Meta) dalam jendela 15 menit, sebuah Alert dibuka."
+      },
+      "frequency_cap_window_minutes": {
+        "label": "Jendela penghitungan kegagalan batas frekuensi",
+        "description": "Pada versi ini, jendela penghitungan tetap 15 menit."
+      },
+      "frequency_cap_cooldown_minutes": {
+        "label": "Jeda antar-Alert batas frekuensi",
+        "description": "Setelah Alert lonjakan kegagalan batas frekuensi dibuka untuk sebuah WABA, tidak ada Alert lonjakan baru untuk WABA itu selama waktu ini."
       }
     }
   },

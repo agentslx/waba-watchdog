@@ -16,10 +16,10 @@ import type { Auth } from "./auth/context";
 import { config } from "./config";
 
 export type AlertState = "open" | "acknowledged" | "resolved";
-export type AlertType = "reclassification_impending" | "reclassification_applied" | "quality_downgrade";
+export type AlertType = "reclassification_impending" | "reclassification_applied" | "quality_downgrade" | "frequency_cap";
 export type AlertSeverity = "info" | "warning" | "critical";
 export const ALERT_STATES: AlertState[] = ["open", "acknowledged", "resolved"];
-export const ALERT_TYPES: AlertType[] = ["reclassification_impending", "reclassification_applied", "quality_downgrade"];
+export const ALERT_TYPES: AlertType[] = ["reclassification_impending", "reclassification_applied", "quality_downgrade", "frequency_cap"];
 
 /** The Phone Number a quality Alert is about. */
 export interface AlertPhoneNumber {

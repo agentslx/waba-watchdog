@@ -396,9 +396,11 @@ export const domains: DomainSpec[] = [
   {
     // Product-only (ADR-0008): Rate Card versions and the pricing engine
     // (ticket 28), Estimated Spend (ticket 29), daily ECB FX rates and
-    // read-time Workspace Currency conversion (ticket 30). Seeds the repo
-    // Rate Card CSVs at cold start; operators upload new versions (audited).
+    // read-time Workspace Currency conversion (ticket 30), Frequency-Cap
+    // Failure counts (ticket 33: publishes `frequency_cap.counted`). Seeds the
+    // repo Rate Card CSVs at cold start; operators upload new versions (audited).
     name: "spend",
+    publishes: true,
     // `cipher_master_keys` opens the stored Meta tokens for `pricing_analytics`
     // polling (ticket 31).
     secrets: ["auth_verification_keys", "cipher_master_keys"],
@@ -409,6 +411,9 @@ export const domains: DomainSpec[] = [
       message_billing: "readwrite",
       service_month: "readwrite",
       spend_day: "readwrite",
+      // Frequency-Cap Failure counts per WABA and 15-minute window (ticket 33).
+      frequency_cap_failure: "readwrite",
+      frequency_cap_window_count: "readwrite",
       fx_rate: "readwrite",
       // `pricing_analytics` polling and daily reconcile (ticket 31): connected
       // WABAs and tokens (read), Coverage Watermark, Meta-Reported Spend.
@@ -512,8 +517,13 @@ export const domains: DomainSpec[] = [
     secrets: ["auth_verification_keys", "cipher_master_keys", "telegram_bot_token"],
     sendsEmail: true,
     // + `phone_quality.changed` from ingest (ticket 27: quality downgrade
-    // Alerts, auto-resolved on recovery).
-    subscribes: ["reclassification.detected", "phone_quality.changed"],
+    // Alerts, auto-resolved on recovery) and `frequency_cap.counted` from
+    // spend (ticket 33: Frequency-Cap Failure spike Alerts).
+    subscribes: [
+      "reclassification.detected",
+      "phone_quality.changed",
+      "frequency_cap.counted",
+    ],
     schedules: [{ name: "deliver-alerts", expression: "rate(5 minutes)" }],
     tables: {
       // Owner (recipient, language), time zone, the caller's Workspace
@@ -540,6 +550,8 @@ export const domains: DomainSpec[] = [
       alert_threshold_default: "readwrite",
       alert_threshold_override: "readwrite",
       alert_playbook_version: "readwrite",
+      // Frequency-Cap spike cooldown per WABA (ticket 33).
+      alert_frequency_cap_cooldown: "readwrite",
       [AUDIT_ENTRY]: "readwrite",
     },
     env: (ctx) => ({

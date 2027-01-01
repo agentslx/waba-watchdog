@@ -71,7 +71,8 @@
     "types": {
       "reclassification_impending": "即将重新分类",
       "reclassification_applied": "已重新分类",
-      "quality_downgrade": "质量评级下降"
+      "quality_downgrade": "质量评级下降",
+      "frequency_cap": "频次上限失败激增"
     },
     "qualityTo": "降至"
   },
@@ -373,6 +374,18 @@
       "quality_notify_first_seen": {
         "label": "发送首次读取时发现的低评级",
         "description": "同时发送我们首次读取电话号码时发现的中等或低质量评级（在您连接 WABA 时或首次轮询时）。关闭后，仅在应用中显示。"
+      },
+      "frequency_cap_failures": {
+        "label": "触发 Alert 的频次上限失败次数",
+        "description": "当一个 WABA 在 15 分钟窗口内达到该数量的频次上限失败（消息被 Meta 的单用户 Marketing 上限拦截）时，会打开一个 Alert。"
+      },
+      "frequency_cap_window_minutes": {
+        "label": "频次上限失败统计窗口",
+        "description": "此版本中统计窗口固定为 15 分钟。"
+      },
+      "frequency_cap_cooldown_minutes": {
+        "label": "频次上限 Alert 冷却时间",
+        "description": "一个 WABA 的频次上限激增 Alert 打开后，在此时间内不会再为该 WABA 发送新的激增 Alert。"
       }
     }
   },

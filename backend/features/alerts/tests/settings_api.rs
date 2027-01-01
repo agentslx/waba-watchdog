@@ -360,7 +360,8 @@ async fn the_editor_lists_variants_with_built_in_texts_in_every_locale() {
             "applied_marketing",
             "applied_other",
             "quality_yellow",
-            "quality_red"
+            "quality_red",
+            "frequency_cap"
         ]
     );
     assert_eq!(items[2]["alert_type"], "reclassification_applied");

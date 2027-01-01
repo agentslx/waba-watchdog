@@ -30,10 +30,12 @@ use axum::{Json, Router};
 use chrono::NaiveDate;
 use infra_auth::{AdminUser, AuthUser, SharedVerifier};
 use infra_clock::SharedClock;
+use infra_event_bus::EventBus;
 use infra_runtime::http::{error_response as error, json_body};
 
 use crate::RateCardBookCache;
 use crate::domain::entities::rate_card::{MAX_CSV_BYTES, Operator, RateCardBook};
+use crate::domain::frequency_cap::FrequencyCapStore;
 use crate::domain::repositories::{
     Dimension, FxRateRepository, MAX_DAYS_RANGE, PricingStore, RateCardRepository, RepoError,
     SpendStore, WorkspaceInfo, WorkspaceSettingsInfo,
@@ -60,6 +62,8 @@ pub struct AppState {
     pub fx: Arc<dyn FxRateRepository>,
     pub pricing: Arc<dyn PricingStore>,
     pub workspaces: Arc<dyn WorkspaceInfo>,
+    pub frequency_cap: Arc<dyn FrequencyCapStore>,
+    pub bus: Arc<dyn EventBus>,
     pub clock: SharedClock,
     pub verifier: SharedVerifier,
     pub book_cache: RateCardBookCache,

@@ -4,6 +4,7 @@
 //! [`Alert::dedupe_key`] and `usecases::raise_alert`).
 
 use serde::{Deserialize, Serialize};
+use shared_entities::frequency_cap::FrequencyCapCounted;
 use shared_entities::phone_quality::{PhoneQualityChanged, QualityRating};
 use shared_entities::reclassification::{ReclassificationDetected, ReclassificationKind};
 
@@ -20,13 +21,16 @@ pub enum AlertKind {
     /// A Phone Number's Quality Rating went down (ticket 27). Resolves
     /// itself when the rating recovers.
     QualityDowngrade,
+    /// Frequency-Cap Failures spiked in a WABA's window (ticket 33).
+    FrequencyCap,
 }
 
 impl AlertKind {
-    pub const ALL: [AlertKind; 3] = [
+    pub const ALL: [AlertKind; 4] = [
         AlertKind::ReclassificationImpending,
         AlertKind::ReclassificationApplied,
         AlertKind::QualityDowngrade,
+        AlertKind::FrequencyCap,
     ];
 
     /// Wire and catalog name (`reclassification_impending`, ...).
@@ -35,6 +39,7 @@ impl AlertKind {
             Self::ReclassificationImpending => "reclassification_impending",
             Self::ReclassificationApplied => "reclassification_applied",
             Self::QualityDowngrade => "quality_downgrade",
+            Self::FrequencyCap => "frequency_cap",
         }
     }
 
@@ -210,12 +215,25 @@ impl QualityFacts {
     }
 }
 
+/// What `spend` counted for a WABA's Frequency-Cap Failure window.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FrequencyCapFacts {
+    pub waba_id: String,
+    /// Failures in this WABA and window when the Alert opened.
+    pub count: i64,
+    /// Start of the fixed 15-minute window (Unix seconds).
+    pub window_start: i64,
+    pub window_minutes: u32,
+    pub detected_at: i64,
+}
+
 /// Facts per Alert type.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "type")]
 pub enum AlertFacts {
     Reclassification(ReclassificationFacts),
     Quality(QualityFacts),
+    FrequencyCap(FrequencyCapFacts),
 }
 
 /// Meta's appeal window for a Reclassification (days after it applied).
@@ -295,14 +313,21 @@ impl Alert {
     pub fn reclassification(&self) -> Option<&ReclassificationFacts> {
         match &self.facts {
             AlertFacts::Reclassification(r) => Some(r),
-            AlertFacts::Quality(_) => None,
+            AlertFacts::Quality(_) | AlertFacts::FrequencyCap(_) => None,
         }
     }
 
     pub fn quality(&self) -> Option<&QualityFacts> {
         match &self.facts {
             AlertFacts::Quality(q) => Some(q),
-            AlertFacts::Reclassification(_) => None,
+            AlertFacts::Reclassification(_) | AlertFacts::FrequencyCap(_) => None,
+        }
+    }
+
+    pub fn frequency_cap(&self) -> Option<&FrequencyCapFacts> {
+        match &self.facts {
+            AlertFacts::FrequencyCap(f) => Some(f),
+            AlertFacts::Reclassification(_) | AlertFacts::Quality(_) => None,
         }
     }
 
@@ -344,15 +369,45 @@ impl Alert {
         }
     }
 
+    /// Builds the open Frequency-Cap spike Alert for one counted failure.
+    pub fn from_frequency_cap(
+        id: String,
+        signal_id: &str,
+        s: &FrequencyCapCounted,
+        now: i64,
+    ) -> Alert {
+        Alert {
+            id,
+            workspace_id: s.workspace_id.clone(),
+            kind: AlertKind::FrequencyCap,
+            state: AlertState::Open,
+            facts: AlertFacts::FrequencyCap(FrequencyCapFacts {
+                waba_id: s.waba_id.clone(),
+                count: s.count,
+                window_start: s.window_start,
+                window_minutes: s.window_minutes,
+                detected_at: s.occurred_at,
+            }),
+            signal_id: signal_id.to_owned(),
+            created_at: now,
+            updated_at: now,
+            acknowledged: None,
+            resolved: None,
+            repeats: 0,
+            playbook_version: None,
+        }
+    }
+
     /// At most one active Alert per key: a signal whose key has an active
     /// Alert about the same fact joins it. Per Alert type and Template /
-    /// Phone Number.
+    /// Phone Number; a Frequency-Cap spike per WABA and window.
     pub fn dedupe_key(&self) -> String {
         match &self.facts {
             AlertFacts::Reclassification(r) => {
                 format!("{}:{}", self.kind.as_str(), r.template.template_id)
             }
             AlertFacts::Quality(q) => quality_key(&q.phone.phone_number_id),
+            AlertFacts::FrequencyCap(f) => frequency_cap_key(&f.waba_id, f.window_start),
         }
     }
 
@@ -367,6 +422,9 @@ impl Alert {
             }
             (AlertFacts::Quality(a), AlertFacts::Quality(b)) => {
                 a.phone.phone_number_id == b.phone.phone_number_id && a.to_rating == b.to_rating
+            }
+            (AlertFacts::FrequencyCap(a), AlertFacts::FrequencyCap(b)) => {
+                a.waba_id == b.waba_id && a.window_start == b.window_start
             }
             _ => false,
         }
@@ -397,6 +455,7 @@ impl Alert {
                 QualityRating::Yellow => Severity::Warning,
                 QualityRating::Green => Severity::Info,
             },
+            AlertFacts::FrequencyCap(_) => Severity::Warning,
         }
     }
 
@@ -415,6 +474,7 @@ impl Alert {
         match &self.facts {
             AlertFacts::Reclassification(r) => r.first_seen,
             AlertFacts::Quality(q) => q.first_seen,
+            AlertFacts::FrequencyCap(_) => false,
         }
     }
 }
@@ -425,6 +485,16 @@ pub fn quality_key(phone_number_id: &str) -> String {
         "{}:{}",
         AlertKind::QualityDowngrade.as_str(),
         phone_number_id
+    )
+}
+
+/// Active key of the Frequency-Cap spike Alert of one WABA and window.
+pub fn frequency_cap_key(waba_id: &str, window_start: i64) -> String {
+    format!(
+        "{}:{}:{}",
+        AlertKind::FrequencyCap.as_str(),
+        waba_id,
+        window_start
     )
 }
 
