@@ -57,6 +57,7 @@ fn failed(wamid: &str, waba_id: &str, ts: i64, codes: &[i64]) -> MessageStatus {
         recipient_country: Some("BR".into()),
         recipient_hash: None,
         pricing: None,
+        template_id: None,
         errors: codes
             .iter()
             .map(|code| MessageError {

@@ -5,6 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 use shared_entities::budget::{BudgetScope, BudgetThresholdLevel, BudgetThresholdReached};
+use shared_entities::cost_impact::{CostImpact, CostImpactUnknown};
 use shared_entities::frequency_cap::FrequencyCapCounted;
 use shared_entities::phone_quality::{PhoneQualityChanged, QualityRating};
 use shared_entities::reclassification::{ReclassificationDetected, ReclassificationKind};
@@ -183,6 +184,14 @@ pub struct ReclassificationFacts {
     pub revision: u32,
     /// Found on the first read of the Template (connect / first poll).
     pub first_seen: bool,
+    /// Cost impact (Template volume × price gap) when known at detection.
+    #[serde(default)]
+    pub cost_impact: Option<CostImpact>,
+    /// Why the cost impact is unknown, when it is: the Template volume, or
+    /// the Rate Card gap for the Categories. `None` when the impact is
+    /// known (or from Alerts saved before the reason was recorded).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_impact_unknown: Option<CostImpactUnknown>,
 }
 
 impl ReclassificationFacts {
@@ -329,6 +338,8 @@ impl Alert {
                 detected_at: s.detected_at,
                 revision: s.revision,
                 first_seen: s.first_seen,
+                cost_impact: s.cost_impact.clone(),
+                cost_impact_unknown: s.cost_impact_unknown,
             }),
             signal_id: signal_id.to_owned(),
             created_at: now,

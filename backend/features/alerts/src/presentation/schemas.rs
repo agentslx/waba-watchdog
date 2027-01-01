@@ -3,6 +3,7 @@
 //! requested `locale`, so the app and every Channel say the same.
 
 use serde::{Deserialize, Serialize};
+use shared_entities::cost_impact::CostImpact;
 
 use crate::domain::entities::alert::Alert;
 use crate::domain::entities::delivery::Delivery;
@@ -82,6 +83,10 @@ pub struct AlertJson {
     pub applies_at: Option<i64>,
     pub detected_at: i64,
     pub appeal_until: Option<i64>,
+    /// Cost impact of a Reclassification; null when unknown.
+    pub cost_impact: Option<CostImpact>,
+    /// Why the cost impact is unknown (`volume`/`gap`); null when known.
+    pub cost_impact_unknown: Option<&'static str>,
     pub first_seen: bool,
     pub created_at: i64,
     pub updated_at: i64,
@@ -152,6 +157,8 @@ impl AlertJson {
                 .or(freq.map(|f| f.detected_at))
                 .unwrap_or(a.created_at),
             appeal_until: a.appeal_until(),
+            cost_impact: f.and_then(|f| f.cost_impact.clone()),
+            cost_impact_unknown: f.and_then(|f| f.cost_impact_unknown).map(|u| u.as_str()),
             first_seen: a.first_seen(),
             created_at: a.created_at,
             updated_at: a.updated_at,

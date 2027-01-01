@@ -348,6 +348,7 @@ async fn a_failed_status_with_131049_flows_from_spend_into_an_alert_at_twenty() 
         recipient_country: Some("BR".into()),
         recipient_hash: None,
         pricing: None,
+        template_id: None,
         errors: vec![MessageError {
             code,
             title: None,

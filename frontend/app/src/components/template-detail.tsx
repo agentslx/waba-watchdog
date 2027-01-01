@@ -12,6 +12,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { appealPackPath } from "@/lib/appeal-api";
+import { CostImpactView, TemplateVolumeLine } from "./cost-impact";
 import { useAuth } from "@/lib/auth/context";
 import { useFeature } from "@/lib/features";
 import {
@@ -91,6 +92,7 @@ function NotFound() {
 
 function DetailView({ id, onDisabled }: { id: string | null; onDisabled(): void }) {
   const t = useTranslations("templateDetail");
+  const ta = useTranslations("templateAnalytics");
   const tm = useTranslations("templates.monitor");
   const te = useTranslations("errors");
   const auth = useAuth();
@@ -99,6 +101,8 @@ function DetailView({ id, onDisabled }: { id: string | null; onDisabled(): void 
   const lintOn = useFeature("lint_rules");
   const appealOn = useFeature("appeal_pack");
   const appealLabel = useTranslations("appealPack")("open");
+  const volumeTitle = ta("volumeTitle");
+  const costTitle = ta("costTitle");
   const label = useCategoryLabel();
   const [detail, setDetail] = useState<Detail | null>(null);
   const [error, setError] = useState<TemplateErrorCode | null>(id ? null : "template_not_found");
@@ -190,6 +194,16 @@ function DetailView({ id, onDisabled }: { id: string | null; onDisabled(): void 
             <h3 className="text-sm font-semibold text-foreground">{t("contentTitle")}</h3>
             <Snapshot components={detail.components} />
           </div>
+        </Card>
+        <Card className="space-y-3">
+          <h2 className="text-lg font-semibold text-foreground">{volumeTitle}</h2>
+          <TemplateVolumeLine volume={detail.volume ?? null} />
+          {x.flag ? (
+            <>
+              <h2 className="text-lg font-semibold text-foreground">{costTitle}</h2>
+              <CostImpactView impact={detail.cost_impact ?? null} volume={detail.volume ?? null} />
+            </>
+          ) : null}
         </Card>
         <Card className="space-y-3">
           <h2 className="text-lg font-semibold text-foreground">{t("historyTitle")}</h2>

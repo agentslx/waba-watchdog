@@ -42,9 +42,11 @@ use shared_entities::flag_catalog::{AI_LINT, LINT_RULES};
 use crate::domain::entities::lint::{LintLanguage, TemplateDraft};
 use crate::domain::entities::review::ReviewStatus;
 use crate::domain::repositories::{
-    AiLintUsageReporter, AppealDraftQueue, AppealDraftRepository, EntitlementsRepository,
-    FeatureFlags, LintReviewRepository, LintRuleRepository, LintUsageRepository, LlmReviewer,
-    ReclassificationPublisher, ReviewQueue, StoreError, TemplateStateRepository, WorkspaceLookup,
+    AiLintUsageReporter, AnalyticsConsentRepository, AppealDraftQueue, AppealDraftRepository,
+    CostImpactData, EntitlementsRepository, FeatureFlags, LintReviewRepository, LintRuleRepository,
+    LintUsageRepository, LlmReviewer, ReclassificationPublisher, ReviewQueue, StoreError,
+    TemplateAnalyticsGraph, TemplateAnalyticsStore, TemplateAnalyticsTargets,
+    TemplateStateRepository, WorkspaceLookup,
 };
 use crate::domain::usecases::ai_review::{AiDeps, AiStart, ai_review, ai_usage, start_ai_review};
 use crate::domain::usecases::appeal_draft::{DraftDeps, PackDeps};
@@ -71,6 +73,14 @@ pub struct AppState {
     /// Template state, history, category state Observations (ticket 22).
     pub states: Arc<dyn TemplateStateRepository>,
     pub reclassifications: Arc<dyn ReclassificationPublisher>,
+    /// Per-template analytics (ticket 38): consent, volume, cost impact,
+    /// targets and the Graph client. `graph: None` disables the Meta calls
+    /// (never in production; tests that do not touch analytics).
+    pub analytics_consents: Arc<dyn AnalyticsConsentRepository>,
+    pub analytics_store: Arc<dyn TemplateAnalyticsStore>,
+    pub analytics_cost: Arc<dyn CostImpactData>,
+    pub analytics_targets: Arc<dyn TemplateAnalyticsTargets>,
+    pub analytics_graph: Option<Arc<dyn TemplateAnalyticsGraph>>,
     /// AI appeal texts (ticket 37) and their job queue.
     pub drafts: Arc<dyn AppealDraftRepository>,
     pub draft_queue: Arc<dyn AppealDraftQueue>,
@@ -121,6 +131,15 @@ impl AppState {
             reviewer: self.reviewer.as_deref(),
             queue: self.draft_queue.as_ref(),
             reporter: self.reporter.as_ref(),
+        }
+    }
+
+    pub(crate) fn cost_deps(&self) -> crate::domain::usecases::template_analytics::CostPorts<'_> {
+        crate::domain::usecases::template_analytics::CostPorts {
+            store: self.analytics_store.as_ref(),
+            data: self.analytics_cost.as_ref(),
+            targets: self.analytics_targets.as_ref(),
+            workspaces: self.workspaces.as_ref(),
         }
     }
 }

@@ -1,5 +1,10 @@
 use async_trait::async_trait;
+use shared_entities::cost_impact::{FxSnapshot, RateCardSnapshot};
 use shared_entities::entitlements::{Entitlements, EntitlementsChanged};
+
+use crate::domain::entities::analytics::{
+    AnalyticsConsent, AnalyticsPoint, AnalyticsTarget, MetaToken, VolumeDay,
+};
 
 use crate::domain::entities::appeal_pack::{AppealDraft, ObservationFact};
 use crate::domain::entities::lint::{LintLanguage, LintRule};
@@ -79,6 +84,10 @@ pub trait FeatureFlags: Send + Sync {
 #[async_trait]
 pub trait WorkspaceLookup: Send + Sync {
     async fn workspace_of(&self, user_id: &str) -> Result<Option<String>, StoreError>;
+    /// The caller's Workspace and whether they may manage it (owner).
+    async fn membership(&self, user_id: &str) -> Result<Option<(String, bool)>, StoreError>;
+    /// Workspace Currency (ISO 4217), if the Workspace exists.
+    async fn workspace_currency(&self, workspace_id: &str) -> Result<Option<String>, StoreError>;
 }
 
 /// AI Lint review jobs per Workspace.
@@ -209,4 +218,139 @@ pub trait AppealDraftQueue: Send + Sync {
 #[async_trait]
 pub trait ReclassificationPublisher: Send + Sync {
     async fn publish(&self, signal: &ReclassificationDetected) -> Result<(), StoreError>;
+}
+
+// ---- Per-template analytics (ticket 38) --------------------------------------
+
+#[derive(Debug, thiserror::Error)]
+pub enum AnalyticsGraphError {
+    #[error("token rejected by Meta")]
+    InvalidToken,
+    #[error("no access to the WABA")]
+    NoAccess,
+    #[error("rate limited by Meta")]
+    RateLimited { retry_after_secs: Option<u64> },
+    #[error("Meta unavailable: {0}")]
+    Unavailable(String),
+}
+
+/// Read calls of the Graph API for per-template analytics.
+#[async_trait]
+pub trait TemplateAnalyticsGraph: Send + Sync {
+    /// `POST /{waba_id}?is_enabled_for_insights=true`: Meta's permanent opt-in.
+    async fn enable_insights(
+        &self,
+        token: &MetaToken,
+        waba_id: &str,
+    ) -> Result<(), AnalyticsGraphError>;
+
+    /// `GET /{waba_id}/template_analytics` for at most 10 Template ids.
+    async fn template_analytics(
+        &self,
+        token: &MetaToken,
+        waba_id: &str,
+        template_ids: &[String],
+        start: i64,
+        end: i64,
+    ) -> Result<Vec<AnalyticsPoint>, AnalyticsGraphError>;
+}
+
+/// Connected WABAs with a usable token, for consent and polling.
+#[async_trait]
+pub trait TemplateAnalyticsTargets: Send + Sync {
+    async fn page(
+        &self,
+        cursor: Option<String>,
+    ) -> Result<(Vec<AnalyticsTarget>, Option<String>), StoreError>;
+    async fn find(
+        &self,
+        workspace_id: &str,
+        connection_id: &str,
+        waba_id: &str,
+    ) -> Result<Option<AnalyticsTarget>, StoreError>;
+    /// Meta's billing currency of a connected WABA (`connected_waba`
+    /// mirror), when known. Cost impact prefers it when a Rate Card has
+    /// several currencies.
+    async fn waba_currency(
+        &self,
+        workspace_id: &str,
+        waba_id: &str,
+    ) -> Result<Option<String>, StoreError>;
+}
+
+/// Consent per WABA (who, when; kept forever) with an audit entry.
+#[async_trait]
+pub trait AnalyticsConsentRepository: Send + Sync {
+    async fn get(
+        &self,
+        workspace_id: &str,
+        waba_id: &str,
+    ) -> Result<Option<AnalyticsConsent>, StoreError>;
+    async fn list(&self, workspace_id: &str) -> Result<Vec<AnalyticsConsent>, StoreError>;
+    /// Stores the consent row and its audit entry, all-or-nothing.
+    async fn save(&self, consent: &AnalyticsConsent) -> Result<(), StoreError>;
+}
+
+/// Daily Template volume, webhook volume, poll watermarks and the Template
+/// list per WABA.
+#[async_trait]
+pub trait TemplateAnalyticsStore: Send + Sync {
+    async fn templates_of_waba(
+        &self,
+        workspace_id: &str,
+        waba_id: &str,
+    ) -> Result<Vec<String>, StoreError>;
+    /// `covered_until` of the WABA's `template_analytics` poll.
+    async fn watermark(&self, waba_id: &str) -> Result<Option<i64>, StoreError>;
+    async fn set_watermark(&self, waba_id: &str, at: i64) -> Result<(), StoreError>;
+    async fn save_analytics_volumes(
+        &self,
+        workspace_id: &str,
+        rows: &[VolumeDay],
+    ) -> Result<(), StoreError>;
+    async fn analytics_volumes(
+        &self,
+        workspace_id: &str,
+        template_id: &str,
+        from_date: &str,
+        to_date: &str,
+    ) -> Result<Vec<VolumeDay>, StoreError>;
+    async fn webhook_volumes(
+        &self,
+        workspace_id: &str,
+        template_id: &str,
+        from_date: &str,
+        to_date: &str,
+    ) -> Result<Vec<VolumeDay>, StoreError>;
+    /// One atomic attempt to count a delivered message with a Template id
+    /// once per `wamid` (seen row + daily +1 in one transaction). The use
+    /// case (`record_webhook_volume`) retries [`VolumeAttempt::Conflict`].
+    #[allow(clippy::too_many_arguments)]
+    async fn try_record_webhook_volume(
+        &self,
+        workspace_id: &str,
+        waba_id: &str,
+        template_id: &str,
+        wamid: &str,
+        date: &str,
+        at: i64,
+    ) -> Result<VolumeAttempt, StoreError>;
+}
+
+/// Outcome of one atomic webhook-volume attempt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VolumeAttempt {
+    /// This attempt counted the message.
+    Counted,
+    /// The `wamid` was counted before.
+    Duplicate,
+    /// Another writer moved the daily row; the caller may retry.
+    Conflict,
+}
+
+/// Rate Cards and FX rates read for cost impact.
+#[async_trait]
+pub trait CostImpactData: Send + Sync {
+    async fn rate_cards(&self) -> Result<Vec<RateCardSnapshot>, StoreError>;
+    async fn fx_at_or_before(&self, date: &str) -> Result<Option<FxSnapshot>, StoreError>;
 }

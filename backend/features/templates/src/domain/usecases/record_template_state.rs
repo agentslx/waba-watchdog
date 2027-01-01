@@ -9,11 +9,13 @@
 //! Observation `(template_id, category, correct_category)` is recorded,
 //! first writer wins.
 
+use shared_entities::cost_impact::CostImpactUnknown;
 use shared_entities::reclassification::ReclassificationDetected;
 
 use crate::domain::entities::template_state::{Detection, ObservedTemplate};
 use crate::domain::repositories::{ReclassificationPublisher, StoreError, TemplateStateRepository};
 use crate::domain::usecases::detect_reclassification::detect;
+use crate::domain::usecases::template_analytics::{CostImpactOutcome, CostPorts, cost_impact_of};
 
 /// Retries when another delivery wrote the same revision first.
 const SAVE_RETRIES: usize = 3;
@@ -42,13 +44,50 @@ pub fn signal(workspace_id: &str, d: &Detection) -> Vec<ReclassificationDetected
             detected_at: d.record.observed_at,
             revision: d.record.revision,
             first_seen: d.first_seen,
+            cost_impact: None,
+            cost_impact_unknown: None,
         })
         .collect()
+}
+
+/// Signals of a detection with the cost impact computed when volume and a
+/// Rate Card gap are known; the signals also say which fact was missing
+/// when it is not (best effort: a read failure leaves it unknown).
+async fn signal_with_cost(
+    cost: &CostPorts<'_>,
+    workspace_id: &str,
+    d: &Detection,
+) -> Vec<ReclassificationDetected> {
+    let mut out = signal(workspace_id, d);
+    for s in &mut out {
+        match cost_impact_of(
+            cost,
+            workspace_id,
+            &s.waba_id,
+            &s.template_id,
+            s.from_category.as_deref(),
+            &s.to_category,
+            s.detected_at,
+        )
+        .await
+        {
+            Ok(CostImpactOutcome::Known(impact)) => s.cost_impact = Some(impact),
+            Ok(CostImpactOutcome::VolumeUnknown) => {
+                s.cost_impact_unknown = Some(CostImpactUnknown::Volume)
+            }
+            Ok(CostImpactOutcome::GapUnknown) => {
+                s.cost_impact_unknown = Some(CostImpactUnknown::Gap)
+            }
+            Err(e) => tracing::warn!(error = %e, "cost impact not computed"),
+        }
+    }
+    out
 }
 
 pub async fn record_template_state(
     states: &dyn TemplateStateRepository,
     publisher: &dyn ReclassificationPublisher,
+    cost: &CostPorts<'_>,
     workspace_id: &str,
     observed: &ObservedTemplate,
     now: i64,
@@ -59,7 +98,7 @@ pub async fn record_template_state(
         let Some(detection) = detect(current.as_ref(), observed) else {
             break;
         };
-        for s in signal(workspace_id, &detection) {
+        for s in signal_with_cost(cost, workspace_id, &detection).await {
             publisher.publish(&s).await?;
         }
         match states.save(workspace_id, &detection).await {

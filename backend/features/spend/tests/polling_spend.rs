@@ -161,6 +161,7 @@ async fn deliver_for(
             billable: Some(true),
         }),
         errors: vec![],
+        template_id: None,
     };
     let e = Envelope::new(
         observation::event_types::MESSAGE_STATUS,

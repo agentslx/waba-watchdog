@@ -5,6 +5,7 @@
 
 pub mod appeal_pack;
 pub mod budget;
+pub mod cost_impact;
 pub mod email_policy;
 pub mod entitlements;
 pub mod flag_catalog;

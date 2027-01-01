@@ -382,4 +382,21 @@ impl WorkspaceLookup for DirectoryLookup {
         let members = self.directory.memberships(user_id).await.map_err(storage)?;
         Ok(members.into_iter().next().map(|m| m.workspace_id))
     }
+
+    async fn membership(&self, user_id: &str) -> Result<Option<(String, bool)>, StoreError> {
+        let members = self.directory.memberships(user_id).await.map_err(storage)?;
+        Ok(members
+            .into_iter()
+            .next()
+            .map(|m| (m.workspace_id, m.role == "owner")))
+    }
+
+    async fn workspace_currency(&self, workspace_id: &str) -> Result<Option<String>, StoreError> {
+        let workspace = self
+            .directory
+            .workspace(workspace_id)
+            .await
+            .map_err(storage)?;
+        Ok(workspace.map(|w| w.currency))
+    }
 }

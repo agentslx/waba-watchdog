@@ -19,6 +19,9 @@
 //!   send the answer's JSON Schema as `response_format`; `false` for
 //!   providers that reject it), `LLM_TIMEOUT_SECS` (default 40, at most
 //!   50: the Lambda has 60 s), `LLM_MAX_TOKENS` (default 2000).
+//! - `META_GRAPH_URL`: Graph API base URL with version (default
+//!   `infra_meta_graph::DEFAULT_BASE_URL`); template analytics (ticket 38).
+//!   Secret `cipher_master_keys` opens stored Meta tokens.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -51,6 +54,7 @@ pub struct Config {
     pub db: DbConfig,
     pub event_bus_topic_arn: Option<String>,
     pub llm: Option<LlmConfig>,
+    pub meta_graph_url: String,
 }
 
 fn env(name: &str) -> Option<String> {
@@ -100,10 +104,20 @@ impl LlmConfig {
 
 impl Config {
     pub fn from_env() -> Result<Self, String> {
+        let meta_graph_url = env("META_GRAPH_URL")
+            .map(|v| v.trim_end_matches('/').to_owned())
+            .unwrap_or_else(|| infra_meta_graph::DEFAULT_BASE_URL.to_owned());
+        if !meta_graph_url.starts_with("https://")
+            && !meta_graph_url.starts_with("http://localhost")
+            && !meta_graph_url.starts_with("http://127.0.0.1")
+        {
+            return Err("META_GRAPH_URL must be https (http only for localhost)".into());
+        }
         Ok(Config {
             db: DbConfig::from_env()?,
             event_bus_topic_arn: env("EVENT_BUS_TOPIC_ARN"),
             llm: LlmConfig::from_env()?,
+            meta_graph_url,
         })
     }
 }
@@ -155,7 +169,15 @@ impl Infra {
             .map_or(infra_http::DEFAULT_TIMEOUT, |c| {
                 c.timeout + Duration::from_secs(5)
             });
+        let secrets = infra_secrets::from_env().await;
+        let keys = secrets
+            .get(infra_secrets::names::CIPHER_MASTER_KEYS)
+            .await?;
         let db = config.db.connect().await?;
+        let graph = infra_meta_graph::GraphClient::new(
+            infra_http::client(infra_http::DEFAULT_TIMEOUT),
+            &config.meta_graph_url,
+        );
         let infra = Infra {
             flags: Arc::new(infra_flags::Flags::new(
                 db.clone(),
@@ -167,6 +189,8 @@ impl Infra {
             bus,
             llm,
             http: infra_http::client(http_timeout),
+            graph,
+            cipher: Arc::new(infra_cipher::Keyring::parse(&keys)?),
         };
         if config.event_bus_topic_arn.is_none() {
             memory.subscribe(

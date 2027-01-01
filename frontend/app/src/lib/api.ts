@@ -9,7 +9,7 @@ import { config } from "./config";
 
 export interface Profile {
   user: { id: string; email: string; language: AppLocale | null; is_admin: boolean };
-  member: { role: "owner" };
+  member: { role: "owner" | "member" };
   workspace: {
     id: string;
     timezone: string;

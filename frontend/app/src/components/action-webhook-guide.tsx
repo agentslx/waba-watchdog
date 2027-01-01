@@ -70,7 +70,12 @@ export const EXAMPLE_PAYLOAD = `{
     "to_category": "MARKETING",
     "applies_at": null,
     "detected_at": "2027-01-15T10:00:00Z",
-    "appeal_until": "2027-03-16T10:00:00Z"
+    "appeal_until": "2027-03-16T10:00:00Z",
+    "cost_impact": {
+      "period_days": 30, "volume": 1000, "volume_source": "analytics", "currency": "USD",
+      "gap_min_micros": 21600, "gap_max_micros": 21600, "min_micros": 21600000, "max_micros": 21600000,
+      "converted": false, "rate_date": null
+    }
   },
   "playbook": { "what": "…", "why": "…", "steps": [{ "text": "…", "url": "https://app.example/…" }] }
 }`;

@@ -113,6 +113,8 @@ fn statuses(waba_id: &str, value: &Value, out: &mut Normalized) {
                     .flatten()
                     .filter_map(error)
                     .collect(),
+                template_id: text_or_int(&status["message_template_id"])
+                    .or_else(|| text_or_int(&status["template_id"])),
             }));
     }
 }

@@ -13,17 +13,23 @@
 //! - `observation.template_category_update` (ingest, webhooks) -> the same
 //!   path: webhook and poll readings of one fact give one revision and one
 //!   signal.
-//!   Both ignored while `template_monitoring` is off for the Workspace.
+//! - `observation.message_status` with a Template id -> webhook volume for
+//!   cost impact without the template analytics opt-in (ticket 38).
+//!   All ignored while `template_monitoring` is off for the Workspace.
 
 use async_trait::async_trait;
 use infra_event_bus::{Envelope, EventHandler, HandlerError};
 use shared_entities::appeal_pack::{self, AppealDraftRequested};
+use shared_entities::cost_impact::utc_date;
 use shared_entities::entitlements::{self, EntitlementsChanged};
 use shared_entities::flag_catalog::{AI_LINT, APPEAL_PACK_AI_TEXT, TEMPLATE_MONITORING};
-use shared_entities::observation::{self, TemplateCategoryUpdate, TemplateState};
+use shared_entities::observation::{
+    self, MessageStatus, MessageStatusKind, TemplateCategoryUpdate, TemplateState,
+};
 
-use crate::domain::entities::template_state::ObservedTemplate;
+use crate::domain::entities::template_state::{ObservedTemplate, valid_template_id};
 use crate::domain::usecases::record_template_state::record_template_state;
+use crate::domain::usecases::record_webhook_volume::record_webhook_volume;
 use shared_entities::lint::{self, LintReviewRequested};
 
 use crate::domain::usecases::ai_review::run_ai_review;
@@ -98,8 +104,45 @@ impl EventHandler for OnTemplatesEvent {
             record_template_state(
                 self.state.states.as_ref(),
                 self.state.reclassifications.as_ref(),
+                &self.state.cost_deps(),
                 &ws,
                 &observed,
+                self.state.clock.now(),
+            )
+            .await?;
+        } else if e.event_type == observation::event_types::MESSAGE_STATUS
+            && e.version == observation::VERSION
+        {
+            let Some(ws) = e.workspace_id.clone() else {
+                return Ok(());
+            };
+            if !self.state.flags.enabled(TEMPLATE_MONITORING, &ws).await {
+                return Ok(());
+            }
+            let s: MessageStatus = e.decode()?;
+            if s.status != MessageStatusKind::Delivered {
+                return Ok(());
+            }
+            let Some(template_id) = s.template_id.as_deref() else {
+                return Ok(());
+            };
+            // The id becomes a sort key: anything but a Meta Template id
+            // (ASCII digits, 1-32) is skipped, never written.
+            if !valid_template_id(template_id) {
+                tracing::debug!(
+                    len = template_id.len(),
+                    "message status with an invalid Template id ignored"
+                );
+                return Ok(());
+            }
+            let date = utc_date(s.timestamp);
+            record_webhook_volume(
+                self.state.analytics_store.as_ref(),
+                &ws,
+                &s.waba_id,
+                template_id,
+                &s.wamid,
+                &date,
                 self.state.clock.now(),
             )
             .await?;

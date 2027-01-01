@@ -4694,6 +4694,7 @@ dependencies = [
 name = "shared-entities"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "serde",
 ]
 
@@ -4977,11 +4978,13 @@ dependencies = [
  "axum",
  "infra-audit",
  "infra-auth",
+ "infra-cipher",
  "infra-clock",
  "infra-db",
  "infra-event-bus",
  "infra-flags",
  "infra-http",
+ "infra-meta-graph",
  "infra-observability",
  "infra-runtime",
  "infra-secrets",

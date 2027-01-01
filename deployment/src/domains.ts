@@ -467,7 +467,7 @@ export const domains: DomainSpec[] = [
     // `lint.ai_usage` (to billing),
     // `reclassification.detected` (to alerts).
     publishes: true,
-    secrets: ["auth_verification_keys", "llm_api_key"],
+    secrets: ["auth_verification_keys", "cipher_master_keys", "llm_api_key"],
     subscribes: [
       "entitlements.changed",
       "lint.review_requested",
@@ -475,6 +475,9 @@ export const domains: DomainSpec[] = [
       "observation.template_state",
       // Category webhooks (ticket 24): same detection as polls.
       "observation.template_category_update",
+      // Delivered message statuses with a Template id: webhook volume for
+      // cost impact without the template analytics opt-in (ticket 38).
+      "observation.message_status",
     ],
     tables: {
       // The caller's Workspace (`workspace::directory`, Members by user).
@@ -495,9 +498,23 @@ export const domains: DomainSpec[] = [
       template_observation: "readwrite",
       // Appeal Pack AI appeal texts (ticket 37).
       appeal_draft: "readwrite",
-      // Lint rule edits are audited.
+      // Per-template analytics (ticket 38): opt-in consent, daily volume,
+      // webhook volume, poll watermark; reads ingest's connected WABAs and
+      // tokens, and spend's Rate Card/FX for cost impact.
+      template_analytics_consent: "readwrite",
+      template_analytics_daily: "readwrite",
+      template_webhook_volume_daily: "readwrite",
+      template_webhook_volume_seen: "readwrite",
+      coverage_watermark: "readwrite",
+      meta_app_connection: "read",
+      connected_waba: "read",
+      rate_card_version: "read",
+      fx_rate: "read",
+      // Lint rule and consent edits are audited.
       [AUDIT_ENTRY]: "readwrite",
     },
+    // Template analytics poll (ticket 38): daily, consented WABAs only.
+    schedules: [{ name: "poll-template-analytics", expression: "cron(0 2 * * ? *)" }],
     env: (ctx) => ({
       ...authEnv(ctx),
       ...(ctx.llm

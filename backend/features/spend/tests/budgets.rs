@@ -44,6 +44,7 @@ fn status(waba: &str, wamid: &str, ts: i64) -> MessageStatus {
             subtype: None,
             billable: Some(true),
         }),
+        template_id: None,
         errors: vec![],
     }
 }

@@ -23,6 +23,7 @@ import {
 import { useAuth } from "@/lib/auth/context";
 import { useFeature } from "@/lib/features";
 import { microsToAmount } from "@/lib/spend-api";
+import { CostImpactView } from "./cost-impact";
 import { CHANNELS_PATH } from "./alert-channels";
 import { AlertsDisabled, alertCodeOf, alertHref, SeverityIcon, StateBadge } from "./alert-list";
 import { CategoryName, useWorkspaceZone } from "./template-monitor";
@@ -71,6 +72,8 @@ function NotFound() {
 
 function DetailView({ id, onDisabled }: { id: string | null; onDisabled(): void }) {
   const t = useTranslations("alertDetail");
+  const ta = useTranslations("templateAnalytics");
+  const costTitle = ta("costTitle");
   const tk = useTranslations("alertChannels.kinds");
   const te = useTranslations("errors");
   const auth = useAuth();
@@ -188,6 +191,13 @@ function DetailView({ id, onDisabled }: { id: string | null; onDisabled(): void 
                 {fact(t("facts.language"), a.template.language ?? t("facts.none"))}
                 {fact(t("facts.from"), <CategoryName category={a.from_category} />)}
                 {fact(t("facts.to"), <CategoryName category={a.to_category} />)}
+                {fact(
+                  costTitle,
+                  <CostImpactView
+                    impact={a.cost_impact ?? null}
+                    unknownReason={a.cost_impact_unknown ?? null}
+                  />,
+                )}
               </>
             ) : null}
             {a.phone_number ? (

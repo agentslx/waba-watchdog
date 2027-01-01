@@ -13,6 +13,7 @@
 import { check, createJsonApi, decoder, JsonApiError } from "@waba/auth";
 import { API_ERROR_CODES } from "./api";
 import type { Auth } from "./auth/context";
+import type { CostImpact } from "./templates-api";
 import { config } from "./config";
 
 export type AlertState = "open" | "acknowledged" | "resolved";
@@ -77,6 +78,10 @@ export interface Alert {
   detected_at: number;
   /** Applied only: last day to appeal with Meta. */
   appeal_until: number | null;
+  /** Reclassification cost impact; null when unknown. */
+  cost_impact: CostImpact | null;
+  /** Why the cost impact is unknown (`volume`/`gap`); null when known. */
+  cost_impact_unknown: "volume" | "gap" | null;
   /** Found on the first read of the Template: shown here, not emailed. */
   first_seen: boolean;
   created_at: number;

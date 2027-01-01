@@ -58,10 +58,42 @@ export interface TemplateRevision {
   components: TemplateComponent[] | null;
 }
 
+export interface TemplateVolume {
+  period_days: number;
+  volume: number;
+  source: "analytics" | "webhook";
+}
+
+/** Cost impact of a Reclassification (micros of `currency`). */
+export interface CostImpact {
+  period_days: number;
+  volume: number;
+  volume_source: "analytics" | "webhook";
+  currency: string;
+  gap_min_micros: number;
+  gap_max_micros: number;
+  min_micros: number;
+  max_micros: number;
+  converted: boolean;
+  rate_date: string | null;
+}
+
 export interface TemplateDetail {
   template: TemplateSummary;
   components: TemplateComponent[] | null;
   history: TemplateRevision[];
+  /** Last 30 days delivered volume when known. */
+  volume?: TemplateVolume | null;
+  /** Cost impact of the current Reclassification when volume and a gap are known. */
+  cost_impact?: CostImpact | null;
+}
+
+export interface AnalyticsConsent {
+  waba_id: string;
+  connection_id: string;
+  consented_by_id: string;
+  consented_by_email: string;
+  consented_at: number;
 }
 
 export const TEMPLATE_ERROR_CODES = [...API_ERROR_CODES, "workspace_not_found", "template_not_found", "invalid_query"] as const;
@@ -120,6 +152,29 @@ export const getTemplate = (token: string, id: string) =>
     token,
     undefined,
     decodeDetail,
+  );
+
+const decodeConsents = decoder<{ consents: AnalyticsConsent[] }>(
+  "AnalyticsConsents",
+  check.shape({ consents: check.arrayOf(check.shape({ waba_id: check.string, consented_at: check.number })) }),
+);
+const decodeConsent = decoder<{ consent: AnalyticsConsent }>(
+  "AnalyticsConsent",
+  check.shape({ consent: check.shape({ waba_id: check.string, consented_at: check.number }) }),
+);
+
+/** Per-WABA template analytics consents of the Workspace. */
+export const listAnalyticsConsents = (token: string) =>
+  api.request(`${config.templatesApiUrl}/templates/analytics/consents`, "GET", token, undefined, decodeConsents);
+
+/** Records explicit consent and enables Meta's permanent per-template analytics for one WABA. */
+export const giveAnalyticsConsent = (token: string, connectionId: string, wabaId: string) =>
+  api.request(
+    `${config.templatesApiUrl}/templates/analytics/consents`,
+    "POST",
+    token,
+    { connection_id: connectionId, waba_id: wabaId },
+    decodeConsent,
   );
 
 /** Category key for the `templates.categories.*` labels; null for unknown values. */

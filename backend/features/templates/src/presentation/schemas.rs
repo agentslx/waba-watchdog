@@ -5,6 +5,9 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use shared_entities::entitlements::Limit;
 
+use shared_entities::cost_impact::CostImpact;
+
+use crate::domain::entities::analytics::{AnalyticsConsent, TemplateVolume};
 use crate::domain::entities::lint::{
     Finding, LintLanguage, LintReport, LintRule, Part, RuleKind, Severity, Signal, Source,
     TemplateDraft, Verdict,
@@ -384,16 +387,86 @@ pub struct TemplateDetailJson {
     pub components: serde_json::Value,
     /// Newest first.
     pub history: Vec<RevisionJson>,
+    /// Delivered volume over the last 30 days, when known.
+    pub volume: Option<TemplateVolumeJson>,
+    /// Cost impact of the current Impending/Applied Reclassification, when
+    /// volume and a Rate Card price gap are known; null = unknown.
+    pub cost_impact: Option<CostImpact>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TemplateVolumeJson {
+    pub period_days: u32,
+    pub volume: i64,
+    /// `analytics` | `webhook`.
+    pub source: &'static str,
+}
+
+impl From<&TemplateVolume> for TemplateVolumeJson {
+    fn from(v: &TemplateVolume) -> Self {
+        TemplateVolumeJson {
+            period_days: v.period_days,
+            volume: v.volume,
+            source: v.source.as_str(),
+        }
+    }
 }
 
 impl TemplateDetailJson {
-    pub fn new(record: &TemplateRecord, history: &[Revision]) -> Self {
+    pub fn new(
+        record: &TemplateRecord,
+        history: &[Revision],
+        volume: Option<&TemplateVolume>,
+        cost_impact: Option<CostImpact>,
+    ) -> Self {
         TemplateDetailJson {
             template: TemplateSummaryJson::from(record),
             components: components(record.components.as_deref()),
             history: history.iter().map(revision_json).collect(),
+            volume: volume.map(TemplateVolumeJson::from),
+            cost_impact,
         }
     }
+}
+
+// ---- Per-template analytics consent (ticket 38) ------------------------------
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConsentBody {
+    pub connection_id: String,
+    pub waba_id: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ConsentJson {
+    pub waba_id: String,
+    pub connection_id: String,
+    pub consented_by_id: String,
+    pub consented_by_email: String,
+    pub consented_at: i64,
+}
+
+impl From<&AnalyticsConsent> for ConsentJson {
+    fn from(c: &AnalyticsConsent) -> Self {
+        ConsentJson {
+            waba_id: c.waba_id.clone(),
+            connection_id: c.connection_id.clone(),
+            consented_by_id: c.consented_by_id.clone(),
+            consented_by_email: c.consented_by_email.clone(),
+            consented_at: c.consented_at,
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+pub struct ConsentListJson {
+    pub consents: Vec<ConsentJson>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ConsentOneJson {
+    pub consent: ConsentJson,
 }
 
 pub fn revision_json(r: &Revision) -> RevisionJson {
