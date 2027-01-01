@@ -17,6 +17,9 @@ infra-auth = { workspace = true, features = ["jwt", "dev"] }
 infra-clock.workspace = true
 infra-db = { workspace = true, features = ["dynamodb"] }
 infra-event-bus = { workspace = true, features = ["sns"] }
+infra-env.workspace = true
+infra-fx = { workspace = true, features = ["frankfurter"] }
+infra-http.workspace = true
 infra-observability.workspace = true
 infra-runtime.workspace = true
 async-trait.workspace = true
@@ -33,4 +36,5 @@ tracing.workspace = true
 infra-flags.workspace = true
 infra-auth = { workspace = true, features = ["testing"] }
 infra-clock = { workspace = true, features = ["fake"] }
+infra-fx = { workspace = true, features = ["fake"] }
 infra-runtime = { workspace = true, features = ["testing"] }

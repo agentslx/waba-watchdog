@@ -30,13 +30,17 @@ use infra_db::Db;
 use infra_event_bus::EventHandler;
 
 use crate::data::builtin_rate_cards::BUILTIN_RATE_CARDS;
+use crate::data::fx_source::FxModuleSource;
+use crate::data::fx_store::DbFxRates;
 use crate::data::repository_impl::DbRateCards;
 use crate::data::spend_store::{DbSpendStore, DirectoryInfo};
 use crate::domain::entities::rate_card::RateCardBook;
 use crate::domain::repositories::RepoError;
 use crate::domain::usecases::rate_cards::{SeedError, load_book, seed_rate_cards as seed};
-use crate::presentation::event_handlers::OnSpendEvent;
+use crate::presentation::event_handlers::{OnSpendEvent, SpendJobs};
 use crate::presentation::lambda_handler::{self, AppState};
+
+pub use crate::domain::usecases::fx::UPDATE_FX_JOB;
 
 /// Short-lived cache of the stored Rate Card versions, shared by the HTTP
 /// routes and the SNS handler. An operator upload or a seed clears it.
@@ -98,6 +102,8 @@ pub struct Infra {
     pub clock: SharedClock,
     /// Rate Card versions read by the event handler (invalidated on upload).
     pub book_cache: RateCardBookCache,
+    /// Daily FX source (Frankfurter in production, `FakeFx` in tests).
+    pub fx_rates: Arc<dyn infra_fx::FxRates>,
 }
 
 fn state(infra: &Infra) -> AppState {
@@ -105,6 +111,7 @@ fn state(infra: &Infra) -> AppState {
     AppState {
         rate_cards: Arc::new(DbRateCards::new(db.clone())),
         spend: Arc::new(DbSpendStore::new(db.clone())),
+        fx: Arc::new(DbFxRates::new(db.clone())),
         workspaces: Arc::new(DirectoryInfo::new(db)),
         clock: infra.clock.clone(),
         verifier: infra.verifier.clone(),
@@ -125,12 +132,24 @@ pub fn events(infra: &Infra) -> Arc<dyn EventHandler> {
     })
 }
 
-/// The Lambda app (HTTP + SNS), as `main.rs` runs it.
+/// Scheduled jobs (`update-fx` daily: rates are global, one fetch for all
+/// Workspaces). Used by `main.rs` and by Seam-1 tests.
+pub fn jobs(infra: &Infra) -> Arc<dyn infra_runtime::ScheduleHandler> {
+    Arc::new(SpendJobs {
+        fx_rates: Arc::new(DbFxRates::new(infra.db.clone())),
+        fx_source: Arc::new(FxModuleSource::new(infra.fx_rates.clone())),
+        clock: infra.clock.clone(),
+    })
+}
+
+/// The Lambda app (HTTP + SNS + schedule), as `main.rs` runs it.
 pub fn runtime(infra: Infra) -> infra_runtime::App {
     let events = events(&infra);
+    let schedule = jobs(&infra);
     infra_runtime::App::new("spend", app(infra))
         .local_port(8086)
         .on_events(events)
+        .on_schedule(schedule)
 }
 
 /// Stores the repo Rate Card versions not stored yet ("loaded at deploy":

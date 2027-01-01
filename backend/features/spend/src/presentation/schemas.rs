@@ -3,7 +3,9 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::domain::entities::fx::ConvertedAmount;
 use crate::domain::entities::rate_card::{Countries, RateCard, VersionStatus, format_micros};
+use crate::domain::repositories::{BreakdownRow, DayTotal};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -140,7 +142,8 @@ pub struct BreakdownQuery {
     pub dimension: Option<String>,
 }
 
-/// Amounts are micros + ISO 4217 currency; never summed across currencies.
+/// Amounts are micros + ISO 4217 currency (the Workspace Currency when
+/// converted, else the original currency).
 #[derive(Serialize)]
 pub struct TotalsJson {
     pub currency: String,
@@ -148,16 +151,22 @@ pub struct TotalsJson {
     pub messages: i64,
     pub free_messages: i64,
     pub unpriced_messages: i64,
+    /// `true` when converted into the Workspace Currency at read time.
+    pub converted: bool,
+    /// Date of the FX row used; `null` when no conversion happened.
+    pub rate_date: Option<String>,
 }
 
-impl From<crate::domain::repositories::DayTotal> for TotalsJson {
-    fn from(t: crate::domain::repositories::DayTotal) -> Self {
+impl TotalsJson {
+    pub fn converted(t: DayTotal, c: ConvertedAmount) -> Self {
         Self {
-            currency: t.currency,
-            micros: t.micros,
+            currency: c.currency,
+            micros: c.micros,
             messages: t.messages,
             free_messages: t.free_messages,
             unpriced_messages: t.unpriced_messages,
+            converted: c.converted,
+            rate_date: c.rate_date,
         }
     }
 }
@@ -176,17 +185,21 @@ pub struct DayJson {
     pub messages: i64,
     pub free_messages: i64,
     pub unpriced_messages: i64,
+    pub converted: bool,
+    pub rate_date: Option<String>,
 }
 
-impl From<crate::domain::repositories::DayTotal> for DayJson {
-    fn from(t: crate::domain::repositories::DayTotal) -> Self {
+impl DayJson {
+    pub fn converted(t: DayTotal, c: ConvertedAmount) -> Self {
         Self {
             date: t.date,
-            currency: t.currency,
-            micros: t.micros,
+            currency: c.currency,
+            micros: c.micros,
             messages: t.messages,
             free_messages: t.free_messages,
             unpriced_messages: t.unpriced_messages,
+            converted: c.converted,
+            rate_date: c.rate_date,
         }
     }
 }
@@ -204,17 +217,21 @@ pub struct BreakdownRowJson {
     pub messages: i64,
     pub free_messages: i64,
     pub unpriced_messages: i64,
+    pub converted: bool,
+    pub rate_date: Option<String>,
 }
 
-impl From<crate::domain::repositories::BreakdownRow> for BreakdownRowJson {
-    fn from(r: crate::domain::repositories::BreakdownRow) -> Self {
+impl BreakdownRowJson {
+    pub fn converted(r: BreakdownRow, c: ConvertedAmount) -> Self {
         Self {
             value: r.value,
-            currency: r.currency,
-            micros: r.micros,
+            currency: c.currency,
+            micros: c.micros,
             messages: r.messages,
             free_messages: r.free_messages,
             unpriced_messages: r.unpriced_messages,
+            converted: c.converted,
+            rate_date: c.rate_date,
         }
     }
 }

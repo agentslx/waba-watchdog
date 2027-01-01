@@ -15,6 +15,7 @@ use infra_event_bus::{Envelope, EventHandler};
 use infra_runtime::testing::send;
 use serde_json::{Value, json};
 use shared_entities::observation::{self, MessageStatus, MessageStatusKind, Pricing};
+use spend::data::fx_store::DbFxRates;
 use spend::data::repository_impl::DbRateCards;
 use spend::data::spend_store::{DbSpendStore, DirectoryInfo};
 use spend::domain::entities::rate_card::RateCard;
@@ -186,6 +187,8 @@ async fn today_days_and_breakdowns_report_the_estimates() {
             "messages": 5,
             "free_messages": 1,
             "unpriced_messages": 1,
+            "converted": false,
+            "rate_date": null,
         })
     );
 
@@ -202,6 +205,8 @@ async fn today_days_and_breakdowns_report_the_estimates() {
             "messages": 5,
             "free_messages": 1,
             "unpriced_messages": 1,
+            "converted": false,
+            "rate_date": null,
         }])
     );
 
@@ -404,6 +409,8 @@ async fn today_uses_the_workspace_local_date() {
             "messages": 1,
             "free_messages": 0,
             "unpriced_messages": 0,
+            "converted": false,
+            "rate_date": null,
         }])
     );
     let breakdown = json(
@@ -557,6 +564,7 @@ async fn an_upload_during_a_cache_fill_is_used_by_that_event() {
     let state = AppState {
         rate_cards: racing.clone(),
         spend: Arc::new(DbSpendStore::new(t.db.clone())),
+        fx: Arc::new(DbFxRates::new(t.db.clone())),
         workspaces: Arc::new(DirectoryInfo::new(t.db.clone())),
         clock: t.infra.clock.clone(),
         verifier: t.infra.verifier.clone(),
@@ -663,6 +671,8 @@ async fn another_workspace_is_invisible_and_an_empty_workspace_is_zero() {
             "messages": 0,
             "free_messages": 0,
             "unpriced_messages": 0,
+            "converted": false,
+            "rate_date": null,
         }])
     );
     assert_eq!(

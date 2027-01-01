@@ -378,7 +378,7 @@
   },
   "spend": {
     "title": "预估支出",
-    "description": "根据消息状态和 Meta 价目表实时估算支出。金额按币种分别显示，绝不跨币种相加。",
+    "description": "根据消息状态和 Meta 价目表实时估算支出，并以您的工作区货币显示。",
     "estimateNote": "按标价估算：未计入阶梯折扣和税费。",
     "unpricedNote": "Meta 价目表中没有对应市场或类别价格的消息会标为未定价，不计入金额。",
     "todayTitle": "今日",
@@ -409,7 +409,8 @@
       "unpriced": "未定价"
     },
     "emptyTitle": "暂无预估支出",
-    "emptyBody": "当 Webhook 模式开始接收消息后，预估支出会按日期、WABA、电话号码、市场和类别显示在这里。"
+    "emptyBody": "当 Webhook 模式开始接收消息后，预估支出会按日期、WABA、电话号码、市场和类别显示在这里。",
+    "convertedNote": "换算后的金额使用欧洲央行每日汇率，并以您的工作区货币显示。"
   },
   "templates": {
     "title": "模板",

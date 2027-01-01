@@ -378,7 +378,7 @@
   },
   "spend": {
     "title": "Chi tiêu ước tính",
-    "description": "Chi tiêu ước tính theo thời gian thực từ trạng thái tin nhắn, tính theo bảng giá của Meta. Số tiền được giữ riêng theo từng loại tiền tệ và không bao giờ cộng gộp giữa các loại tiền tệ.",
+    "description": "Chi tiêu ước tính theo thời gian thực từ trạng thái tin nhắn, tính theo bảng giá của Meta và hiển thị theo đơn vị tiền tệ của không gian làm việc.",
     "estimateNote": "Ước tính theo giá niêm yết: chưa áp dụng chiết khấu theo sản lượng và thuế.",
     "unpricedNote": "Tin nhắn không có giá trong bảng giá của Meta cho thị trường hoặc danh mục tương ứng được hiển thị là chưa có giá và không được cộng vào số tiền.",
     "todayTitle": "Hôm nay",
@@ -409,7 +409,8 @@
       "unpriced": "Chưa có giá"
     },
     "emptyTitle": "Chưa có chi tiêu ước tính",
-    "emptyBody": "Khi tin nhắn đến ở chế độ Webhook, chi tiêu ước tính sẽ xuất hiện tại đây theo ngày, WABA, số điện thoại, thị trường và danh mục."
+    "emptyBody": "Khi tin nhắn đến ở chế độ Webhook, chi tiêu ước tính sẽ xuất hiện tại đây theo ngày, WABA, số điện thoại, thị trường và danh mục.",
+    "convertedNote": "Số tiền đã quy đổi dùng tỷ giá hằng ngày của ECB và được hiển thị theo đơn vị tiền tệ của không gian làm việc."
   },
   "templates": {
     "title": "Mẫu tin nhắn",

@@ -2,9 +2,9 @@
 
 // Spend dashboard (ticket 29): Estimated Spend at list rate from webhook message
 // statuses. Loads today per currency, the last 7 days and one breakdown for today
-// (WABA, Phone Number, Market or Category). Amounts stay per currency and are never
-// summed across currencies; unpriced messages are shown separately. No feature flag:
-// this is core product.
+// (WABA, Phone Number, Market or Category). Rows are shown in the Workspace Currency
+// when a daily FX rate exists (converted rows are labelled); unpriced messages are
+// shown separately. No feature flag: this is core product.
 import { formatCurrency, formatDate, formatNumber } from "@waba/i18n";
 import { Button, Callout, Card, EmptyState, Field, Select, Spinner } from "@waba/ui";
 import { CircleAlert, Info, TriangleAlert, Wallet } from "lucide-react";
@@ -152,6 +152,7 @@ export function SpendDashboard() {
       <Callout tone="info" icon={<Info className="size-5" />} role="status">
         {t("estimateNote")}
       </Callout>
+      <p className="text-xs text-muted-foreground">{t("convertedNote")}</p>
 
       <section aria-labelledby="spend-today-title">
         <Card className="space-y-3">
@@ -169,8 +170,8 @@ export function SpendDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {today.totals.map((row) => (
-                  <tr key={row.currency}>
+                {today.totals.map((row, index) => (
+                  <tr key={`${row.currency}-${index}`}>
                     <td className="py-2 pe-3 font-medium tabular-nums text-foreground">
                       <bdi>{amountLabel(row)}</bdi>
                     </td>
@@ -211,8 +212,8 @@ export function SpendDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {days.map((row) => (
-                  <tr key={`${row.date}-${row.currency}`}>
+                {days.map((row, index) => (
+                  <tr key={`${row.date}-${row.currency}-${index}`}>
                     <td className="py-2 pe-3 text-foreground">
                       <bdi>{dateLabel(row.date)}</bdi>
                     </td>
@@ -287,8 +288,8 @@ export function SpendDashboard() {
                       </td>
                     </tr>
                   ) : (
-                    breakdown.rows.map((row) => (
-                      <tr key={`${row.value}-${row.currency}`}>
+                    breakdown.rows.map((row, index) => (
+                      <tr key={`${row.value}-${row.currency}-${index}`}>
                         <td className="py-2 pe-3 font-medium text-foreground">
                           <bdi>{breakdownLabel(row.value)}</bdi>
                         </td>

@@ -378,7 +378,7 @@
   },
   "spend": {
     "title": "Estimated Spend",
-    "description": "Real-time Estimated Spend from message statuses, priced with Meta's Rate Card. Amounts stay per currency and are never added across currencies.",
+    "description": "Real-time Estimated Spend from message statuses, priced with Meta's Rate Card and shown in your Workspace Currency.",
     "estimateNote": "Estimate at list rate: volume tiers and taxes are not applied.",
     "unpricedNote": "Messages with no Rate Card price for their Market or Category are shown as unpriced and are not added to the amount.",
     "todayTitle": "Today",
@@ -409,7 +409,8 @@
       "unpriced": "Unpriced"
     },
     "emptyTitle": "No Estimated Spend yet",
-    "emptyBody": "When messages arrive in Webhook mode, Estimated Spend appears here by day, WABA, Phone Number, Market and Category."
+    "emptyBody": "When messages arrive in Webhook mode, Estimated Spend appears here by day, WABA, Phone Number, Market and Category.",
+    "convertedNote": "Converted amounts use the daily ECB rate and are shown in your Workspace Currency."
   },
   "templates": {
     "title": "Templates",

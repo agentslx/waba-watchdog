@@ -13,9 +13,12 @@ for (const locale of APP_LOCALES) {
 
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.spend.title);
     await expect(page.getByText(m.spend.estimateNote)).toBeVisible();
+    // The mock's USD row is converted into the Workspace Currency; the caption explains it.
+    await expect(page.getByText(m.spend.convertedNote)).toBeVisible();
 
     const today = page.getByRole("region", { name: m.spend.todayTitle });
-    await expect(today.getByText(formatCurrency(locale, 62.5, "USD"))).toBeVisible();
+    const convertedToday = today.getByText(formatCurrency(locale, 62.5, "USD"));
+    await expect(convertedToday).toBeVisible();
 
     const breakdown = page.getByRole("region", { name: m.spend.breakdownTitle });
     await page.getByLabel(m.spend.breakdownBy).selectOption({ label: m.spend.dimensions.market });

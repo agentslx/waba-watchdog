@@ -38,7 +38,7 @@ Add one entry to `domains` in `src/domains.ts`, e.g.
 }
 ```
 
-Every Lambda gets `APP_ENV`, `RUST_LOG=info` and (unless `table: "none"`) `DYNAMODB_TABLE`. A new secret name goes into `secrets` in the same file (value from a Pulumi config secret). Schedules invoke the Lambda with `{"schedule": "<name>", ...input}`; `infra-runtime` dispatches them to the domain's `ScheduleHandler` (`App::on_schedule`; billing: trial/override expiry, ingest: Template polling `poll-templates` daily + `poll-templates-month-end`; alerts: delivery retries `deliver-alerts` every 5 minutes).
+Every Lambda gets `APP_ENV`, `RUST_LOG=info` and (unless `table: "none"`) `DYNAMODB_TABLE`. A new secret name goes into `secrets` in the same file (value from a Pulumi config secret). Schedules invoke the Lambda with `{"schedule": "<name>", ...input}`; `infra-runtime` dispatches them to the domain's `ScheduleHandler` (`App::on_schedule`; billing: trial/override expiry, ingest: Template polling `poll-templates` daily + `poll-templates-month-end`; spend: daily FX `update-fx`; alerts: delivery retries `deliver-alerts` every 5 minutes).
 
 ## Deploy order
 

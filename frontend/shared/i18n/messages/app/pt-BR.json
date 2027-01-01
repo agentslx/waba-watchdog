@@ -378,7 +378,7 @@
   },
   "spend": {
     "title": "Gasto estimado",
-    "description": "Gasto estimado em tempo real a partir dos status das mensagens, com a tabela de tarifas da Meta. Os valores ficam separados por moeda e nunca são somados entre moedas.",
+    "description": "Gasto estimado em tempo real a partir dos status das mensagens, com a tabela de tarifas da Meta e exibido na moeda do seu espaço de trabalho.",
     "estimateNote": "Estimativa pela tarifa de tabela: descontos por volume e impostos não são aplicados.",
     "unpricedNote": "Mensagens sem tarifa na tabela de tarifas da Meta para o mercado ou categoria aparecem como sem tarifa e não entram no valor.",
     "todayTitle": "Hoje",
@@ -409,7 +409,8 @@
       "unpriced": "Sem preço"
     },
     "emptyTitle": "Ainda não há gasto estimado",
-    "emptyBody": "Quando chegarem mensagens no modo Webhook, o gasto estimado aparece aqui por dia, WABA, número de telefone, mercado e categoria."
+    "emptyBody": "Quando chegarem mensagens no modo Webhook, o gasto estimado aparece aqui por dia, WABA, número de telefone, mercado e categoria.",
+    "convertedNote": "Os valores convertidos usam a taxa de câmbio diária do BCE e são exibidos na moeda do seu espaço de trabalho."
   },
   "templates": {
     "title": "Modelos",

@@ -378,7 +378,7 @@
   },
   "spend": {
     "title": "Estimasi pengeluaran",
-    "description": "Estimasi pengeluaran real time dari status pesan, berdasarkan tabel tarif Meta. Nilai tetap per mata uang dan tidak pernah dijumlahkan lintas mata uang.",
+    "description": "Estimasi pengeluaran real time dari status pesan, berdasarkan tabel tarif Meta dan ditampilkan dalam mata uang ruang kerja Anda.",
     "estimateNote": "Estimasi berdasarkan tarif daftar: diskon volume dan pajak tidak diterapkan.",
     "unpricedNote": "Pesan tanpa tarif di tabel tarif Meta untuk pasar atau kategorinya ditampilkan sebagai tanpa harga dan tidak ditambahkan ke jumlah.",
     "todayTitle": "Hari ini",
@@ -409,7 +409,8 @@
       "unpriced": "Tanpa harga"
     },
     "emptyTitle": "Belum ada estimasi pengeluaran",
-    "emptyBody": "Saat pesan masuk dalam mode Webhook, estimasi pengeluaran muncul di sini per hari, WABA, nomor telepon, pasar, dan kategori."
+    "emptyBody": "Saat pesan masuk dalam mode Webhook, estimasi pengeluaran muncul di sini per hari, WABA, nomor telepon, pasar, dan kategori.",
+    "convertedNote": "Nominal yang dikonversi menggunakan kurs harian ECB dan ditampilkan dalam mata uang ruang kerja Anda."
   },
   "templates": {
     "title": "Template",

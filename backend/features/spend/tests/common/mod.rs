@@ -13,6 +13,7 @@ use infra_auth::{User, UserId};
 use infra_clock::FakeClock;
 use infra_db::Db;
 use infra_event_bus::EventHandler;
+use infra_fx::FakeFx;
 use infra_runtime::testing::{TestResponse, send};
 use serde_json::Value;
 use spend::Infra;
@@ -37,6 +38,7 @@ pub struct TestApp {
     pub db: Db,
     pub clock: FakeClock,
     pub infra: Infra,
+    pub fx: FakeFx,
     events: Arc<dyn EventHandler>,
     workspace_router: Router,
 }
@@ -79,11 +81,13 @@ pub fn app() -> TestApp {
         .with(&t1, u1)
         .with(&t2, u2);
     let verifier: infra_auth::SharedVerifier = Arc::new(verifier);
+    let fx = FakeFx::new();
     let infra = Infra {
         db: db.clone(),
         verifier: verifier.clone(),
         clock: Arc::new(clock.clone()),
         book_cache: Default::default(),
+        fx_rates: Arc::new(fx.clone()),
     };
     let events = spend::events(&infra);
     let workspace_router = workspace::app(workspace::Infra {
@@ -97,6 +101,7 @@ pub fn app() -> TestApp {
         db,
         clock,
         infra,
+        fx,
         events,
         workspace_router,
     }
@@ -105,6 +110,11 @@ pub fn app() -> TestApp {
 impl TestApp {
     pub fn router(&self) -> Router {
         spend::app(self.infra.clone())
+    }
+
+    /// The SNS event handler of the Lambda.
+    pub fn events(&self) -> Arc<dyn EventHandler> {
+        self.events.clone()
     }
 
     pub async fn get(&self, token: Option<&str>, uri: &str) -> TestResponse {

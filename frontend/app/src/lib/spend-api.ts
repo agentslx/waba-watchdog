@@ -2,9 +2,11 @@
 // GET /spend/today (Workspace-local today totals per currency),
 // GET /spend/days?from&to (day totals in a date range, local dates),
 // GET /spend/breakdown?date&dimension (one day by waba | phone | market | category).
-// Money is integer micros in the row currency (62_500_000 = 62.50 USD); amounts stay
-// per currency and are never summed across currencies. Template breakdown is deferred
-// (issue 29, decision 5). Advisory: estimates at list rate, without volume tiers.
+// Money is integer micros in the row currency (62_500_000 = 62.50 USD). Rows different
+// from the Workspace Currency are converted at read time when a daily FX rate exists;
+// `converted` and `rate_date` say whether that happened (no rate = original currency).
+// Template breakdown is deferred (issue 29, decision 5). Advisory: estimates at list
+// rate, without volume tiers.
 import { check, createJsonApi, decoder, JsonApiError } from "@waba/auth";
 import { API_ERROR_CODES } from "./api";
 import type { Auth } from "./auth/context";
@@ -20,6 +22,10 @@ export interface SpendTotals {
   messages: number;
   free_messages: number;
   unpriced_messages: number;
+  /** True when the amount was converted into the Workspace Currency at read time. */
+  converted: boolean;
+  /** Date of the FX row used; null when no conversion happened. */
+  rate_date: string | null;
 }
 
 export interface SpendToday {
@@ -66,6 +72,8 @@ const totalsFields = {
   messages: check.number,
   free_messages: check.number,
   unpriced_messages: check.number,
+  converted: check.boolean,
+  rate_date: check.nullable(check.string),
 };
 const totalsShape = check.shape(totalsFields);
 const dayShape = check.shape({ date: check.string, ...totalsFields });

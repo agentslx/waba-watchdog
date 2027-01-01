@@ -2,6 +2,7 @@
 
 use async_trait::async_trait;
 
+use crate::domain::entities::fx::FxRate;
 use crate::domain::entities::message_billing::MessageBilling;
 use crate::domain::entities::rate_card::RateCard;
 
@@ -12,6 +13,9 @@ pub enum RepoError {
     Exists,
     #[error("storage: {0}")]
     Storage(String),
+    /// An external source (e.g. FX rates) is unavailable or gave a bad answer.
+    #[error("source unavailable: {0}")]
+    Unavailable(String),
 }
 
 /// Every Rate Card version (a few dozen at most, one small item each).
@@ -160,6 +164,26 @@ pub trait SpendStore: Send + Sync {
         date: &str,
         dimension: Dimension,
     ) -> Result<Vec<BreakdownRow>, RepoError>;
+}
+
+/// Global daily FX rates (base EUR), one row per date (ticket 30).
+#[async_trait]
+pub trait FxRateRepository: Send + Sync {
+    /// The row stored for this exact date.
+    async fn rate_on(&self, date: &str) -> Result<Option<FxRate>, RepoError>;
+
+    /// The newest row dated at or before `date`.
+    async fn latest_at_or_before(&self, date: &str) -> Result<Option<FxRate>, RepoError>;
+
+    /// Stores `rate` for its date. `false` when that date already exists
+    /// (never overwrites).
+    async fn add(&self, rate: &FxRate) -> Result<bool, RepoError>;
+}
+
+/// External source of daily FX rates (Frankfurter in production).
+#[async_trait]
+pub trait FxRateSource: Send + Sync {
+    async fn daily(&self, date: &str) -> Result<FxRate, RepoError>;
 }
 
 /// The caller's Workspace and its settings (owned by `workspace`).
