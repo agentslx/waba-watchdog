@@ -13,6 +13,9 @@ pub enum RepoError {
     Exists,
     #[error("storage: {0}")]
     Storage(String),
+    /// An external source (e.g. FX rates) is unavailable or gave a bad answer.
+    #[error("source unavailable: {0}")]
+    Unavailable(String),
 }
 
 /// Every Rate Card version (a few dozen at most, one small item each).

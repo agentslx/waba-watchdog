@@ -43,8 +43,8 @@ impl FxRate {
         }
         let from_rate = self.scaled_rate(&from)?;
         let to_rate = self.scaled_rate(&to)?;
-        let numerator = i128::from(micros) * to_rate;
-        let value = div_round(numerator, from_rate);
+        let numerator = i128::from(micros).checked_mul(to_rate)?;
+        let value = div_round(numerator, from_rate)?;
         i64::try_from(value).ok()
     }
 
@@ -58,12 +58,13 @@ impl FxRate {
     }
 }
 
-fn div_round(numerator: i128, denominator: i128) -> i128 {
-    if numerator >= 0 {
-        (numerator + denominator / 2) / denominator
+fn div_round(numerator: i128, denominator: i128) -> Option<i128> {
+    let rounded = if numerator >= 0 {
+        numerator.checked_add(denominator / 2)?
     } else {
-        (numerator - denominator / 2) / denominator
-    }
+        numerator.checked_sub(denominator / 2)?
+    };
+    Some(rounded / denominator)
 }
 
 fn parse_scaled(raw: &str) -> Option<i128> {

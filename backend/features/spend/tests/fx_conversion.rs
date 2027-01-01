@@ -1,9 +1,13 @@
-//! Seam 2: pure FX conversion (base EUR, crossing via EUR).
+//! Seam 2: pure FX conversion (base EUR, crossing via EUR) and the conversion
+//! use case with its per-request rate cache.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Mutex;
 
+use async_trait::async_trait;
 use spend::domain::entities::fx::FxRate;
-use spend::domain::usecases::fx::utc_date;
+use spend::domain::repositories::{FxRateRepository, RepoError};
+use spend::domain::usecases::fx::{FxRateCache, convert_amount, utc_date};
 
 fn rate(pairs: &[(&str, &str)]) -> FxRate {
     FxRate {
@@ -44,4 +48,63 @@ fn utc_date_formats_unix_seconds_as_a_calendar_day() {
     assert_eq!(utc_date(1_798_329_600), "2026-12-27");
     assert_eq!(utc_date(1_798_329_600 + 23 * 3_600), "2026-12-27");
     assert_eq!(utc_date(1_798_329_600 + 24 * 3_600), "2026-12-28");
+}
+
+#[test]
+fn overflow_in_conversion_returns_none_instead_of_wrapping() {
+    // 1 EUR = 1e26 * 1e12 scaled units exceeds i128::MAX when multiplied by micros.
+    let huge = rate(&[("USD", "100000000000000000000000000")]);
+    assert_eq!(huge.convert(i64::MAX, "EUR", "USD"), None);
+}
+
+struct CountingFx {
+    rates: Vec<FxRate>,
+    latest_calls: Mutex<Vec<String>>,
+}
+
+#[async_trait]
+impl FxRateRepository for CountingFx {
+    async fn rate_on(&self, date: &str) -> Result<Option<FxRate>, RepoError> {
+        Ok(self.rates.iter().find(|r| r.date == date).cloned())
+    }
+
+    async fn latest_at_or_before(&self, date: &str) -> Result<Option<FxRate>, RepoError> {
+        self.latest_calls.lock().unwrap().push(date.to_owned());
+        Ok(self
+            .rates
+            .iter()
+            .filter(|r| r.date.as_str() <= date)
+            .max_by(|a, b| a.date.cmp(&b.date))
+            .cloned())
+    }
+
+    async fn add(&self, _rate: &FxRate) -> Result<bool, RepoError> {
+        Ok(true)
+    }
+}
+
+#[tokio::test]
+async fn convert_amount_queries_each_distinct_date_once_per_request() {
+    let repo = CountingFx {
+        rates: vec![rate(&[("USD", "1.25")])],
+        latest_calls: Mutex::new(Vec::new()),
+    };
+    let mut cache: FxRateCache = HashMap::new();
+    for date in [
+        "2026-12-27",
+        "2026-12-27",
+        "2026-12-28",
+        "2026-12-20",
+        "2026-12-28",
+        "2026-12-20",
+    ] {
+        let got = convert_amount(&repo, &mut cache, "EUR", date, "USD", 125_000)
+            .await
+            .unwrap();
+        assert_eq!(got.converted, date != "2026-12-20");
+    }
+    assert_eq!(
+        repo.latest_calls.lock().unwrap().as_slice(),
+        ["2026-12-27", "2026-12-28", "2026-12-20"]
+    );
 }

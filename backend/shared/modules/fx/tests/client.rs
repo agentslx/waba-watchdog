@@ -73,6 +73,8 @@ async fn daily_rejects_http_errors_bad_bodies_and_bad_dates() {
 
     let err = client(&server).daily("27-12-2026").await.unwrap_err();
     assert!(matches!(err, infra_fx::Error::Decode(_)), "{err}");
+    let err = client(&server).daily("2026-02-30").await.unwrap_err();
+    assert!(matches!(err, infra_fx::Error::Decode(_)), "{err}");
 }
 
 #[tokio::test]
@@ -90,4 +92,8 @@ async fn fake_source_answers_injected_rates_and_records_calls() {
         fake.daily("2026-12-29").await,
         Err(infra_fx::Error::Unavailable(_))
     ));
+
+    fake.set_rates_with_source_date("2026-12-30", "2026-12-28", &[("USD", "1.2")]);
+    let weekend = fake.daily("2026-12-30").await.unwrap();
+    assert_eq!(weekend.date, "2026-12-28");
 }

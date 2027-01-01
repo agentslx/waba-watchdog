@@ -50,13 +50,15 @@ describe("SpendDashboard", () => {
     renderSignedIn("en", <SpendDashboard />);
 
     const today = await screen.findByRole("region", { name: m.todayTitle });
-    expect(within(today).getByText(formatCurrency("en", 62.5, "USD"))).toBeInTheDocument();
+    // The USD row is converted into the Workspace Currency; the caption explains it.
+    const convertedRow = within(today).getByText(formatCurrency("en", 62.5, "USD"));
+    expect(convertedRow).toBeVisible();
     expect(within(today).getByText(formatCurrency("en", 13.4, "EUR"))).toBeInTheDocument();
     expect(within(today).getByText(formatNumber("en", 1000))).toBeInTheDocument();
     expect(within(today).getByText(formatNumber("en", 12))).toBeInTheDocument();
     expect(within(today).getByText(formatNumber("en", 3))).toBeInTheDocument();
     expect(screen.getByText(m.estimateNote)).toBeInTheDocument();
-    expect(screen.getByText(m.convertedNote)).toBeInTheDocument();
+    expect(screen.getByText(m.convertedNote)).toBeVisible();
     expect(screen.getByText(m.unpricedNote)).toBeInTheDocument();
 
     const days = screen.getByRole("region", { name: m.daysTitle });

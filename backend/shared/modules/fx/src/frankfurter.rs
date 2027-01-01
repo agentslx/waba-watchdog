@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 
 use async_trait::async_trait;
+use chrono::NaiveDate;
 use infra_http::Client;
 use reqwest::Url;
 use serde::Deserialize;
@@ -49,11 +50,9 @@ impl Frankfurter {
 
 fn valid_date(s: &str) -> bool {
     s.len() == 10
-        && s.as_bytes()[4] == b'-'
-        && s.as_bytes()[7] == b'-'
-        && s.bytes()
-            .enumerate()
-            .all(|(i, b)| i == 4 || i == 7 || b.is_ascii_digit())
+        && NaiveDate::parse_from_str(s, "%Y-%m-%d")
+            .map(|d| d.format("%Y-%m-%d").to_string() == s)
+            .unwrap_or(false)
 }
 
 fn rate_string(value: &Value) -> Option<String> {

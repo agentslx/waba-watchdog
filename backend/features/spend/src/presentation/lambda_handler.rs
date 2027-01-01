@@ -16,6 +16,7 @@
 //! `reason_too_long` | `{"code":"invalid_rate_card","line":n,"problem":"<csv problem>"}`,
 //! 404 `not_found` | `workspace_not_found`, 409 `version_exists`.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -37,7 +38,7 @@ use crate::domain::repositories::{
     WorkspaceInfo, WorkspaceSettingsInfo,
 };
 use crate::domain::usecases::bill_message::local_date;
-use crate::domain::usecases::fx::convert_amount;
+use crate::domain::usecases::fx::{FxRateCache, convert_amount};
 use crate::domain::usecases::rate_cards::{
     UploadError, UploadRateCard, load_book, rate_card_detail, rate_card_history, upload_rate_card,
 };
@@ -146,9 +147,11 @@ async fn today(State(state): State<AppState>, AuthUser(user): AuthUser) -> Respo
         Err(e) => return internal(e),
     };
     let mut totals = Vec::with_capacity(rows.len());
+    let mut fx_cache: FxRateCache = HashMap::new();
     for row in rows {
         let converted = match convert_amount(
             state.fx.as_ref(),
+            &mut fx_cache,
             &settings.currency,
             &row.date,
             &row.currency,
@@ -203,9 +206,11 @@ async fn days(
         Err(e) => return internal(e),
     };
     let mut days = Vec::with_capacity(rows.len());
+    let mut fx_cache: FxRateCache = HashMap::new();
     for row in rows {
         let converted = match convert_amount(
             state.fx.as_ref(),
+            &mut fx_cache,
             &settings.currency,
             &row.date,
             &row.currency,
@@ -247,9 +252,11 @@ async fn breakdown(
         Err(e) => return internal(e),
     };
     let mut out = Vec::with_capacity(rows.len());
+    let mut fx_cache: FxRateCache = HashMap::new();
     for row in rows {
         let converted = match convert_amount(
             state.fx.as_ref(),
+            &mut fx_cache,
             &settings.currency,
             &date,
             &row.currency,
@@ -275,6 +282,10 @@ fn repo_error(e: RepoError) -> Response {
         RepoError::Exists => error(StatusCode::CONFLICT, "version_exists"),
         RepoError::Storage(e) => {
             tracing::error!(error = %e, "rate card storage failed");
+            error(StatusCode::INTERNAL_SERVER_ERROR, "internal")
+        }
+        RepoError::Unavailable(e) => {
+            tracing::error!(error = %e, "dependency unavailable");
             error(StatusCode::INTERNAL_SERVER_ERROR, "internal")
         }
     }

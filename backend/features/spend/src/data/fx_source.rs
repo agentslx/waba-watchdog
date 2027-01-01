@@ -26,7 +26,7 @@ impl FxRateSource for FxModuleSource {
             .source
             .daily(date)
             .await
-            .map_err(|e| RepoError::Storage(format!("fx source: {e}")))?;
+            .map_err(|e| RepoError::Unavailable(format!("fx source: {e}")))?;
         Ok(FxRate {
             date: fetched.date,
             rates: fetched.rates,

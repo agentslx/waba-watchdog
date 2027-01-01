@@ -59,8 +59,9 @@
 //
 // Estimated Spend (ticket 29, `spend` API): GET /spend/today, /spend/days?from&to and
 // /spend/breakdown?date&dimension over fixed numbers (two currencies: USD 1000 messages
-// $62.50 with 12 free and 3 unpriced, EUR 200 messages €13.40; yesterday double, market
-// rows Brazil/India and category rows marketing/utility/authentication_international);
+// $62.50 with 12 free and 3 unpriced, converted into the Workspace Currency; EUR 200
+// messages €13.40; yesterday double, market rows Brazil/India and category rows
+// marketing/utility/authentication_international);
 // `setSpendEmpty()` clears them (the empty state); `failSpend` fails every spend call.
 // Meta App Connections (the `ingest` API, /connections): fake system user tokens in
 // `META_TOKENS` (anything else is `token_invalid`); each connects WABA 1001 (EUR) unless
@@ -517,15 +518,15 @@ const isSpendDate = (value: string | null): value is string => {
 /** `YYYY-MM-DD` of `offset` days around now (UTC). */
 const utcDay = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 
-/** 1000 messages, $62.50; the breakdown rows reuse the same totals. */
+/** 1000 messages, $62.50 converted into the Workspace Currency; the breakdown rows reuse the same totals. */
 const SPEND_USD = {
   currency: "USD",
   micros: 62_500_000,
   messages: 1000,
   free_messages: 12,
   unpriced_messages: 3,
-  converted: false,
-  rate_date: null,
+  converted: true,
+  rate_date: utcDay(0),
 };
 const SPEND_EUR = {
   currency: "EUR",
@@ -1554,8 +1555,8 @@ export class MockApi {
         const days = [
           { date: utcDay(0), ...SPEND_USD },
           { date: utcDay(0), ...SPEND_EUR },
-          { date: utcDay(-1), ...SPEND_USD, micros: 125_000_000, messages: 2000, free_messages: 0, unpriced_messages: 0 },
-          { date: utcDay(-2), ...SPEND_USD },
+          { date: utcDay(-1), ...SPEND_USD, rate_date: utcDay(-1), micros: 125_000_000, messages: 2000, free_messages: 0, unpriced_messages: 0 },
+          { date: utcDay(-2), ...SPEND_USD, rate_date: utcDay(-2) },
           { date: utcDay(-2), ...SPEND_EUR },
         ];
         return HttpResponse.json({ days: days.filter((d) => d.date >= from && d.date <= to) });

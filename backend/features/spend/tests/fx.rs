@@ -11,9 +11,10 @@ use infra_runtime::App;
 use infra_runtime::testing::{invoke_lambda, schedule_event};
 use serde_json::{Value, json};
 use shared_entities::observation::{self, MessageStatus, MessageStatusKind, Pricing};
-use spend::data::fx_store::FxRateRow;
+use spend::data::fx_store::DbFxRates;
 use spend::data::spend_store::DbSpendStore;
-use spend::domain::repositories::SpendStore;
+use spend::domain::entities::fx::FxRate;
+use spend::domain::repositories::{FxRateRepository, SpendStore};
 
 const DAY: i64 = 86_400;
 
@@ -85,13 +86,14 @@ async fn seed_rate(t: &TestApp, date: &str, rates: &[(&str, &str)]) {
         .iter()
         .map(|(code, rate)| ((*code).to_owned(), (*rate).to_owned()))
         .collect();
-    t.db.table::<FxRateRow>()
-        .put_if_absent(&FxRateRow {
+    let added = DbFxRates::new(t.db.clone())
+        .add(&FxRate {
             date: date.to_owned(),
             rates: map,
         })
         .await
         .unwrap();
+    assert!(added, "FX rate for {date} was not stored");
 }
 
 fn row<'a>(rows: &'a Value, key: &str, value: &str) -> &'a Value {
@@ -261,17 +263,17 @@ async fn a_missing_day_uses_the_latest_earlier_rate() {
 #[tokio::test]
 async fn daily_fx_job_stores_todays_rates_once() {
     let t = app();
+    let repo = DbFxRates::new(t.db.clone());
     t.fx.set_rates("2026-12-27", &[("USD", "1.10"), ("GBP", "0.85")]);
     invoke_lambda(&lambda(&t), schedule_event(spend::UPDATE_FX_JOB))
         .await
         .unwrap();
 
-    let stored =
-        t.db.table::<FxRateRow>()
-            .get(&FxRateRow::key_of("2026-12-27"))
-            .await
-            .unwrap()
-            .expect("rate row stored");
+    let stored = repo
+        .rate_on("2026-12-27")
+        .await
+        .unwrap()
+        .expect("rate row stored");
     assert_eq!(stored.date, "2026-12-27");
     assert_eq!(stored.rates.get("USD").map(String::as_str), Some("1.10"));
     assert_eq!(stored.rates.get("GBP").map(String::as_str), Some("0.85"));
@@ -289,12 +291,73 @@ async fn daily_fx_job_stores_todays_rates_once() {
     invoke_lambda(&lambda(&t), schedule_event(spend::UPDATE_FX_JOB))
         .await
         .unwrap();
-    let next =
-        t.db.table::<FxRateRow>()
-            .get(&FxRateRow::key_of("2026-12-28"))
-            .await
-            .unwrap()
-            .expect("next rate row stored");
+    let next = repo
+        .rate_on("2026-12-28")
+        .await
+        .unwrap()
+        .expect("next rate row stored");
     assert_eq!(next.rates.get("USD").map(String::as_str), Some("1.11"));
     assert_eq!(t.fx.calls(), vec!["2026-12-27", "2026-12-28"]);
+}
+
+#[tokio::test]
+async fn weekend_fx_answer_is_stored_under_its_source_date_and_reads_report_it() {
+    let (t, ws) = setup().await;
+    t.set_workspace(CUSTOMER, "UTC", "EUR").await;
+    deliver(&t, &ws, "e1", &marketing("1001", "2001", "w1", T0, "BR")).await;
+    // T0 is Sunday 2026-12-27; the source answers Friday 2026-12-25.
+    t.fx.set_rates_with_source_date("2026-12-27", "2026-12-25", &[("USD", "1.25")]);
+    invoke_lambda(&lambda(&t), schedule_event(spend::UPDATE_FX_JOB))
+        .await
+        .unwrap();
+
+    let repo = DbFxRates::new(t.db.clone());
+    assert!(repo.rate_on("2026-12-27").await.unwrap().is_none());
+    let stored = repo
+        .rate_on("2026-12-25")
+        .await
+        .unwrap()
+        .expect("stored under the source date");
+    assert_eq!(stored.date, "2026-12-25");
+
+    let today = json(&t.get(Some(CUSTOMER), "/spend/today").await);
+    assert_eq!(today["totals"][0]["currency"], "EUR");
+    assert_eq!(today["totals"][0]["micros"], 50_000);
+    assert_eq!(today["totals"][0]["converted"], true);
+    assert_eq!(today["totals"][0]["rate_date"], "2026-12-25");
+
+    let days = json(
+        &t.get(Some(CUSTOMER), "/spend/days?from=2026-12-27&to=2026-12-27")
+            .await,
+    );
+    assert_eq!(days["days"][0]["micros"], 50_000);
+    assert_eq!(days["days"][0]["converted"], true);
+    assert_eq!(days["days"][0]["rate_date"], "2026-12-25");
+}
+
+#[tokio::test]
+async fn daily_fx_job_failure_fails_the_run_and_retry_stores_rates() {
+    let t = app();
+    let repo = DbFxRates::new(t.db.clone());
+    t.fx.set_rates("2026-12-27", &[("USD", "1.10")]);
+    t.fx.fail_next(1);
+
+    let failed = invoke_lambda(&lambda(&t), schedule_event(spend::UPDATE_FX_JOB)).await;
+    let message = failed
+        .expect_err("source failure must fail the invocation")
+        .to_string();
+    assert!(message.contains("source unavailable"), "{message}");
+    assert!(repo.rate_on("2026-12-27").await.unwrap().is_none());
+    assert_eq!(t.fx.calls(), vec!["2026-12-27"]);
+
+    invoke_lambda(&lambda(&t), schedule_event(spend::UPDATE_FX_JOB))
+        .await
+        .unwrap();
+    let stored = repo
+        .rate_on("2026-12-27")
+        .await
+        .unwrap()
+        .expect("retry stores the rate row");
+    assert_eq!(stored.rates.get("USD").map(String::as_str), Some("1.10"));
+    assert_eq!(t.fx.calls(), vec!["2026-12-27", "2026-12-27"]);
 }

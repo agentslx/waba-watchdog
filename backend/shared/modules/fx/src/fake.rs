@@ -16,6 +16,7 @@ pub struct FakeFx {
 #[derive(Default)]
 struct State {
     rates: HashMap<String, BTreeMap<String, String>>,
+    source_dates: HashMap<String, String>,
     calls: Vec<String>,
     fail_next: usize,
 }
@@ -27,11 +28,27 @@ impl FakeFx {
 
     /// Sets the rates for one date (`1 EUR = rate` units of each currency).
     pub fn set_rates(&self, date: &str, rates: &[(&str, &str)]) {
+        self.set_rates_with_source_date(date, date, rates);
+    }
+
+    /// Sets the rates requested for `date` where the source answers with
+    /// `source_date` as the day the rates apply to (e.g. Friday for a weekend
+    /// request).
+    pub fn set_rates_with_source_date(
+        &self,
+        date: &str,
+        source_date: &str,
+        rates: &[(&str, &str)],
+    ) {
         let map = rates
             .iter()
             .map(|(code, rate)| ((*code).to_owned(), (*rate).to_owned()))
             .collect();
-        self.lock().rates.insert(date.to_owned(), map);
+        let mut state = self.lock();
+        state.rates.insert(date.to_owned(), map);
+        state
+            .source_dates
+            .insert(date.to_owned(), source_date.to_owned());
     }
 
     /// The next `n` calls fail as unavailable.
@@ -63,8 +80,13 @@ impl FxRates for FakeFx {
             .get(date)
             .cloned()
             .ok_or_else(|| Error::Unavailable(format!("no fake FX rates for {date}")))?;
+        let source_date = state
+            .source_dates
+            .get(date)
+            .cloned()
+            .unwrap_or_else(|| date.to_owned());
         Ok(DailyRates {
-            date: date.to_owned(),
+            date: source_date,
             rates,
         })
     }
