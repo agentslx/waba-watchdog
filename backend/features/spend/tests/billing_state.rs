@@ -314,6 +314,7 @@ fn the_deprecated_billable_flag_is_ignored() {
             billable: Some(billable),
         }),
         errors: vec![],
+        template_id: None,
     };
 
     // billable=false does not stop a regular message from being billable.

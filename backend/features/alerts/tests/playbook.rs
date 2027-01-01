@@ -10,6 +10,7 @@ use alerts::domain::entities::playbook::{DeepLink, PlaybookVariant, Step, playbo
 use alerts::domain::repositories::AlertRenderer;
 use common::*;
 use infra_i18n::{Catalog, Locale};
+use shared_entities::cost_impact::{CostImpact, VolumeSource};
 use shared_entities::reclassification::{ReclassificationDetected, ReclassificationKind};
 
 fn alert(s: &ReclassificationDetected) -> Alert {
@@ -111,6 +112,18 @@ fn texts_render_in_every_locale_with_the_facts() {
     let renderer = CatalogRenderer::new(Catalog::embedded().unwrap());
     let mut s = impending(3);
     s.applies_at = Some(T0 + 86_400);
+    s.cost_impact = Some(CostImpact {
+        period_days: 30,
+        volume: 1_000,
+        volume_source: VolumeSource::Analytics,
+        currency: "USD".into(),
+        gap_min_micros: 21_600,
+        gap_max_micros: 21_600,
+        min_micros: 21_600_000,
+        max_micros: 21_600_000,
+        converted: false,
+        rate_date: None,
+    });
     let a = alert(&s);
     let p = playbook_for(&a);
     let mut titles = std::collections::BTreeSet::new();
@@ -130,6 +143,7 @@ fn texts_render_in_every_locale_with_the_facts() {
         }
         assert!(r.title.contains("order_update"), "{locale:?}: {}", r.title);
         assert!(r.what.contains("Marketing"), "{locale:?}: {}", r.what);
+        assert!(r.summary.contains("21.6 USD"), "{locale:?}: {}", r.summary);
         // Applies 2027-01-16 10:00 UTC = 17:00 in Ho Chi Minh City.
         assert!(r.what.contains("2027-01-16"), "{locale:?}: {}", r.what);
         assert_eq!(r.steps.len(), 4);

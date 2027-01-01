@@ -7,6 +7,7 @@ use chrono::DateTime;
 use chrono_tz::Tz;
 use infra_i18n::{Args, Catalog, Locale};
 
+use shared_entities::cost_impact::CostImpact;
 use shared_entities::phone_quality::QualityRating;
 
 use crate::domain::entities::alert::Severity;
@@ -38,6 +39,53 @@ pub fn category_name(category: &str) -> String {
         "AUTHENTICATION" => "Authentication".into(),
         "SERVICE" => "Service".into(),
         _ => category.to_owned(),
+    }
+}
+
+/// Micros as a plain decimal (`21600000` -> `21.6`).
+fn format_micros(micros: i64) -> String {
+    let sign = if micros < 0 { "-" } else { "" };
+    let m = micros.unsigned_abs();
+    let frac = format!("{:06}", m % 1_000_000);
+    let frac = frac.trim_end_matches('0');
+    if frac.is_empty() {
+        format!("{sign}{}", m / 1_000_000)
+    } else {
+        format!("{sign}{}.{frac}", m / 1_000_000)
+    }
+}
+
+fn money(micros: i64, currency: &str) -> String {
+    format!("{} {currency}", format_micros(micros))
+}
+
+/// The cost impact sentence appended to the summary.
+fn cost_line(impact: Option<&CostImpact>, t: &dyn Fn(&str, Args) -> String) -> String {
+    let Some(ci) = impact else {
+        return t("alert-cost-impact-unknown", Args::new());
+    };
+    let days = ci.period_days.to_string();
+    let volume = ci.volume.to_string();
+    if ci.is_exact() {
+        t(
+            "alert-cost-impact-exact",
+            Args::new()
+                .str("amount", money(ci.min_micros, &ci.currency))
+                .str("days", days)
+                .str("volume", volume)
+                .str("gap", money(ci.gap_min_micros, &ci.currency)),
+        )
+    } else {
+        t(
+            "alert-cost-impact-range",
+            Args::new()
+                .str("min", money(ci.min_micros, &ci.currency))
+                .str("max", money(ci.max_micros, &ci.currency))
+                .str("days", days)
+                .str("volume", volume)
+                .str("gap_min", money(ci.gap_min_micros, &ci.currency))
+                .str("gap_max", money(ci.gap_max_micros, &ci.currency)),
+        )
     }
 }
 
@@ -117,6 +165,11 @@ impl AlertRenderer for CatalogRenderer {
         if r.first_seen {
             what = format!("{what} {}", t("playbook-first-seen", Args::new()));
         }
+        let summary = format!(
+            "{} {}",
+            t(&format!("alert-{kind}-summary"), base()),
+            cost_line(r.cost_impact.as_ref(), &|key, args| t(key, args))
+        );
         let steps = playbook
             .steps
             .iter()
@@ -136,7 +189,7 @@ impl AlertRenderer for CatalogRenderer {
         RenderedAlert {
             locale: loc.tag().to_owned(),
             title: t(&format!("alert-{kind}-title"), base()),
-            summary: t(&format!("alert-{kind}-summary"), base()),
+            summary,
             what,
             why: own(custom.and_then(|c| c.why.as_ref())).unwrap_or_else(|| {
                 t(

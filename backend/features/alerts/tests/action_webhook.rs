@@ -30,6 +30,7 @@ use infra_cipher::Keyring;
 use infra_db::Db;
 use infra_i18n::Catalog;
 use serde_json::{Value, json};
+use shared_entities::cost_impact::{CostImpact, VolumeSource};
 use shared_entities::phone_quality::{PhoneQualityChanged, QualityChangeKind, QualityRating};
 use shared_entities::reclassification::ReclassificationKind;
 
@@ -412,4 +413,40 @@ async fn each_action_webhook_gets_its_own_secret_kept_on_edits_and_replaced_on_r
         rotate_signing_secret(&deps, WS, "owner-email", T0).await,
         Err(ChannelError::NotEditable)
     ));
+}
+
+#[test]
+fn reclassification_facts_carry_cost_impact_when_known() {
+    let mut s = signal(ReclassificationKind::Applied, "MARKETING", 2);
+    s.cost_impact = Some(CostImpact {
+        period_days: 30,
+        volume: 500,
+        volume_source: VolumeSource::Webhook,
+        currency: "USD".into(),
+        gap_min_micros: 21_600,
+        gap_max_micros: 21_600,
+        min_micros: 10_800_000,
+        max_micros: 10_800_000,
+        converted: false,
+        rate_date: None,
+    });
+    let alert = Alert::from_reclassification("a1".into(), "sig", &s, T0);
+    let p = json_of(&message_for(&alert), T0 + 5);
+    assert_eq!(p["facts"]["cost_impact"]["min_micros"], 10_800_000);
+    assert_eq!(p["facts"]["cost_impact"]["volume"], 500);
+    assert_eq!(p["facts"]["cost_impact"]["volume_source"], "webhook");
+    assert!(p["alert"]["summary"].as_str().unwrap().contains("10.8 USD"));
+}
+
+#[test]
+fn reclassification_facts_omit_cost_impact_when_unknown() {
+    let alert = alert_of(ReclassificationKind::Applied, "MARKETING");
+    let p = json_of(&message_for(&alert), T0 + 5);
+    assert!(p["facts"].get("cost_impact").is_none());
+    assert!(
+        p["alert"]["summary"]
+            .as_str()
+            .unwrap()
+            .contains("Cost impact unknown")
+    );
 }

@@ -190,6 +190,16 @@ pub struct MessageTemplate {
 /// One `pricing_analytics` data point (HALF_HOUR granularity).
 /// `cost_micros` is `None` when Meta did not return cost (e.g. a Solution
 /// Partner credit line).
+/// One `template_analytics` daily data point for a Template.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TemplateAnalyticsPoint {
+    pub template_id: String,
+    /// Unix seconds of the day start (UTC).
+    pub start: i64,
+    pub sent: i64,
+    pub delivered: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PricingDataPoint {
     pub start: i64,
@@ -363,6 +373,64 @@ impl GraphClient {
                 cost_micros: p.cost.as_ref().and_then(parse_cost_micros),
             })
             .collect())
+    }
+
+    /// Enables Meta's per-template analytics on the WABA (`POST
+    /// /{waba_id}?is_enabled_for_insights=true`). **Permanent**: Meta cannot
+    /// turn it off once confirmed; call only after explicit user consent.
+    pub async fn enable_template_analytics(&self, token: &str, waba_id: &str) -> Result<(), Error> {
+        #[derive(Deserialize)]
+        struct Answer {
+            #[serde(default)]
+            success: Option<bool>,
+        }
+        let answer: Answer = self
+            .send(
+                Method::POST,
+                token,
+                waba_id,
+                &[("is_enabled_for_insights", "true")],
+            )
+            .await?;
+        if answer.success == Some(false) {
+            return Err(Error::Decode(
+                "is_enabled_for_insights answered success=false".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Per-template daily sent/delivered volume (`GET
+    /// /{waba_id}/template_analytics`). Meta accepts at most 10 Template ids
+    /// per call; the caller batches.
+    pub async fn template_analytics(
+        &self,
+        token: &str,
+        waba_id: &str,
+        template_ids: &[String],
+        start: i64,
+        end: i64,
+    ) -> Result<Vec<TemplateAnalyticsPoint>, Error> {
+        if template_ids.is_empty() || template_ids.len() > 10 {
+            return Err(Error::Decode(
+                "template_analytics needs 1 to 10 template_ids".into(),
+            ));
+        }
+        let ids = serde_json::to_string(template_ids)
+            .map_err(|e| Error::Decode(format!("bad template ids: {e}")))?;
+        let start_s = start.to_string();
+        let end_s = end.to_string();
+        let query = [
+            ("start", start_s.as_str()),
+            ("end", end_s.as_str()),
+            ("granularity", "DAILY"),
+            ("metric_types", "SENT,DELIVERED"),
+            ("template_ids", ids.as_str()),
+        ];
+        let raw: serde_json::Value = self
+            .get(token, &format!("{waba_id}/template_analytics"), &query)
+            .await?;
+        parse_template_analytics(&raw)
     }
 
     /// Subscribes the Meta app that owns `token` to the WABA's webhooks
@@ -578,6 +646,76 @@ impl GraphClient {
             }
         }
     }
+}
+
+fn json_int(v: &serde_json::Value) -> Option<i64> {
+    match v {
+        serde_json::Value::Number(n) => n.as_i64(),
+        serde_json::Value::String(s) => s.trim().parse().ok(),
+        _ => None,
+    }
+}
+
+fn parse_template_analytics(raw: &serde_json::Value) -> Result<Vec<TemplateAnalyticsPoint>, Error> {
+    let data = raw
+        .get("data")
+        .or_else(|| raw.pointer("/template_analytics/data"))
+        .and_then(serde_json::Value::as_array);
+    let Some(data) = data else {
+        return Err(Error::Decode("template_analytics without data".into()));
+    };
+    let mut out = Vec::new();
+    for item in data {
+        // Grouped answer: `{template_id, data_points: [...]}`.
+        if let Some(points) = item
+            .get("data_points")
+            .and_then(serde_json::Value::as_array)
+        {
+            let group_id = item.get("template_id").and_then(|v| {
+                v.as_str()
+                    .map(str::to_owned)
+                    .or_else(|| json_int(v).map(|n| n.to_string()))
+            });
+            for p in points {
+                let template_id = p
+                    .get("template_id")
+                    .and_then(|v| {
+                        v.as_str()
+                            .map(str::to_owned)
+                            .or_else(|| json_int(v).map(|n| n.to_string()))
+                    })
+                    .or_else(|| group_id.clone());
+                let Some(template_id) = template_id else {
+                    continue;
+                };
+                let start = p.get("start").and_then(json_int);
+                let Some(start) = start else { continue };
+                out.push(TemplateAnalyticsPoint {
+                    template_id,
+                    start,
+                    sent: p.get("sent").and_then(json_int).unwrap_or(0),
+                    delivered: p.get("delivered").and_then(json_int).unwrap_or(0),
+                });
+            }
+            continue;
+        }
+        // Flat answer: one data point per entry.
+        let template_id = item.get("template_id").and_then(|v| {
+            v.as_str()
+                .map(str::to_owned)
+                .or_else(|| json_int(v).map(|n| n.to_string()))
+        });
+        let start = item.get("start").and_then(json_int);
+        if let (Some(template_id), Some(start)) = (template_id, start) {
+            out.push(TemplateAnalyticsPoint {
+                template_id,
+                start,
+                sent: item.get("sent").and_then(json_int).unwrap_or(0),
+                delivered: item.get("delivered").and_then(json_int).unwrap_or(0),
+            });
+        }
+    }
+    Ok(out)
 }
 
 /// Meta's `cost` (number or decimal string, account currency) as micros.

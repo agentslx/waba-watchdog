@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { AlertThresholds } from "@/components/alert-thresholds";
 import { MetaConnections } from "@/components/meta-connections";
+import { TemplateAnalyticsConsent } from "@/components/template-analytics-consent";
 import { WorkspaceSettingsForm } from "@/components/workspace-settings-form";
 import { UnlessFeatureOff } from "@/lib/features";
 import type { LocalePageProps } from "@/lib/page-props";
@@ -30,6 +31,11 @@ export default async function SettingsPage({ params }: LocalePageProps) {
       <UnlessFeatureOff name="waba_connections">
         <div className="mb-6 max-w-2xl">
           <MetaConnections />
+        </div>
+      </UnlessFeatureOff>
+      <UnlessFeatureOff name="template_monitoring">
+        <div className="mb-6 max-w-2xl">
+          <TemplateAnalyticsConsent />
         </div>
       </UnlessFeatureOff>
       <UnlessFeatureOff name="alerts">

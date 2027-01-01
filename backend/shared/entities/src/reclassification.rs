@@ -4,6 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::cost_impact::CostImpact;
+
 /// Payload schema version of every `reclassification.*` event type.
 pub const VERSION: u32 = 1;
 
@@ -58,6 +60,10 @@ pub struct ReclassificationDetected {
     /// Seen on the first read of the Template (a connect or the first poll),
     /// so it may be older than the connection.
     pub first_seen: bool,
+    /// Cost impact (Template volume × price gap) when volume and a Rate Card
+    /// gap are known; `None` = volume unknown (never guessed).
+    #[serde(default)]
+    pub cost_impact: Option<CostImpact>,
 }
 
 impl ReclassificationDetected {

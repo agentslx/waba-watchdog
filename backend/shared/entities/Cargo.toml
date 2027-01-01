@@ -7,4 +7,5 @@ publish.workspace = true
 
 # Shared entities are domain code: never add an `infra-*`, web or AWS crate here.
 [dependencies]
+chrono.workspace = true
 serde.workspace = true

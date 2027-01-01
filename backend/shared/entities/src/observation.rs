@@ -145,6 +145,10 @@ pub struct MessageStatus {
     pub pricing: Option<Pricing>,
     #[serde(default)]
     pub errors: Vec<MessageError>,
+    /// Template id when Meta's status carries it (template volume without
+    /// the per-template analytics opt-in).
+    #[serde(default)]
+    pub template_id: Option<String>,
 }
 
 impl MessageStatus {

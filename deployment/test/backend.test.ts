@@ -517,9 +517,26 @@ describe("domain list", () => {
       "appeal_pack.draft_requested",
       "observation.template_state",
       "observation.template_category_update",
+      "observation.message_status",
     ]);
     expect(templates.timeoutSeconds).toBe(60);
-    expect(templates.tables).toMatchObject({ ai_lint_usage: "readwrite", lint_review: "readwrite", appeal_draft: "readwrite" });
+    expect(templates.secrets).toEqual(["auth_verification_keys", "cipher_master_keys", "llm_api_key"]);
+    expect(templates.schedules).toEqual([{ name: "poll-template-analytics", expression: "cron(0 2 * * ? *)" }]);
+    expect(templates.tables).toMatchObject({
+      ai_lint_usage: "readwrite",
+      lint_review: "readwrite",
+      appeal_draft: "readwrite",
+      template_analytics_consent: "readwrite",
+      template_analytics_daily: "readwrite",
+      template_webhook_volume_daily: "readwrite",
+      template_webhook_volume_seen: "readwrite",
+      coverage_watermark: "readwrite",
+      meta_app_connection: "read",
+      connected_waba: "read",
+      rate_card_version: "read",
+      fx_rate: "read",
+      audit_entry: "readwrite",
+    });
     const off = templates.env!(ctx);
     expect(off.LLM_BASE_URL).toBeUndefined();
     expect(off.AUTH_MODE).toBe("jwt");

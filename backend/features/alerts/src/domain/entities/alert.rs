@@ -4,6 +4,7 @@
 //! [`Alert::dedupe_key`] and `usecases::raise_alert`).
 
 use serde::{Deserialize, Serialize};
+use shared_entities::cost_impact::CostImpact;
 use shared_entities::phone_quality::{PhoneQualityChanged, QualityRating};
 use shared_entities::reclassification::{ReclassificationDetected, ReclassificationKind};
 
@@ -169,6 +170,10 @@ pub struct ReclassificationFacts {
     pub revision: u32,
     /// Found on the first read of the Template (connect / first poll).
     pub first_seen: bool,
+    /// Cost impact (Template volume × price gap) when known at detection;
+    /// `None` = volume unknown (never guessed).
+    #[serde(default)]
+    pub cost_impact: Option<CostImpact>,
 }
 
 impl ReclassificationFacts {
@@ -281,6 +286,7 @@ impl Alert {
                 detected_at: s.detected_at,
                 revision: s.revision,
                 first_seen: s.first_seen,
+                cost_impact: s.cost_impact.clone(),
             }),
             signal_id: signal_id.to_owned(),
             created_at: now,

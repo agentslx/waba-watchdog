@@ -95,6 +95,10 @@ describe("TemplateDetail", () => {
     expect(screen.getByText(m.changes.first_seen)).toBeInTheDocument();
     expect(screen.getAllByText(m.snapshotTitle)).toHaveLength(2);
     expect(screen.getByText("Track order")).toBeInTheDocument();
+    const ta = APP_MESSAGES["pt-BR"].templateAnalytics;
+    expect(screen.getByText(ta.volumeTitle)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(ta.volumeSourceAnalytics))).toBeInTheDocument();
+    expect(screen.getByText(ta.costTitle)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: m.lintLink })).toHaveAttribute(
       "href",
       expect.stringContaining("/templates/lint?template=3001"),

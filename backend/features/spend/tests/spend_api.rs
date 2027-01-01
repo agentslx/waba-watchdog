@@ -54,6 +54,7 @@ fn status(
             billable: Some(true),
         }),
         errors: vec![],
+        template_id: None,
     }
 }
 

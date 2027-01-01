@@ -103,7 +103,7 @@ import type {
 } from "../src/lib/api";
 import type { Finding, LintRequest, LintResult, LintReview, LintUsage, ReviewFailure } from "../src/lib/lint-api";
 import type { AppealDraft, AppealPack } from "../src/lib/appeal-api";
-import type { TemplateDetail } from "../src/lib/templates-api";
+import type { AnalyticsConsent, TemplateDetail } from "../src/lib/templates-api";
 import type { AlertDetail, AlertThreshold, AlertType, Channel, ChannelTest, ThresholdValue } from "../src/lib/alerts-api";
 
 const body = (text: string, extra: object[] = []) => [{ type: "BODY", text }, ...extra];
@@ -121,6 +121,12 @@ export const MOCK_TEMPLATES: TemplateDetail[] = [
       category: "UTILITY", correct_category: "MARKETING", flag: "impending",
       impending_since: 1798400000, applies_at: null, applied: null, revision: 2,
       first_seen_at: 1798300000, changed_at: 1798400000,
+    },
+    volume: { period_days: 30, volume: 1000, source: "analytics" },
+    cost_impact: {
+      period_days: 30, volume: 1000, volume_source: "analytics", currency: "USD",
+      gap_min_micros: 21600, gap_max_micros: 21600, min_micros: 21600000, max_micros: 21600000,
+      converted: false, rate_date: null,
     },
     components: body("Hi {{1}}, your order {{2}} has shipped. Don't miss our new collection!", [
       { type: "FOOTER", text: "Acme Support" },
@@ -146,6 +152,12 @@ export const MOCK_TEMPLATES: TemplateDetail[] = [
       applied: { from: "UTILITY", to: "MARKETING", at: 1798500000, appeal_until: 1803684000 },
       revision: 2, first_seen_at: 1798300000, changed_at: 1798500000,
     },
+    volume: { period_days: 30, volume: 250, source: "webhook" },
+    cost_impact: {
+      period_days: 30, volume: 250, volume_source: "webhook", currency: "USD",
+      gap_min_micros: 21600, gap_max_micros: 21600, min_micros: 5400000, max_micros: 5400000,
+      converted: false, rate_date: null,
+    },
     components: body("Seu pedido {{1}} saiu para entrega."),
     history: [
       {
@@ -164,6 +176,8 @@ export const MOCK_TEMPLATES: TemplateDetail[] = [
       category: "MARKETING", correct_category: null, flag: null, impending_since: null, applies_at: null,
       applied: null, revision: 1, first_seen_at: 1798300000, changed_at: 1798300000,
     },
+    volume: null,
+    cost_impact: null,
     components: body("Spring sale: 20% off everything this week."),
     history: [
       {
@@ -198,6 +212,11 @@ export const MOCK_ALERTS: AlertDetail[] = [
       summary: "Meta plans to move the Template order_update from Utility to Marketing.",
       template: { waba_id: "1001", id: "3001", name: "order_update", language: "en_US" },
       from_category: "UTILITY", to_category: "MARKETING", applies_at: null, detected_at: 1798400000, appeal_until: null,
+      cost_impact: {
+        period_days: 30, volume: 1000, volume_source: "analytics", currency: "USD",
+        gap_min_micros: 21600, gap_max_micros: 21600, min_micros: 21600000, max_micros: 21600000,
+        converted: false, rate_date: null,
+      },
       first_seen: false, created_at: 1798400000, updated_at: 1798400000, repeats: 0, acknowledged: null, resolved: null,
       phone_number: null, from_quality: null, to_quality: null,
     },
@@ -211,6 +230,11 @@ export const MOCK_ALERTS: AlertDetail[] = [
       summary: "Meta moved the Template shipping_notice from Utility to Marketing.",
       template: { waba_id: "1001", id: "3004", name: "shipping_notice", language: "pt_BR" },
       from_category: "UTILITY", to_category: "MARKETING", applies_at: null, detected_at: 1798500000, appeal_until: 1803684000,
+      cost_impact: {
+        period_days: 30, volume: 250, volume_source: "webhook", currency: "USD",
+        gap_min_micros: 21600, gap_max_micros: 21600, min_micros: 5400000, max_micros: 5400000,
+        converted: false, rate_date: null,
+      },
       first_seen: false, created_at: 1798500000, updated_at: 1798510000, repeats: 1,
       acknowledged: { at: 1798510000, by: "teammate@acme.example" }, resolved: null,
       phone_number: null, from_quality: null, to_quality: null,
@@ -238,6 +262,7 @@ export const MOCK_ALERTS: AlertDetail[] = [
       phone_number: { waba_id: "1001", id: "2002", display_phone_number: "+1 555-0101", verified_name: "Acme Sales" },
       from_quality: "GREEN", to_quality: "YELLOW",
       applies_at: null, detected_at: 1798600000, appeal_until: null,
+      cost_impact: null,
       first_seen: false, created_at: 1798600000, updated_at: 1798600000, repeats: 0, acknowledged: null, resolved: null,
     },
     playbook: {
@@ -448,6 +473,7 @@ export function mockAppealPack(detail: TemplateDetail, revision: number | null, 
 /** Template monitoring (`templates` API) at an origin root, with or without a query. */
 const CATALOG_API = /^https?:\/\/[^/]+\/templates\/catalog(\?.*)?$/;
 const TEMPLATE_API = /^https?:\/\/[^/]+\/templates\/catalog\/[^/?]+$/;
+const ANALYTICS_CONSENTS_API = /^https?:\/\/[^/]+\/templates\/analytics\/consents$/;
 /** The Alert thresholds the `alerts` API lists today (code defaults, no operator default). */
 export const MOCK_ALERT_THRESHOLDS: AlertThreshold[] = [
   {
@@ -780,6 +806,8 @@ export class MockApi {
 
   /** Templates per Workspace id (`MOCK_TEMPLATES` arrive with the first connection). */
   readonly templates = new Map<string, TemplateDetail[]>();
+  /** Per-WABA template analytics consents of each Workspace (ticket 38). */
+  readonly analyticsConsents = new Map<string, AnalyticsConsent[]>();
 
   /** Alerts per Workspace id, newest first (`MOCK_ALERTS` arrive with the first connection). */
   readonly alerts = new Map<string, AlertDetail[]>();
@@ -1513,6 +1541,37 @@ export class MockApi {
                 : "available";
         const draft = this.appealDrafts.get(`${ws}:${id}:${pack.reclassification.revision}`);
         return HttpResponse.json({ ...pack, ai: { state, usage }, draft: draft ? publicDraft(draft) : null });
+      }),
+      http.get(ANALYTICS_CONSENTS_API, ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        if (!this.features.template_monitoring) return error(403, "feature_disabled");
+        return HttpResponse.json({ consents: this.analyticsConsents.get(profile.workspace.id) ?? [] });
+      }),
+      http.post(ANALYTICS_CONSENTS_API, async ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        if (!this.features.template_monitoring) return error(403, "feature_disabled");
+        if (profile.member.role !== "owner") return error(403, "forbidden");
+        const body = (await request.json().catch(() => null)) as { connection_id?: string; waba_id?: string } | null;
+        if (!body || typeof body.connection_id !== "string" || typeof body.waba_id !== "string") return error(400, "invalid_body");
+        const ws = profile.workspace.id;
+        const connection = (this.connections.get(ws) ?? []).find((c) => c.id === body.connection_id);
+        const waba = connection?.wabas.find((w) => w.id === body.waba_id);
+        if (!connection || !waba) return error(404, "connection_not_found");
+        const list = this.analyticsConsents.get(ws) ?? [];
+        let consent = list.find((c) => c.waba_id === body.waba_id);
+        if (!consent) {
+          consent = {
+            waba_id: body.waba_id,
+            connection_id: body.connection_id,
+            consented_by_id: profile.user.id,
+            consented_by_email: profile.user.email,
+            consented_at: MOCK_NOW,
+          };
+          this.analyticsConsents.set(ws, [...list, consent]);
+        }
+        return HttpResponse.json({ consent }, { status: 201 });
       }),
       http.get(TEMPLATE_API, ({ request }) => {
         const profile = this.authed(request);

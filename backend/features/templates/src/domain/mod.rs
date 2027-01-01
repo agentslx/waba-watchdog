@@ -3,6 +3,7 @@
 //! infra, web or I/O crates here (layer rule).
 
 pub mod entities {
+    pub mod analytics;
     pub mod appeal_pack;
     pub mod default_rules;
     pub mod lint;
@@ -21,4 +22,5 @@ pub mod usecases {
     pub mod manage_rules;
     pub mod record_template_state;
     pub mod run_lint;
+    pub mod template_analytics;
 }

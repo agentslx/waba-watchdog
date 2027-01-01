@@ -15,7 +15,7 @@ use infra_auth::{User, UserId};
 use infra_clock::FakeClock;
 use infra_db::Db;
 use infra_event_bus::{Filter, MemoryBus};
-use infra_runtime::testing::send;
+use infra_runtime::testing::{invoke_lambda, schedule_event, send};
 use serde_json::{Value, json};
 use shared_entities::entitlements::{
     self as e, ChangeReason, Entitlements, EntitlementsChanged, Feature, Limit, Limits, PlanId,
@@ -32,6 +32,12 @@ pub const CUSTOMER_ID: &str = "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0c11";
 pub const STRANGER: &str = "token-stranger";
 /// Platform admin with a two-step verified session.
 pub const ADMIN: &str = "token-admin";
+/// Test-only keyring (fake key material).
+pub const TEST_KEYRING: &str = "1:AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=";
+
+pub fn test_cipher() -> Arc<dyn infra_cipher::Cipher> {
+    Arc::new(infra_cipher::Keyring::parse(TEST_KEYRING).unwrap())
+}
 
 /// 2027-01-15T10:00:00Z
 pub const T0: i64 = 1_800_007_200;
@@ -42,6 +48,7 @@ pub struct TestApp {
     /// Every published event; runs the AI Lint jobs inline unless built
     /// with `run_jobs: false`.
     pub bus: MemoryBus,
+    pub infra: templates::Infra,
     router: Router,
     events: Arc<dyn infra_event_bus::EventHandler>,
 }
@@ -107,6 +114,21 @@ pub fn app_with_flags(
     run_jobs: bool,
     flags: &'static [FlagDef],
 ) -> TestApp {
+    let graph = infra_meta_graph::GraphClient::new(
+        infra_http::client(Duration::from_secs(5)),
+        "http://127.0.0.1:9",
+    );
+    app_with_graph(llm, run_jobs, flags, graph)
+}
+
+/// As [`app_with_flags`], with a Graph client (a fake Meta server for
+/// template analytics tests).
+pub fn app_with_graph(
+    llm: Option<LlmSettings>,
+    run_jobs: bool,
+    flags: &'static [FlagDef],
+    graph: infra_meta_graph::GraphClient,
+) -> TestApp {
     let verifier = FakeTokenVerifier::new()
         .with(CUSTOMER, customer())
         .with(
@@ -140,6 +162,8 @@ pub fn app_with_flags(
         llm,
         http: infra_http::client(Duration::from_secs(5)),
         flags: Arc::new(infra_flags::Flags::new(db.clone(), flags).with_ttl(Duration::ZERO)),
+        graph,
+        cipher: test_cipher(),
     };
     let events = templates::events(&infra);
     if run_jobs {
@@ -152,7 +176,8 @@ pub fn app_with_flags(
         );
     }
     TestApp {
-        router: templates::app(infra),
+        router: templates::app(infra.clone()),
+        infra,
         db,
         clock,
         bus,
@@ -258,6 +283,15 @@ impl TestApp {
         {
             self.events.handle(e).await.unwrap();
         }
+    }
+
+    /// Runs one scheduled job of the `templates` Lambda.
+    pub async fn run_job(&self, name: &str) {
+        let app = infra_runtime::App::new("templates", templates::app(self.infra.clone()))
+            .on_schedule(templates::jobs(&self.infra));
+        invoke_lambda(&app, schedule_event(name))
+            .await
+            .expect("job runs");
     }
 
     /// Delivers one SNS event to the Lambda's event handler (`Err` = SNS

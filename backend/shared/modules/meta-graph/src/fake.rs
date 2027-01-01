@@ -117,6 +117,11 @@ pub struct FakeWaba {
     pub templates: Vec<Value>,
     /// `pricing_analytics` data points returned for this WABA.
     pub pricing_points: Vec<Value>,
+    /// `template_analytics` data points (flat Meta shape: `template_id`,
+    /// `start`, `sent`, `delivered`).
+    pub template_analytics_points: Vec<Value>,
+    /// Whether `is_enabled_for_insights` was enabled.
+    pub insights_enabled: bool,
 }
 
 impl FakeWaba {
@@ -129,6 +134,8 @@ impl FakeWaba {
             phone_numbers: vec![],
             templates: vec![],
             pricing_points: vec![],
+            template_analytics_points: vec![],
+            insights_enabled: false,
         }
     }
 
@@ -136,6 +143,19 @@ impl FakeWaba {
     /// `pricing_type`, `pricing_category`, `volume`, optional `cost`).
     pub fn pricing_points(mut self, points: Vec<Value>) -> Self {
         self.pricing_points = points;
+        self
+    }
+
+    /// `template_analytics` data points (flat shape: `template_id`, `start`,
+    /// `sent`, `delivered`; `end` is optional).
+    pub fn template_analytics_points(mut self, points: Vec<Value>) -> Self {
+        self.template_analytics_points = points;
+        self
+    }
+
+    /// Marks the WABA as already opted in (for tests).
+    pub fn insights_enabled(mut self, enabled: bool) -> Self {
+        self.insights_enabled = enabled;
         self
     }
 
@@ -199,6 +219,15 @@ pub struct PricingCall {
     pub granularity: String,
 }
 
+/// One `template_analytics` call the fake answered.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TemplateAnalyticsCall {
+    pub waba_id: String,
+    pub template_ids: Vec<String>,
+    pub start: i64,
+    pub end: i64,
+}
+
 #[derive(Debug, Clone)]
 enum Fault {
     Throttle {
@@ -225,6 +254,8 @@ struct State {
     requests: Vec<String>,
     /// `pricing_analytics` calls, in order.
     pricing_calls: Vec<PricingCall>,
+    /// `template_analytics` calls, in order.
+    template_analytics_calls: Vec<TemplateAnalyticsCall>,
 }
 
 /// The fake server. Keep it alive for the whole test.
@@ -378,6 +409,19 @@ impl FakeMeta {
     /// `pricing_analytics` calls answered, in order.
     pub fn pricing_calls(&self) -> Vec<PricingCall> {
         self.state().pricing_calls.clone()
+    }
+
+    /// `template_analytics` calls answered, in order.
+    pub fn template_analytics_calls(&self) -> Vec<TemplateAnalyticsCall> {
+        self.state().template_analytics_calls.clone()
+    }
+
+    /// Whether `is_enabled_for_insights` was enabled for the WABA.
+    pub fn insights_enabled(&self, waba_id: &str) -> bool {
+        self.state()
+            .wabas
+            .get(waba_id)
+            .is_some_and(|w| w.insights_enabled)
     }
 }
 
@@ -574,6 +618,75 @@ impl Respond for Responder {
                 "Unsupported get request. Object does not exist or cannot be loaded due to missing permissions (fake)",
             );
         };
+        if edge.is_none() && request.method.as_str() == "POST" {
+            if query(request, "is_enabled_for_insights").as_deref() == Some("true") {
+                if let Some(w) = state.wabas.get_mut(&waba_id) {
+                    w.insights_enabled = true;
+                }
+                return ResponseTemplate::new(200)
+                    .set_body_json(json!({ "success": true, "id": waba.id }));
+            }
+            return graph_error(400, 100, None, "Unsupported post request (fake)");
+        }
+        if edge == Some("template_analytics") {
+            let start = query(request, "start")
+                .and_then(|s| s.parse::<i64>().ok())
+                .unwrap_or_default();
+            let end = query(request, "end")
+                .and_then(|s| s.parse::<i64>().ok())
+                .unwrap_or_default();
+            let template_ids: Vec<String> = query(request, "template_ids")
+                .and_then(|s| serde_json::from_str::<Vec<Value>>(&s).ok())
+                .map(|ids| {
+                    ids.into_iter()
+                        .filter_map(|v| match v {
+                            Value::String(s) => Some(s),
+                            Value::Number(n) => Some(n.to_string()),
+                            _ => None,
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            state.template_analytics_calls.push(TemplateAnalyticsCall {
+                waba_id: waba.id.clone(),
+                template_ids: template_ids.clone(),
+                start,
+                end,
+            });
+            let groups: Vec<Value> = template_ids
+                .iter()
+                .filter_map(|id| {
+                    let points: Vec<Value> = waba
+                        .template_analytics_points
+                        .iter()
+                        .filter(|p| {
+                            let pid = p.get("template_id").and_then(|v| {
+                                v.as_str()
+                                    .map(str::to_owned)
+                                    .or_else(|| v.as_i64().map(|n| n.to_string()))
+                            });
+                            let ps = p.get("start").and_then(Value::as_i64);
+                            pid.as_deref() == Some(id.as_str())
+                                && ps.is_some_and(|s| s >= start && s < end)
+                        })
+                        .map(|p| {
+                            json!({
+                                "start": p.get("start").cloned().unwrap_or(Value::Null),
+                                "end": p.get("end").cloned().unwrap_or(Value::Null),
+                                "sent": p.get("sent").cloned().unwrap_or(json!(0)),
+                                "delivered": p.get("delivered").cloned().unwrap_or(json!(0)),
+                            })
+                        })
+                        .collect();
+                    (!points.is_empty())
+                        .then(|| json!({ "template_id": id, "data_points": points }))
+                })
+                .collect();
+            return ResponseTemplate::new(200).set_body_json(json!({
+                "data": groups,
+                "id": waba.id,
+            }));
+        }
         if edge.is_none() {
             let fields = query(request, "fields").unwrap_or_default();
             if fields.starts_with("pricing_analytics") {

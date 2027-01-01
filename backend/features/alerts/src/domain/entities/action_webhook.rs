@@ -27,6 +27,7 @@ use serde::Serialize;
 use sha2::Sha256;
 
 use crate::domain::entities::alert::{Alert, AlertFacts, AlertKind, AlertState};
+use shared_entities::cost_impact::CostImpact;
 use shared_entities::phone_quality::QualityRating;
 
 use crate::domain::entities::message::{AppLink, MessageEvent, OutgoingMessage};
@@ -209,6 +210,9 @@ pub struct ReclassificationFactsJson {
     pub detected_at: String,
     /// Applied: last day to appeal with Meta.
     pub appeal_until: Option<String>,
+    /// Cost impact when known; absent when unknown (never guessed).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cost_impact: Option<CostImpact>,
 }
 
 /// Quality Rating facts (Meta's spelling: `GREEN` | `YELLOW` | `RED`).
@@ -230,6 +234,7 @@ fn facts(alert: &Alert) -> FactsJson {
             applies_at: r.applies_at.map(rfc3339),
             detected_at: rfc3339(r.detected_at),
             appeal_until: alert.appeal_until().map(rfc3339),
+            cost_impact: r.cost_impact.clone(),
         }),
         AlertFacts::Quality(q) => FactsJson::Quality(QualityFactsJson {
             from_quality: q.from_rating.map(QualityRating::as_str),

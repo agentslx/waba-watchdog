@@ -110,6 +110,21 @@ describe("AlertDetail", () => {
     expect(screen.getByText(d.channels.email)).toBeInTheDocument();
     expect(screen.getByText(new RegExp(d.delivery.delivered))).toBeInTheDocument();
     expect(screen.getByText(d.advisory)).toBeInTheDocument();
+    const ta = APP_MESSAGES.en.templateAnalytics;
+    expect(screen.getByText(ta.costTitle)).toBeInTheDocument();
+    expect(screen.getByText(/\$21\.60/)).toBeInTheDocument();
+  });
+
+  it("shows the honest unknown state when volume is not known", async () => {
+    const ta = APP_MESSAGES.en.templateAnalytics;
+    if (!api.profile(EMAIL)) api.seed(EMAIL);
+    api.seedConnection(EMAIL);
+    const ws = api.profile(EMAIL)!.workspace.id;
+    const found = api.alerts.get(ws)!.find((a) => a.alert.id === IMPENDING)!;
+    found.alert.cost_impact = null;
+    window.history.replaceState(null, "", `/en/alerts/view/?id=${IMPENDING}`);
+    renderWith(<AlertDetail />);
+    expect(await screen.findByText(ta.costUnknownVolume)).toBeInTheDocument();
   });
 
   it("acknowledges, then resolves, and records who did it", async () => {

@@ -15,8 +15,10 @@ shared-entities.workspace = true
 workspace.workspace = true
 infra-audit.workspace = true
 infra-auth = { workspace = true, features = ["jwt", "dev"] }
+infra-cipher.workspace = true
 infra-clock.workspace = true
 infra-db = { workspace = true, features = ["dynamodb"] }
+infra-meta-graph.workspace = true
 infra-event-bus = { workspace = true, features = ["sns"] }
 infra-flags.workspace = true
 infra-http.workspace = true
@@ -40,3 +42,4 @@ wiremock.workspace = true
 infra-auth = { workspace = true, features = ["testing"] }
 infra-runtime = { workspace = true, features = ["testing"] }
 infra-clock = { workspace = true, features = ["fake"] }
+infra-meta-graph = { workspace = true, features = ["fake"] }
