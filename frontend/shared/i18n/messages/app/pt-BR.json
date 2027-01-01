@@ -15,6 +15,7 @@
     "dashboard": "Painel",
     "alerts": "Alertas",
     "templates": "Modelos",
+    "spend": "Gasto estimado",
     "settings": "Configurações do espaço de trabalho",
     "plan": "Plano",
     "profile": "Perfil"
@@ -374,6 +375,35 @@
         "description": "Envia também uma classificação média ou baixa que encontramos na primeira leitura de um número de telefone (ao conectar uma WABA ou na primeira consulta). Desativado, ela aparece só no app."
       }
     }
+  },
+  "spend": {
+    "title": "Gasto estimado",
+    "description": "Gasto estimado em tempo real a partir dos status das mensagens, com a tabela de tarifas da Meta. Os valores ficam separados por moeda e nunca são somados entre moedas.",
+    "estimateNote": "Estimativa pela tarifa de tabela: descontos por volume e impostos não são aplicados.",
+    "unpricedNote": "Mensagens sem tarifa na tabela de tarifas da Meta para o mercado ou categoria aparecem como sem preço e não entram no valor.",
+    "todayTitle": "Hoje",
+    "daysTitle": "Últimos 7 dias",
+    "breakdownTitle": "Detalhamento",
+    "breakdownBy": "Detalhar por",
+    "breakdownEmpty": "Ainda não há gasto registrado para este detalhamento.",
+    "loading": "Carregando o gasto estimado…",
+    "retry": "Tentar novamente",
+    "dimensions": {
+      "waba": "WABA",
+      "phone": "Número de telefone",
+      "market": "Mercado",
+      "category": "Categoria"
+    },
+    "table": {
+      "day": "Dia",
+      "value": "Valor",
+      "amount": "Valor",
+      "messages": "Mensagens",
+      "free": "Grátis",
+      "unpriced": "Sem preço"
+    },
+    "emptyTitle": "Ainda não há gasto estimado",
+    "emptyBody": "Quando chegarem mensagens no modo Webhook, o gasto estimado aparece aqui por dia, WABA, número de telefone, mercado e categoria."
   },
   "templates": {
     "title": "Modelos",

@@ -123,3 +123,105 @@ pub struct CsvErrorJson {
     pub line: usize,
     pub problem: &'static str,
 }
+
+// ---------------------------------------------------------------------------
+// User Estimated Spend API (ticket 29).
+// ---------------------------------------------------------------------------
+
+#[derive(Deserialize)]
+pub struct DaysQuery {
+    pub from: Option<String>,
+    pub to: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct BreakdownQuery {
+    pub date: Option<String>,
+    pub dimension: Option<String>,
+}
+
+/// Amounts are micros + ISO 4217 currency; never summed across currencies.
+#[derive(Serialize)]
+pub struct TotalsJson {
+    pub currency: String,
+    pub micros: i64,
+    pub messages: i64,
+    pub free_messages: i64,
+    pub unpriced_messages: i64,
+}
+
+impl From<crate::domain::repositories::DayTotal> for TotalsJson {
+    fn from(t: crate::domain::repositories::DayTotal) -> Self {
+        Self {
+            currency: t.currency,
+            micros: t.micros,
+            messages: t.messages,
+            free_messages: t.free_messages,
+            unpriced_messages: t.unpriced_messages,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct TodayJson {
+    pub date: String,
+    pub totals: Vec<TotalsJson>,
+}
+
+#[derive(Serialize)]
+pub struct DayJson {
+    pub date: String,
+    pub currency: String,
+    pub micros: i64,
+    pub messages: i64,
+    pub free_messages: i64,
+    pub unpriced_messages: i64,
+}
+
+impl From<crate::domain::repositories::DayTotal> for DayJson {
+    fn from(t: crate::domain::repositories::DayTotal) -> Self {
+        Self {
+            date: t.date,
+            currency: t.currency,
+            micros: t.micros,
+            messages: t.messages,
+            free_messages: t.free_messages,
+            unpriced_messages: t.unpriced_messages,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct DaysJson {
+    pub days: Vec<DayJson>,
+}
+
+#[derive(Serialize)]
+pub struct BreakdownRowJson {
+    pub value: String,
+    pub currency: String,
+    pub micros: i64,
+    pub messages: i64,
+    pub free_messages: i64,
+    pub unpriced_messages: i64,
+}
+
+impl From<crate::domain::repositories::BreakdownRow> for BreakdownRowJson {
+    fn from(r: crate::domain::repositories::BreakdownRow) -> Self {
+        Self {
+            value: r.value,
+            currency: r.currency,
+            micros: r.micros,
+            messages: r.messages,
+            free_messages: r.free_messages,
+            unpriced_messages: r.unpriced_messages,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct BreakdownJson {
+    pub date: String,
+    pub dimension: &'static str,
+    pub rows: Vec<BreakdownRowJson>,
+}

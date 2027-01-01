@@ -21,6 +21,7 @@
       { "prefix": "/billing/webhooks/paddle", "domain": "billing", "origin": "http://localhost:8083" },
       { "prefix": "/admin", "domain": "admin", "origin": "http://localhost:8084", "access": true },
       { "prefix": "/auth/", "domain": "auth", "origin": "http://localhost:8085", "rateLimit": true },
+      { "prefix": "/spend", "domain": "spend", "origin": "http://localhost:8086" },
       { "prefix": "/spend/admin/", "domain": "spend", "origin": "http://localhost:8086", "access": true },
       { "prefix": "/templates", "domain": "templates", "origin": "http://localhost:8087" },
       { "prefix": "/templates/admin/", "domain": "templates", "origin": "http://localhost:8087", "access": true },

@@ -57,6 +57,11 @@
 // clears; 422 threshold_invalid_value, 404 threshold_not_found); `setThresholdsEditable(false)`
 // answers `can_edit: false` and 403 forbidden on PUT; `addThreshold` adds a later entry.
 //
+// Estimated Spend (ticket 29, `spend` API): GET /spend/today, /spend/days?from&to and
+// /spend/breakdown?date&dimension over fixed numbers (two currencies: USD 1000 messages
+// $62.50 with 12 free and 3 unpriced, EUR 200 messages €13.40; yesterday double, market
+// rows Brazil/India and category rows marketing/utility); `setSpendEmpty()` clears them
+// (the empty state).
 // Meta App Connections (the `ingest` API, /connections): fake system user tokens in
 // `META_TOKENS` (anything else is `token_invalid`); each connects WABA 1001 (EUR) unless
 // noted. Rotation accepts any known token that reads the connection's WABAs.
@@ -491,7 +496,41 @@ const TELEGRAM_LINK_API = /^https?:\/\/[^/]+\/alerts\/channels\/telegram\/links\
 const REVIEW_API = /^https?:\/\/[^/]+\/templates\/lint\/reviews\/[^/]+$/;
 const APPEAL_API = /^https?:\/\/[^/]+\/templates\/catalog\/[^/?]+\/appeal-pack(\?.*)?$/;
 const APPEAL_DRAFT_API = /^https?:\/\/[^/]+\/templates\/catalog\/[^/?]+\/appeal-pack\/draft(\?.*)?$/;
-/** "Now" of the fake (Unix seconds): a week after the seeded Reclassification. */
+// Spend (ticket 29, `spend` API): GET /spend/today, GET /spend/days?from&to and
+// GET /spend/breakdown?date&dimension over fixed numbers (`MOCK_SPEND_ROWS`);
+// `setSpendEmpty()` clears everything for the empty state. Dates are UTC days
+// relative to now so the page's computed range always matches.
+const SPEND_TODAY_API = /^https?:\/\/[^/]+\/spend\/today(\?.*)?$/;
+const SPEND_DAYS_API = /^https?:\/\/[^/]+\/spend\/days(\?.*)?$/;
+const SPEND_BREAKDOWN_API = /^https?:\/\/[^/]+\/spend\/breakdown(\?.*)?$/;
+const SPEND_DIMENSIONS = ["waba", "phone", "market", "category"] as const;
+type SpendDimension = (typeof SPEND_DIMENSIONS)[number];
+
+/** `YYYY-MM-DD` of `offset` days around now (UTC). */
+const utcDay = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+
+/** 1000 messages, $62.50; the breakdown rows reuse the same totals. */
+const SPEND_USD = { currency: "USD", micros: 62_500_000, messages: 1000, free_messages: 12, unpriced_messages: 3 };
+const SPEND_EUR = { currency: "EUR", micros: 13_400_000, messages: 200, free_messages: 0, unpriced_messages: 1 };
+
+const MOCK_SPEND_ROWS: Record<
+  SpendDimension,
+  { value: string; currency: string; micros: number; messages: number; free_messages: number; unpriced_messages: number }[]
+> = {
+  waba: [
+    { value: "1001", ...SPEND_USD },
+    { value: "1002", ...SPEND_EUR },
+  ],
+  phone: [{ value: "2001", ...SPEND_USD }],
+  market: [
+    { value: "Brazil", ...SPEND_USD },
+    { value: "India", ...SPEND_EUR },
+  ],
+  category: [
+    { value: "marketing", ...SPEND_USD },
+    { value: "utility", ...SPEND_EUR },
+  ],
+};
 const MOCK_NOW = 1_798_500_000 + 7 * 86_400;
 
 const verdictOf = (findings: Finding[]): LintResult["verdict"] =>
@@ -641,12 +680,19 @@ export class MockApi {
   private readonly reviews = new Map<string, { workspaceId: string; polls: number; result: LintResult }>();
 
   private appealInPlan = true;
+  /** Estimated Spend (ticket 29): on until a test calls `setSpendEmpty`. */
+  private spendEmpty = false;
   /** AI appeal texts per `<workspace>:<template>:<revision>`. */
   readonly appealDrafts = new Map<string, AppealDraft & { polls: number }>();
 
   /** The Plan includes the Appeal Pack (default true: Pro trial). */
   setAppealPackInPlan(included: boolean): void {
     this.appealInPlan = included;
+  }
+
+  /** Clears every Estimated Spend number (the empty state of the spend page). */
+  setSpendEmpty(): void {
+    this.spendEmpty = true;
   }
 
   /** Sets a feature flag for every Workspace (see `MOCK_FEATURES`). */
@@ -1424,6 +1470,48 @@ export class MockApi {
         const id = decodeURIComponent(new URL(request.url).pathname.split("/").pop() ?? "");
         const found = (this.templates.get(profile.workspace.id) ?? []).find((t) => t.template.id === id);
         return found ? HttpResponse.json(found) : error(404, "template_not_found");
+      }),
+      // Spend (ticket 29): no feature flag (core product, like the backend);
+      // `today` falls back to the Workspace Currency when nothing is billed yet.
+      http.get(SPEND_TODAY_API, ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        if (this.spendEmpty)
+          return HttpResponse.json({
+            date: utcDay(0),
+            totals: [{ currency: profile.workspace.currency, micros: 0, messages: 0, free_messages: 0, unpriced_messages: 0 }],
+          });
+        return HttpResponse.json({ date: utcDay(0), totals: [SPEND_USD, SPEND_EUR] });
+      }),
+      http.get(SPEND_DAYS_API, ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        const url = new URL(request.url);
+        const from = url.searchParams.get("from");
+        const to = url.searchParams.get("to");
+        if (!from || !to || from > to) return error(400, "invalid_query");
+        if (this.spendEmpty) return HttpResponse.json({ days: [] });
+        // The seeded three days: today (USD + EUR), yesterday (USD only) and the
+        // day before (USD + EUR again).
+        const days = [
+          { date: utcDay(0), ...SPEND_USD },
+          { date: utcDay(0), ...SPEND_EUR },
+          { date: utcDay(-1), ...SPEND_USD, micros: 125_000_000, messages: 2000, free_messages: 0, unpriced_messages: 0 },
+          { date: utcDay(-2), ...SPEND_USD },
+          { date: utcDay(-2), ...SPEND_EUR },
+        ];
+        return HttpResponse.json({ days: days.filter((d) => d.date >= from && d.date <= to) });
+      }),
+      http.get(SPEND_BREAKDOWN_API, ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        const dimension = new URL(request.url).searchParams.get("dimension");
+        if (!SPEND_DIMENSIONS.includes(dimension as SpendDimension)) return error(400, "invalid_query");
+        return HttpResponse.json({
+          date: utcDay(0),
+          dimension,
+          rows: this.spendEmpty ? [] : MOCK_SPEND_ROWS[dimension as SpendDimension],
+        });
       }),
       http.get(REVIEW_API, ({ request }) => {
         const profile = this.authed(request);

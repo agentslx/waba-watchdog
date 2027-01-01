@@ -10,6 +10,7 @@
 // NEXT_PUBLIC_AUTH_API_URL (default NEXT_PUBLIC_API_URL, else http://localhost:8085);
 // NEXT_PUBLIC_TEMPLATES_API_URL (default NEXT_PUBLIC_API_URL, else http://localhost:8087; Lint).
 // NEXT_PUBLIC_ALERTS_API_URL (default NEXT_PUBLIC_API_URL, else http://localhost:8088; Alerts).
+// NEXT_PUBLIC_SPEND_API_URL (default NEXT_PUBLIC_API_URL, else http://localhost:8086; Estimated Spend).
 // NEXT_PUBLIC_INGEST_API_URL (default NEXT_PUBLIC_API_URL, else http://localhost:8081):
 // Meta App Connections (`/connections`, the `ingest` Lambda).
 // Sign-in providers: NEXT_PUBLIC_AUTH_PROVIDERS (comma separated, `google`; default none).
@@ -36,6 +37,8 @@ export interface AppConfig {
   templatesApiUrl: string;
   /** Base URL of the `alerts` Lambda (routes start with /alerts). */
   alertsApiUrl: string;
+  /** Base URL of the `spend` Lambda (routes start with /spend). */
+  spendApiUrl: string;
   /** Base URL of the `auth` Lambda (routes start with /auth). */
   authApiUrl: string;
   /** Base URL of the `ingest` Lambda (Meta App Connections, routes start with /connections). */
@@ -69,6 +72,7 @@ export function resolveConfig(env: Record<string, string | undefined>): AppConfi
   const authApiUrl = stripSlash(env.NEXT_PUBLIC_AUTH_API_URL?.trim() || apiOrigin || "http://localhost:8085");
   const templatesApiUrl = stripSlash(env.NEXT_PUBLIC_TEMPLATES_API_URL?.trim() || apiOrigin || "http://localhost:8087");
   const alertsApiUrl = stripSlash(env.NEXT_PUBLIC_ALERTS_API_URL?.trim() || apiOrigin || "http://localhost:8088");
+  const spendApiUrl = stripSlash(env.NEXT_PUBLIC_SPEND_API_URL?.trim() || apiOrigin || "http://localhost:8086");
   const ingestApiUrl = stripSlash(env.NEXT_PUBLIC_INGEST_API_URL?.trim() || apiOrigin || "http://localhost:8081");
   const siteUrl = stripSlash(env.NEXT_PUBLIC_SITE_URL?.trim() || "https://waba-watchdog.pages.dev");
   const paddleClientToken = env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN?.trim() || undefined;
@@ -86,6 +90,7 @@ export function resolveConfig(env: Record<string, string | undefined>): AppConfi
     billingApiUrl,
     templatesApiUrl,
     alertsApiUrl,
+    spendApiUrl,
     authApiUrl,
     ingestApiUrl,
     authProviders,
@@ -105,6 +110,7 @@ export const config: AppConfig = resolveConfig({
   NEXT_PUBLIC_AUTH_API_URL: process.env.NEXT_PUBLIC_AUTH_API_URL,
   NEXT_PUBLIC_TEMPLATES_API_URL: process.env.NEXT_PUBLIC_TEMPLATES_API_URL,
   NEXT_PUBLIC_ALERTS_API_URL: process.env.NEXT_PUBLIC_ALERTS_API_URL,
+  NEXT_PUBLIC_SPEND_API_URL: process.env.NEXT_PUBLIC_SPEND_API_URL,
   NEXT_PUBLIC_INGEST_API_URL: process.env.NEXT_PUBLIC_INGEST_API_URL,
   NEXT_PUBLIC_AUTH_PROVIDERS: process.env.NEXT_PUBLIC_AUTH_PROVIDERS,
   NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,

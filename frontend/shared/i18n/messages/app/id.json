@@ -15,6 +15,7 @@
     "dashboard": "Dasbor",
     "alerts": "Peringatan",
     "templates": "Template",
+    "spend": "Estimasi pengeluaran",
     "settings": "Pengaturan ruang kerja",
     "plan": "Paket",
     "profile": "Profil"
@@ -374,6 +375,35 @@
         "description": "Kirim juga peringkat sedang atau rendah yang kami temukan saat pertama kali membaca nomor telepon (saat Anda menghubungkan WABA atau pada polling pertamanya). Jika nonaktif, peringkat tersebut hanya ditampilkan di aplikasi."
       }
     }
+  },
+  "spend": {
+    "title": "Estimasi pengeluaran",
+    "description": "Estimasi pengeluaran real time dari status pesan, berdasarkan tabel tarif Meta. Nilai tetap per mata uang dan tidak pernah dijumlahkan lintas mata uang.",
+    "estimateNote": "Estimasi berdasarkan tarif daftar: diskon volume dan pajak tidak diterapkan.",
+    "unpricedNote": "Pesan tanpa tarif di tabel tarif Meta untuk pasar atau kategorinya ditampilkan sebagai tanpa harga dan tidak ditambahkan ke jumlah.",
+    "todayTitle": "Hari ini",
+    "daysTitle": "7 hari terakhir",
+    "breakdownTitle": "Rincian",
+    "breakdownBy": "Rinci berdasarkan",
+    "breakdownEmpty": "Belum ada pengeluaran tercatat untuk rincian ini.",
+    "loading": "Memuat estimasi pengeluaran…",
+    "retry": "Coba lagi",
+    "dimensions": {
+      "waba": "WABA",
+      "phone": "Nomor telepon",
+      "market": "Pasar",
+      "category": "Kategori"
+    },
+    "table": {
+      "day": "Hari",
+      "value": "Nilai",
+      "amount": "Jumlah",
+      "messages": "Pesan",
+      "free": "Gratis",
+      "unpriced": "Tanpa harga"
+    },
+    "emptyTitle": "Belum ada estimasi pengeluaran",
+    "emptyBody": "Saat pesan masuk dalam mode Webhook, estimasi pengeluaran muncul di sini per hari, WABA, nomor telepon, pasar, dan kategori."
   },
   "templates": {
     "title": "Template",

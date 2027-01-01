@@ -4785,17 +4785,22 @@ dependencies = [
  "async-trait",
  "axum",
  "chrono",
+ "chrono-tz",
  "infra-audit",
  "infra-auth",
  "infra-clock",
  "infra-db",
+ "infra-event-bus",
+ "infra-flags",
  "infra-observability",
  "infra-runtime",
  "serde",
  "serde_json",
+ "shared-entities",
  "thiserror 2.0.24",
  "tokio",
  "tracing",
+ "workspace",
 ]
 
 [[package]]
