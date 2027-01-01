@@ -33,10 +33,11 @@ use infra_runtime::http::{error_response as error, json_body};
 use crate::RateCardBookCache;
 use crate::domain::entities::rate_card::{MAX_CSV_BYTES, Operator, RateCardBook};
 use crate::domain::repositories::{
-    Dimension, MAX_DAYS_RANGE, RateCardRepository, RepoError, SpendStore, WorkspaceInfo,
-    WorkspaceSettingsInfo,
+    Dimension, FxRateRepository, MAX_DAYS_RANGE, RateCardRepository, RepoError, SpendStore,
+    WorkspaceInfo, WorkspaceSettingsInfo,
 };
 use crate::domain::usecases::bill_message::local_date;
+use crate::domain::usecases::fx::convert_amount;
 use crate::domain::usecases::rate_cards::{
     UploadError, UploadRateCard, load_book, rate_card_detail, rate_card_history, upload_rate_card,
 };
@@ -52,6 +53,7 @@ const BOOK_CACHE_TTL: Duration = Duration::from_secs(60);
 pub struct AppState {
     pub rate_cards: Arc<dyn RateCardRepository>,
     pub spend: Arc<dyn SpendStore>,
+    pub fx: Arc<dyn FxRateRepository>,
     pub workspaces: Arc<dyn WorkspaceInfo>,
     pub clock: SharedClock,
     pub verifier: SharedVerifier,
@@ -139,10 +141,26 @@ async fn today(State(state): State<AppState>, AuthUser(user): AuthUser) -> Respo
     let date = local_date(state.clock.now(), &settings.timezone)
         .or_else(|_| local_date(state.clock.now(), "UTC"))
         .expect("UTC is a valid time zone");
-    let mut totals = match state.spend.day_totals(&ws, &date, &date).await {
-        Ok(rows) => rows.into_iter().map(TotalsJson::from).collect::<Vec<_>>(),
+    let rows = match state.spend.day_totals(&ws, &date, &date).await {
+        Ok(rows) => rows,
         Err(e) => return internal(e),
     };
+    let mut totals = Vec::with_capacity(rows.len());
+    for row in rows {
+        let converted = match convert_amount(
+            state.fx.as_ref(),
+            &settings.currency,
+            &row.date,
+            &row.currency,
+            row.micros,
+        )
+        .await
+        {
+            Ok(c) => c,
+            Err(e) => return internal(e),
+        };
+        totals.push(TotalsJson::converted(row, converted));
+    }
     if totals.is_empty() {
         totals.push(TotalsJson {
             currency: settings.currency,
@@ -150,6 +168,8 @@ async fn today(State(state): State<AppState>, AuthUser(user): AuthUser) -> Respo
             messages: 0,
             free_messages: 0,
             unpriced_messages: 0,
+            converted: false,
+            rate_date: None,
         });
     }
     Json(TodayJson { date, totals }).into_response()
@@ -174,17 +194,31 @@ async fn days(
     if (to_date - from_date).num_days() + 1 > MAX_DAYS_RANGE {
         return error(StatusCode::BAD_REQUEST, "invalid_query");
     }
-    let (ws, _) = match caller_workspace(&state, user.id.as_str()).await {
+    let (ws, settings) = match caller_workspace(&state, user.id.as_str()).await {
         Ok(v) => v,
         Err(r) => return r,
     };
-    match state.spend.day_totals(&ws, &from, &to).await {
-        Ok(rows) => Json(DaysJson {
-            days: rows.into_iter().map(DayJson::from).collect(),
-        })
-        .into_response(),
-        Err(e) => internal(e),
+    let rows = match state.spend.day_totals(&ws, &from, &to).await {
+        Ok(rows) => rows,
+        Err(e) => return internal(e),
+    };
+    let mut days = Vec::with_capacity(rows.len());
+    for row in rows {
+        let converted = match convert_amount(
+            state.fx.as_ref(),
+            &settings.currency,
+            &row.date,
+            &row.currency,
+            row.micros,
+        )
+        .await
+        {
+            Ok(c) => c,
+            Err(e) => return internal(e),
+        };
+        days.push(DayJson::converted(row, converted));
     }
+    Json(DaysJson { days }).into_response()
 }
 
 async fn breakdown(
@@ -204,19 +238,36 @@ async fn breakdown(
     if !valid_date(&date) {
         return error(StatusCode::BAD_REQUEST, "invalid_query");
     }
-    let (ws, _) = match caller_workspace(&state, user.id.as_str()).await {
+    let (ws, settings) = match caller_workspace(&state, user.id.as_str()).await {
         Ok(v) => v,
         Err(r) => return r,
     };
-    match state.spend.breakdown(&ws, &date, dimension).await {
-        Ok(rows) => Json(BreakdownJson {
-            date,
-            dimension: dimension.as_str(),
-            rows: rows.into_iter().map(BreakdownRowJson::from).collect(),
-        })
-        .into_response(),
-        Err(e) => internal(e),
+    let rows = match state.spend.breakdown(&ws, &date, dimension).await {
+        Ok(rows) => rows,
+        Err(e) => return internal(e),
+    };
+    let mut out = Vec::with_capacity(rows.len());
+    for row in rows {
+        let converted = match convert_amount(
+            state.fx.as_ref(),
+            &settings.currency,
+            &date,
+            &row.currency,
+            row.micros,
+        )
+        .await
+        {
+            Ok(c) => c,
+            Err(e) => return internal(e),
+        };
+        out.push(BreakdownRowJson::converted(row, converted));
     }
+    Json(BreakdownJson {
+        date,
+        dimension: dimension.as_str(),
+        rows: out,
+    })
+    .into_response()
 }
 
 fn repo_error(e: RepoError) -> Response {

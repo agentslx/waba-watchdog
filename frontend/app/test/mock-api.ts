@@ -518,12 +518,37 @@ const isSpendDate = (value: string | null): value is string => {
 const utcDay = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 
 /** 1000 messages, $62.50; the breakdown rows reuse the same totals. */
-const SPEND_USD = { currency: "USD", micros: 62_500_000, messages: 1000, free_messages: 12, unpriced_messages: 3 };
-const SPEND_EUR = { currency: "EUR", micros: 13_400_000, messages: 200, free_messages: 0, unpriced_messages: 1 };
+const SPEND_USD = {
+  currency: "USD",
+  micros: 62_500_000,
+  messages: 1000,
+  free_messages: 12,
+  unpriced_messages: 3,
+  converted: false,
+  rate_date: null,
+};
+const SPEND_EUR = {
+  currency: "EUR",
+  micros: 13_400_000,
+  messages: 200,
+  free_messages: 0,
+  unpriced_messages: 1,
+  converted: false,
+  rate_date: null,
+};
 
 const MOCK_SPEND_ROWS: Record<
   SpendDimension,
-  { value: string; currency: string; micros: number; messages: number; free_messages: number; unpriced_messages: number }[]
+  {
+    value: string;
+    currency: string;
+    micros: number;
+    messages: number;
+    free_messages: number;
+    unpriced_messages: number;
+    converted: boolean;
+    rate_date: string | null;
+  }[]
 > = {
   waba: [
     { value: "1001", ...SPEND_USD },
@@ -1502,7 +1527,15 @@ export class MockApi {
         if (this.spendEmpty)
           return HttpResponse.json({
             date: utcDay(0),
-            totals: [{ currency: profile.workspace.currency, micros: 0, messages: 0, free_messages: 0, unpriced_messages: 0 }],
+            totals: [{
+              currency: profile.workspace.currency,
+              micros: 0,
+              messages: 0,
+              free_messages: 0,
+              unpriced_messages: 0,
+              converted: false,
+              rate_date: null,
+            }],
           });
         return HttpResponse.json({ date: utcDay(0), totals: [SPEND_USD, SPEND_EUR] });
       }),

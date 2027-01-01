@@ -409,11 +409,13 @@ describe("domain list", () => {
     const spend = by("spend");
     expect(spend.routes).toEqual([{ prefix: "/spend" }, { prefix: "/spend/admin/", access: true }]);
     expect(spend.subscribes).toEqual(["observation.message_status"]);
+    expect(spend.schedules).toEqual([{ name: "update-fx", expression: "cron(0 16 * * ? *)" }]);
     expect(spend.tables).toEqual({
       rate_card_version: "readwrite",
       message_billing: "readwrite",
       service_month: "readwrite",
       spend_day: "readwrite",
+      fx_rate: "readwrite",
       workspace: "read",
       user_profile: "read",
       member: "read",

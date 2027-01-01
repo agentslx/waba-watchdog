@@ -395,17 +395,22 @@ export const domains: DomainSpec[] = [
   },
   {
     // Product-only (ADR-0008): Rate Card versions and the pricing engine
-    // (ticket 28); later Estimated Spend, FX, Budgets. Seeds the repo Rate
-    // Card CSVs at cold start; operators upload new versions (audited).
+    // (ticket 28), Estimated Spend (ticket 29), daily ECB FX rates and
+    // read-time Workspace Currency conversion (ticket 30). Seeds the repo
+    // Rate Card CSVs at cold start; operators upload new versions (audited).
     name: "spend",
     secrets: ["auth_verification_keys"],
     // Message statuses (ticket 29) -> per-message billing + Estimated Spend counters.
     subscribes: ["observation.message_status"],
+    // Daily FX (ticket 30): one global fetch for all Workspaces (ECB publishes
+    // around 16:00 CET).
+    schedules: [{ name: "update-fx", expression: "cron(0 16 * * ? *)" }],
     tables: {
       rate_card_version: "readwrite",
       message_billing: "readwrite",
       service_month: "readwrite",
       spend_day: "readwrite",
+      fx_rate: "readwrite",
       // The caller's Workspace and its timezone/currency (`workspace::directory`).
       workspace: "read",
       user_profile: "read",

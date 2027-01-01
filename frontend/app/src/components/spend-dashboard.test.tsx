@@ -56,6 +56,7 @@ describe("SpendDashboard", () => {
     expect(within(today).getByText(formatNumber("en", 12))).toBeInTheDocument();
     expect(within(today).getByText(formatNumber("en", 3))).toBeInTheDocument();
     expect(screen.getByText(m.estimateNote)).toBeInTheDocument();
+    expect(screen.getByText(m.convertedNote)).toBeInTheDocument();
     expect(screen.getByText(m.unpricedNote)).toBeInTheDocument();
 
     const days = screen.getByRole("region", { name: m.daysTitle });

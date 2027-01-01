@@ -1,0 +1,31 @@
+[package]
+name = "infra-fx"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# Daily FX rates (base EUR) for the Workspace Currency (ticket 30).
+[features]
+# Frankfurter (ECB daily rates) over the shared HTTP client.
+frankfurter = ["dep:infra-http", "dep:reqwest", "dep:serde", "dep:serde_json"]
+# Injectable in-memory rates for tests.
+fake = []
+
+[dependencies]
+async-trait.workspace = true
+thiserror.workspace = true
+infra-http = { workspace = true, optional = true }
+reqwest = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+
+[dev-dependencies]
+infra-http.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+wiremock.workspace = true
+
+[[test]]
+name = "client"
+required-features = ["frankfurter", "fake"]

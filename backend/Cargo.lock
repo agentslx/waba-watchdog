@@ -2410,6 +2410,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "infra-fx"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "infra-http",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tokio",
+ "wiremock",
+]
+
+[[package]]
 name = "infra-health"
 version = "0.1.0"
 dependencies = [
@@ -4790,8 +4804,11 @@ dependencies = [
  "infra-auth",
  "infra-clock",
  "infra-db",
+ "infra-env",
  "infra-event-bus",
  "infra-flags",
+ "infra-fx",
+ "infra-http",
  "infra-observability",
  "infra-runtime",
  "serde",

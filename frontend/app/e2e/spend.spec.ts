@@ -13,6 +13,7 @@ for (const locale of APP_LOCALES) {
 
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(m.spend.title);
     await expect(page.getByText(m.spend.estimateNote)).toBeVisible();
+    await expect(page.getByText(m.spend.convertedNote)).toBeVisible();
 
     const today = page.getByRole("region", { name: m.spend.todayTitle });
     await expect(today.getByText(formatCurrency(locale, 62.5, "USD"))).toBeVisible();

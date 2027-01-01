@@ -6,32 +6,57 @@
 //! - `AUTH_MODE` (`jwt` default | `dev`), `AUTH_ISSUER`, `AUTH_AUDIENCE`,
 //!   secret `auth_verification_keys`, `APP_ENV`: see `infra_auth::from_env`.
 //! - `DYNAMODB_ENDPOINT` / `DYNAMODB_TABLE`: see `infra_db::DbConfig`.
+//! - `FX_BASE_URL`: Frankfurter base URL (default `infra_fx::DEFAULT_BASE_URL`);
+//!   must be https when deployed.
 
 use std::sync::Arc;
 
 use infra_db::DbConfig;
+use infra_fx::FxRates;
 
 use crate::Infra;
 
 pub struct Config {
     pub db: DbConfig,
+    pub fx_base_url: String,
+}
+
+/// `FX_BASE_URL` from any variable source (tests): https, or http only for
+/// localhost when not deployed.
+fn fx_base_url_in(var: impl Fn(&str) -> Option<String>, deployed: bool) -> Result<String, String> {
+    let url = var("FX_BASE_URL")
+        .map(|v| v.trim().trim_end_matches('/').to_owned())
+        .filter(|v| !v.is_empty())
+        .unwrap_or_else(|| infra_fx::DEFAULT_BASE_URL.to_owned());
+    let https = url.starts_with("https://");
+    let local = url.starts_with("http://localhost") || url.starts_with("http://127.0.0.1");
+    if https || (local && !deployed) {
+        Ok(url)
+    } else {
+        Err("FX_BASE_URL must be an https URL (http only for localhost, not when deployed)".into())
+    }
 }
 
 impl Config {
     pub fn from_env() -> Result<Self, String> {
         Ok(Config {
             db: DbConfig::from_env()?,
+            fx_base_url: fx_base_url_in(|k| std::env::var(k).ok(), infra_env::deployed())?,
         })
     }
 }
 
 impl Infra {
     pub async fn from_config(config: &Config) -> Result<Self, infra_runtime::Error> {
+        let http = infra_http::client(infra_http::DEFAULT_TIMEOUT);
+        let fx_rates: Arc<dyn FxRates> =
+            Arc::new(infra_fx::Frankfurter::new(http, &config.fx_base_url));
         Ok(Infra {
             db: config.db.connect().await?,
             verifier: infra_auth::from_env().await?,
             clock: Arc::new(infra_clock::SystemClock),
             book_cache: Default::default(),
+            fx_rates,
         })
     }
 }
