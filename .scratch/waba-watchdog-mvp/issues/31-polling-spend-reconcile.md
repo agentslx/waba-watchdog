@@ -15,6 +15,14 @@ Spec: `.scratch/waba-watchdog-mvp/spec.md`
 
 ## Comments
 
+**Decisions (review fixes):**
+
+1. **Polling Service volume is estimated at the Utility rate.** `pricing_analytics` has no `PHONE`
+   dimension, so the per-Phone-Number monthly free Service tier cannot be computed for polled
+   points. Meta's explicitly free pricing types (`FREE_CUSTOMER_SERVICE`, `FREE_ENTRY_POINT`) stay
+   free; every other Service message in a Polling-only WABA is priced at the Utility rate. This is a
+   documented limitation until analytics carries a PHONE dimension.
+
 **Done (agent).**
 
 - Meta Graph: `GraphClient::pricing_analytics` calls

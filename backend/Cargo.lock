@@ -4798,6 +4798,7 @@ dependencies = [
  "infra-observability",
  "infra-runtime",
  "infra-secrets",
+ "ingest",
  "serde",
  "serde_json",
  "shared-entities",

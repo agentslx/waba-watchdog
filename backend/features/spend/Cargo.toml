@@ -34,6 +34,8 @@ tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+# Row-contract test: writes ingest's canonical row types, reads them as spend.
+ingest = { path = "../ingest" }
 infra-flags.workspace = true
 infra-auth = { workspace = true, features = ["testing"] }
 infra-clock = { workspace = true, features = ["fake"] }

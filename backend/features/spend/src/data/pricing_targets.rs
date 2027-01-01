@@ -109,8 +109,19 @@ impl DbPricingTargets {
             tracing::error!(connection_id = %row.connection_id, "stored token unreadable, WABA not polled");
             return Ok(None);
         };
+        let mode = match SourceMode::parse(&row.data_mode) {
+            Some(mode) => mode,
+            None => {
+                tracing::warn!(
+                    connection_id = %row.connection_id,
+                    data_mode = %row.data_mode,
+                    "unknown data mode, treating connection as webhook"
+                );
+                SourceMode::Webhook
+            }
+        };
         Ok(Some(PricingTarget {
-            mode: SourceMode::parse(&row.data_mode).unwrap_or(SourceMode::Polling),
+            mode,
             workspace_id: row.workspace_id,
             connection_id: row.connection_id,
             waba_id: waba.waba_id,

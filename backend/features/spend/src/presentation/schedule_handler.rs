@@ -3,8 +3,9 @@
 //!
 //! - `poll-pricing-analytics` (every 30 min): Polling-only WABAs are read
 //!   every run; push-mode WABAs reconcile completed UTC days once a day.
-//!   Watermark-aware (covered windows are skipped). A Meta failure is
-//!   logged and retried next run; a storage failure fails the invocation.
+//!   Watermark-aware (covered windows are skipped). A Meta or storage
+//!   failure for one WABA is logged and retried next run without stopping
+//!   the others; a target-listing failure fails the invocation.
 
 use std::sync::Arc;
 

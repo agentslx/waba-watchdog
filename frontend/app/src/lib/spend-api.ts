@@ -48,7 +48,8 @@ export interface SpendBreakdown {
   rows: SpendBreakdownRow[];
 }
 
-export type SpendReconcileState = "compared" | "no_meta_data" | "cost_not_returned";
+export const SPEND_RECONCILE_STATES = ["compared", "no_meta_data", "cost_not_returned"] as const;
+export type SpendReconcileState = (typeof SPEND_RECONCILE_STATES)[number];
 
 export interface SpendMetaTotals {
   volume: number;
@@ -97,6 +98,8 @@ const dayShape = check.shape({ date: check.string, ...totalsFields });
 const breakdownRowShape = check.shape({ value: check.string, ...totalsFields });
 const isSpendDimension = (value: unknown): value is SpendDimension =>
   typeof value === "string" && (SPEND_DIMENSIONS as readonly string[]).includes(value);
+const isSpendReconcileState = (value: unknown): value is SpendReconcileState =>
+  typeof value === "string" && (SPEND_RECONCILE_STATES as readonly string[]).includes(value);
 
 const decodeToday = decoder<SpendToday>(
   "SpendToday",
@@ -121,7 +124,7 @@ const metaTotalsShape = check.shape({
 const reconcileDayShape = check.shape({
   date: check.string,
   currency: check.string,
-  state: check.string,
+  state: isSpendReconcileState,
   estimated: check.nullable(totalsShape),
   meta: check.nullable(metaTotalsShape),
   accuracy: check.nullable(check.number),

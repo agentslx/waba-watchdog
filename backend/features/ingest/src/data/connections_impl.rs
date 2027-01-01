@@ -13,7 +13,7 @@ use futures::{StreamExt, TryStreamExt, stream};
 use infra_db::{Cursor, Db, Entity, Error as DbError, Page, Query, Transaction};
 use uuid::Uuid;
 
-use crate::data::coverage_impl::DbCoverageWatermarks;
+use crate::data::coverage_impl::{DbCoverageWatermarks, polled_row};
 use crate::data::datasources::db_datasource::{
     ALL_WABAS, ALL_WABAS_PARTITION, CONNECTIONS_BY_WORKSPACE, ConnectedWabaRow,
     ConnectionHealthRow, MetaAppConnectionRow, WabaClaimRow, WabaPhoneNumberRow, connection_key,
@@ -27,6 +27,7 @@ use crate::domain::entities::connection::{
     AppSecret, ConnectedWaba, ConnectionView, DataMode, DiscoveredWaba, PhoneNumber,
     SystemUserToken, WebhookSetup,
 };
+use crate::domain::entities::coverage_watermark::DataKind;
 use crate::domain::entities::meta_app_connection::hash_verify_token;
 use crate::domain::repositories::{
     ClaimError, ConnectionAdmin, PollTarget, PollTargets, RepositoryError,
@@ -36,6 +37,8 @@ use crate::domain::repositories::{
 const WRITE_CONCURRENCY: usize = 10;
 /// Retries of the token replace when another write won the race.
 const VERSION_RETRIES: usize = 3;
+/// Meta's `pricing_analytics` bucket size (half-hour floor of the switch time).
+const HALF_HOUR_SECS: i64 = 1_800;
 
 /// Every item of a query, following cursors.
 async fn all<T: Entity>(db: &Db, query: Query) -> Result<Vec<T>, RepositoryError> {
@@ -420,15 +423,41 @@ impl ConnectionAdmin for DbConnectionRepository {
         &self,
         workspace_id: &str,
         connection_id: &str,
+        now: i64,
     ) -> Result<(), RepositoryError> {
-        self.update_row(workspace_id, connection_id, |row| {
+        let table = self.db.table::<MetaAppConnectionRow>();
+        for _ in 0..VERSION_RETRIES {
+            let current = table
+                .get_versioned(&connection_key(connection_id))
+                .await
+                .map_err(repo_err)?
+                .filter(|v| v.item.workspace_id == workspace_id)
+                .ok_or_else(|| RepositoryError("connection missing".to_owned()))?;
+            let wabas: Vec<ConnectedWabaRow> =
+                all(&self.db, Query::partition(connection_id)).await?;
+            let mut row = current.item.clone();
             row.data_mode = DataMode::Polling.as_str().to_owned();
             row.app_secret = None;
             row.verify_token_sha256 = None;
             row.webhook_configured_at = None;
-            Ok(())
-        })
-        .await
+            let floor = now - now.rem_euclid(HALF_HOUR_SECS);
+            let mut tx = Transaction::new().put_if_version(&row, &current.version);
+            for waba in &wabas {
+                tx = tx.put(&polled_row(
+                    &waba.waba_id,
+                    DataKind::PricingAnalytics,
+                    floor,
+                ));
+            }
+            match self.db.transact(tx).await {
+                Ok(()) => return Ok(()),
+                Err(DbError::ConditionFailed) => continue,
+                Err(e) => return Err(repo_err(e)),
+            }
+        }
+        Err(RepositoryError(
+            "connection update kept conflicting".to_owned(),
+        ))
     }
 
     async fn remove(&self, workspace_id: &str, connection_id: &str) -> Result<(), RepositoryError> {

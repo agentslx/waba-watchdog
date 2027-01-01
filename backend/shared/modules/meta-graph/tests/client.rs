@@ -358,6 +358,11 @@ async fn pricing_analytics_requests_half_hour_and_keeps_cost_when_returned() {
                 "start": 1749193200, "country": "BR", "pricing_type": "REGULAR",
                 "pricing_category": "UTILITY", "volume": 4
             }),
+            // Outside the requested [start, end) window: Meta does not return it.
+            json!({
+                "start": 1749200400, "country": "BR", "pricing_type": "REGULAR",
+                "pricing_category": "MARKETING", "volume": 99, "cost": 9.99
+            }),
         ]),
     );
     meta.add_token(TOKEN, FakeToken::read_only(&["1001"]));

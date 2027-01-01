@@ -13,7 +13,7 @@
 //! stored and cost is left absent (`cost_returned = false`). A failed Meta
 //! call never advances the watermark, so the next run retries the window.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 
 use crate::domain::entities::meta_spend::{PRICING_ANALYTICS_KIND, SourceMode};
 use crate::domain::entities::rate_card::{Category, RateCardBook};
@@ -36,6 +36,9 @@ pub const INITIAL_LOOKBACK_SECS: i64 = 2 * DAY_SECS;
 const DEFAULT_TIMEZONE: &str = "UTC";
 const DEFAULT_CURRENCY: &str = "USD";
 const UNKNOWN: &str = "unknown";
+/// ADR-0002: one transaction writes at most 100 items (watermark + day rows
+/// + counters). A chunk over this limit is split into smaller time windows.
+pub const MAX_POLL_TRANSACTION_ITEMS: usize = 100;
 
 /// The window `[start, end)` to request from Meta, or `None` when the
 /// watermark already covers it. Polling WABAs use half-hour boundaries;
@@ -68,11 +71,12 @@ pub struct PricingPorts<'a> {
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct PollReport {
-    /// WABAs read from Meta and applied.
+    /// WABAs read from Meta and applied (all chunks succeeded).
     pub polled: usize,
     /// WABAs skipped because the watermark already covered the window.
     pub covered: usize,
-    /// WABAs Meta did not answer for (watermark not advanced, retried next run).
+    /// WABAs that failed (Meta or storage; watermark not advanced past the
+    /// failed chunk, retried next run).
     pub failed: usize,
 }
 
@@ -121,35 +125,29 @@ fn price_volume(
             at: point.start,
             recipient_country: point.country.as_deref(),
             category: point.pricing_category.as_deref(),
-            // Service messages Meta reports as REGULAR are past the free tier.
+            // Polling has no Phone dimension, so the Service free tier cannot
+            // be counted per Phone Number: estimate every paid Service message
+            // at the Utility rate (documented limitation).
             service_sent_before: SERVICE_FREE_PER_MONTH,
         },
     );
-    match price {
-        Price::Priced(p) => PricedVolume {
+    if let Price::Priced(p) = price {
+        return PricedVolume {
             micros: p.amount.micros.saturating_mul(point.volume),
             currency: p.amount.currency,
             market: p.market,
             category: p.category.as_str().to_owned(),
             free: 0,
             unpriced: 0,
-        },
-        Price::Free { market, .. } => PricedVolume {
-            micros: 0,
-            currency: settings.currency.clone(),
-            market: market.unwrap_or_else(|| UNKNOWN.into()),
-            category: Category::Service.as_str().to_owned(),
-            free: point.volume,
-            unpriced: 0,
-        },
-        Price::Unpriced(_) => PricedVolume {
-            micros: 0,
-            currency: settings.currency.clone(),
-            market: UNKNOWN.to_owned(),
-            category: category.map(Category::as_str).unwrap_or(UNKNOWN).to_owned(),
-            free: 0,
-            unpriced: point.volume,
-        },
+        };
+    }
+    PricedVolume {
+        micros: 0,
+        currency: settings.currency.clone(),
+        market: UNKNOWN.to_owned(),
+        category: category.map(Category::as_str).unwrap_or(UNKNOWN).to_owned(),
+        free: 0,
+        unpriced: point.volume,
     }
 }
 
@@ -191,25 +189,30 @@ fn add_counter(
 
 /// Aggregates Meta data points into Meta-Reported Spend day rows (all
 /// modes) and, for Polling-only WABAs, Estimated Spend day counters.
+/// Points outside `window` are ignored (guard in addition to Meta's own
+/// window filter).
 pub fn aggregate_points(
     book: &RateCardBook,
     waba_id: &str,
     mode: SourceMode,
     meta_currency: Option<&str>,
     settings: &WorkspaceSettingsInfo,
+    window: (i64, i64),
     points: &[AnalyticsPoint],
 ) -> (Vec<MetaDayAdd>, Vec<DayAdd>) {
+    let (start, end) = window;
     struct MetaBucket {
         volume: i64,
         cost_micros: i64,
         cost_returned: bool,
     }
+    let store_cost = meta_currency.is_some();
     let currency = meta_currency.unwrap_or(&settings.currency).to_owned();
     let mut meta: BTreeMap<(String, String), MetaBucket> = BTreeMap::new();
     let mut day_adds: Vec<DayAdd> = Vec::new();
 
     for point in points {
-        if point.volume <= 0 {
+        if point.start < start || point.start >= end || point.volume <= 0 {
             continue;
         }
         let date = local_date(point.start, &settings.timezone)
@@ -223,7 +226,9 @@ pub fn aggregate_points(
                 cost_returned: false,
             });
         meta_bucket.volume += point.volume;
-        if let Some(cost) = point.cost_micros {
+        // Without the WABA's Meta currency, cost would be mislabelled in the
+        // Workspace currency: keep volume only (cost_not_returned).
+        if store_cost && let Some(cost) = point.cost_micros {
             meta_bucket.cost_micros += cost;
             meta_bucket.cost_returned = true;
         }
@@ -268,64 +273,143 @@ pub fn aggregate_points(
     (meta_adds, day_adds)
 }
 
+/// Splits `[start, end)` into UTC-day sub-windows so each chunk commits on
+/// its own and a stale watermark advances durably day by day.
+fn day_chunks(start: i64, end: i64) -> Vec<(i64, i64)> {
+    let mut out = Vec::new();
+    let mut at = start;
+    while at < end {
+        let next_midnight = at - at.rem_euclid(DAY_SECS) + DAY_SECS;
+        let to = end.min(next_midnight);
+        out.push((at, to));
+        at = to;
+    }
+    out
+}
+
+/// Splits a chunk in half when its writes exceed the transaction cap.
+fn split_chunk(start: i64, end: i64) -> Option<((i64, i64), (i64, i64))> {
+    let len = end - start;
+    if len <= HALF_HOUR_SECS {
+        return None;
+    }
+    let mid = start + len / 2;
+    Some(((start, mid), (mid, end)))
+}
+
+enum TargetOutcome {
+    Polled,
+    Covered,
+    Failed,
+}
+
+async fn poll_target(
+    ports: &PricingPorts<'_>,
+    target: &crate::domain::repositories::PricingTarget,
+    now: i64,
+) -> TargetOutcome {
+    let watermark = match ports
+        .store
+        .covered_until(&target.waba_id, PRICING_ANALYTICS_KIND)
+        .await
+    {
+        Ok(w) => w,
+        Err(e) => {
+            tracing::warn!(waba_id = %target.waba_id, error = %e, "pricing_analytics watermark read failed");
+            return TargetOutcome::Failed;
+        }
+    };
+    let Some((start, end)) = poll_window(target.mode, now, watermark) else {
+        return TargetOutcome::Covered;
+    };
+    let settings = match ports.workspaces.settings_of(&target.workspace_id).await {
+        Ok(Some(settings)) => settings,
+        Ok(None) => WorkspaceSettingsInfo {
+            timezone: DEFAULT_TIMEZONE.to_owned(),
+            currency: DEFAULT_CURRENCY.to_owned(),
+        },
+        Err(e) => {
+            tracing::warn!(waba_id = %target.waba_id, error = %e, "workspace settings read failed");
+            return TargetOutcome::Failed;
+        }
+    };
+    let mut pending: VecDeque<(i64, i64)> = day_chunks(start, end).into();
+    let mut applied_any = false;
+    while let Some((chunk_start, chunk_end)) = pending.pop_front() {
+        let points = match ports
+            .graph
+            .pricing_analytics(&target.token, &target.waba_id, chunk_start, chunk_end)
+            .await
+        {
+            Ok(points) => points,
+            Err(e) => {
+                tracing::warn!(waba_id = %target.waba_id, error = %e, "pricing_analytics poll failed");
+                return TargetOutcome::Failed;
+            }
+        };
+        let (meta_days, day_adds) = aggregate_points(
+            ports.book,
+            &target.waba_id,
+            target.mode,
+            target.currency.as_deref(),
+            &settings,
+            (chunk_start, chunk_end),
+            &points,
+        );
+        let writes = 1 + meta_days.len() + day_adds.len();
+        if writes > MAX_POLL_TRANSACTION_ITEMS {
+            if let Some((left, right)) = split_chunk(chunk_start, chunk_end) {
+                pending.push_front(right);
+                pending.push_front(left);
+                continue;
+            }
+            tracing::warn!(
+                waba_id = %target.waba_id,
+                writes,
+                "pricing_analytics chunk exceeds the transaction limit"
+            );
+            return TargetOutcome::Failed;
+        }
+        let applied = match ports
+            .store
+            .apply_poll(
+                &target.workspace_id,
+                &target.waba_id,
+                PRICING_ANALYTICS_KIND,
+                chunk_end,
+                &meta_days,
+                &day_adds,
+            )
+            .await
+        {
+            Ok(applied) => applied,
+            Err(e) => {
+                tracing::warn!(waba_id = %target.waba_id, error = %e, "pricing_analytics write failed");
+                return TargetOutcome::Failed;
+            }
+        };
+        applied_any |= applied;
+    }
+    if applied_any {
+        TargetOutcome::Polled
+    } else {
+        TargetOutcome::Covered
+    }
+}
+
 /// One scheduled run over every connected WABA with a usable token.
+/// Per-target failures (Meta or storage) are recorded and never stop the
+/// rest of the run.
 pub async fn poll_pricing(ports: &PricingPorts<'_>, now: i64) -> Result<PollReport, RepoError> {
     let mut report = PollReport::default();
     let mut cursor = None;
     loop {
         let (targets, next) = ports.targets.page(cursor).await?;
         for target in targets {
-            let watermark = ports
-                .store
-                .covered_until(&target.waba_id, PRICING_ANALYTICS_KIND)
-                .await?;
-            let Some((start, end)) = poll_window(target.mode, now, watermark) else {
-                report.covered += 1;
-                continue;
-            };
-            let settings = ports
-                .workspaces
-                .settings_of(&target.workspace_id)
-                .await?
-                .unwrap_or(WorkspaceSettingsInfo {
-                    timezone: DEFAULT_TIMEZONE.to_owned(),
-                    currency: DEFAULT_CURRENCY.to_owned(),
-                });
-            let points = match ports
-                .graph
-                .pricing_analytics(&target.token, &target.waba_id, start, end)
-                .await
-            {
-                Ok(points) => points,
-                Err(e) => {
-                    tracing::warn!(waba_id = %target.waba_id, error = %e, "pricing_analytics poll failed");
-                    report.failed += 1;
-                    continue;
-                }
-            };
-            let (meta_days, day_adds) = aggregate_points(
-                ports.book,
-                &target.waba_id,
-                target.mode,
-                target.currency.as_deref(),
-                &settings,
-                &points,
-            );
-            let applied = ports
-                .store
-                .apply_poll(
-                    &target.workspace_id,
-                    &target.waba_id,
-                    PRICING_ANALYTICS_KIND,
-                    end,
-                    &meta_days,
-                    &day_adds,
-                )
-                .await?;
-            if applied {
-                report.polled += 1;
-            } else {
-                report.covered += 1;
+            match poll_target(ports, &target, now).await {
+                TargetOutcome::Polled => report.polled += 1,
+                TargetOutcome::Covered => report.covered += 1,
+                TargetOutcome::Failed => report.failed += 1,
             }
         }
         match next {

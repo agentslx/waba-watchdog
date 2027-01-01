@@ -13,6 +13,19 @@ use crate::domain::repositories::{CoverageWatermarks, RepositoryError};
 const PUSH: &str = "push";
 const POLL: &str = "poll";
 
+/// The `poll` mark row for one (WABA, data kind). Shared with the Webhook ->
+/// Polling handoff so both writers keep the same row contract.
+pub(crate) fn polled_row(waba_id: &str, kind: DataKind, at: i64) -> CoverageMarkRow {
+    CoverageMarkRow {
+        waba_id: waba_id.to_owned(),
+        kind: kind.as_str().to_owned(),
+        writer: POLL.to_owned(),
+        source: DataMode::Polling.as_str().to_owned(),
+        at,
+        last_event_at: None,
+    }
+}
+
 #[derive(Clone)]
 pub struct DbCoverageWatermarks {
     db: Db,
@@ -96,14 +109,6 @@ impl CoverageWatermarks for DbCoverageWatermarks {
     }
 
     async fn polled(&self, waba_id: &str, kind: DataKind, at: i64) -> Result<(), RepositoryError> {
-        self.put(CoverageMarkRow {
-            waba_id: waba_id.to_owned(),
-            kind: kind.as_str().to_owned(),
-            writer: POLL.to_owned(),
-            source: DataMode::Polling.as_str().to_owned(),
-            at,
-            last_event_at: None,
-        })
-        .await
+        self.put(polled_row(waba_id, kind, at)).await
     }
 }

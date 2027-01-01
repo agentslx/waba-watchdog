@@ -357,7 +357,7 @@ async fn webhook_disable(
         return res;
     }
     let now = state.clock.now();
-    match disable_webhook(&state.ports(), user.id.as_str(), &id).await {
+    match disable_webhook(&state.ports(), user.id.as_str(), &id, now).await {
         Ok(c) => Json(ConnectionOnlyOut {
             connection: ConnectionOut::new(&c, now),
         })

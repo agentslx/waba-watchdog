@@ -577,19 +577,32 @@ impl Respond for Responder {
         if edge.is_none() {
             let fields = query(request, "fields").unwrap_or_default();
             if fields.starts_with("pricing_analytics") {
+                let start = dot_arg(&fields, "start")
+                    .and_then(|s| s.parse().ok())
+                    .unwrap_or_default();
+                let end = dot_arg(&fields, "end")
+                    .and_then(|s| s.parse().ok())
+                    .unwrap_or_default();
                 state.pricing_calls.push(PricingCall {
                     waba_id: waba.id.clone(),
-                    start: dot_arg(&fields, "start")
-                        .and_then(|s| s.parse().ok())
-                        .unwrap_or_default(),
-                    end: dot_arg(&fields, "end")
-                        .and_then(|s| s.parse().ok())
-                        .unwrap_or_default(),
+                    start,
+                    end,
                     granularity: dot_arg(&fields, "granularity").unwrap_or_default(),
                 });
+                // Like Meta: answer only the requested [start, end) window.
+                let points: Vec<Value> = waba
+                    .pricing_points
+                    .iter()
+                    .filter(|p| {
+                        p.get("start")
+                            .and_then(Value::as_i64)
+                            .is_some_and(|s| s >= start && s < end)
+                    })
+                    .cloned()
+                    .collect();
                 return ResponseTemplate::new(200).set_body_json(json!({
                     "pricing_analytics": {
-                        "data": [{ "data_points": waba.pricing_points }]
+                        "data": [{ "data_points": points }]
                     },
                     "id": waba.id,
                 }));

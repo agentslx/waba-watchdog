@@ -299,11 +299,14 @@ pub trait ConnectionAdmin: Send + Sync {
     ) -> Result<String, RepositoryError>;
 
     /// Back to Polling: drops the App Secret and the verify token, so
-    /// webhooks to the connection URL are refused from now on.
+    /// webhooks to the connection URL are refused from now on, and advances
+    /// the `pricing_analytics` poll watermark of every WABA to
+    /// floor_half_hour(`now`) so the spend poller does not re-price the day.
     async fn disable_webhook(
         &self,
         workspace_id: &str,
         connection_id: &str,
+        now: i64,
     ) -> Result<(), RepositoryError>;
 
     /// Deletes the connection, its WABA claims and discovered assets.
