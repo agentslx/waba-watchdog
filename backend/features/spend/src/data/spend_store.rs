@@ -8,12 +8,13 @@ use infra_db::{Cursor, Db, Entity, Error as DbError, Key, Query, Transaction};
 use serde::{Deserialize, Serialize};
 use workspace::directory::Directory;
 
+use crate::data::pricing_targets::{ALL_WABAS, ALL_WABAS_PARTITION, ConnectedWabaRow};
 use crate::domain::entities::message_billing::{
     BILLING_STATE_TTL_DAYS, MessageBilling, Outcome, PricingInfo,
 };
 use crate::domain::repositories::{
     BreakdownRow, DayAdd, DayTotal, Dimension, MAX_DAYS_RANGE, RepoError, ServiceAdd, SpendStore,
-    WorkspaceInfo, WorkspaceSettingsInfo,
+    WabaInfo, WorkspaceInfo, WorkspaceSettingsInfo,
 };
 
 const SECONDS_PER_DAY: i64 = 86_400;
@@ -489,13 +490,15 @@ impl SpendStore for DbSpendStore {
 /// Workspace settings and caller's Workspace from the `workspace` read model.
 #[derive(Clone)]
 pub struct DirectoryInfo {
+    db: Db,
     directory: Directory,
 }
 
 impl DirectoryInfo {
     pub fn new(db: Db) -> Self {
         Self {
-            directory: Directory::new(db),
+            directory: Directory::new(db.clone()),
+            db,
         }
     }
 }
@@ -520,5 +523,40 @@ impl WorkspaceInfo for DirectoryInfo {
     async fn workspace_of(&self, user_id: &str) -> Result<Option<String>, RepoError> {
         let members = self.directory.memberships(user_id).await.map_err(storage)?;
         Ok(members.into_iter().next().map(|m| m.workspace_id))
+    }
+
+    async fn membership(&self, user_id: &str) -> Result<Option<(String, bool)>, RepoError> {
+        let members = self.directory.memberships(user_id).await.map_err(storage)?;
+        Ok(members
+            .into_iter()
+            .next()
+            .map(|m| (m.workspace_id, m.role == "owner")))
+    }
+
+    async fn wabas_of(&self, workspace_id: &str) -> Result<Vec<WabaInfo>, RepoError> {
+        let table = self.db.table::<ConnectedWabaRow>();
+        let mut out = Vec::new();
+        let mut after: Option<Cursor> = None;
+        loop {
+            let mut q = Query::index(ALL_WABAS, ALL_WABAS_PARTITION).limit(100);
+            if let Some(c) = after.take() {
+                q = q.after(c);
+            }
+            let page = table.query(q).await.map_err(storage)?;
+            for row in page.items {
+                if row.workspace_id == workspace_id
+                    && !out.iter().any(|w: &WabaInfo| w.waba_id == row.waba_id)
+                {
+                    out.push(WabaInfo {
+                        waba_id: row.waba_id,
+                        name: row.name,
+                    });
+                }
+            }
+            match page.next {
+                Some(c) => after = Some(c),
+                None => return Ok(out),
+            }
+        }
     }
 }

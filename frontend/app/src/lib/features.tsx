@@ -22,6 +22,7 @@ export type FeatureName =
   | "appeal_pack_ai_text"
   | "alerts"
   | "quality_monitoring"
+  | "budgets"
   | "alert_channels"
   | "action_webhook";
 

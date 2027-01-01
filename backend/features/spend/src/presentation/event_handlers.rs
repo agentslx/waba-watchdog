@@ -35,13 +35,17 @@ impl EventHandler for OnSpendEvent {
             };
             let status: MessageStatus = e.decode()?;
             let book = self.state.rate_card_book().await?;
+            let now = self.state.clock.now();
+            let budgets = self.state.budget_deps();
             record_message_status(
                 self.state.spend.as_ref(),
                 self.state.pricing.as_ref(),
                 self.state.workspaces.as_ref(),
                 &book,
+                &budgets,
                 &workspace_id,
                 &status,
+                now,
             )
             .await?;
         }

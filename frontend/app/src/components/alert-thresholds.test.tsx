@@ -131,7 +131,7 @@ describe("AlertThresholds", () => {
     });
     renderWith();
     await screen.findByRole("form", { name: APP_MESSAGES.en.alertThresholds.items[SEVERITY].label });
-    expect(screen.getAllByRole("form")).toHaveLength(2);
+    expect(screen.getAllByRole("form")).toHaveLength(4);
     expect(screen.queryByText(/frequency_cap_failures/)).toBeNull();
   });
 

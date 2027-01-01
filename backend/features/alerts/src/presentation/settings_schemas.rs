@@ -220,7 +220,7 @@ pub struct PlaybookDetailJson {
     pub variant: &'static str,
     pub alert_type: &'static str,
     pub steps: Vec<&'static str>,
-    pub placeholders: [&'static str; 6],
+    pub placeholders: &'static [&'static str],
     pub locales: [&'static str; 6],
     pub version: Option<u32>,
     /// Built-in texts per locale, placeholders as `{name}`.
@@ -242,7 +242,7 @@ impl PlaybookDetailJson {
             variant: variant.key(),
             alert_type: variant.alert_kind().as_str(),
             steps: step_keys(variant),
-            placeholders: PLACEHOLDERS,
+            placeholders: &PLACEHOLDERS,
             locales: CONTENT_LOCALES,
             version: current.map(|c| c.version),
             built_in,

@@ -2,6 +2,9 @@
 
 use async_trait::async_trait;
 
+use shared_entities::budget::{BudgetScope, BudgetThresholdLevel, BudgetThresholdReached};
+
+use crate::domain::entities::budget::Budget;
 use crate::domain::entities::fx::FxRate;
 use crate::domain::entities::message_billing::MessageBilling;
 use crate::domain::entities::meta_spend::{MetaReportedDay, MetaToken, SourceMode};
@@ -187,6 +190,13 @@ pub trait FxRateSource: Send + Sync {
     async fn daily(&self, date: &str) -> Result<FxRate, RepoError>;
 }
 
+/// One connected WABA (display list of Budget settings).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WabaInfo {
+    pub waba_id: String,
+    pub name: Option<String>,
+}
+
 /// The caller's Workspace and its settings (owned by `workspace`).
 #[async_trait]
 pub trait WorkspaceInfo: Send + Sync {
@@ -196,6 +206,90 @@ pub trait WorkspaceInfo: Send + Sync {
     ) -> Result<Option<WorkspaceSettingsInfo>, RepoError>;
 
     async fn workspace_of(&self, user_id: &str) -> Result<Option<String>, RepoError>;
+
+    /// The caller's Workspace and whether they own it.
+    async fn membership(&self, user_id: &str) -> Result<Option<(String, bool)>, RepoError> {
+        Ok(self.workspace_of(user_id).await?.map(|ws| (ws, false)))
+    }
+
+    /// Connected WABAs of the Workspace (Budget settings UI). Empty when
+    /// the feature has no read model for them.
+    async fn wabas_of(&self, _workspace_id: &str) -> Result<Vec<WabaInfo>, RepoError> {
+        Ok(Vec::new())
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Daily Budgets and threshold alerts (ticket 32).
+// ---------------------------------------------------------------------------
+
+/// Per-Workspace Budgets, the once-per-day threshold markers and the
+/// evaluation ports.
+#[async_trait]
+pub trait BudgetRepository: Send + Sync {
+    /// Every Budget of the Workspace (Workspace scope and WABA scopes).
+    async fn all(&self, workspace_id: &str) -> Result<Vec<Budget>, RepoError>;
+
+    async fn get(
+        &self,
+        workspace_id: &str,
+        scope: BudgetScope,
+        waba_id: Option<&str>,
+    ) -> Result<Option<Budget>, RepoError>;
+
+    async fn put(&self, budget: &Budget) -> Result<(), RepoError>;
+
+    async fn remove(
+        &self,
+        workspace_id: &str,
+        scope: BudgetScope,
+        waba_id: Option<&str>,
+    ) -> Result<(), RepoError>;
+
+    /// The threshold marker of this Workspace, local day, scope and level.
+    async fn fired(
+        &self,
+        workspace_id: &str,
+        local_date: &str,
+        scope: BudgetScope,
+        waba_id: Option<&str>,
+        level: BudgetThresholdLevel,
+    ) -> Result<bool, RepoError>;
+
+    /// Writes the fired marker if absent. `false` when it already existed.
+    #[allow(clippy::too_many_arguments)] // one marker key: workspace, day, scope, WABA, level, percent, time
+    async fn mark_fired(
+        &self,
+        workspace_id: &str,
+        local_date: &str,
+        scope: BudgetScope,
+        waba_id: Option<&str>,
+        level: BudgetThresholdLevel,
+        threshold_percent: i64,
+        at: i64,
+    ) -> Result<bool, RepoError>;
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BudgetThresholdPercentages {
+    pub warning: i64,
+    pub exceeded: i64,
+}
+
+/// Effective Budget percentage thresholds of a Workspace (Alert Threshold
+/// values: Workspace override > admin default > code default).
+#[async_trait]
+pub trait BudgetThresholds: Send + Sync {
+    async fn percentages(
+        &self,
+        workspace_id: &str,
+    ) -> Result<BudgetThresholdPercentages, RepoError>;
+}
+
+/// Publishes a Budget threshold signal to `alerts`.
+#[async_trait]
+pub trait BudgetSignalPublisher: Send + Sync {
+    async fn publish(&self, signal: &BudgetThresholdReached) -> Result<(), RepoError>;
 }
 
 // ---------------------------------------------------------------------------

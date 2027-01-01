@@ -71,7 +71,9 @@
     "types": {
       "reclassification_impending": "Reclassificação prevista",
       "reclassification_applied": "Reclassificação aplicada",
-      "quality_downgrade": "Classificação de qualidade caiu"
+      "quality_downgrade": "Classificação de qualidade caiu",
+      "budget_warning": "Orçamento diário quase atingido",
+      "budget_exceeded": "Orçamento diário atingido"
     },
     "qualityTo": "para"
   },
@@ -104,7 +106,15 @@
       "verifiedName": "Nome verificado",
       "fromQuality": "Classificação anterior",
       "toQuality": "Classificação atual",
-      "notKnown": "Desconhecida"
+      "notKnown": "Desconhecida",
+      "budget": "Orçamento diário",
+      "budgetScope": "Escopo",
+      "budgetDate": "Dia do orçamento",
+      "budgetPercent": "Limite",
+      "budgetSpent": "Gasto",
+      "budgetAmount": "Orçamento",
+      "budgetConversion": "Parte do gasto não tinha taxa de câmbio e foi avaliada na moeda original.",
+      "budgetWorkspace": "Workspace"
     },
     "playbookTitle": "Playbook",
     "whatTitle": "O que aconteceu",
@@ -373,6 +383,14 @@
       "quality_notify_first_seen": {
         "label": "Enviar classificações baixas encontradas na primeira leitura",
         "description": "Envia também uma classificação média ou baixa que encontramos na primeira leitura de um número de telefone (ao conectar uma WABA ou na primeira consulta). Desativado, ela aparece só no app."
+      },
+      "budget_warning_percent": {
+        "label": "Alerta de orçamento no limite inferior",
+        "description": "Envia um alerta de orçamento quando um Workspace ou WABA atinge esta porcentagem do orçamento diário. O padrão é 80%."
+      },
+      "budget_exceeded_percent": {
+        "label": "Alerta de orçamento no limite diário",
+        "description": "Envia um alerta de orçamento quando um Workspace ou WABA atinge esta porcentagem do orçamento diário. O padrão é 100%."
       }
     }
   },
@@ -802,7 +820,10 @@
     "channel_not_removable": "O e-mail do proprietário do espaço de trabalho não pode ser removido.",
     "channel_test_cooldown": "Um teste acabou de ser enviado. Aguarde 30 segundos para enviar outro.",
     "threshold_not_found": "Este limite de Alertas não existe mais. Recarregue a página e tente novamente.",
-    "threshold_invalid_value": "Este valor não é permitido para este limite."
+    "threshold_invalid_value": "Este valor não é permitido para este limite.",
+    "invalid_budget_amount": "Informe um orçamento diário maior que zero.",
+    "invalid_waba": "Escolha um WABA válido.",
+    "invalid_budget_scope": "Escolha Workspace ou WABA para o orçamento."
   },
   "onboarding": {
     "title": "Configure seu espaço de trabalho",
@@ -1303,5 +1324,30 @@
     "notSubscribedBody": "A Meta não permitiu que assinássemos os webhooks desta WABA. Confira nas configurações do negócio se o WABA Watchdog ainda tem acesso à WABA e tente novamente. Enquanto isso, o Polling continua rodando.",
     "retry": "Tentar novamente",
     "retrying": "Tentando novamente…"
+  },
+  "budgetSettings": {
+    "title": "Orçamentos diários",
+    "description": "Defina um orçamento diário para o Workspace ou para um WABA na moeda do Workspace. Os alertas de orçamento disparam em 80% e 100% do orçamento, uma vez ao dia cada, pela data local do Workspace.",
+    "loading": "Carregando orçamentos…",
+    "loadFailed": "Não foi possível carregar seus orçamentos",
+    "retry": "Tentar de novo",
+    "readOnly": "Só o proprietário do Workspace pode alterar os orçamentos.",
+    "disabled": "Os orçamentos não estão disponíveis para este Workspace.",
+    "workspaceLabel": "Orçamento diário do Workspace",
+    "workspaceHint": "Aplica-se ao gasto total do Workspace.",
+    "wabaLabel": "Orçamento diário de {waba}",
+    "wabaHint": "Aplica-se ao gasto deste WABA.",
+    "amountLabel": "Valor do orçamento diário",
+    "amountHint": "Em {currency}. Informe um valor maior que zero.",
+    "placeholder": "Sem orçamento",
+    "save": "Salvar",
+    "saving": "Salvando…",
+    "clear": "Remover orçamento",
+    "clearing": "Removendo…",
+    "saved": "Orçamento salvo.",
+    "cleared": "Orçamento removido.",
+    "saveFailed": "Não foi possível salvar o orçamento",
+    "current": "Orçamento atual: {amount}",
+    "wabaFallback": "WABA {waba}"
   }
 }

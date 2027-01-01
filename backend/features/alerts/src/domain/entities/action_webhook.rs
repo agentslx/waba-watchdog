@@ -10,8 +10,10 @@
 //! Schema (version [`SCHEMA_VERSION`]; a breaking change bumps it, new
 //! fields may be added any time): see [`ActionPayload`]. `facts` and the
 //! filled `scope` fields depend on `alert.type` (Reclassification: Template;
-//! `quality_downgrade`: Phone Number). v1 was not published before ticket
-//! 27, so the quality fields joined v1 without a bump.
+//! `quality_downgrade`: Phone Number; `budget_warning`/`budget_exceeded`:
+//! the Budget's WABA, `waba_id: null` for the Workspace scope). v1 was not
+//! published before ticket 27, so the quality fields joined v1 without a
+//! bump.
 //!
 //! Signature: `X-Watchdog-Signature: v1=<hex HMAC-SHA256(secret,
 //! "<timestamp>.<raw body>")>` with `X-Watchdog-Timestamp: <unix seconds>`
@@ -79,6 +81,13 @@ pub fn suggest(alert: &Alert) -> SuggestedAction {
             };
             (action, "phone_number", reason)
         }
+        AlertFacts::Budget(b) => {
+            let reason = match b.threshold {
+                shared_entities::budget::BudgetThresholdLevel::Exceeded => "budget_exceeded",
+                shared_entities::budget::BudgetThresholdLevel::Warning => "budget_warning",
+            };
+            (ActionKind::Review, "budget", reason)
+        }
         AlertFacts::Reclassification(r) => {
             let marketing = r.to_is("MARKETING");
             let (action, reason) = match (alert.kind, marketing) {
@@ -94,7 +103,9 @@ pub fn suggest(alert: &Alert) -> SuggestedAction {
                     (ActionKind::None, "reclassification_announced")
                 }
                 // Not a Reclassification kind; cannot carry these facts.
-                (AlertKind::QualityDowngrade, _) => (ActionKind::None, "reclassified"),
+                (AlertKind::QualityDowngrade, _)
+                | (AlertKind::BudgetWarning, _)
+                | (AlertKind::BudgetExceeded, _) => (ActionKind::None, "reclassified"),
             };
             (action, "template", reason)
         }
@@ -113,10 +124,11 @@ pub fn suggest(alert: &Alert) -> SuggestedAction {
 
 /// Where the suggestion applies. Ids are Meta's strings. Template fields
 /// are set for Reclassification Alerts, Phone Number fields for quality
-/// Alerts; the others are `null`.
+/// Alerts; `waba_id` is set for every Alert except a Workspace-scope
+/// Budget Alert. Non-applicable fields are `null` (never `""`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Scope {
-    pub waba_id: String,
+    pub waba_id: Option<String>,
     pub template_id: Option<String>,
     pub template_name: Option<String>,
     pub template_language: Option<String>,
@@ -127,7 +139,7 @@ pub struct Scope {
 fn scope(alert: &Alert) -> Scope {
     match &alert.facts {
         AlertFacts::Reclassification(r) => Scope {
-            waba_id: r.template.waba_id.clone(),
+            waba_id: Some(r.template.waba_id.clone()),
             template_id: Some(r.template.template_id.clone()),
             template_name: Some(r.template.name.clone()),
             template_language: r.template.language.clone(),
@@ -135,12 +147,20 @@ fn scope(alert: &Alert) -> Scope {
             display_phone_number: None,
         },
         AlertFacts::Quality(q) => Scope {
-            waba_id: q.phone.waba_id.clone(),
+            waba_id: Some(q.phone.waba_id.clone()),
             template_id: None,
             template_name: None,
             template_language: None,
             phone_number_id: Some(q.phone.phone_number_id.clone()),
             display_phone_number: q.phone.display_phone_number.clone(),
+        },
+        AlertFacts::Budget(b) => Scope {
+            waba_id: b.waba_id.clone(),
+            template_id: None,
+            template_name: None,
+            template_language: None,
+            phone_number_id: None,
+            display_phone_number: None,
         },
     }
 }
@@ -198,6 +218,22 @@ pub struct AlertJson {
 pub enum FactsJson {
     Reclassification(ReclassificationFactsJson),
     Quality(QualityFactsJson),
+    Budget(BudgetFactsJson),
+}
+
+/// Budget facts (ticket 32).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BudgetFactsJson {
+    /// `workspace` | `waba`
+    pub scope: &'static str,
+    pub waba_id: Option<String>,
+    pub local_date: String,
+    pub threshold_percent: i64,
+    pub budget_currency: String,
+    pub budget_micros: i64,
+    pub spent_micros: i64,
+    pub conversion_missing: bool,
+    pub detected_at: String,
 }
 
 /// Reclassification facts (Meta's Category spelling).
@@ -236,6 +272,17 @@ fn facts(alert: &Alert) -> FactsJson {
             to_quality: q.to_rating.as_str(),
             detected_at: rfc3339(q.detected_at),
             first_seen: q.first_seen,
+        }),
+        AlertFacts::Budget(b) => FactsJson::Budget(BudgetFactsJson {
+            scope: b.scope.as_str(),
+            waba_id: b.waba_id.clone(),
+            local_date: b.local_date.clone(),
+            threshold_percent: b.threshold_percent,
+            budget_currency: b.budget_currency.clone(),
+            budget_micros: b.budget_micros,
+            spent_micros: b.spent_micros,
+            conversion_missing: b.conversion_missing,
+            detected_at: rfc3339(b.detected_at),
         }),
     }
 }

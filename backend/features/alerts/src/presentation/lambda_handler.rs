@@ -2,7 +2,7 @@
 //!
 //! | route                              | does                                                       |
 //! |------------------------------------|------------------------------------------------------------|
-//! | `GET /alerts`                      | Alerts of the Workspace, newest first; `?state=open\|acknowledged\|resolved`, `?type=reclassification_impending\|reclassification_applied`, `?cursor=`, `?locale=` |
+//! | `GET /alerts`                      | Alerts of the Workspace, newest first; `?state=open\|acknowledged\|resolved`, `?type=reclassification_impending\|reclassification_applied\|quality_downgrade\|budget_warning\|budget_exceeded`, `?cursor=`, `?locale=` |
 //! | `GET /alerts/{id}`                 | one Alert + its Playbook (what, why, steps with deep links) + Deliveries; `?locale=` |
 //! | `POST /alerts/{id}/acknowledge`    | open -> acknowledged (by the caller); again = no change      |
 //! | `POST /alerts/{id}/resolve`        | open/acknowledged -> resolved (by the caller)                 |

@@ -24,6 +24,7 @@ use crate::domain::repositories::{
     PricingTargets, RepoError, WorkspaceInfo, WorkspaceSettingsInfo,
 };
 use crate::domain::usecases::bill_message::{local_date, normalize_pricing_value};
+use crate::domain::usecases::budgets::{BudgetDeps, evaluate_after_spend};
 use crate::domain::usecases::price_message::{
     MessageToPrice, Price, SERVICE_FREE_PER_MONTH, market_name, price_message,
 };
@@ -69,6 +70,8 @@ pub struct PricingPorts<'a> {
     pub store: &'a dyn PricingStore,
     pub workspaces: &'a dyn WorkspaceInfo,
     pub book: &'a RateCardBook,
+    /// Budget evaluation (ticket 32). `None` in focused pricing tests.
+    pub budgets: Option<&'a BudgetDeps<'a>>,
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -415,6 +418,17 @@ async fn poll_target(
                 return TargetOutcome::Failed;
             }
         };
+        if applied
+            && let Some(budgets) = ports.budgets
+            && let Err(e) =
+                evaluate_after_spend(budgets, &target.workspace_id, &target.waba_id, now).await
+        {
+            tracing::warn!(
+                waba_id = %target.waba_id,
+                error = %e,
+                "Budget evaluation after pricing poll failed"
+            );
+        }
         applied_any |= applied;
     }
     if applied_any {

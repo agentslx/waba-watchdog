@@ -402,6 +402,8 @@ export const domains: DomainSpec[] = [
     // `cipher_master_keys` opens the stored Meta tokens for `pricing_analytics`
     // polling (ticket 31).
     secrets: ["auth_verification_keys", "cipher_master_keys"],
+    // `budget.threshold_reached` (ticket 32) -> alerts.
+    publishes: true,
     // Message statuses (ticket 29) -> per-message billing + Estimated Spend counters.
     subscribes: ["observation.message_status"],
     tables: {
@@ -416,6 +418,14 @@ export const domains: DomainSpec[] = [
       connected_waba: "read",
       coverage_watermark: "readwrite",
       meta_reported_spend: "readwrite",
+      // Daily Budgets and once-per-day threshold markers (ticket 32).
+      budget: "readwrite",
+      budget_fired: "readwrite",
+      // Budget percentage thresholds (Alert Thresholds, ticket 40): read-only.
+      alert_threshold_default: "read",
+      alert_threshold_override: "read",
+      // Feature flag `budgets`.
+      [FEATURE_FLAG]: "read",
       // The caller's Workspace and its timezone/currency (`workspace::directory`).
       workspace: "read",
       user_profile: "read",
@@ -512,8 +522,9 @@ export const domains: DomainSpec[] = [
     secrets: ["auth_verification_keys", "cipher_master_keys", "telegram_bot_token"],
     sendsEmail: true,
     // + `phone_quality.changed` from ingest (ticket 27: quality downgrade
-    // Alerts, auto-resolved on recovery).
-    subscribes: ["reclassification.detected", "phone_quality.changed"],
+    // Alerts, auto-resolved on recovery) + `budget.threshold_reached` from
+    // spend (ticket 32: daily Budget 80%/100% Alerts).
+    subscribes: ["reclassification.detected", "phone_quality.changed", "budget.threshold_reached"],
     schedules: [{ name: "deliver-alerts", expression: "rate(5 minutes)" }],
     tables: {
       // Owner (recipient, language), time zone, the caller's Workspace

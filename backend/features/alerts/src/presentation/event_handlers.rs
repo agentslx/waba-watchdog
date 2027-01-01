@@ -18,12 +18,15 @@
 use async_trait::async_trait;
 use infra_event_bus::{Envelope, EventHandler, HandlerError};
 use infra_runtime::{ScheduleEvent, ScheduleHandler};
-use shared_entities::flag_catalog::{ALERTS, QUALITY_MONITORING};
+use shared_entities::budget::{self, BudgetThresholdReached};
+use shared_entities::flag_catalog::{ALERTS, BUDGETS, QUALITY_MONITORING};
 use shared_entities::phone_quality::{self, PhoneQualityChanged};
 use shared_entities::reclassification::{self, ReclassificationDetected};
 
 use crate::domain::usecases::deliver::{deliver_all, deliver_due};
-use crate::domain::usecases::raise_alert::{Raised, raise_quality, raise_reclassification};
+use crate::domain::usecases::raise_alert::{
+    Raised, raise_budget, raise_quality, raise_reclassification,
+};
 use crate::presentation::lambda_handler::AppState;
 
 /// Schedule name of the outbox run.
@@ -55,6 +58,23 @@ impl EventHandler for OnAlertsEvent {
             };
             let raised =
                 raise_reclassification(&self.state.raise_deps(), &signal_id, &s, now).await?;
+            self.first_attempt(raised, now).await;
+        } else if e.event_type == budget::event_types::BUDGET_THRESHOLD_REACHED
+            && e.version == budget::VERSION
+        {
+            let s: BudgetThresholdReached = e.decode()?;
+            if !self.state.flags.enabled(ALERTS, &s.workspace_id).await
+                || !self.state.flags.enabled(BUDGETS, &s.workspace_id).await
+            {
+                return Ok(());
+            }
+            let now = self.state.clock.now();
+            let signal_id = if e.id.is_empty() {
+                s.event_id()
+            } else {
+                e.id.clone()
+            };
+            let raised = raise_budget(&self.state.raise_deps(), &signal_id, &s, now).await?;
             self.first_attempt(raised, now).await;
         } else if e.event_type == phone_quality::event_types::PHONE_QUALITY_CHANGED
             && e.version == phone_quality::VERSION

@@ -71,7 +71,9 @@
     "types": {
       "reclassification_impending": "即将重新分类",
       "reclassification_applied": "已重新分类",
-      "quality_downgrade": "质量评级下降"
+      "quality_downgrade": "质量评级下降",
+      "budget_warning": "每日预算接近上限",
+      "budget_exceeded": "每日预算已达上限"
     },
     "qualityTo": "降至"
   },
@@ -104,7 +106,15 @@
       "verifiedName": "认证名称",
       "fromQuality": "之前评级",
       "toQuality": "当前评级",
-      "notKnown": "未知"
+      "notKnown": "未知",
+      "budget": "每日预算",
+      "budgetScope": "范围",
+      "budgetDate": "预算日期",
+      "budgetPercent": "阈值",
+      "budgetSpent": "已花费",
+      "budgetAmount": "预算",
+      "budgetConversion": "部分支出没有汇率，已按原货币评估。",
+      "budgetWorkspace": "Workspace"
     },
     "playbookTitle": "Playbook",
     "whatTitle": "发生了什么",
@@ -373,6 +383,14 @@
       "quality_notify_first_seen": {
         "label": "发送首次读取时发现的低评级",
         "description": "同时发送我们首次读取电话号码时发现的中等或低质量评级（在您连接 WABA 时或首次轮询时）。关闭后，仅在应用中显示。"
+      },
+      "budget_warning_percent": {
+        "label": "较低阈值触发预算提醒",
+        "description": "当 Workspace 或 WABA 达到每日预算的这个百分比时发送预算提醒。默认是 80%。"
+      },
+      "budget_exceeded_percent": {
+        "label": "每日上限触发预算提醒",
+        "description": "当 Workspace 或 WABA 达到每日预算的这个百分比时发送预算提醒。默认是 100%。"
       }
     }
   },
@@ -802,7 +820,10 @@
     "channel_not_removable": "工作区所有者的邮件无法删除。",
     "channel_test_cooldown": "刚刚已发送测试消息，请等待 30 秒后再发送。",
     "threshold_not_found": "此告警阈值已不存在。请刷新页面后重试。",
-    "threshold_invalid_value": "此阈值不允许使用该值。"
+    "threshold_invalid_value": "此阈值不允许使用该值。",
+    "invalid_budget_amount": "请输入大于零的每日预算。",
+    "invalid_waba": "请选择有效的 WABA。",
+    "invalid_budget_scope": "请选择 Workspace 或 WABA 作为预算范围。"
   },
   "onboarding": {
     "title": "设置您的工作区",
@@ -1303,5 +1324,30 @@
     "notSubscribedBody": "Meta 未允许我们订阅该 WABA 的 Webhook。请在业务设置中确认 WABA Watchdog 仍有该 WABA 的访问权限，然后重试。在此期间 Polling 会继续运行。",
     "retry": "重试",
     "retrying": "正在重试…"
+  },
+  "budgetSettings": {
+    "title": "每日预算",
+    "description": "以 Workspace 货币为 Workspace 或单个 WABA 设置每日预算。预算提醒在达到预算的 80% 和 100% 时触发，每天各一次，按 Workspace 的本地日期计算。",
+    "loading": "正在加载预算…",
+    "loadFailed": "无法加载您的预算",
+    "retry": "重试",
+    "readOnly": "只有 Workspace 所有者可以更改预算。",
+    "disabled": "此 Workspace 无法使用预算。",
+    "workspaceLabel": "Workspace 每日预算",
+    "workspaceHint": "适用于 Workspace 的总支出。",
+    "wabaLabel": "{waba} 的每日预算",
+    "wabaHint": "适用于该 WABA 的支出。",
+    "amountLabel": "每日预算金额",
+    "amountHint": "以 {currency} 计。请输入大于零的金额。",
+    "placeholder": "无预算",
+    "save": "保存",
+    "saving": "正在保存…",
+    "clear": "移除预算",
+    "clearing": "正在移除…",
+    "saved": "预算已保存。",
+    "cleared": "预算已移除。",
+    "saveFailed": "无法保存预算",
+    "current": "当前预算：{amount}",
+    "wabaFallback": "WABA {waba}"
   }
 }

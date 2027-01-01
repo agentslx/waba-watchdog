@@ -13,7 +13,7 @@ use infra_auth::{User, UserId};
 use infra_cipher::Keyring;
 use infra_clock::FakeClock;
 use infra_db::Db;
-use infra_event_bus::EventHandler;
+use infra_event_bus::{EventHandler, MemoryBus};
 use infra_fx::FakeFx;
 use infra_meta_graph::GraphClient;
 use infra_runtime::testing::{TestResponse, send};
@@ -43,6 +43,8 @@ pub struct TestApp {
     pub clock: FakeClock,
     pub infra: Infra,
     pub fx: FakeFx,
+    /// Event bus for `budget.threshold_reached` signals (ticket 32).
+    pub bus: MemoryBus,
     events: Arc<dyn EventHandler>,
     workspace_router: Router,
 }
@@ -86,6 +88,7 @@ pub fn app() -> TestApp {
         .with(&t2, u2);
     let verifier: infra_auth::SharedVerifier = Arc::new(verifier);
     let fx = FakeFx::new();
+    let bus = MemoryBus::new();
     let infra = Infra {
         db: db.clone(),
         verifier: verifier.clone(),
@@ -97,6 +100,11 @@ pub fn app() -> TestApp {
             infra_http::client(infra_http::DEFAULT_TIMEOUT),
             "http://127.0.0.1:9",
         ),
+        bus: Arc::new(bus.clone()),
+        flags: Arc::new(infra_flags::Flags::new(
+            db.clone(),
+            shared_entities::flag_catalog::CATALOG,
+        )),
     };
     let events = spend::events(&infra);
     let workspace_router = workspace::app(workspace::Infra {
@@ -111,6 +119,7 @@ pub fn app() -> TestApp {
         clock,
         infra,
         fx,
+        bus,
         events,
         workspace_router,
     }
@@ -136,6 +145,18 @@ impl TestApp {
 
     pub async fn post(&self, token: Option<&str>, uri: &str, body: &Value) -> TestResponse {
         let mut req = Request::post(uri).header("content-type", "application/json");
+        if let Some(t) = token {
+            req = req.header("authorization", format!("Bearer {t}"));
+        }
+        send(
+            self.router(),
+            req.body(Body::from(body.to_string())).unwrap(),
+        )
+        .await
+    }
+
+    pub async fn put(&self, token: Option<&str>, uri: &str, body: &Value) -> TestResponse {
+        let mut req = Request::put(uri).header("content-type", "application/json");
         if let Some(t) = token {
             req = req.header("authorization", format!("Bearer {t}"));
         }

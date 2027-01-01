@@ -3,9 +3,12 @@
 
 use serde::{Deserialize, Serialize};
 
+use shared_entities::budget::BudgetScope;
+
 use crate::domain::entities::fx::ConvertedAmount;
 use crate::domain::entities::rate_card::{Countries, RateCard, VersionStatus, format_micros};
 use crate::domain::repositories::{BreakdownRow, DayTotal};
+use crate::domain::usecases::budgets::{BudgetsView, WabaBudgetView};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -298,6 +301,64 @@ impl From<crate::domain::usecases::reconcile::ReconcileDay> for ReconcileDayJson
             accuracy: d.accuracy,
             gap_micros: d.gap_micros,
             volume_gap: d.volume_gap,
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Daily Budgets API (ticket 32).
+// ---------------------------------------------------------------------------
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SetBudgetBody {
+    /// `workspace` | `waba`
+    pub scope: String,
+    #[serde(default)]
+    pub waba_id: Option<String>,
+    /// Micros of the Workspace Currency; `null` removes the Budget.
+    #[serde(default)]
+    pub amount_micros: Option<i64>,
+}
+
+impl SetBudgetBody {
+    pub fn scope(&self) -> Option<BudgetScope> {
+        BudgetScope::parse(self.scope.trim())
+    }
+}
+
+#[derive(Serialize)]
+pub struct WabaBudgetJson {
+    pub waba_id: String,
+    pub name: Option<String>,
+    pub budget_micros: Option<i64>,
+}
+
+impl WabaBudgetJson {
+    pub fn new(w: WabaBudgetView) -> Self {
+        Self {
+            waba_id: w.waba_id,
+            name: w.name,
+            budget_micros: w.amount_micros,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct BudgetsJson {
+    pub currency: String,
+    pub workspace_budget_micros: Option<i64>,
+    pub wabas: Vec<WabaBudgetJson>,
+    pub can_edit: bool,
+}
+
+impl BudgetsJson {
+    pub fn new(view: BudgetsView, can_edit: bool) -> Self {
+        Self {
+            currency: view.currency,
+            workspace_budget_micros: view.workspace_amount_micros,
+            wabas: view.wabas.into_iter().map(WabaBudgetJson::new).collect(),
+            can_edit,
         }
     }
 }

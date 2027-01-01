@@ -32,9 +32,10 @@ use infra_auth::SharedVerifier;
 use infra_cipher::Cipher;
 use infra_clock::SharedClock;
 use infra_db::Db;
-use infra_event_bus::EventHandler;
+use infra_event_bus::{EventBus, EventHandler};
 use infra_meta_graph::GraphClient;
 
+use crate::data::budget_store::{BusBudgetSignals, DbBudgetThresholds, DbBudgets};
 use crate::data::builtin_rate_cards::BUILTIN_RATE_CARDS;
 use crate::data::fx_source::FxModuleSource;
 use crate::data::fx_store::DbFxRates;
@@ -119,6 +120,10 @@ pub struct Infra {
     pub cipher: Arc<dyn Cipher>,
     /// Read-only Graph API client (`pricing_analytics`).
     pub graph: GraphClient,
+    /// Event bus: `budget.threshold_reached` signals to `alerts` (ticket 32).
+    pub bus: Arc<dyn EventBus>,
+    /// Feature flags (`budgets`).
+    pub flags: Arc<infra_flags::Flags>,
 }
 
 fn state(infra: &Infra) -> AppState {
@@ -128,7 +133,11 @@ fn state(infra: &Infra) -> AppState {
         spend: Arc::new(DbSpendStore::new(db.clone())),
         fx: Arc::new(DbFxRates::new(db.clone())),
         pricing: Arc::new(DbPricingStore::new(db.clone())),
-        workspaces: Arc::new(DirectoryInfo::new(db)),
+        workspaces: Arc::new(DirectoryInfo::new(db.clone())),
+        budgets: Arc::new(DbBudgets::new(db.clone())),
+        budget_thresholds: Arc::new(DbBudgetThresholds::new(db.clone())),
+        budget_signals: Arc::new(BusBudgetSignals::new(infra.bus.clone())),
+        flags: infra.flags.clone(),
         clock: infra.clock.clone(),
         verifier: infra.verifier.clone(),
         book_cache: infra.book_cache.clone(),
@@ -167,6 +176,11 @@ pub fn jobs(infra: &Infra) -> Arc<dyn infra_runtime::ScheduleHandler> {
         workspaces: Arc::new(DirectoryInfo::new(infra.db.clone())),
         rate_cards: Arc::new(DbRateCards::new(infra.db.clone())),
         clock: infra.clock.clone(),
+        budgets: Arc::new(DbBudgets::new(infra.db.clone())),
+        fx: Arc::new(DbFxRates::new(infra.db.clone())),
+        spend: Arc::new(DbSpendStore::new(infra.db.clone())),
+        budget_thresholds: Arc::new(DbBudgetThresholds::new(infra.db.clone())),
+        budget_signals: Arc::new(BusBudgetSignals::new(infra.bus.clone())),
     };
     Arc::new(ScheduledJobs { fx, pricing })
 }

@@ -191,7 +191,7 @@ describe("Playbooks", () => {
             { variant: "impending_marketing", alert_type: "reclassification_impending", steps: ["lint_wording"], version: null, customized_locales: [], updated_at: null, updated_by: null },
             { variant: "applied_other", alert_type: "reclassification_applied", steps: ["review_template"], version: null, customized_locales: [], updated_at: null, updated_by: null },
             { variant: "applied_marketing", alert_type: "reclassification_applied", steps: ["appeal"], version: 2, customized_locales: ["vi", "xx-future"], updated_at: api.now, updated_by: { id: "u", email: "op@watchdog.example" } },
-            { variant: "budget_exceeded", alert_type: "budget_exceeded", steps: ["raise_budget"], version: null, customized_locales: [], updated_at: null, updated_by: null },
+            { variant: "future_variant", alert_type: "future_alert", steps: ["future_step"], version: null, customized_locales: [], updated_at: null, updated_by: null },
           ],
         }),
       ),
@@ -200,8 +200,8 @@ describe("Playbooks", () => {
     const table = await screen.findByRole("table", { name: vi.alertSettings.playbooks.tableLabel });
     expect(within(table).getByText(vi.alertSettings.playbooks.variants.impending_marketing)).toBeInTheDocument();
     expect(within(table).getAllByText(vi.alertSettings.playbooks.alertTypes.reclassification_applied).length).toBe(2);
-    expect(within(table).getByText("budget_exceeded", { selector: "button bdi" })).toBeInTheDocument();
-    expect(within(table).getByText("budget_exceeded", { selector: "td > bdi" })).toBeInTheDocument();
+    expect(within(table).getByText("future_variant", { selector: "button bdi" })).toBeInTheDocument();
+    expect(within(table).getByText("future_alert", { selector: "td > bdi" })).toBeInTheDocument();
     expect(within(table).getByText("Tiếng Việt")).toBeInTheDocument();
     expect(within(table).getByText("xx-future")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(vi.alertSettings.title);

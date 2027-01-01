@@ -79,7 +79,36 @@ export interface SpendReconcile {
   days: SpendReconcileDay[];
 }
 
-export const SPEND_ERROR_CODES = [...API_ERROR_CODES, "workspace_not_found", "invalid_query"] as const;
+export interface SpendBudgetWaba {
+  waba_id: string;
+  name: string | null;
+  budget_micros: number | null;
+}
+
+export interface SpendBudgets {
+  currency: string;
+  workspace_budget_micros: number | null;
+  wabas: SpendBudgetWaba[];
+  can_edit: boolean;
+}
+
+export type SpendBudgetScope = "workspace" | "waba";
+
+export interface SpendBudgetChange {
+  scope: SpendBudgetScope;
+  waba_id?: string | null;
+  /** Micros of the Workspace Currency; null removes the Budget. */
+  amount_micros: number | null;
+}
+
+export const SPEND_ERROR_CODES = [
+  ...API_ERROR_CODES,
+  "workspace_not_found",
+  "invalid_query",
+  "invalid_budget_amount",
+  "invalid_waba",
+  "invalid_budget_scope",
+] as const;
 export type SpendErrorCode = (typeof SPEND_ERROR_CODES)[number];
 
 export class SpendApiError extends JsonApiError<SpendErrorCode> {}
@@ -162,6 +191,27 @@ export const getSpendBreakdown = (token: string, date: string, dimension: SpendD
     decodeBreakdown,
   );
 };
+
+const wabaBudgetShape = check.shape({
+  waba_id: check.string,
+  name: check.nullable(check.string),
+  budget_micros: check.nullable(check.number),
+});
+const decodeBudgets = decoder<SpendBudgets>(
+  "SpendBudgets",
+  check.shape({
+    currency: check.string,
+    workspace_budget_micros: check.nullable(check.number),
+    wabas: check.arrayOf(wabaBudgetShape),
+    can_edit: check.boolean,
+  }),
+);
+
+export const getSpendBudgets = (token: string) =>
+  api.request(`${config.spendApiUrl}/spend/budgets`, "GET", token, undefined, decodeBudgets);
+
+export const setSpendBudget = (token: string, change: SpendBudgetChange) =>
+  api.request(`${config.spendApiUrl}/spend/budgets`, "PUT", token, change, decodeBudgets);
 
 export const getSpendReconcile = (token: string, from: string, to: string) => {
   const query = new URLSearchParams({ from, to });

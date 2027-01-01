@@ -71,7 +71,9 @@
     "types": {
       "reclassification_impending": "Reclassification coming",
       "reclassification_applied": "Reclassification applied",
-      "quality_downgrade": "Quality Rating dropped"
+      "quality_downgrade": "Quality Rating dropped",
+      "budget_warning": "Daily Budget nearly reached",
+      "budget_exceeded": "Daily Budget reached"
     },
     "qualityTo": "to"
   },
@@ -104,7 +106,15 @@
       "verifiedName": "Verified name",
       "fromQuality": "Rating before",
       "toQuality": "Rating now",
-      "notKnown": "Not known"
+      "notKnown": "Not known",
+      "budget": "Daily Budget",
+      "budgetScope": "Scope",
+      "budgetDate": "Budget day",
+      "budgetPercent": "Threshold",
+      "budgetSpent": "Spent",
+      "budgetAmount": "Budget",
+      "budgetConversion": "Some spend had no exchange rate and was evaluated in its original currency.",
+      "budgetWorkspace": "Workspace"
     },
     "playbookTitle": "Playbook",
     "whatTitle": "What happened",
@@ -373,6 +383,14 @@
       "quality_notify_first_seen": {
         "label": "Send low ratings found on the first read",
         "description": "Also send a Medium or Low rating we find the first time we read a Phone Number (when you connect a WABA or at its first poll). When off, it is shown in the app only."
+      },
+      "budget_warning_percent": {
+        "label": "Budget Alert at the lower threshold",
+        "description": "Send a Budget Alert when a Workspace or WABA reaches this percentage of its daily Budget. The default is 80%."
+      },
+      "budget_exceeded_percent": {
+        "label": "Budget Alert at the daily limit",
+        "description": "Send a Budget Alert when a Workspace or WABA reaches this percentage of its daily Budget. The default is 100%."
       }
     }
   },
@@ -802,7 +820,10 @@
     "channel_not_removable": "The Workspace owner's email can't be removed.",
     "channel_test_cooldown": "A test was just sent. Wait 30 seconds before sending another.",
     "threshold_not_found": "This Alert threshold no longer exists. Reload the page and try again.",
-    "threshold_invalid_value": "This value is not allowed for this threshold."
+    "threshold_invalid_value": "This value is not allowed for this threshold.",
+    "invalid_budget_amount": "Enter a daily Budget greater than zero.",
+    "invalid_waba": "Choose a valid WABA.",
+    "invalid_budget_scope": "Choose Workspace or WABA for the Budget."
   },
   "onboarding": {
     "title": "Set up your Workspace",
@@ -1303,5 +1324,30 @@
     "notSubscribedBody": "Meta didn't allow us to subscribe to this WABA's webhooks. Check in Business settings that WABA Watchdog still has access to the WABA, then try again. Polling keeps running meanwhile.",
     "retry": "Try again",
     "retrying": "Trying again…"
+  },
+  "budgetSettings": {
+    "title": "Daily Budgets",
+    "description": "Set a daily Budget for the Workspace or for one WABA in your Workspace Currency. Budget Alerts fire at 80% and 100% of the Budget, once each per day, counted by your Workspace local date.",
+    "loading": "Loading Budgets…",
+    "loadFailed": "Your Budgets couldn't be loaded",
+    "retry": "Try again",
+    "readOnly": "Only the Workspace owner can change Budgets.",
+    "disabled": "Budgets are not available for this Workspace.",
+    "workspaceLabel": "Workspace daily Budget",
+    "workspaceHint": "Applies to total Workspace spend.",
+    "wabaLabel": "Daily Budget for {waba}",
+    "wabaHint": "Applies to this WABA's spend.",
+    "amountLabel": "Daily Budget amount",
+    "amountHint": "In {currency}. Enter an amount greater than zero.",
+    "placeholder": "No Budget",
+    "save": "Save",
+    "saving": "Saving…",
+    "clear": "Remove Budget",
+    "clearing": "Removing…",
+    "saved": "Budget saved.",
+    "cleared": "Budget removed.",
+    "saveFailed": "The Budget couldn't be saved",
+    "current": "Current Budget: {amount}",
+    "wabaFallback": "WABA {waba}"
   }
 }

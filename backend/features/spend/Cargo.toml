@@ -19,6 +19,7 @@ infra-clock.workspace = true
 infra-db = { workspace = true, features = ["dynamodb"] }
 infra-event-bus = { workspace = true, features = ["sns"] }
 infra-env.workspace = true
+infra-flags.workspace = true
 infra-fx = { workspace = true, features = ["frankfurter"] }
 infra-http.workspace = true
 infra-meta-graph.workspace = true
@@ -38,7 +39,6 @@ tracing.workspace = true
 [dev-dependencies]
 # Row-contract test: writes ingest's canonical row types, reads them as spend.
 ingest = { path = "../ingest" }
-infra-flags.workspace = true
 infra-auth = { workspace = true, features = ["testing"] }
 infra-clock = { workspace = true, features = ["fake"] }
 infra-fx = { workspace = true, features = ["fake"] }

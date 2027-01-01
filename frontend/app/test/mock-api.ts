@@ -200,6 +200,7 @@ export const MOCK_ALERTS: AlertDetail[] = [
       from_category: "UTILITY", to_category: "MARKETING", applies_at: null, detected_at: 1798400000, appeal_until: null,
       first_seen: false, created_at: 1798400000, updated_at: 1798400000, repeats: 0, acknowledged: null, resolved: null,
       phone_number: null, from_quality: null, to_quality: null,
+      budget: null,
     },
     playbook: playbookImpending,
     deliveries: [{ channel_id: "owner-email", channel_name: null, channel: "email", status: "delivered", attempts: 1, last_attempt_at: 1798400000, next_attempt_at: null, delivered_at: 1798400000, last_error: null }],
@@ -214,6 +215,7 @@ export const MOCK_ALERTS: AlertDetail[] = [
       first_seen: false, created_at: 1798500000, updated_at: 1798510000, repeats: 1,
       acknowledged: { at: 1798510000, by: "teammate@acme.example" }, resolved: null,
       phone_number: null, from_quality: null, to_quality: null,
+      budget: null,
     },
     playbook: {
       what: "Meta moved the Template shipping_notice (WABA 1001) from Utility to Marketing.",
@@ -237,6 +239,7 @@ export const MOCK_ALERTS: AlertDetail[] = [
       template: null, from_category: null, to_category: null,
       phone_number: { waba_id: "1001", id: "2002", display_phone_number: "+1 555-0101", verified_name: "Acme Sales" },
       from_quality: "GREEN", to_quality: "YELLOW",
+      budget: null,
       applies_at: null, detected_at: 1798600000, appeal_until: null,
       first_seen: false, created_at: 1798600000, updated_at: 1798600000, repeats: 0, acknowledged: null, resolved: null,
     },
@@ -386,6 +389,7 @@ export const MOCK_FEATURES = {
   appeal_pack_ai_text: true,
   alerts: true,
   quality_monitoring: true,
+  budgets: true,
   alert_channels: true,
   action_webhook: true,
 } as const;
@@ -400,7 +404,7 @@ const WEBHOOK_HOSTS: Record<string, RegExp> = {
 /** Action Webhook: any https URL except local / private hosts (the backend also checks DNS). */
 const PUBLIC_HTTPS = /^https:\/\/(?!localhost|127\.|10\.|192\.168\.|169\.254\.|\[)[^/:@]+\.[^/:@]+(:\d+)?(\/|$)/;
 const maskWebhook = (url: string) => `${new URL(url).host}/…${url.slice(-4)}`;
-const ALERT_TYPE_NAMES: AlertType[] = ["reclassification_impending", "reclassification_applied", "quality_downgrade"];
+const ALERT_TYPE_NAMES: AlertType[] = ["reclassification_impending", "reclassification_applied", "quality_downgrade", "budget_warning", "budget_exceeded"];
 
 /** The AI appeal text the fake model drafts. */
 export const MOCK_APPEAL_TEXT = "Hello Meta Support team, please review the Category of shipping_notice. [Your name]";
@@ -471,6 +475,32 @@ export const MOCK_ALERT_THRESHOLDS: AlertThreshold[] = [
     value: false,
     source: "code",
   },
+  {
+    key: "budget_warning_percent",
+    rule: "budget",
+    kind: "int",
+    min: 1,
+    max: 100,
+    unit: "percent",
+    code_default: 80,
+    default: 80,
+    override: null,
+    value: 80,
+    source: "code",
+  },
+  {
+    key: "budget_exceeded_percent",
+    rule: "budget",
+    kind: "int",
+    min: 1,
+    max: 100,
+    unit: "percent",
+    code_default: 100,
+    default: 100,
+    override: null,
+    value: 100,
+    source: "code",
+  },
 ];
 const THRESHOLDS_API = /^https?:\/\/[^/]+\/alerts\/settings(\?.*)?$/;
 const THRESHOLD_API = /^https?:\/\/[^/]+\/alerts\/settings\/thresholds\/[^/?]+$/;
@@ -510,6 +540,7 @@ const SPEND_DAYS_API = /^https?:\/\/[^/]+\/spend\/days(\?.*)?$/;
 const SPEND_BREAKDOWN_API = /^https?:\/\/[^/]+\/spend\/breakdown(\?.*)?$/;
 // Spend (ticket 31): daily Meta vs estimate comparison.
 const SPEND_RECONCILE_API = /^https?:\/\/[^/]+\/spend\/reconcile(\?.*)?$/;
+const SPEND_BUDGETS_API = /^https?:\/\/[^/]+\/spend\/budgets$/;
 const SPEND_DIMENSIONS = ["waba", "phone", "market", "category"] as const;
 type SpendDimension = (typeof SPEND_DIMENSIONS)[number];
 const SPEND_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -722,6 +753,8 @@ export class MockApi {
   /** Estimated Spend (ticket 29): on until a test calls `setSpendEmpty`. */
   private spendEmpty = false;
   private spendFailure: { status: number; code: string } | null = null;
+  /** Daily Budgets (ticket 32) per Workspace id. */
+  private readonly budgets = new Map<string, { workspace: number | null; wabas: Map<string, number> }>();
   /** AI appeal texts per `<workspace>:<template>:<revision>`. */
   readonly appealDrafts = new Map<string, AppealDraft & { polls: number }>();
 
@@ -1118,6 +1151,30 @@ export class MockApi {
   /** Makes every GET /spend call fail (e.g. 500 `generic`, 0 = network error); `null` heals it. */
   failSpend(status: number | null = 500, code = "generic"): void {
     this.spendFailure = status === null ? null : { status, code };
+  }
+
+  private budgetsJson(profile: Profile) {
+    const ws = profile.workspace.id;
+    const state = this.budgets.get(ws) ?? { workspace: null, wabas: new Map<string, number>() };
+    const seen = new Set<string>();
+    const wabas: Array<{ waba_id: string; name: string | null; budget_micros: number | null }> = [];
+    for (const connection of this.connections.get(ws) ?? []) {
+      for (const waba of connection.wabas) {
+        if (seen.has(waba.id)) continue;
+        seen.add(waba.id);
+        wabas.push({ waba_id: waba.id, name: waba.name, budget_micros: state.wabas.get(waba.id) ?? null });
+      }
+    }
+    for (const [id, amount] of state.wabas) {
+      if (!seen.has(id)) wabas.push({ waba_id: id, name: null, budget_micros: amount });
+    }
+    wabas.sort((a, b) => a.waba_id.localeCompare(b.waba_id));
+    return {
+      currency: profile.workspace.currency,
+      workspace_budget_micros: state.workspace,
+      wabas,
+      can_edit: profile.member.role === "owner",
+    };
   }
 
   private spendFailureResponse() {
@@ -1521,6 +1578,33 @@ export class MockApi {
         const id = decodeURIComponent(new URL(request.url).pathname.split("/").pop() ?? "");
         const found = (this.templates.get(profile.workspace.id) ?? []).find((t) => t.template.id === id);
         return found ? HttpResponse.json(found) : error(404, "template_not_found");
+      }),
+      // Daily Budgets (ticket 32).
+      http.get(SPEND_BUDGETS_API, ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        const failed = this.spendFailureResponse();
+        if (failed) return failed;
+        return HttpResponse.json(this.budgetsJson(profile));
+      }),
+      http.put(SPEND_BUDGETS_API, async ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        if (profile.member.role !== "owner") return error(403, "forbidden");
+        const body = (await request.json()) as { scope?: string; waba_id?: string | null; amount_micros?: number | null };
+        const scope = body.scope;
+        if (scope !== "workspace" && scope !== "waba") return error(422, "invalid_budget_scope");
+        if (scope === "workspace" && body.waba_id != null && body.waba_id !== "") return error(422, "invalid_budget_scope");
+        const wabaId = scope === "waba" ? body.waba_id : null;
+        if (scope === "waba" && (typeof wabaId !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(wabaId))) return error(422, "invalid_waba");
+        const amount = body.amount_micros ?? null;
+        if (amount !== null && (!Number.isInteger(amount) || amount <= 0 || amount > 1_000_000_000_000_000)) return error(422, "invalid_budget_amount");
+        const state = this.budgets.get(profile.workspace.id) ?? { workspace: null, wabas: new Map<string, number>() };
+        if (scope === "workspace") state.workspace = amount;
+        else if (amount === null) state.wabas.delete(wabaId!);
+        else state.wabas.set(wabaId!, amount);
+        this.budgets.set(profile.workspace.id, state);
+        return HttpResponse.json(this.budgetsJson(profile));
       }),
       // Spend (ticket 29): no feature flag (core product, like the backend);
       // `today` falls back to the Workspace Currency when nothing is billed yet.

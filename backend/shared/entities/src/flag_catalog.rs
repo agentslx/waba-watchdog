@@ -32,6 +32,9 @@ pub const ALERTS: &str = "alerts";
 /// Phone Number Quality Rating monitoring: hourly poll, quality webhooks,
 /// downgrade Alerts that resolve on recovery (ticket 27).
 pub const QUALITY_MONITORING: &str = "quality_monitoring";
+/// Daily Budgets per Workspace or WABA and Budget Alerts at 80%/100%
+/// (ticket 32).
+pub const BUDGETS: &str = "budgets";
 
 /// Alert Channels beyond the owner email: Slack, Discord, Telegram, email
 /// recipients, routing per Alert type, per-Channel language (ticket 25).
@@ -77,6 +80,7 @@ pub const CATALOG: &[FlagDef] = &[
     basic(BSP_RECONCILIATION),
     basic(ALERTS),
     basic(QUALITY_MONITORING),
+    basic(BUDGETS),
     basic(ALERT_CHANNELS),
     basic(ACTION_WEBHOOK),
 ];

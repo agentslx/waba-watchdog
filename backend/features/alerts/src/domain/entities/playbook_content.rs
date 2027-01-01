@@ -13,6 +13,7 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+use shared_entities::budget::{BudgetScope, BudgetThresholdLevel, BudgetThresholdReached};
 use shared_entities::phone_quality::{PhoneQualityChanged, QualityChangeKind, QualityRating};
 use shared_entities::reclassification::{ReclassificationDetected, ReclassificationKind};
 
@@ -22,7 +23,10 @@ use crate::domain::entities::playbook::{PlaybookVariant, Step};
 /// Locales the operator writes (the app's launch locales).
 pub const CONTENT_LOCALES: [&str; 6] = ["en", "es-419", "pt-BR", "id", "zh-CN", "vi"];
 /// Placeholders a text may use.
-pub const PLACEHOLDERS: [&str; 6] = ["template", "from", "to", "waba", "deadline", "phone"];
+pub const PLACEHOLDERS: [&str; 11] = [
+    "template", "from", "to", "waba", "deadline", "phone", "budget", "spent", "percent", "date",
+    "scope",
+];
 /// Longest text (characters).
 pub const MAX_TEXT_CHARS: usize = 1000;
 
@@ -198,6 +202,35 @@ pub struct PlaybookVersion {
 /// Phone Number `+1 555 0100`, GREEN -> YELLOW / RED).
 pub fn sample_alert(variant: PlaybookVariant, now: i64) -> Alert {
     let id = format!("{:010}preview", now.max(0));
+    if matches!(
+        variant,
+        PlaybookVariant::BudgetWarning | PlaybookVariant::BudgetExceeded
+    ) {
+        let threshold = if variant == PlaybookVariant::BudgetExceeded {
+            BudgetThresholdLevel::Exceeded
+        } else {
+            BudgetThresholdLevel::Warning
+        };
+        let percent = if threshold == BudgetThresholdLevel::Exceeded {
+            100
+        } else {
+            80
+        };
+        let s = BudgetThresholdReached {
+            workspace_id: "preview".into(),
+            local_date: "2027-01-15".into(),
+            scope: BudgetScope::Workspace,
+            waba_id: None,
+            threshold,
+            threshold_percent: percent,
+            budget_currency: "USD".into(),
+            budget_micros: 100_000_000,
+            spent_micros: 82_400_000,
+            conversion_missing: false,
+            detected_at: now,
+        };
+        return Alert::from_budget(id, "preview", &s, now);
+    }
     let to_rating = match variant {
         PlaybookVariant::QualityYellow => Some(QualityRating::Yellow),
         PlaybookVariant::QualityRed => Some(QualityRating::Red),
@@ -231,7 +264,11 @@ pub fn sample_alert(variant: PlaybookVariant, now: i64) -> Alert {
         }
         PlaybookVariant::AppliedOther
         | PlaybookVariant::QualityYellow
-        | PlaybookVariant::QualityRed => (ReclassificationKind::Applied, "MARKETING", "UTILITY"),
+        | PlaybookVariant::QualityRed
+        | PlaybookVariant::BudgetWarning
+        | PlaybookVariant::BudgetExceeded => {
+            (ReclassificationKind::Applied, "MARKETING", "UTILITY")
+        }
     };
     let s = ReclassificationDetected {
         workspace_id: "preview".into(),

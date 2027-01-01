@@ -1,8 +1,11 @@
 //! Alert Thresholds: read the effective values of a Workspace, set admin
-//! defaults (operator, audited) and Workspace overrides (owner). Values are
-//! checked against the registry entry; see `entities::threshold`.
+//! defaults (operator, audited) and Workspace overrides (owner). Values
+//! are checked against the registry entry, and the Budget percentages
+//! stay ordered (`warning <= exceeded`); see `entities::threshold`.
 
 use std::collections::BTreeMap;
+
+use shared_entities::budget::{EXCEEDED_PERCENT_KEY, WARNING_PERCENT_KEY};
 
 use crate::domain::entities::playbook_content::Operator;
 use crate::domain::entities::threshold::{
@@ -31,6 +34,20 @@ fn by_key(rows: &[StoredThreshold]) -> BTreeMap<String, ThresholdValue> {
     rows.iter()
         .map(|r| (r.key.clone(), r.value.clone()))
         .collect()
+}
+
+/// Is the resolved Budget pair still ordered (`warning <= exceeded`)? The
+/// warning threshold must fire no later than the exceeded one, so a change
+/// that would break the pair is refused like any other invalid value. Both
+/// set routes check the pair that would be in effect after the change; no
+/// other rule pairs two keys.
+fn budget_pair_ordered(t: &Thresholds) -> bool {
+    t.int(WARNING_PERCENT_KEY) <= t.int(EXCEEDED_PERCENT_KEY)
+}
+
+/// One of the two Budget percentage keys?
+fn is_budget_percent(key: &str) -> bool {
+    key == WARNING_PERCENT_KEY || key == EXCEEDED_PERCENT_KEY
 }
 
 /// Effective values for a Workspace (two partition reads).
@@ -77,12 +94,18 @@ pub async fn set_admin_threshold(
     let def = find(REGISTRY, key).ok_or(ThresholdError::NotFound)?;
     let value = value.map(|v| def.check(&v)).transpose()?;
     let reason = check_reason(reason)?;
-    let before = repo
-        .admin_defaults()
-        .await?
-        .into_iter()
-        .find(|r| r.key == key)
-        .map(|r| r.value);
+    let rows = repo.admin_defaults().await?;
+    let mut admin = by_key(&rows);
+    if let Some(v) = value.as_ref() {
+        admin.insert(key.to_owned(), v.clone());
+    } else {
+        admin.remove(key);
+    }
+    if is_budget_percent(key) && !budget_pair_ordered(&resolve(REGISTRY, &admin, &BTreeMap::new()))
+    {
+        return Err(ThresholdError::InvalidValue.into());
+    }
+    let before = rows.into_iter().find(|r| r.key == key).map(|r| r.value);
     if before.is_none() && value.is_none() {
         return Ok(());
     }
@@ -125,6 +148,16 @@ pub async fn set_workspace_threshold(
             updated_by: user.clone(),
             reason: None,
         });
+    let admin = by_key(&repo.admin_defaults().await?);
+    let mut workspace = by_key(&repo.workspace_overrides(workspace_id).await?);
+    if let Some(r) = row.as_ref() {
+        workspace.insert(key.to_owned(), r.value.clone());
+    } else {
+        workspace.remove(key);
+    }
+    if is_budget_percent(key) && !budget_pair_ordered(&resolve(REGISTRY, &admin, &workspace)) {
+        return Err(ThresholdError::InvalidValue.into());
+    }
     repo.set_workspace_override(workspace_id, key, row.as_ref())
         .await?;
     Ok(())

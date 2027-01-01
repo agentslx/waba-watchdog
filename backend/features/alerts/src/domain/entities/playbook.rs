@@ -26,16 +26,22 @@ pub enum PlaybookVariant {
     QualityYellow,
     /// Quality Rating down to RED (Low).
     QualityRed,
+    /// Daily Budget reached its lower (warning) threshold (default 80%).
+    BudgetWarning,
+    /// Daily Budget reached its limit threshold (default 100%).
+    BudgetExceeded,
 }
 
 impl PlaybookVariant {
-    pub const ALL: [PlaybookVariant; 6] = [
+    pub const ALL: [PlaybookVariant; 8] = [
         PlaybookVariant::ImpendingMarketing,
         PlaybookVariant::ImpendingOther,
         PlaybookVariant::AppliedMarketing,
         PlaybookVariant::AppliedOther,
         PlaybookVariant::QualityYellow,
         PlaybookVariant::QualityRed,
+        PlaybookVariant::BudgetWarning,
+        PlaybookVariant::BudgetExceeded,
     ];
 
     /// Wire and storage name (`impending_marketing`, ...).
@@ -47,6 +53,8 @@ impl PlaybookVariant {
             Self::AppliedOther => "applied_other",
             Self::QualityYellow => "quality_yellow",
             Self::QualityRed => "quality_red",
+            Self::BudgetWarning => "budget_warning",
+            Self::BudgetExceeded => "budget_exceeded",
         }
     }
 
@@ -60,6 +68,8 @@ impl PlaybookVariant {
             Self::ImpendingMarketing | Self::ImpendingOther => AlertKind::ReclassificationImpending,
             Self::AppliedMarketing | Self::AppliedOther => AlertKind::ReclassificationApplied,
             Self::QualityYellow | Self::QualityRed => AlertKind::QualityDowngrade,
+            Self::BudgetWarning => AlertKind::BudgetWarning,
+            Self::BudgetExceeded => AlertKind::BudgetExceeded,
         }
     }
 
@@ -94,6 +104,7 @@ impl PlaybookVariant {
                 Step::CheckQualityInsights,
                 Step::ReviewPhoneNumber,
             ],
+            Self::BudgetWarning | Self::BudgetExceeded => &[Step::ReviewSpend, Step::RaiseBudget],
         }
     }
 
@@ -106,6 +117,8 @@ impl PlaybookVariant {
             Self::AppliedOther => "applied-other",
             Self::QualityYellow => "quality-yellow",
             Self::QualityRed => "quality-red",
+            Self::BudgetWarning => "budget-warning",
+            Self::BudgetExceeded => "budget-exceeded",
         }
     }
 }
@@ -139,10 +152,14 @@ pub enum Step {
     CheckQualityInsights,
     /// Look at the Phone Number and its rating here.
     ReviewPhoneNumber,
+    /// Check today's Estimated Spend breakdown to see what drove spend.
+    ReviewSpend,
+    /// Raise the daily Budget or slow down sends for the rest of the day.
+    RaiseBudget,
 }
 
 impl Step {
-    pub const ALL: [Step; 13] = [
+    pub const ALL: [Step; 15] = [
         Step::LintWording,
         Step::SplitPromotion,
         Step::ReviewTemplate,
@@ -156,6 +173,8 @@ impl Step {
         Step::CheckOptIn,
         Step::CheckQualityInsights,
         Step::ReviewPhoneNumber,
+        Step::ReviewSpend,
+        Step::RaiseBudget,
     ];
 
     /// Wire and storage name (`lint_wording`, ...).
@@ -174,6 +193,8 @@ impl Step {
             Self::CheckOptIn => "check_opt_in",
             Self::CheckQualityInsights => "check_quality_insights",
             Self::ReviewPhoneNumber => "review_phone_number",
+            Self::ReviewSpend => "review_spend",
+            Self::RaiseBudget => "raise_budget",
         }
     }
 
@@ -197,6 +218,8 @@ impl Step {
             Self::CheckOptIn => "check-opt-in",
             Self::CheckQualityInsights => "check-quality-insights",
             Self::ReviewPhoneNumber => "review-phone-number",
+            Self::ReviewSpend => "review-spend",
+            Self::RaiseBudget => "raise-budget",
         }
     }
 }
@@ -214,6 +237,10 @@ pub enum DeepLink {
     /// `/settings/#phone-<phone number id>` (the Phone Number in the
     /// connections list, with its Quality Rating).
     PhoneNumber { phone_number_id: String },
+    /// `/spend/` (Estimated Spend page).
+    Spend,
+    /// `/settings/#budgets` (Budget settings card).
+    Budget,
 }
 
 impl DeepLink {
@@ -231,6 +258,8 @@ impl DeepLink {
             DeepLink::PhoneNumber { phone_number_id } => {
                 format!("/settings/#phone-{phone_number_id}")
             }
+            DeepLink::Spend => "/spend/".to_owned(),
+            DeepLink::Budget => "/settings/#budgets".to_owned(),
         }
     }
 
@@ -241,6 +270,8 @@ impl DeepLink {
             DeepLink::Lint { .. } => "lint",
             DeepLink::AppealPack { .. } => "appeal",
             DeepLink::PhoneNumber { .. } => "phone_number",
+            DeepLink::Spend => "spend",
+            DeepLink::Budget => "budget",
         }
     }
 }
@@ -286,13 +317,18 @@ pub fn variant_for(alert: &Alert) -> PlaybookVariant {
             QualityRating::Red => PlaybookVariant::QualityRed,
             _ => PlaybookVariant::QualityYellow,
         },
+        AlertFacts::Budget(_) => match alert.kind {
+            AlertKind::BudgetExceeded => PlaybookVariant::BudgetExceeded,
+            _ => PlaybookVariant::BudgetWarning,
+        },
         AlertFacts::Reclassification(r) => match (alert.kind, r.to_is("MARKETING")) {
             (AlertKind::ReclassificationImpending, true) => PlaybookVariant::ImpendingMarketing,
             (AlertKind::ReclassificationImpending, false) => PlaybookVariant::ImpendingOther,
             (AlertKind::ReclassificationApplied, true) => PlaybookVariant::AppliedMarketing,
-            (AlertKind::ReclassificationApplied, false) | (AlertKind::QualityDowngrade, _) => {
-                PlaybookVariant::AppliedOther
-            }
+            (AlertKind::ReclassificationApplied, false)
+            | (AlertKind::QualityDowngrade, _)
+            | (AlertKind::BudgetWarning, _)
+            | (AlertKind::BudgetExceeded, _) => PlaybookVariant::AppliedOther,
         },
     }
 }
@@ -302,6 +338,24 @@ pub fn variant_for(alert: &Alert) -> PlaybookVariant {
 pub fn playbook_for(alert: &Alert) -> Playbook {
     let variant = variant_for(alert);
     let r = match &alert.facts {
+        AlertFacts::Budget(_) => {
+            return Playbook {
+                variant,
+                steps: variant
+                    .steps()
+                    .iter()
+                    .map(|&step| PlaybookStep {
+                        step,
+                        link: match step {
+                            Step::ReviewSpend => Some(DeepLink::Spend),
+                            Step::RaiseBudget => Some(DeepLink::Budget),
+                            _ => None,
+                        },
+                    })
+                    .collect(),
+                custom: None,
+            };
+        }
         AlertFacts::Reclassification(r) => r,
         AlertFacts::Quality(q) => {
             let phone = safe_id(&q.phone.phone_number_id)

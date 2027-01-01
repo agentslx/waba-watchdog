@@ -186,7 +186,9 @@ fn the_product_registry_is_well_formed() {
             "reclassification_min_severity",
             "reclassification_notify_first_seen",
             "quality_min_rating",
-            "quality_notify_first_seen"
+            "quality_notify_first_seen",
+            "budget_warning_percent",
+            "budget_exceeded_percent"
         ]
     );
 }

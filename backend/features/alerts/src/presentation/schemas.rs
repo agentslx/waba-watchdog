@@ -77,6 +77,8 @@ pub struct AlertJson {
     /// Where the drop started (`GREEN|YELLOW|RED`); null = not known.
     pub from_quality: Option<&'static str>,
     pub to_quality: Option<&'static str>,
+    /// Budget Alerts only; null otherwise.
+    pub budget: Option<BudgetJson>,
     pub applies_at: Option<i64>,
     pub detected_at: i64,
     pub appeal_until: Option<i64>,
@@ -88,10 +90,26 @@ pub struct AlertJson {
     pub resolved: Option<ResolvedJson>,
 }
 
+/// Facts of a Budget Alert (ticket 32).
+#[derive(Debug, Serialize)]
+pub struct BudgetJson {
+    /// `workspace` | `waba`
+    pub scope: &'static str,
+    pub waba_id: Option<String>,
+    pub local_date: String,
+    pub threshold_percent: i64,
+    pub budget_micros: i64,
+    pub spent_micros: i64,
+    pub currency: String,
+    /// True when a spend row had no FX rate and was evaluated unconverted.
+    pub conversion_missing: bool,
+}
+
 impl AlertJson {
     pub fn new(a: &Alert, r: &RenderedAlert) -> Self {
         let f = a.reclassification();
         let q = a.quality();
+        let b = a.budget();
         AlertJson {
             id: a.id.clone(),
             kind: a.kind.as_str(),
@@ -115,10 +133,21 @@ impl AlertJson {
             }),
             from_quality: q.and_then(|q| q.from_rating).map(|r| r.as_str()),
             to_quality: q.map(|q| q.to_rating.as_str()),
+            budget: b.map(|b| BudgetJson {
+                scope: b.scope.as_str(),
+                waba_id: b.waba_id.clone(),
+                local_date: b.local_date.clone(),
+                threshold_percent: b.threshold_percent,
+                budget_micros: b.budget_micros,
+                spent_micros: b.spent_micros,
+                currency: b.budget_currency.clone(),
+                conversion_missing: b.conversion_missing,
+            }),
             applies_at: f.and_then(|f| f.applies_at),
             detected_at: f
                 .map(|f| f.detected_at)
                 .or(q.map(|q| q.detected_at))
+                .or(b.map(|b| b.detected_at))
                 .unwrap_or(a.created_at),
             appeal_until: a.appeal_until(),
             first_seen: a.first_seen(),

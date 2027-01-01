@@ -1,5 +1,6 @@
 //! Repository implementations over the tables API, and the repo Rate Cards.
 
+pub mod budget_store;
 pub mod builtin_rate_cards;
 pub mod fx_source;
 pub mod fx_store;

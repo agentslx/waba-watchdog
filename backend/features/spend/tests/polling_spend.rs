@@ -63,6 +63,7 @@ async fn seed_connection(t: &TestApp, ws: &str, connection_id: &str, waba_id: &s
             connection_id: connection_id.to_owned(),
             waba_id: waba_id.to_owned(),
             workspace_id: ws.to_owned(),
+            name: None,
             currency: Some("USD".to_owned()),
         })
         .await
@@ -746,6 +747,7 @@ async fn a_failing_waba_does_not_stop_later_wabas_from_polling() {
         store: &store,
         workspaces: &workspaces,
         book: &book,
+        budgets: None,
     };
 
     let report = poll_pricing(&ports, T0).await.unwrap();
@@ -855,6 +857,7 @@ async fn unknown_waba_currency_stores_volume_without_mislabeled_cost() {
             connection_id: POLLING_CONN.to_owned(),
             waba_id: POLLING_WABA.to_owned(),
             workspace_id: ws.clone(),
+            name: None,
             currency: None,
         })
         .await
@@ -1124,6 +1127,7 @@ async fn a_half_hour_chunk_over_the_transaction_cap_fails_that_waba_and_later_wa
         store: &store,
         workspaces: &workspaces,
         book: &book,
+        budgets: None,
     };
     let report = poll_pricing(&ports, T0).await.unwrap();
     assert_eq!(report.failed, 1, "{report:?}");
@@ -1274,6 +1278,7 @@ async fn a_multi_day_window_splits_oversize_day_chunks_and_commits_chunk_by_chun
         store: &store,
         workspaces: &workspaces,
         book: &book,
+        budgets: None,
     };
     let report = poll_pricing(&ports, T0).await.unwrap();
     assert_eq!(report.polled, 1, "{report:?}");
@@ -1319,4 +1324,79 @@ async fn a_multi_day_window_splits_oversize_day_chunks_and_commits_chunk_by_chun
         let total = day(&t, &ws, date, "total", "", "USD").await.unwrap();
         assert_eq!(total.messages, 100, "{date}");
     }
+}
+
+#[tokio::test]
+async fn the_poller_evaluates_budgets_after_counter_writes() {
+    // Ticket 32: Polling-only WABAs write spend_day counters from
+    // `pricing_analytics`; the Budget is evaluated after those writes too.
+    let meta = meta_with_wabas(
+        vec![
+            point(
+                T0,
+                Some("BR"),
+                Some("REGULAR"),
+                Some("MARKETING"),
+                13,
+                Some("0.8125"),
+            ),
+            point(
+                T0 + HALF_HOUR,
+                Some("BR"),
+                Some("REGULAR"),
+                Some("MARKETING"),
+                3,
+                Some("0.1875"),
+            ),
+        ],
+        vec![],
+    )
+    .await;
+    let (t, ws) = setup(&meta).await;
+    t.clock.set(T0 + HALF_HOUR);
+    // Set a 1.00 USD daily Budget through the API.
+    let r = t
+        .put(
+            Some(CUSTOMER),
+            "/spend/budgets",
+            &json!({"scope": "workspace", "amount_micros": 1_000_000}),
+        )
+        .await;
+    assert_eq!(r.status.as_u16(), 200, "{}", r.body);
+
+    // First poll (window ends at T0 + 30m, includes the T0 point: 13 x
+    // 0.0625 = 0.8125 = 81.25%): warning fires.
+    run_poll(&t).await;
+    let events: Vec<shared_entities::budget::BudgetThresholdReached> = t
+        .bus
+        .published_of(shared_entities::budget::event_types::BUDGET_THRESHOLD_REACHED)
+        .into_iter()
+        .map(|e| e.decode().unwrap())
+        .collect();
+    assert_eq!(events.len(), 1, "{events:?}");
+    assert_eq!(events[0].local_date, "2026-12-27");
+    assert_eq!(
+        events[0].threshold,
+        shared_entities::budget::BudgetThresholdLevel::Warning
+    );
+    assert_eq!(events[0].spent_micros, 812_500);
+
+    // Next half hour adds 3 messages (16 total = 1.00): exceeded fires.
+    t.clock.set(T0 + HOUR);
+    run_poll(&t).await;
+    let events: Vec<shared_entities::budget::BudgetThresholdReached> = t
+        .bus
+        .published_of(shared_entities::budget::event_types::BUDGET_THRESHOLD_REACHED)
+        .into_iter()
+        .map(|e| e.decode().unwrap())
+        .collect();
+    assert_eq!(events.len(), 2, "{events:?}");
+    assert_eq!(
+        events[1].threshold,
+        shared_entities::budget::BudgetThresholdLevel::Exceeded
+    );
+    assert_eq!(events[1].spent_micros, 1_000_000);
+    // Workspace-local day from Asia/Kolkata? Default UTC here.
+    assert_eq!(events[1].local_date, "2026-12-27");
+    let _ = ws;
 }
