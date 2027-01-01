@@ -10,7 +10,9 @@
 
 use async_trait::async_trait;
 use futures::{StreamExt, TryStreamExt, stream};
-use infra_db::{Cursor, Db, Entity, Error as DbError, Page, Query, Transaction};
+use infra_db::{
+    Cursor, Db, Entity, Error as DbError, MAX_TRANSACTION_ITEMS, Page, Query, Transaction,
+};
 use uuid::Uuid;
 
 use crate::data::coverage_impl::{DbCoverageWatermarks, polled_row};
@@ -426,6 +428,11 @@ impl ConnectionAdmin for DbConnectionRepository {
         now: i64,
     ) -> Result<(), RepositoryError> {
         let table = self.db.table::<MetaAppConnectionRow>();
+        let floor = now - now.rem_euclid(HALF_HOUR_SECS);
+        // ADR-0002 caps one transaction at 100 writes: the mode change takes
+        // one item, so only the first 99 WABA marks fit with it.
+        let marks_with_mode = MAX_TRANSACTION_ITEMS - 1;
+        let mut wabas = None;
         for _ in 0..VERSION_RETRIES {
             let current = table
                 .get_versioned(&connection_key(connection_id))
@@ -433,16 +440,15 @@ impl ConnectionAdmin for DbConnectionRepository {
                 .map_err(repo_err)?
                 .filter(|v| v.item.workspace_id == workspace_id)
                 .ok_or_else(|| RepositoryError("connection missing".to_owned()))?;
-            let wabas: Vec<ConnectedWabaRow> =
+            let all_wabas: Vec<ConnectedWabaRow> =
                 all(&self.db, Query::partition(connection_id)).await?;
             let mut row = current.item.clone();
             row.data_mode = DataMode::Polling.as_str().to_owned();
             row.app_secret = None;
             row.verify_token_sha256 = None;
             row.webhook_configured_at = None;
-            let floor = now - now.rem_euclid(HALF_HOUR_SECS);
             let mut tx = Transaction::new().put_if_version(&row, &current.version);
-            for waba in &wabas {
+            for waba in all_wabas.iter().take(marks_with_mode) {
                 tx = tx.put(&polled_row(
                     &waba.waba_id,
                     DataKind::PricingAnalytics,
@@ -450,14 +456,47 @@ impl ConnectionAdmin for DbConnectionRepository {
                 ));
             }
             match self.db.transact(tx).await {
-                Ok(()) => return Ok(()),
+                Ok(()) => {
+                    wabas = Some(all_wabas);
+                    break;
+                }
                 Err(DbError::ConditionFailed) => continue,
                 Err(e) => return Err(repo_err(e)),
             }
         }
-        Err(RepositoryError(
-            "connection update kept conflicting".to_owned(),
-        ))
+        let Some(wabas) = wabas else {
+            return Err(RepositoryError(
+                "connection update kept conflicting".to_owned(),
+            ));
+        };
+        // Remaining marks go in follow-up transactions of at most 100 items.
+        // A failed chunk is logged with the unmarked WABAs and skipped: the
+        // mode change already succeeded and the missing mark only means the
+        // next poll may cover an already webhook-billed window.
+        let mut start = wabas.len().min(marks_with_mode);
+        while start < wabas.len() {
+            let end = (start + MAX_TRANSACTION_ITEMS).min(wabas.len());
+            let mut tx = Transaction::new();
+            for waba in &wabas[start..end] {
+                tx = tx.put(&polled_row(
+                    &waba.waba_id,
+                    DataKind::PricingAnalytics,
+                    floor,
+                ));
+            }
+            if let Err(e) = self.db.transact(tx).await {
+                let unmarked: Vec<&str> =
+                    wabas[start..].iter().map(|w| w.waba_id.as_str()).collect();
+                tracing::warn!(
+                    connection_id = %connection_id,
+                    unmarked_waba_ids = ?unmarked,
+                    error = %e,
+                    "pricing_analytics marks not written for some WABAs"
+                );
+            }
+            start = end;
+        }
+        Ok(())
     }
 
     async fn remove(&self, workspace_id: &str, connection_id: &str) -> Result<(), RepositoryError> {

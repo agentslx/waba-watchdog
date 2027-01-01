@@ -8,7 +8,9 @@
 
 mod common;
 
-use common::{CUSTOMER, T0, TestApp, app, json};
+use std::sync::{Arc, Mutex};
+
+use common::{ADMIN, CUSTOMER, T0, TestApp, app, json};
 use infra_cipher::{Aad, Cipher, Keyring};
 use infra_event_bus::Envelope;
 use infra_meta_graph::GraphClient;
@@ -17,14 +19,17 @@ use infra_meta_graph::fake::{FakeMeta, FakeToken, FakeWaba};
 use infra_runtime::App;
 use infra_runtime::testing::{invoke_lambda, schedule_event};
 use ingest::data::coverage_impl::DbCoverageWatermarks;
+use ingest::data::datasources::db_datasource::MetaAppConnectionRow as IngestConnectionRow;
+use ingest::data::repository_impl::DbConnectionRepository;
+use ingest::domain::entities::connection::AppSecret;
 use ingest::domain::entities::coverage_watermark::DataKind;
-use ingest::domain::repositories::CoverageWatermarks;
+use ingest::domain::repositories::{ConnectionAdmin, CoverageWatermarks};
 use serde_json::{Value, json};
 use shared_entities::observation::{self, MessageStatus, MessageStatusKind, Pricing};
 use spend::data::graph_pricing::GraphPricing;
 use spend::data::pricing_store::DbPricingStore;
 use spend::data::pricing_targets::{ConnectedWabaRow, DbPricingTargets, MetaAppConnectionRow};
-use spend::data::spend_store::{DirectoryInfo, SpendDayRow};
+use spend::data::spend_store::{DirectoryInfo, MessageBillingRow, SpendDayRow};
 use spend::domain::entities::meta_spend::{MetaReportedDay, PRICING_ANALYTICS_KIND};
 use spend::domain::repositories::{DayAdd, MetaDayAdd, PricingStore, RepoError};
 use spend::domain::usecases::poll_pricing::{PricingPorts, poll_pricing};
@@ -904,5 +909,412 @@ async fn reconcile_route_requires_auth_and_valid_dates() {
         let r = t.get(Some(CUSTOMER), uri).await;
         assert_eq!(r.status.as_u16(), 400, "{uri}: {}", r.body);
         assert_eq!(json(&r)["code"], "invalid_query", "{uri}");
+    }
+}
+
+fn market_country(index: usize) -> String {
+    format!(
+        "{}{}",
+        (b'A' + (index / 26) as u8) as char,
+        (b'A' + (index % 26) as u8) as char
+    )
+}
+
+fn rate_card_with_markets(markets: usize) -> String {
+    let mut csv = String::from(
+        "market,countries,currency,marketing,utility,authentication,authentication_international\n",
+    );
+    for i in 0..markets {
+        csv.push_str(&format!(
+            "Market {i},{},USD,0.01,0.001,,\n",
+            market_country(i)
+        ));
+    }
+    csv
+}
+
+#[tokio::test]
+async fn statuses_before_the_pricing_poll_mark_are_skipped_and_later_ones_bill() {
+    let meta = meta_with_wabas(vec![], vec![]).await;
+    let (t, ws) = setup(&meta).await;
+    let mark = T0 + HOUR;
+    DbCoverageWatermarks::new(t.db.clone())
+        .polled(POLLING_WABA, DataKind::PricingAnalytics, mark)
+        .await
+        .unwrap();
+
+    deliver_for(&t, &ws, POLLING_WABA, "before", mark - 1, "marketing").await;
+    deliver_for(&t, &ws, POLLING_WABA, "at", mark, "marketing").await;
+    deliver_for(&t, &ws, POLLING_WABA, "after", mark + 1, "marketing").await;
+
+    assert!(
+        t.db.table::<MessageBillingRow>()
+            .get(&MessageBillingRow::key_of(&ws, "before"))
+            .await
+            .unwrap()
+            .is_none(),
+        "a status strictly before the poll mark is skipped"
+    );
+    let total = day(&t, &ws, "2026-12-27", "total", "", "USD")
+        .await
+        .unwrap();
+    assert_eq!((total.messages, total.micros), (2, 125_000));
+}
+
+#[tokio::test]
+async fn a_waba_without_a_poll_mark_bills_statuses_normally() {
+    let meta = meta_with_wabas(vec![], vec![]).await;
+    let (t, ws) = setup(&meta).await;
+
+    deliver_for(&t, &ws, WEBHOOK_WABA, "no-mark", T0, "marketing").await;
+
+    let total = day(&t, &ws, "2026-12-27", "total", "", "USD")
+        .await
+        .unwrap();
+    assert_eq!((total.messages, total.micros), (1, 62_500));
+}
+
+#[tokio::test]
+async fn polling_then_enable_webhook_does_not_double_write() {
+    let meta = meta_with_wabas(
+        vec![point(
+            T0 - HALF_HOUR,
+            Some("BR"),
+            Some("REGULAR"),
+            Some("MARKETING"),
+            10,
+            Some("0.625"),
+        )],
+        vec![],
+    )
+    .await;
+    let (t, ws) = setup(&meta).await;
+    run_poll(&t).await;
+    let store = DbPricingStore::new(t.db.clone());
+    assert_eq!(
+        store
+            .covered_until(POLLING_WABA, PRICING_ANALYTICS_KIND)
+            .await
+            .unwrap(),
+        Some(T0),
+        "the poller marked the WABA through T0"
+    );
+    let before = day(&t, &ws, "2026-12-26", "total", "", "USD")
+        .await
+        .unwrap();
+    assert_eq!((before.messages, before.micros), (10, 625_000));
+
+    // Switch the WABA to Webhook mode (as enable_webhook does).
+    let seeded =
+        t.db.table::<MetaAppConnectionRow>()
+            .get(&infra_db::Key::single(POLLING_CONN))
+            .await
+            .unwrap()
+            .unwrap();
+    t.db.table::<IngestConnectionRow>()
+        .put(&IngestConnectionRow {
+            connection_id: seeded.connection_id,
+            workspace_id: seeded.workspace_id,
+            data_mode: seeded.data_mode,
+            app_id: None,
+            app_secret: None,
+            system_user_token: seeded.system_user_token,
+            token_hint: None,
+            verify_token_sha256: None,
+            created_at: T0,
+            token_updated_at: None,
+            webhook_configured_at: None,
+        })
+        .await
+        .unwrap();
+    let secret = AppSecret::parse("fake-meta-app-secret-0001").unwrap();
+    DbConnectionRepository::new(t.db.clone(), t.infra.cipher.clone(), t.infra.clock.clone())
+        .enable_webhook(&ws, POLLING_CONN, "4000", &secret, T0)
+        .await
+        .unwrap();
+    assert_eq!(
+        store
+            .covered_until(POLLING_WABA, PRICING_ANALYTICS_KIND)
+            .await
+            .unwrap(),
+        Some(T0),
+        "enabling webhooks keeps the poll mark"
+    );
+
+    // A delayed status for an already-polled message is below the mark.
+    deliver_for(&t, &ws, POLLING_WABA, "lagging", T0 - 60, "marketing").await;
+    // A status at/after the mark bills once.
+    deliver_for(&t, &ws, POLLING_WABA, "fresh", T0, "marketing").await;
+
+    let dec26 = day(&t, &ws, "2026-12-26", "total", "", "USD")
+        .await
+        .unwrap();
+    assert_eq!(
+        (dec26.messages, dec26.micros),
+        (10, 625_000),
+        "the lagging webhook status did not double-write the polled counters"
+    );
+    let dec27 = day(&t, &ws, "2026-12-27", "total", "", "USD")
+        .await
+        .unwrap();
+    assert_eq!((dec27.messages, dec27.micros), (1, 62_500));
+}
+
+#[tokio::test]
+async fn a_half_hour_chunk_over_the_transaction_cap_fails_that_waba_and_later_wabas_still_poll() {
+    let meta = FakeMeta::start().await;
+    meta.add_token(
+        META_TOKEN,
+        FakeToken::read_only(&[POLLING_WABA, WEBHOOK_WABA]),
+    );
+    let started = T0 - HALF_HOUR;
+    let many_points: Vec<Value> = (0..101)
+        .map(|i| {
+            point(
+                started,
+                Some(&market_country(i)),
+                Some("REGULAR"),
+                Some("MARKETING"),
+                1,
+                Some("0.01"),
+            )
+        })
+        .collect();
+    meta.add_waba(FakeWaba::new(POLLING_WABA, "Polling WABA", "USD").pricing_points(many_points));
+    meta.add_waba(
+        FakeWaba::new(WEBHOOK_WABA, "Webhook WABA", "USD").pricing_points(vec![point(
+            started,
+            Some("BR"),
+            Some("REGULAR"),
+            Some("MARKETING"),
+            1,
+            Some("0.01"),
+        )]),
+    );
+    let (t, ws) = setup(&meta).await;
+    let upload = t
+        .post(
+            Some(ADMIN),
+            "/spend/admin/rate-cards",
+            &json!({ "effective_from": "2026-10-01", "csv": rate_card_with_markets(101) }),
+        )
+        .await;
+    assert_eq!(upload.status.as_u16(), 201, "{}", upload.body);
+    seed_connection(&t, &ws, WEBHOOK_CONN, WEBHOOK_WABA, "polling").await;
+    let coverage = DbCoverageWatermarks::new(t.db.clone());
+    coverage
+        .polled(POLLING_WABA, DataKind::PricingAnalytics, started)
+        .await
+        .unwrap();
+    coverage
+        .polled(WEBHOOK_WABA, DataKind::PricingAnalytics, started)
+        .await
+        .unwrap();
+
+    let book = spend::load_rate_cards(&t.infra).await.unwrap();
+    let targets = DbPricingTargets::new(t.db.clone(), t.infra.cipher.clone());
+    let graph = GraphPricing::new(t.infra.graph.clone());
+    let store = DbPricingStore::new(t.db.clone());
+    let workspaces = DirectoryInfo::new(t.db.clone());
+    let ports = PricingPorts {
+        targets: &targets,
+        graph: &graph,
+        store: &store,
+        workspaces: &workspaces,
+        book: &book,
+    };
+    let report = poll_pricing(&ports, T0).await.unwrap();
+    assert_eq!(report.failed, 1, "{report:?}");
+    assert_eq!(report.polled, 1, "{report:?}");
+
+    assert_eq!(
+        store
+            .covered_until(POLLING_WABA, PRICING_ANALYTICS_KIND)
+            .await
+            .unwrap(),
+        Some(started),
+        "the failed half-hour target did not advance its watermark"
+    );
+    assert_eq!(
+        store
+            .covered_until(WEBHOOK_WABA, PRICING_ANALYTICS_KIND)
+            .await
+            .unwrap(),
+        Some(T0),
+        "the later WABA was still polled"
+    );
+    let meta_days = store
+        .meta_days(&ws, "2026-12-26", "2026-12-26")
+        .await
+        .unwrap();
+    assert_eq!(meta_days.len(), 1, "{meta_days:?}");
+    assert_eq!(meta_days[0].waba_id, WEBHOOK_WABA);
+    assert!(
+        day(&t, &ws, "2026-12-26", "waba", POLLING_WABA, "USD")
+            .await
+            .is_none()
+    );
+    let later = day(&t, &ws, "2026-12-26", "waba", WEBHOOK_WABA, "USD")
+        .await
+        .unwrap();
+    assert_eq!(later.messages, 1);
+}
+
+#[tokio::test]
+async fn a_multi_day_window_splits_oversize_day_chunks_and_commits_chunk_by_chunk() {
+    let meta = FakeMeta::start().await;
+    meta.add_token(
+        META_TOKEN,
+        FakeToken::read_only(&[POLLING_WABA, WEBHOOK_WABA]),
+    );
+    let first_day = T0 - 3 * DAY;
+    let markets = 100usize;
+    let mut points = Vec::new();
+    for day_index in 0..3 {
+        let day_start = first_day + day_index * DAY;
+        for i in 0..50 {
+            points.push(point(
+                day_start + HOUR,
+                Some(&market_country(i)),
+                Some("REGULAR"),
+                Some("MARKETING"),
+                1,
+                Some("0.01"),
+            ));
+        }
+        for i in 50..markets {
+            points.push(point(
+                day_start + 13 * HOUR,
+                Some(&market_country(i)),
+                Some("REGULAR"),
+                Some("MARKETING"),
+                1,
+                Some("0.01"),
+            ));
+        }
+    }
+    meta.add_waba(FakeWaba::new(POLLING_WABA, "Polling WABA", "USD").pricing_points(points));
+    meta.add_waba(FakeWaba::new(WEBHOOK_WABA, "Webhook WABA", "USD"));
+    let (t, ws) = setup(&meta).await;
+    let upload = t
+        .post(
+            Some(ADMIN),
+            "/spend/admin/rate-cards",
+            &json!({ "effective_from": "2026-10-01", "csv": rate_card_with_markets(markets) }),
+        )
+        .await;
+    assert_eq!(upload.status.as_u16(), 201, "{}", upload.body);
+    let coverage = DbCoverageWatermarks::new(t.db.clone());
+    coverage
+        .polled(POLLING_WABA, DataKind::PricingAnalytics, first_day)
+        .await
+        .unwrap();
+    coverage
+        .polled(WEBHOOK_WABA, DataKind::PricingAnalytics, T0)
+        .await
+        .unwrap();
+
+    struct RecordingStore {
+        inner: DbPricingStore,
+        through: Arc<Mutex<Vec<(String, i64)>>>,
+    }
+
+    #[async_trait::async_trait]
+    impl PricingStore for RecordingStore {
+        async fn covered_until(&self, waba_id: &str, kind: &str) -> Result<Option<i64>, RepoError> {
+            self.inner.covered_until(waba_id, kind).await
+        }
+
+        async fn apply_poll(
+            &self,
+            workspace_id: &str,
+            waba_id: &str,
+            kind: &str,
+            through: i64,
+            meta_days: &[MetaDayAdd],
+            day_adds: &[DayAdd],
+        ) -> Result<bool, RepoError> {
+            let applied = self
+                .inner
+                .apply_poll(workspace_id, waba_id, kind, through, meta_days, day_adds)
+                .await?;
+            if applied {
+                self.through
+                    .lock()
+                    .unwrap()
+                    .push((waba_id.to_owned(), through));
+            }
+            Ok(applied)
+        }
+
+        async fn meta_days(
+            &self,
+            workspace_id: &str,
+            from: &str,
+            to: &str,
+        ) -> Result<Vec<MetaReportedDay>, RepoError> {
+            self.inner.meta_days(workspace_id, from, to).await
+        }
+    }
+
+    let book = spend::load_rate_cards(&t.infra).await.unwrap();
+    let targets = DbPricingTargets::new(t.db.clone(), t.infra.cipher.clone());
+    let graph = GraphPricing::new(t.infra.graph.clone());
+    let through = Arc::new(Mutex::new(Vec::new()));
+    let store = RecordingStore {
+        inner: DbPricingStore::new(t.db.clone()),
+        through: through.clone(),
+    };
+    let workspaces = DirectoryInfo::new(t.db.clone());
+    let ports = PricingPorts {
+        targets: &targets,
+        graph: &graph,
+        store: &store,
+        workspaces: &workspaces,
+        book: &book,
+    };
+    let report = poll_pricing(&ports, T0).await.unwrap();
+    assert_eq!(report.polled, 1, "{report:?}");
+    assert_eq!(report.failed, 0, "{report:?}");
+
+    let calls: Vec<_> = meta
+        .pricing_calls()
+        .into_iter()
+        .filter(|c| c.waba_id == POLLING_WABA)
+        .collect();
+    assert_eq!(calls.len(), 9, "{calls:?}");
+    let expected: Vec<(String, i64)> = (0..3)
+        .flat_map(|day_index| {
+            let day_start = first_day + day_index * DAY;
+            [
+                (POLLING_WABA.to_owned(), day_start + 12 * HOUR),
+                (POLLING_WABA.to_owned(), day_start + DAY),
+            ]
+        })
+        .collect();
+    assert_eq!(*through.lock().unwrap(), expected);
+
+    assert_eq!(
+        store
+            .inner
+            .covered_until(POLLING_WABA, PRICING_ANALYTICS_KIND)
+            .await
+            .unwrap(),
+        Some(T0)
+    );
+    let meta_days = store
+        .inner
+        .meta_days(&ws, "2026-12-24", "2026-12-26")
+        .await
+        .unwrap();
+    assert_eq!(meta_days.len(), 3, "{meta_days:?}");
+    assert!(
+        meta_days
+            .iter()
+            .all(|d| d.waba_id == POLLING_WABA && d.volume == 100)
+    );
+    for date in ["2026-12-24", "2026-12-25", "2026-12-26"] {
+        let total = day(&t, &ws, date, "total", "", "USD").await.unwrap();
+        assert_eq!(total.messages, 100, "{date}");
     }
 }

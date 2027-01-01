@@ -15,7 +15,9 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use crate::domain::entities::meta_spend::{PRICING_ANALYTICS_KIND, SourceMode};
+use crate::domain::entities::meta_spend::{
+    PRICING_ANALYTICS_KIND, PRICING_ANALYTICS_RECONCILE_KIND, SourceMode,
+};
 use crate::domain::entities::rate_card::{Category, RateCardBook};
 use crate::domain::repositories::{
     AnalyticsPoint, DayAdd, Dimension, MetaDayAdd, PricingAnalyticsGraph, PricingStore,
@@ -308,7 +310,8 @@ async fn poll_target(
     target: &crate::domain::repositories::PricingTarget,
     now: i64,
 ) -> TargetOutcome {
-    let watermark = match ports
+    let polling_only = target.mode.polling_only();
+    let polled_watermark = match ports
         .store
         .covered_until(&target.waba_id, PRICING_ANALYTICS_KIND)
         .await
@@ -318,6 +321,30 @@ async fn poll_target(
             tracing::warn!(waba_id = %target.waba_id, error = %e, "pricing_analytics watermark read failed");
             return TargetOutcome::Failed;
         }
+    };
+    let reconcile_watermark = if polling_only {
+        None
+    } else {
+        match ports
+            .store
+            .covered_until(&target.waba_id, PRICING_ANALYTICS_RECONCILE_KIND)
+            .await
+        {
+            Ok(w) => w,
+            Err(e) => {
+                tracing::warn!(waba_id = %target.waba_id, error = %e, "pricing_analytics reconcile watermark read failed");
+                return TargetOutcome::Failed;
+            }
+        }
+    };
+    let watermark = match (polled_watermark, reconcile_watermark) {
+        (Some(a), Some(b)) => Some(a.max(b)),
+        (a, b) => a.or(b),
+    };
+    let watermark_kind = if polling_only {
+        PRICING_ANALYTICS_KIND
+    } else {
+        PRICING_ANALYTICS_RECONCILE_KIND
     };
     let Some((start, end)) = poll_window(target.mode, now, watermark) else {
         return TargetOutcome::Covered;
@@ -375,7 +402,7 @@ async fn poll_target(
             .apply_poll(
                 &target.workspace_id,
                 &target.waba_id,
-                PRICING_ANALYTICS_KIND,
+                watermark_kind,
                 chunk_end,
                 &meta_days,
                 &day_adds,

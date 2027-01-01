@@ -22,6 +22,16 @@ Spec: `.scratch/waba-watchdog-mvp/spec.md`
    points. Meta's explicitly free pricing types (`FREE_CUSTOMER_SERVICE`, `FREE_ENTRY_POINT`) stay
    free; every other Service message in a Polling-only WABA is priced at the Utility rate. This is a
    documented limitation until analytics carries a PHONE dimension.
+2. **A single half-hour chunk that permanently exceeds 100 transaction items blocks that WABA's
+   pricing watermark.** ADR-0002 caps one transaction at 100 writes. The poller reports the WABA
+   target `Failed` and leaves its watermark unchanged, so it retries every run and never advances
+   until that half-hour's distinct markets/categories shrink below the cap (or the cap is
+   revisited). This is a documented limitation.
+3. **Push-mode reconcile keeps its own coverage watermark kind (`pricing_analytics_reconcile`).**
+   The `pricing_analytics`/`poll` mark means the poller priced Estimated Spend counters up to that
+   time, so webhook status billing skips statuses strictly below it to avoid double billing after
+   Polling -> Webhook. A webhook-only WABA's daily Meta reconcile writes the separate kind, so it
+   never suppresses valid webhook status billing.
 
 **Done (agent).**
 

@@ -14,7 +14,7 @@ use infra_db::Query;
 use infra_meta_graph::fake::FakeToken;
 use ingest::data::coverage_impl::DbCoverageWatermarks;
 use ingest::data::datasources::db_datasource::{
-    ConnectionHealthRow, MetaAppConnectionRow, connection_key,
+    ConnectedWabaRow, ConnectionHealthRow, MetaAppConnectionRow, connection_key,
 };
 use ingest::domain::entities::coverage_watermark::DataKind;
 use ingest::domain::repositories::CoverageWatermarks;
@@ -369,6 +369,66 @@ async fn switching_back_to_polling_marks_pricing_analytics_at_the_half_hour_floo
             .unwrap();
         assert_eq!(marks.polled_at, Some(T0), "{waba}");
         assert!(marks.push.is_none(), "{waba}");
+    }
+}
+
+#[tokio::test]
+async fn switching_back_to_polling_marks_more_than_99_wabas() {
+    let app = ConnectionsApp::new().await;
+    let ws = app.workspace_of(BEN).await;
+    let res = app.connect(BEN, BEN_META_TOKEN).await;
+    assert_eq!(res.status, 201, "{}", res.raw);
+    let id = res.body["connection"]["id"].as_str().unwrap().to_owned();
+    let enabled = app
+        .call(
+            "PUT",
+            &format!("/connections/{id}/webhook"),
+            Some(BEN),
+            Some(json!({ "app_id": META_APP_ID, "app_secret": META_APP_SECRET })),
+        )
+        .await;
+    assert_eq!(enabled.status, 200, "{}", enabled.raw);
+
+    // Grow the connection from 2 to 150 WABAs (beyond the transaction cap).
+    let table = app.db.table::<ConnectedWabaRow>();
+    for i in 0..148 {
+        table
+            .put(&ConnectedWabaRow {
+                connection_id: id.clone(),
+                waba_id: format!("200{i:03}"),
+                workspace_id: ws.clone(),
+                name: Some("Extra WABA".to_owned()),
+                currency: Some("USD".to_owned()),
+                timezone_id: Some("1".to_owned()),
+                template_count: 0,
+                discovered_at: T0,
+            })
+            .await
+            .unwrap();
+    }
+    let wabas = table.query(Query::partition(&id)).await.unwrap().items;
+    assert_eq!(wabas.len(), 150);
+
+    // T0 is 10:00 UTC; 10:02:05 floors to 10:00 (the half-hour boundary).
+    app.clock.advance(125);
+    let res = app
+        .call(
+            "DELETE",
+            &format!("/connections/{id}/webhook"),
+            Some(BEN),
+            None,
+        )
+        .await;
+    assert_eq!(res.status, 200, "{}", res.raw);
+    assert_eq!(res.body["connection"]["data_mode"], "polling");
+
+    let coverage = DbCoverageWatermarks::new(app.db.clone());
+    for waba in &wabas {
+        let marks = coverage
+            .marks(&waba.waba_id, DataKind::PricingAnalytics)
+            .await
+            .unwrap();
+        assert_eq!(marks.polled_at, Some(T0), "{}", waba.waba_id);
     }
 }
 

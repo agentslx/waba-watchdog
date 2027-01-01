@@ -5,9 +5,11 @@
 use shared_entities::observation::MessageStatus;
 
 use crate::domain::entities::message_billing::{MessageBilling, Outcome, StatusEvent};
+use crate::domain::entities::meta_spend::PRICING_ANALYTICS_KIND;
 use crate::domain::entities::rate_card::{Category, RateCardBook};
 use crate::domain::repositories::{
-    DayAdd, Dimension, RepoError, ServiceAdd, SpendStore, WorkspaceInfo, WorkspaceSettingsInfo,
+    DayAdd, Dimension, PricingStore, RepoError, ServiceAdd, SpendStore, WorkspaceInfo,
+    WorkspaceSettingsInfo,
 };
 use crate::domain::usecases::bill_message::{Action, Billability, decide, local_date};
 use crate::domain::usecases::price_message::{
@@ -22,12 +24,30 @@ const DEFAULT_CURRENCY: &str = "USD";
 /// once with the same status: a billed message stays billed once.
 pub async fn record_message_status(
     store: &dyn SpendStore,
+    pricing: &dyn PricingStore,
     workspace_info: &dyn WorkspaceInfo,
     book: &RateCardBook,
     workspace_id: &str,
     status: &MessageStatus,
 ) -> Result<(), RepoError> {
     let event = StatusEvent::from_status(status);
+    // Statuses before the WABA's pricing_analytics poll watermark were already
+    // priced by the poller (status lag / retried webhook deliveries after a
+    // Polling -> Webhook switch). Skip them so they do not bill twice.
+    if let Some(covered_until) = pricing
+        .covered_until(&status.waba_id, PRICING_ANALYTICS_KIND)
+        .await?
+        && event.timestamp < covered_until
+    {
+        tracing::debug!(
+            waba_id = %status.waba_id,
+            wamid = %status.wamid,
+            timestamp = event.timestamp,
+            covered_until,
+            "status before the pricing_analytics poll watermark skipped"
+        );
+        return Ok(());
+    }
     let state = store.message(workspace_id, &status.wamid).await?;
     match decide(state.as_ref(), &event) {
         Action::Nothing => Ok(()),

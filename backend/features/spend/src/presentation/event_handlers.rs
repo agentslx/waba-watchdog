@@ -28,6 +28,7 @@ impl EventHandler for OnSpendEvent {
             let book = self.state.rate_card_book().await?;
             record_message_status(
                 self.state.spend.as_ref(),
+                self.state.pricing.as_ref(),
                 self.state.workspaces.as_ref(),
                 &book,
                 &workspace_id,

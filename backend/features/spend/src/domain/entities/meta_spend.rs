@@ -1,8 +1,16 @@
 //! Meta-Reported Spend from `pricing_analytics` (ticket 31): what Meta
 //! reports per WABA and day (delivered volume always, cost when returned).
 
-/// Coverage Watermark data kind of `pricing_analytics` polls.
+/// Coverage Watermark data kind of `pricing_analytics` polls. A poll mark of
+/// this kind means Estimated Spend counters were supplied by the poller up
+/// to that time; the status billing path consults it to avoid double billing.
 pub const PRICING_ANALYTICS_KIND: &str = "pricing_analytics";
+
+/// Coverage Watermark data kind of the daily `pricing_analytics` reconcile
+/// for push-mode WABAs (Webhook, Tech Provider). Kept separate from
+/// [`PRICING_ANALYTICS_KIND`] because a push-mode reconcile stores only
+/// Meta-Reported Spend and never prices Estimated Spend counters.
+pub const PRICING_ANALYTICS_RECONCILE_KIND: &str = "pricing_analytics_reconcile";
 
 /// How a WABA's data arrives (the connection's Data Mode).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
