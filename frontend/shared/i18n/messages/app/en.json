@@ -15,6 +15,7 @@
     "dashboard": "Dashboard",
     "alerts": "Alerts",
     "templates": "Templates",
+    "spend": "Estimated Spend",
     "settings": "Workspace settings",
     "plan": "Plan",
     "profile": "Profile"
@@ -374,6 +375,41 @@
         "description": "Also send a Medium or Low rating we find the first time we read a Phone Number (when you connect a WABA or at its first poll). When off, it is shown in the app only."
       }
     }
+  },
+  "spend": {
+    "title": "Estimated Spend",
+    "description": "Real-time Estimated Spend from message statuses, priced with Meta's Rate Card. Amounts stay per currency and are never added across currencies.",
+    "estimateNote": "Estimate at list rate: volume tiers and taxes are not applied.",
+    "unpricedNote": "Messages with no Rate Card price for their Market or Category are shown as unpriced and are not added to the amount.",
+    "todayTitle": "Today",
+    "daysTitle": "Last 7 days",
+    "breakdownTitle": "Breakdown",
+    "breakdownBy": "Break down by",
+    "breakdownEmpty": "No spend recorded for this breakdown yet.",
+    "loading": "Loading Estimated Spend…",
+    "retry": "Try again",
+    "dimensions": {
+      "waba": "WABA",
+      "phone": "Phone Number",
+      "market": "Market",
+      "category": "Category"
+    },
+    "categories": {
+      "marketing": "Marketing",
+      "utility": "Utility",
+      "authentication": "Authentication",
+      "authentication_international": "Authentication International",
+      "service": "Service"
+    },
+    "table": {
+      "day": "Day",
+      "amount": "Amount",
+      "messages": "Messages",
+      "free": "Free",
+      "unpriced": "Unpriced"
+    },
+    "emptyTitle": "No Estimated Spend yet",
+    "emptyBody": "When messages arrive in Webhook mode, Estimated Spend appears here by day, WABA, Phone Number, Market and Category."
   },
   "templates": {
     "title": "Templates",

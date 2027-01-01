@@ -18,7 +18,7 @@
 //! windows): that is the per-message billing state (ticket 29). List rates
 //! only: Meta's volume tiers are ignored.
 
-use crate::domain::entities::rate_card::{Category, RateCardBook};
+use crate::domain::entities::rate_card::{Category, MarketRates, RateCardBook};
 
 /// Free Service messages per Phone Number per calendar month.
 pub const SERVICE_FREE_PER_MONTH: u64 = 1_000;
@@ -90,16 +90,31 @@ pub enum Price {
     Unpriced(Unpriced),
 }
 
+fn market_of_at<'a>(
+    book: &'a RateCardBook,
+    at: i64,
+    recipient_country: Option<&str>,
+) -> Option<&'a MarketRates> {
+    let country = recipient_country.and_then(country_code)?;
+    book.effective_at(at)?.market_of(&country)
+}
+
+/// The Market name of the Rate Card effective at `at` for `recipient_country`.
+pub fn market_name(
+    book: &RateCardBook,
+    at: i64,
+    recipient_country: Option<&str>,
+) -> Option<String> {
+    market_of_at(book, at, recipient_country).map(|m| m.market.clone())
+}
+
 pub fn price_message(book: &RateCardBook, message: &MessageToPrice<'_>) -> Price {
     let Some(category) = message.category.and_then(Category::from_meta) else {
         return Price::Unpriced(Unpriced::UnknownCategory);
     };
     let country = message.recipient_country.and_then(country_code);
     let card = book.effective_at(message.at);
-    let market = match (card, &country) {
-        (Some(card), Some(c)) => card.market_of(c),
-        _ => None,
-    };
+    let market = market_of_at(book, message.at, message.recipient_country);
 
     if category == Category::Service && message.service_sent_before < SERVICE_FREE_PER_MONTH {
         return Price::Free {

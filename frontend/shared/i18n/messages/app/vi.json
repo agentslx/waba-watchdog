@@ -15,6 +15,7 @@
     "dashboard": "Tổng quan",
     "alerts": "Cảnh báo",
     "templates": "Mẫu tin nhắn",
+    "spend": "Chi tiêu ước tính",
     "settings": "Cài đặt không gian làm việc",
     "plan": "Gói dịch vụ",
     "profile": "Hồ sơ"
@@ -374,6 +375,41 @@
         "description": "Gửi cả xếp hạng trung bình hoặc thấp chúng tôi phát hiện khi đọc số điện thoại lần đầu (khi bạn kết nối WABA hoặc ở lần đồng bộ đầu tiên). Khi tắt, xếp hạng này chỉ hiển thị trong ứng dụng."
       }
     }
+  },
+  "spend": {
+    "title": "Chi tiêu ước tính",
+    "description": "Chi tiêu ước tính theo thời gian thực từ trạng thái tin nhắn, tính theo bảng giá của Meta. Số tiền được giữ riêng theo từng loại tiền tệ và không bao giờ cộng gộp giữa các loại tiền tệ.",
+    "estimateNote": "Ước tính theo giá niêm yết: chưa áp dụng chiết khấu theo sản lượng và thuế.",
+    "unpricedNote": "Tin nhắn không có giá trong bảng giá của Meta cho thị trường hoặc danh mục tương ứng được hiển thị là chưa có giá và không được cộng vào số tiền.",
+    "todayTitle": "Hôm nay",
+    "daysTitle": "7 ngày qua",
+    "breakdownTitle": "Phân tích chi tiết",
+    "breakdownBy": "Phân tích theo",
+    "breakdownEmpty": "Chưa ghi nhận chi tiêu nào cho phân tích này.",
+    "loading": "Đang tải chi tiêu ước tính…",
+    "retry": "Thử lại",
+    "dimensions": {
+      "waba": "WABA",
+      "phone": "Số điện thoại",
+      "market": "Thị trường",
+      "category": "Danh mục"
+    },
+    "categories": {
+      "marketing": "Marketing",
+      "utility": "Utility",
+      "authentication": "Authentication",
+      "authentication_international": "Authentication International",
+      "service": "Service"
+    },
+    "table": {
+      "day": "Ngày",
+      "amount": "Số tiền",
+      "messages": "Tin nhắn",
+      "free": "Miễn phí",
+      "unpriced": "Chưa có giá"
+    },
+    "emptyTitle": "Chưa có chi tiêu ước tính",
+    "emptyBody": "Khi tin nhắn đến ở chế độ Webhook, chi tiêu ước tính sẽ xuất hiện tại đây theo ngày, WABA, số điện thoại, thị trường và danh mục."
   },
   "templates": {
     "title": "Mẫu tin nhắn",

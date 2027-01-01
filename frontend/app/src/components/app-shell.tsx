@@ -5,7 +5,7 @@
 // or personal controls (language, sign out, Two-Step Verification) live on the
 // Profile page, not in always-on places.
 import { navItemClass, RailProfileEntry, SidebarShell } from "@waba/ui";
-import { Bell, CreditCard, FileText, LayoutDashboard, Settings, ShieldCheck } from "lucide-react";
+import { Bell, CreditCard, FileText, LayoutDashboard, Settings, ShieldCheck, Wallet } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { Link, usePathname } from "@/i18n/navigation";
@@ -18,6 +18,7 @@ const NAV_ITEMS = [
   { href: "/", key: "dashboard", icon: LayoutDashboard },
   { href: "/alerts", key: "alerts", icon: Bell },
   { href: "/templates", key: "templates", icon: FileText },
+  { href: "/spend", key: "spend", icon: Wallet },
   { href: "/plan", key: "plan", icon: CreditCard },
   { href: "/settings", key: "settings", icon: Settings },
 ] as const;

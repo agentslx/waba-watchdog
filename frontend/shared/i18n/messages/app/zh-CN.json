@@ -15,6 +15,7 @@
     "dashboard": "概览",
     "alerts": "告警",
     "templates": "模板",
+    "spend": "预估支出",
     "settings": "工作区设置",
     "plan": "方案",
     "profile": "个人资料"
@@ -374,6 +375,41 @@
         "description": "同时发送我们首次读取电话号码时发现的中等或低质量评级（在您连接 WABA 时或首次轮询时）。关闭后，仅在应用中显示。"
       }
     }
+  },
+  "spend": {
+    "title": "预估支出",
+    "description": "根据消息状态和 Meta 价目表实时估算支出。金额按币种分别显示，绝不跨币种相加。",
+    "estimateNote": "按标价估算：未计入阶梯折扣和税费。",
+    "unpricedNote": "Meta 价目表中没有对应市场或类别价格的消息会标为未定价，不计入金额。",
+    "todayTitle": "今日",
+    "daysTitle": "最近 7 天",
+    "breakdownTitle": "明细",
+    "breakdownBy": "细分维度",
+    "breakdownEmpty": "此细分维度暂无支出记录。",
+    "loading": "正在加载预估支出…",
+    "retry": "重试",
+    "dimensions": {
+      "waba": "WABA",
+      "phone": "电话号码",
+      "market": "市场",
+      "category": "类别"
+    },
+    "categories": {
+      "marketing": "Marketing",
+      "utility": "Utility",
+      "authentication": "Authentication",
+      "authentication_international": "Authentication International",
+      "service": "Service"
+    },
+    "table": {
+      "day": "日期",
+      "amount": "金额",
+      "messages": "消息",
+      "free": "免费",
+      "unpriced": "未定价"
+    },
+    "emptyTitle": "暂无预估支出",
+    "emptyBody": "当 Webhook 模式开始接收消息后，预估支出会按日期、WABA、电话号码、市场和类别显示在这里。"
   },
   "templates": {
     "title": "模板",

@@ -46,6 +46,14 @@ describe("resolveConfig", () => {
     expect(resolveConfig({ NEXT_PUBLIC_ALERTS_API_URL: "https://alerts.example.com/" }).alertsApiUrl).toBe("https://alerts.example.com");
   });
 
+  it("sends Spend calls to the local spend server unless an API origin is set", () => {
+    expect(resolveConfig({}).spendApiUrl).toBe("http://localhost:8086");
+    expect(resolveConfig({ NEXT_PUBLIC_API_URL: "https://api.example.com" }).spendApiUrl).toBe("https://api.example.com");
+    expect(resolveConfig({ NEXT_PUBLIC_SPEND_API_URL: "https://spend.example.com/" }).spendApiUrl).toBe(
+      "https://spend.example.com",
+    );
+  });
+
   it("sends Lint calls to the local templates server unless an API origin is set", () => {
     expect(resolveConfig({}).templatesApiUrl).toBe("http://localhost:8087");
     expect(resolveConfig({ NEXT_PUBLIC_API_URL: "https://api.example.com" }).templatesApiUrl).toBe("https://api.example.com");

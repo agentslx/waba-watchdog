@@ -2,3 +2,4 @@
 
 pub mod builtin_rate_cards;
 pub mod repository_impl;
+pub mod spend_store;

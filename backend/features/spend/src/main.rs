@@ -14,8 +14,5 @@ async fn main() -> Result<(), infra_runtime::Error> {
         Ok(added) => tracing::info!(added, "seeded repo rate card versions"),
         Err(e) => tracing::error!(error = %e, "rate card seed failed"),
     }
-    infra_runtime::App::new("spend", spend::app(infra))
-        .local_port(8086)
-        .run()
-        .await
+    spend::runtime(infra).run().await
 }

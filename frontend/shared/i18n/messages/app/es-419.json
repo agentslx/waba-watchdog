@@ -15,6 +15,7 @@
     "dashboard": "Panel",
     "alerts": "Alertas",
     "templates": "Plantillas",
+    "spend": "Gasto estimado",
     "settings": "Configuración del espacio de trabajo",
     "plan": "Plan",
     "profile": "Perfil"
@@ -374,6 +375,41 @@
         "description": "También envía una calificación media o baja que detectamos la primera vez que leemos un número de teléfono (al conectar una WABA o en su primera consulta). Si está desactivado, solo se muestra en la app."
       }
     }
+  },
+  "spend": {
+    "title": "Gasto estimado",
+    "description": "Gasto estimado en tiempo real a partir de los estados de los mensajes, con la tabla de tarifas de Meta. Los importes se mantienen por moneda y nunca se suman entre monedas.",
+    "estimateNote": "Estimación a tarifa de lista: no se aplican descuentos por volumen ni impuestos.",
+    "unpricedNote": "Los mensajes sin tarifa en la tabla de tarifas de Meta para su mercado o categoría se listan como mensajes sin tarifa y no se suman al importe.",
+    "todayTitle": "Hoy",
+    "daysTitle": "Últimos 7 días",
+    "breakdownTitle": "Desglose",
+    "breakdownBy": "Desglosar por",
+    "breakdownEmpty": "Aún no hay gasto registrado para este desglose.",
+    "loading": "Cargando el gasto estimado…",
+    "retry": "Reintentar",
+    "dimensions": {
+      "waba": "WABA",
+      "phone": "Número de teléfono",
+      "market": "Mercado",
+      "category": "Categoría"
+    },
+    "categories": {
+      "marketing": "Marketing",
+      "utility": "Utility",
+      "authentication": "Authentication",
+      "authentication_international": "Authentication International",
+      "service": "Service"
+    },
+    "table": {
+      "day": "Día",
+      "amount": "Importe",
+      "messages": "Mensajes",
+      "free": "Gratis",
+      "unpriced": "Sin precio"
+    },
+    "emptyTitle": "Aún no hay gasto estimado",
+    "emptyBody": "Cuando lleguen mensajes en modo Webhook, el gasto estimado aparecerá aquí por día, WABA, número de teléfono, mercado y categoría."
   },
   "templates": {
     "title": "Plantillas",

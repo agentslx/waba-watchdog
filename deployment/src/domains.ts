@@ -399,12 +399,21 @@ export const domains: DomainSpec[] = [
     // Card CSVs at cold start; operators upload new versions (audited).
     name: "spend",
     secrets: ["auth_verification_keys"],
+    // Message statuses (ticket 29) -> per-message billing + Estimated Spend counters.
+    subscribes: ["observation.message_status"],
     tables: {
       rate_card_version: "readwrite",
+      message_billing: "readwrite",
+      service_month: "readwrite",
+      spend_day: "readwrite",
+      // The caller's Workspace and its timezone/currency (`workspace::directory`).
+      workspace: "read",
+      user_profile: "read",
+      member: "read",
       [AUDIT_ENTRY]: "readwrite",
     },
     env: authEnv,
-    routes: [{ prefix: "/spend/admin/", access: true }],
+    routes: [{ prefix: "/spend" }, { prefix: "/spend/admin/", access: true }],
     // No token: 401 from the Lambda (cold start read the verification keys).
     smoke: { method: "GET", path: "/spend/admin/rate-cards", expectStatus: 401 },
   },

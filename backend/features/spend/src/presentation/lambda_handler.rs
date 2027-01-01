@@ -1,44 +1,84 @@
-//! Rate Card admin routes. Every route takes `AdminUser` (401
-//! `unauthorized`, 403 `forbidden` / `mfa_required`, before any input).
-//! Product-only (ADR-0008): they live in `spend`, not in the generic
-//! `admin` Lambda.
+//! Estimated Spend user routes and Rate Card admin routes. Admin routes take
+//! `AdminUser` (401 `unauthorized`, 403 `forbidden` / `mfa_required`, before
+//! any input); user routes take `AuthUser`. Product-only (ADR-0008): they
+//! live in `spend`, not in the generic `admin` Lambda.
 //!
-//! | route                                | does                                         |
-//! |--------------------------------------|----------------------------------------------|
-//! | `GET /spend/admin/rate-cards`        | version history, newest date first + status  |
-//! | `POST /spend/admin/rate-cards`       | `{effective_from, csv, reason?}`: new version (201), audited |
-//! | `GET /spend/admin/rate-cards/{id}`   | one version with every Market and rate       |
+//! | route                                   | does                                         |
+//! |-----------------------------------------|----------------------------------------------|
+//! | `GET /spend/today`                      | Workspace-local today totals per currency    |
+//! | `GET /spend/days?from&to`               | day totals in a date range (local dates)     |
+//! | `GET /spend/breakdown?date&dimension`   | one day broken down by waba/phone/market/category |
+//! | `GET /spend/admin/rate-cards`           | version history, newest date first + status  |
+//! | `POST /spend/admin/rate-cards`          | `{effective_from, csv, reason?}`: new version (201), audited |
+//! | `GET /spend/admin/rate-cards/{id}`      | one version with every Market and rate       |
 //!
-//! Errors: 400 `invalid_body` | `invalid_effective_date` | `reason_too_long`
-//! | `{"code":"invalid_rate_card","line":n,"problem":"<csv problem>"}`,
-//! 404 `not_found`, 409 `version_exists`.
+//! Errors: 400 `invalid_body` | `invalid_query` | `invalid_effective_date` |
+//! `reason_too_long` | `{"code":"invalid_rate_card","line":n,"problem":"<csv problem>"}`,
+//! 404 `not_found` | `workspace_not_found`, 409 `version_exists`.
 
 use std::sync::Arc;
+use std::time::Duration;
 
-use axum::extract::rejection::JsonRejection;
-use axum::extract::{DefaultBodyLimit, FromRef, Path, State};
+use axum::extract::rejection::{JsonRejection, QueryRejection};
+use axum::extract::{DefaultBodyLimit, FromRef, Path, Query, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use infra_auth::{AdminUser, SharedVerifier};
+use chrono::NaiveDate;
+use infra_auth::{AdminUser, AuthUser, SharedVerifier};
 use infra_clock::SharedClock;
 use infra_runtime::http::{error_response as error, json_body};
 
-use crate::domain::entities::rate_card::{MAX_CSV_BYTES, Operator};
-use crate::domain::repositories::{RateCardRepository, RepoError};
+use crate::RateCardBookCache;
+use crate::domain::entities::rate_card::{MAX_CSV_BYTES, Operator, RateCardBook};
+use crate::domain::repositories::{
+    Dimension, MAX_DAYS_RANGE, RateCardRepository, RepoError, SpendStore, WorkspaceInfo,
+    WorkspaceSettingsInfo,
+};
+use crate::domain::usecases::bill_message::local_date;
 use crate::domain::usecases::rate_cards::{
-    UploadError, UploadRateCard, rate_card_detail, rate_card_history, upload_rate_card,
+    UploadError, UploadRateCard, load_book, rate_card_detail, rate_card_history, upload_rate_card,
 };
 use crate::presentation::schemas::{
-    CsvErrorJson, UploadBody, VersionDetail, VersionJson, VersionList,
+    BreakdownJson, BreakdownQuery, BreakdownRowJson, CsvErrorJson, DayJson, DaysJson, DaysQuery,
+    TodayJson, TotalsJson, UploadBody, VersionDetail, VersionJson, VersionList,
 };
+
+/// How long the SNS handler reuses a loaded Rate Card book.
+const BOOK_CACHE_TTL: Duration = Duration::from_secs(60);
 
 #[derive(Clone)]
 pub struct AppState {
     pub rate_cards: Arc<dyn RateCardRepository>,
+    pub spend: Arc<dyn SpendStore>,
+    pub workspaces: Arc<dyn WorkspaceInfo>,
     pub clock: SharedClock,
     pub verifier: SharedVerifier,
+    pub book_cache: RateCardBookCache,
+}
+
+impl AppState {
+    /// Stored Rate Card versions, cached briefly (they change only on an
+    /// operator upload).
+    pub async fn rate_card_book(&self) -> Result<RateCardBook, RepoError> {
+        loop {
+            if let Some(book) = self.book_cache.get(BOOK_CACHE_TTL) {
+                return Ok(book);
+            }
+            let generation = self.book_cache.generation();
+            let book = load_book(self.rate_cards.as_ref()).await?;
+            if self.book_cache.store(book.clone(), generation) {
+                return Ok(book);
+            }
+            // An upload or seed invalidated the cache while loading; retry
+            // instead of caching the pre-upload book.
+        }
+    }
+
+    pub fn invalidate_rate_card_book(&self) {
+        self.book_cache.invalidate();
+    }
 }
 
 impl FromRef<AppState> for SharedVerifier {
@@ -49,11 +89,134 @@ impl FromRef<AppState> for SharedVerifier {
 
 pub fn router(state: AppState) -> Router {
     Router::new()
+        .route("/spend/today", get(today))
+        .route("/spend/days", get(days))
+        .route("/spend/breakdown", get(breakdown))
         .route("/spend/admin/rate-cards", get(list).post(upload))
         .route("/spend/admin/rate-cards/{id}", get(detail))
         // The CSV plus JSON escaping; larger files fail as `invalid_body`.
         .layer(DefaultBodyLimit::max(2 * MAX_CSV_BYTES + 4096))
         .with_state(state)
+}
+
+fn internal(e: impl std::fmt::Display) -> Response {
+    tracing::error!(error = %e, "spend storage failed");
+    error(StatusCode::INTERNAL_SERVER_ERROR, "internal")
+}
+
+async fn caller_workspace(
+    state: &AppState,
+    user_id: &str,
+) -> Result<(String, WorkspaceSettingsInfo), Response> {
+    let workspace_id = match state.workspaces.workspace_of(user_id).await {
+        Ok(Some(ws)) => ws,
+        Ok(None) => return Err(error(StatusCode::NOT_FOUND, "workspace_not_found")),
+        Err(e) => return Err(internal(e)),
+    };
+    let settings = match state.workspaces.settings_of(&workspace_id).await {
+        Ok(Some(s)) => s,
+        Ok(None) => WorkspaceSettingsInfo {
+            timezone: "UTC".to_owned(),
+            currency: "USD".to_owned(),
+        },
+        Err(e) => return Err(internal(e)),
+    };
+    Ok((workspace_id, settings))
+}
+
+fn valid_date(s: &str) -> bool {
+    s.len() == 10
+        && NaiveDate::parse_from_str(s, "%Y-%m-%d")
+            .map(|d| d.format("%Y-%m-%d").to_string() == s)
+            .unwrap_or(false)
+}
+
+async fn today(State(state): State<AppState>, AuthUser(user): AuthUser) -> Response {
+    let (ws, settings) = match caller_workspace(&state, user.id.as_str()).await {
+        Ok(v) => v,
+        Err(r) => return r,
+    };
+    let date = local_date(state.clock.now(), &settings.timezone)
+        .or_else(|_| local_date(state.clock.now(), "UTC"))
+        .expect("UTC is a valid time zone");
+    let mut totals = match state.spend.day_totals(&ws, &date, &date).await {
+        Ok(rows) => rows.into_iter().map(TotalsJson::from).collect::<Vec<_>>(),
+        Err(e) => return internal(e),
+    };
+    if totals.is_empty() {
+        totals.push(TotalsJson {
+            currency: settings.currency,
+            micros: 0,
+            messages: 0,
+            free_messages: 0,
+            unpriced_messages: 0,
+        });
+    }
+    Json(TodayJson { date, totals }).into_response()
+}
+
+async fn days(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+    query: Result<Query<DaysQuery>, QueryRejection>,
+) -> Response {
+    let Ok(Query(q)) = query else {
+        return error(StatusCode::BAD_REQUEST, "invalid_query");
+    };
+    let (Some(from), Some(to)) = (q.from, q.to) else {
+        return error(StatusCode::BAD_REQUEST, "invalid_query");
+    };
+    if !valid_date(&from) || !valid_date(&to) || from > to {
+        return error(StatusCode::BAD_REQUEST, "invalid_query");
+    }
+    let from_date = NaiveDate::parse_from_str(&from, "%Y-%m-%d").expect("validated date");
+    let to_date = NaiveDate::parse_from_str(&to, "%Y-%m-%d").expect("validated date");
+    if (to_date - from_date).num_days() + 1 > MAX_DAYS_RANGE {
+        return error(StatusCode::BAD_REQUEST, "invalid_query");
+    }
+    let (ws, _) = match caller_workspace(&state, user.id.as_str()).await {
+        Ok(v) => v,
+        Err(r) => return r,
+    };
+    match state.spend.day_totals(&ws, &from, &to).await {
+        Ok(rows) => Json(DaysJson {
+            days: rows.into_iter().map(DayJson::from).collect(),
+        })
+        .into_response(),
+        Err(e) => internal(e),
+    }
+}
+
+async fn breakdown(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+    query: Result<Query<BreakdownQuery>, QueryRejection>,
+) -> Response {
+    let Ok(Query(q)) = query else {
+        return error(StatusCode::BAD_REQUEST, "invalid_query");
+    };
+    let (Some(date), Some(dimension)) = (q.date, q.dimension) else {
+        return error(StatusCode::BAD_REQUEST, "invalid_query");
+    };
+    let Some(dimension) = Dimension::parse(&dimension) else {
+        return error(StatusCode::BAD_REQUEST, "invalid_query");
+    };
+    if !valid_date(&date) {
+        return error(StatusCode::BAD_REQUEST, "invalid_query");
+    }
+    let (ws, _) = match caller_workspace(&state, user.id.as_str()).await {
+        Ok(v) => v,
+        Err(r) => return r,
+    };
+    match state.spend.breakdown(&ws, &date, dimension).await {
+        Ok(rows) => Json(BreakdownJson {
+            date,
+            dimension: dimension.as_str(),
+            rows: rows.into_iter().map(BreakdownRowJson::from).collect(),
+        })
+        .into_response(),
+        Err(e) => internal(e),
+    }
 }
 
 fn repo_error(e: RepoError) -> Response {
@@ -111,6 +274,7 @@ async fn upload(
     };
     match upload_rate_card(state.rate_cards.as_ref(), input, state.clock.now()).await {
         Ok((card, status)) => {
+            state.invalidate_rate_card_book();
             (StatusCode::CREATED, Json(VersionJson::new(&card, status))).into_response()
         }
         Err(UploadError::EffectiveDate) => error(StatusCode::BAD_REQUEST, "invalid_effective_date"),
