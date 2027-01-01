@@ -91,3 +91,11 @@ playbook-step-review-spend = Abra o gasto estimado e veja a divisão para entend
 playbook-step-raise-budget = Aumente o orçamento diário ou reduza os envios pelo resto do dia.
 playbook-link-spend = Abrir o gasto estimado
 playbook-link-budget = Abrir as configurações de orçamento
+
+## Frequency-Cap Failure spike (ticket 33): per-WABA window count, cooldown.
+alert-frequency-cap-title = Falhas por limite de frequência aumentaram: WABA { $waba }
+alert-frequency-cap-summary = { $count } mensagens falharam porque o limite de Marketing por usuário da Meta as bloqueou no WABA { $waba } em uma janela de { $window } minutos.
+playbook-frequency-cap-what = Muitas mensagens no WABA { $waba } falharam porque o limite de Marketing por usuário da Meta as bloqueou (falhas por limite de frequência).
+playbook-frequency-cap-why = A Meta limita quantas mensagens Marketing cada pessoa recebe em um curto período. Quando um envio atinge esse limite, a Meta não entrega a mensagem à pessoa, então ela nunca a vê. Isso costuma acontecer depois que um Template é reclassificado como Marketing ou quando uma campanha envia para muitas pessoas de uma vez. A janela é o horário de envio do status, então um status que chega tarde pode mostrar uma janela mais antiga.
+playbook-step-pause-marketing = Pause ou reduza os envios Marketing até o pico parar. Falhas por limite de frequência significam que a Meta bloqueou essas mensagens como marketing.
+playbook-step-wait-for-cap-reset = Aguarde a janela do limite de Marketing reiniciar antes de enviar novamente para as mesmas pessoas. O limite da Meta é por pessoa em um curto período.

@@ -589,12 +589,25 @@
         "budget_exceeded_percent": {
           "label": "Ngưỡng giới hạn ngân sách",
           "description": "Tỷ lệ cảnh báo ngân sách cho giới hạn hằng ngày (mặc định 100%)."
+        },
+        "frequency_cap_failures": {
+          "label": "Số lỗi giới hạn tần suất để mở Cảnh báo",
+          "description": "Không gian làm việc nhận Cảnh báo tăng vọt lỗi giới hạn tần suất khi một WABA đạt số lỗi này trong một cửa sổ 15 phút."
+        },
+        "frequency_cap_window_minutes": {
+          "label": "Cửa sổ đếm lỗi giới hạn tần suất",
+          "description": "Cố định 15 phút trong phiên bản này."
+        },
+        "frequency_cap_cooldown_minutes": {
+          "label": "Thời gian chờ của Cảnh báo giới hạn tần suất",
+          "description": "Sau một Cảnh báo tăng vọt lỗi giới hạn tần suất, không gửi Cảnh báo tăng vọt mới cho cùng WABA trong số phút này."
         }
       },
       "rules": {
         "reclassification": "Phân loại lại",
         "quality": "Xếp hạng chất lượng",
-        "budget": "Ngân sách"
+        "budget": "Ngân sách",
+        "frequency_cap": "Lỗi do giới hạn tần suất"
       },
       "options": {
         "reclassification_min_severity": {
@@ -650,13 +663,15 @@
         "applied_marketing": "Đã áp dụng, chuyển sang Marketing",
         "applied_other": "Đã áp dụng, chuyển sang danh mục khác",
         "budget_warning": "Cảnh báo ngân sách",
-        "budget_exceeded": "Vượt ngân sách"
+        "budget_exceeded": "Vượt ngân sách",
+        "frequency_cap": "Lỗi do giới hạn tần suất tăng vọt"
       },
       "alertTypes": {
         "reclassification_impending": "Sắp bị phân loại lại",
         "reclassification_applied": "Đã bị phân loại lại",
         "budget_warning": "Ngân sách hằng ngày sắp đạt",
-        "budget_exceeded": "Đã đạt ngân sách hằng ngày"
+        "budget_exceeded": "Đã đạt ngân sách hằng ngày",
+        "frequency_cap": "Lỗi do giới hạn tần suất tăng vọt"
       },
       "steps": {
         "lint_wording": "Kiểm tra bằng Lint",
@@ -668,7 +683,9 @@
         "watch_frequency_cap": "Theo dõi lỗi do giới hạn tần suất",
         "confirm_use": "Xác nhận mẫu tin nhắn vẫn phù hợp",
         "review_spend": "Xem chi tiêu hôm nay",
-        "raise_budget": "Tăng ngân sách"
+        "raise_budget": "Tăng ngân sách",
+        "pause_marketing": "Tạm dừng gửi Marketing",
+        "wait_for_cap_reset": "Chờ cửa sổ giới hạn đặt lại"
       },
       "builtIn": "Tích hợp sẵn",
       "version": "Phiên bản {version}",

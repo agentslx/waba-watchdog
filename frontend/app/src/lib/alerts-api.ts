@@ -21,7 +21,8 @@ export type AlertType =
   | "reclassification_applied"
   | "quality_downgrade"
   | "budget_warning"
-  | "budget_exceeded";
+  | "budget_exceeded"
+  | "frequency_cap";
 export type AlertSeverity = "info" | "warning" | "critical";
 export const ALERT_STATES: AlertState[] = ["open", "acknowledged", "resolved"];
 export const ALERT_TYPES: AlertType[] = [
@@ -30,6 +31,7 @@ export const ALERT_TYPES: AlertType[] = [
   "quality_downgrade",
   "budget_warning",
   "budget_exceeded",
+  "frequency_cap",
 ];
 
 /** The Phone Number a quality Alert is about. */

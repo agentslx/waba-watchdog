@@ -420,6 +420,8 @@ describe("domain list", () => {
       message_billing: "readwrite",
       service_month: "readwrite",
       spend_day: "readwrite",
+      frequency_cap_failure: "readwrite",
+      frequency_cap_window_count: "readwrite",
       fx_rate: "readwrite",
       meta_app_connection: "read",
       connected_waba: "read",
@@ -545,7 +547,12 @@ describe("domain list", () => {
   it("wires alerts (23): signals in, email out, outbox schedule, app deep links", async () => {
     const { domains } = await import("../src/domains.js");
     const alerts = domains.find((d) => d.name === "alerts")!;
-    expect(alerts.subscribes).toEqual(["reclassification.detected", "phone_quality.changed", "budget.threshold_reached"]);
+    expect(alerts.subscribes).toEqual([
+      "reclassification.detected",
+      "phone_quality.changed",
+      "budget.threshold_reached",
+      "frequency_cap.counted",
+    ]);
     expect(alerts.publishes).toBeUndefined();
     expect(alerts.sendsEmail).toBe(true);
     expect(alerts.schedules).toEqual([{ name: "deliver-alerts", expression: "rate(5 minutes)" }]);
@@ -579,6 +586,8 @@ describe("domain list", () => {
       alert_channel_test: "readwrite",
       alert_telegram_link: "readwrite",
       alert_telegram_offset: "readwrite",
+      // Frequency-Cap spike cooldown per WABA (ticket 33).
+      alert_frequency_cap_cooldown: "readwrite",
     });
     const ctx = {
       stack: "dev",

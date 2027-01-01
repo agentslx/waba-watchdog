@@ -404,7 +404,14 @@ const WEBHOOK_HOSTS: Record<string, RegExp> = {
 /** Action Webhook: any https URL except local / private hosts (the backend also checks DNS). */
 const PUBLIC_HTTPS = /^https:\/\/(?!localhost|127\.|10\.|192\.168\.|169\.254\.|\[)[^/:@]+\.[^/:@]+(:\d+)?(\/|$)/;
 const maskWebhook = (url: string) => `${new URL(url).host}/…${url.slice(-4)}`;
-const ALERT_TYPE_NAMES: AlertType[] = ["reclassification_impending", "reclassification_applied", "quality_downgrade", "budget_warning", "budget_exceeded"];
+const ALERT_TYPE_NAMES: AlertType[] = [
+  "reclassification_impending",
+  "reclassification_applied",
+  "quality_downgrade",
+  "budget_warning",
+  "budget_exceeded",
+  "frequency_cap",
+];
 
 /** The AI appeal text the fake model drafts. */
 export const MOCK_APPEAL_TEXT = "Hello Meta Support team, please review the Category of shipping_notice. [Your name]";

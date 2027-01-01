@@ -43,7 +43,8 @@ pub struct TestApp {
     pub clock: FakeClock,
     pub infra: Infra,
     pub fx: FakeFx,
-    /// Event bus for `budget.threshold_reached` signals (ticket 32).
+    /// Event bus for `budget.threshold_reached` and `frequency_cap.counted`
+    /// signals.
     pub bus: MemoryBus,
     events: Arc<dyn EventHandler>,
     workspace_router: Router,

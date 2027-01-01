@@ -17,6 +17,7 @@
 
 use sha2::{Digest, Sha256};
 use shared_entities::budget::BudgetThresholdReached;
+use shared_entities::frequency_cap::FrequencyCapCounted;
 use shared_entities::phone_quality::PhoneQualityChanged;
 use shared_entities::reclassification::ReclassificationDetected;
 
@@ -26,7 +27,9 @@ use crate::domain::entities::alert::{
 };
 use crate::domain::entities::channel::route;
 use crate::domain::entities::delivery::Delivery;
-use crate::domain::entities::threshold::delivers;
+use crate::domain::entities::threshold::{
+    FREQUENCY_CAP_COOLDOWN_MINUTES, FREQUENCY_CAP_FAILURES, delivers,
+};
 use crate::domain::repositories::{
     AlertRepository, ChannelDirectory, JoinAlert, OpenAlert, PlaybookRepository, StoreError,
     Stored, ThresholdRepository,
@@ -99,6 +102,48 @@ pub async fn raise_budget(
     }
     let alert = Alert::from_budget(alert_id(now, &digest(signal_id)), signal_id, s, now);
     raise(deps, alert, now).await
+}
+
+/// Frequency-Cap Failure count (`frequency_cap.counted`, ticket 33) -> a
+/// spike Alert for the WABA when the window count reaches the Workspace's
+/// effective threshold. A per-WABA cooldown suppresses further spikes for
+/// the configured time (`frequency_cap_cooldown_minutes`, default 60).
+pub async fn raise_frequency_cap(
+    deps: &RaiseDeps<'_>,
+    signal_id: &str,
+    s: &FrequencyCapCounted,
+    now: i64,
+) -> Result<Raised, StoreError> {
+    let ws = s.workspace_id.as_str();
+    if deps.alerts.signal_seen(ws, signal_id).await? {
+        return Ok(Raised::Duplicate);
+    }
+    let thresholds = effective_thresholds(deps.thresholds, ws).await?;
+    if s.count < thresholds.int(FREQUENCY_CAP_FAILURES) {
+        return Ok(Raised::Ignored);
+    }
+    let cooldown_secs = thresholds
+        .int(FREQUENCY_CAP_COOLDOWN_MINUTES)
+        .max(1)
+        .saturating_mul(60);
+    if !deps
+        .alerts
+        .claim_frequency_cap_cooldown(ws, &s.waba_id, now, cooldown_secs)
+        .await?
+    {
+        return Ok(Raised::Ignored);
+    }
+    let alert = Alert::from_frequency_cap(alert_id(now, &digest(signal_id)), signal_id, s, now);
+    match raise(deps, alert, now).await {
+        Ok(raised) => Ok(raised),
+        Err(e) => {
+            let _ = deps
+                .alerts
+                .release_frequency_cap_cooldown(ws, &s.waba_id)
+                .await;
+            Err(e)
+        }
+    }
 }
 
 /// Quality Rating signal (`phone_quality.changed`) -> the Phone Number's

@@ -14,6 +14,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use shared_entities::budget::{BudgetScope, BudgetThresholdLevel, BudgetThresholdReached};
+use shared_entities::frequency_cap::FrequencyCapCounted;
 use shared_entities::phone_quality::{PhoneQualityChanged, QualityChangeKind, QualityRating};
 use shared_entities::reclassification::{ReclassificationDetected, ReclassificationKind};
 
@@ -231,6 +232,17 @@ pub fn sample_alert(variant: PlaybookVariant, now: i64) -> Alert {
         };
         return Alert::from_budget(id, "preview", &s, now);
     }
+    if variant == PlaybookVariant::FrequencyCap {
+        let s = FrequencyCapCounted {
+            workspace_id: "preview".into(),
+            waba_id: "1001".into(),
+            occurred_at: now,
+            window_start: now - now.rem_euclid(900),
+            window_minutes: 15,
+            count: 20,
+        };
+        return Alert::from_frequency_cap(id, "preview", &s, now);
+    }
     let to_rating = match variant {
         PlaybookVariant::QualityYellow => Some(QualityRating::Yellow),
         PlaybookVariant::QualityRed => Some(QualityRating::Red),
@@ -266,9 +278,8 @@ pub fn sample_alert(variant: PlaybookVariant, now: i64) -> Alert {
         | PlaybookVariant::QualityYellow
         | PlaybookVariant::QualityRed
         | PlaybookVariant::BudgetWarning
-        | PlaybookVariant::BudgetExceeded => {
-            (ReclassificationKind::Applied, "MARKETING", "UTILITY")
-        }
+        | PlaybookVariant::BudgetExceeded
+        | PlaybookVariant::FrequencyCap => (ReclassificationKind::Applied, "MARKETING", "UTILITY"),
     };
     let s = ReclassificationDetected {
         workspace_id: "preview".into(),

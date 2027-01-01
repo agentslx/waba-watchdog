@@ -589,12 +589,25 @@
         "budget_exceeded_percent": {
           "label": "Budget limit threshold",
           "description": "Budget Alert percentage for the daily limit (default 100%)."
+        },
+        "frequency_cap_failures": {
+          "label": "Frequency-Cap Failures that open an Alert",
+          "description": "A Workspace gets a Frequency-Cap spike Alert when a WABA reaches this many failures in one 15-minute window."
+        },
+        "frequency_cap_window_minutes": {
+          "label": "Frequency-Cap counting window",
+          "description": "Fixed at 15 minutes in this version."
+        },
+        "frequency_cap_cooldown_minutes": {
+          "label": "Frequency-Cap Alert cooldown",
+          "description": "After a Frequency-Cap spike Alert, no new spike Alert is sent for the same WABA during this many minutes."
         }
       },
       "rules": {
         "reclassification": "Reclassification",
         "quality": "Quality Rating",
-        "budget": "Budget"
+        "budget": "Budget",
+        "frequency_cap": "Frequency-Cap Failures"
       },
       "options": {
         "reclassification_min_severity": {
@@ -650,13 +663,15 @@
         "applied_marketing": "Applied, to Marketing",
         "applied_other": "Applied, to another Category",
         "budget_warning": "Budget warning",
-        "budget_exceeded": "Budget exceeded"
+        "budget_exceeded": "Budget exceeded",
+        "frequency_cap": "Frequency-Cap Failure spike"
       },
       "alertTypes": {
         "reclassification_impending": "Reclassification coming",
         "reclassification_applied": "Reclassification applied",
         "budget_warning": "Daily Budget nearly reached",
-        "budget_exceeded": "Daily Budget reached"
+        "budget_exceeded": "Daily Budget reached",
+        "frequency_cap": "Frequency-Cap Failure spike"
       },
       "steps": {
         "lint_wording": "Run a Lint",
@@ -668,7 +683,9 @@
         "watch_frequency_cap": "Watch Frequency-Cap Failures",
         "confirm_use": "Confirm the Template still fits",
         "review_spend": "Review today's spend",
-        "raise_budget": "Raise the Budget"
+        "raise_budget": "Raise the Budget",
+        "pause_marketing": "Pause Marketing sends",
+        "wait_for_cap_reset": "Wait for the cap window to reset"
       },
       "builtIn": "Built-in",
       "version": "Version {version}",

@@ -435,7 +435,8 @@ async fn the_editor_lists_variants_with_built_in_texts_in_every_locale() {
             "quality_yellow",
             "quality_red",
             "budget_warning",
-            "budget_exceeded"
+            "budget_exceeded",
+            "frequency_cap"
         ]
     );
     assert_eq!(items[2]["alert_type"], "reclassification_applied");

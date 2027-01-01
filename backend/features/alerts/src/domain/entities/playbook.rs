@@ -30,10 +30,12 @@ pub enum PlaybookVariant {
     BudgetWarning,
     /// Daily Budget reached its limit threshold (default 100%).
     BudgetExceeded,
+    /// Frequency-Cap Failures spiked on a WABA (ticket 33).
+    FrequencyCap,
 }
 
 impl PlaybookVariant {
-    pub const ALL: [PlaybookVariant; 8] = [
+    pub const ALL: [PlaybookVariant; 9] = [
         PlaybookVariant::ImpendingMarketing,
         PlaybookVariant::ImpendingOther,
         PlaybookVariant::AppliedMarketing,
@@ -42,6 +44,7 @@ impl PlaybookVariant {
         PlaybookVariant::QualityRed,
         PlaybookVariant::BudgetWarning,
         PlaybookVariant::BudgetExceeded,
+        PlaybookVariant::FrequencyCap,
     ];
 
     /// Wire and storage name (`impending_marketing`, ...).
@@ -55,6 +58,7 @@ impl PlaybookVariant {
             Self::QualityRed => "quality_red",
             Self::BudgetWarning => "budget_warning",
             Self::BudgetExceeded => "budget_exceeded",
+            Self::FrequencyCap => "frequency_cap",
         }
     }
 
@@ -70,6 +74,7 @@ impl PlaybookVariant {
             Self::QualityYellow | Self::QualityRed => AlertKind::QualityDowngrade,
             Self::BudgetWarning => AlertKind::BudgetWarning,
             Self::BudgetExceeded => AlertKind::BudgetExceeded,
+            Self::FrequencyCap => AlertKind::FrequencyCap,
         }
     }
 
@@ -105,6 +110,11 @@ impl PlaybookVariant {
                 Step::ReviewPhoneNumber,
             ],
             Self::BudgetWarning | Self::BudgetExceeded => &[Step::ReviewSpend, Step::RaiseBudget],
+            Self::FrequencyCap => &[
+                Step::PauseMarketing,
+                Step::WaitForCapReset,
+                Step::CheckOptIn,
+            ],
         }
     }
 
@@ -119,6 +129,7 @@ impl PlaybookVariant {
             Self::QualityRed => "quality-red",
             Self::BudgetWarning => "budget-warning",
             Self::BudgetExceeded => "budget-exceeded",
+            Self::FrequencyCap => "frequency-cap",
         }
     }
 }
@@ -156,10 +167,14 @@ pub enum Step {
     ReviewSpend,
     /// Raise the daily Budget or slow down sends for the rest of the day.
     RaiseBudget,
+    /// Pause or slow down Marketing sends while messages hit the cap.
+    PauseMarketing,
+    /// Wait for the marketing cap window to reset before sending again.
+    WaitForCapReset,
 }
 
 impl Step {
-    pub const ALL: [Step; 15] = [
+    pub const ALL: [Step; 17] = [
         Step::LintWording,
         Step::SplitPromotion,
         Step::ReviewTemplate,
@@ -175,6 +190,8 @@ impl Step {
         Step::ReviewPhoneNumber,
         Step::ReviewSpend,
         Step::RaiseBudget,
+        Step::PauseMarketing,
+        Step::WaitForCapReset,
     ];
 
     /// Wire and storage name (`lint_wording`, ...).
@@ -195,6 +212,8 @@ impl Step {
             Self::ReviewPhoneNumber => "review_phone_number",
             Self::ReviewSpend => "review_spend",
             Self::RaiseBudget => "raise_budget",
+            Self::PauseMarketing => "pause_marketing",
+            Self::WaitForCapReset => "wait_for_cap_reset",
         }
     }
 
@@ -220,6 +239,8 @@ impl Step {
             Self::ReviewPhoneNumber => "review-phone-number",
             Self::ReviewSpend => "review-spend",
             Self::RaiseBudget => "raise-budget",
+            Self::PauseMarketing => "pause-marketing",
+            Self::WaitForCapReset => "wait-for-cap-reset",
         }
     }
 }
@@ -321,6 +342,7 @@ pub fn variant_for(alert: &Alert) -> PlaybookVariant {
             AlertKind::BudgetExceeded => PlaybookVariant::BudgetExceeded,
             _ => PlaybookVariant::BudgetWarning,
         },
+        AlertFacts::FrequencyCap(_) => PlaybookVariant::FrequencyCap,
         AlertFacts::Reclassification(r) => match (alert.kind, r.to_is("MARKETING")) {
             (AlertKind::ReclassificationImpending, true) => PlaybookVariant::ImpendingMarketing,
             (AlertKind::ReclassificationImpending, false) => PlaybookVariant::ImpendingOther,
@@ -328,7 +350,8 @@ pub fn variant_for(alert: &Alert) -> PlaybookVariant {
             (AlertKind::ReclassificationApplied, false)
             | (AlertKind::QualityDowngrade, _)
             | (AlertKind::BudgetWarning, _)
-            | (AlertKind::BudgetExceeded, _) => PlaybookVariant::AppliedOther,
+            | (AlertKind::BudgetExceeded, _)
+            | (AlertKind::FrequencyCap, _) => PlaybookVariant::AppliedOther,
         },
     }
 }
@@ -371,6 +394,17 @@ pub fn playbook_for(alert: &Alert) -> Playbook {
                             .then(|| phone.clone())
                             .flatten(),
                     })
+                    .collect(),
+                custom: None,
+            };
+        }
+        AlertFacts::FrequencyCap(_) => {
+            return Playbook {
+                variant,
+                steps: variant
+                    .steps()
+                    .iter()
+                    .map(|&step| PlaybookStep { step, link: None })
                     .collect(),
                 custom: None,
             };

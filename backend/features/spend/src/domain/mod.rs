@@ -7,6 +7,7 @@ pub mod entities {
     pub mod meta_spend;
     pub mod rate_card;
 }
+pub mod frequency_cap;
 pub mod repositories;
 pub mod usecases {
     pub mod bill_message;

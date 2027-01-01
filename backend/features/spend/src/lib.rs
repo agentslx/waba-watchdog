@@ -37,6 +37,7 @@ use infra_meta_graph::GraphClient;
 
 use crate::data::budget_store::{BusBudgetSignals, DbBudgetThresholds, DbBudgets};
 use crate::data::builtin_rate_cards::BUILTIN_RATE_CARDS;
+use crate::data::frequency_cap_store::DbFrequencyCapStore;
 use crate::data::fx_source::FxModuleSource;
 use crate::data::fx_store::DbFxRates;
 use crate::data::graph_pricing::GraphPricing;
@@ -120,7 +121,8 @@ pub struct Infra {
     pub cipher: Arc<dyn Cipher>,
     /// Read-only Graph API client (`pricing_analytics`).
     pub graph: GraphClient,
-    /// Event bus: `budget.threshold_reached` signals to `alerts` (ticket 32).
+    /// Event bus: `budget.threshold_reached` and `frequency_cap.counted`
+    /// signals to `alerts`.
     pub bus: Arc<dyn EventBus>,
     /// Feature flags (`budgets`).
     pub flags: Arc<infra_flags::Flags>,
@@ -138,6 +140,8 @@ fn state(infra: &Infra) -> AppState {
         budget_thresholds: Arc::new(DbBudgetThresholds::new(db.clone())),
         budget_signals: Arc::new(BusBudgetSignals::new(infra.bus.clone())),
         flags: infra.flags.clone(),
+        frequency_cap: Arc::new(DbFrequencyCapStore::new(db)),
+        bus: infra.bus.clone(),
         clock: infra.clock.clone(),
         verifier: infra.verifier.clone(),
         book_cache: infra.book_cache.clone(),

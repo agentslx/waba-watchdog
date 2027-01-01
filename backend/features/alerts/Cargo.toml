@@ -49,6 +49,9 @@ uuid.workspace = true
 infra-auth = { workspace = true, features = ["testing"] }
 infra-runtime = { workspace = true, features = ["testing"] }
 infra-clock = { workspace = true, features = ["fake"] }
+infra-fx = { workspace = true, features = ["fake"] }
+infra-meta-graph.workspace = true
 infra-notifier = { workspace = true, features = ["ses", "slack", "discord", "telegram", "action_webhook", "memory"] }
 infra-http.workspace = true
+spend = { path = "../spend" }
 wiremock.workspace = true

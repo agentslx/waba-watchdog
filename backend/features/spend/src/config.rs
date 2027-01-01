@@ -55,13 +55,15 @@ impl Config {
             .map(|v| v.trim().trim_end_matches('/').to_owned())
             .filter(|v| !v.is_empty())
             .unwrap_or_else(|| infra_meta_graph::DEFAULT_BASE_URL.to_owned());
+        let event_bus_topic_arn = std::env::var("EVENT_BUS_TOPIC_ARN")
+            .ok()
+            .map(|v| v.trim().to_owned())
+            .filter(|v| !v.is_empty());
         Ok(Config {
             db: DbConfig::from_env()?,
-            event_bus_topic_arn: std::env::var("EVENT_BUS_TOPIC_ARN")
-                .ok()
-                .filter(|v| !v.is_empty()),
             fx_base_url: fx_base_url_in(|k| std::env::var(k).ok(), infra_env::deployed())?,
             meta_graph_url,
+            event_bus_topic_arn,
         })
     }
 }

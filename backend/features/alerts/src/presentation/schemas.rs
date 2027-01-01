@@ -110,6 +110,7 @@ impl AlertJson {
         let f = a.reclassification();
         let q = a.quality();
         let b = a.budget();
+        let freq = a.frequency_cap();
         AlertJson {
             id: a.id.clone(),
             kind: a.kind.as_str(),
@@ -148,6 +149,7 @@ impl AlertJson {
                 .map(|f| f.detected_at)
                 .or(q.map(|q| q.detected_at))
                 .or(b.map(|b| b.detected_at))
+                .or(freq.map(|f| f.detected_at))
                 .unwrap_or(a.created_at),
             appeal_until: a.appeal_until(),
             first_seen: a.first_seen(),

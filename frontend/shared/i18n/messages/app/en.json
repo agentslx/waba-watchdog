@@ -73,7 +73,8 @@
       "reclassification_applied": "Reclassification applied",
       "quality_downgrade": "Quality Rating dropped",
       "budget_warning": "Daily Budget nearly reached",
-      "budget_exceeded": "Daily Budget reached"
+      "budget_exceeded": "Daily Budget reached",
+      "frequency_cap": "Frequency-Cap Failure spike"
     },
     "qualityTo": "to"
   },
@@ -297,7 +298,8 @@
       },
       "versioning": "We may add fields at any time, so ignore fields you don't know. A breaking change gets a new schema_version.",
       "example": "Example payload",
-      "exampleQuality": "Example for a Quality Rating drop (only the fields that differ)"
+      "exampleQuality": "Example for a Quality Rating drop (only the fields that differ)",
+      "exampleFrequencyCap": "Example for a Frequency-Cap spike (only the fields that differ)"
     },
     "verify": {
       "title": "Check the signature",
@@ -391,6 +393,18 @@
       "budget_exceeded_percent": {
         "label": "Budget Alert at the daily limit",
         "description": "Send a Budget Alert when a Workspace or WABA reaches this percentage of its daily Budget. The default is 100%."
+      },
+      "frequency_cap_failures": {
+        "label": "Frequency-Cap Failures that open an Alert",
+        "description": "When a WABA reaches this many Frequency-Cap Failures (messages blocked by Meta's per-user Marketing cap) in one 15-minute window, an Alert opens."
+      },
+      "frequency_cap_window_minutes": {
+        "label": "Frequency-Cap counting window",
+        "description": "The counting window is fixed at 15 minutes in this version."
+      },
+      "frequency_cap_cooldown_minutes": {
+        "label": "Frequency-Cap Alert cooldown",
+        "description": "After a Frequency-Cap spike Alert opens for a WABA, no new spike Alert is sent for that WABA during this time."
       }
     }
   },

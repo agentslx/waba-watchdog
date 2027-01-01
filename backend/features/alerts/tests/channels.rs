@@ -167,6 +167,17 @@ fn alert(kind: AlertKind) -> Alert {
             };
             return Alert::from_budget("a1".into(), "sig", &b, T0);
         }
+        AlertKind::FrequencyCap => {
+            let s = shared_entities::frequency_cap::FrequencyCapCounted {
+                workspace_id: WS.into(),
+                waba_id: "1001".into(),
+                occurred_at: T0,
+                window_start: T0,
+                window_minutes: 15,
+                count: 20,
+            };
+            return Alert::from_frequency_cap("a1".into(), "sig", &s, T0);
+        }
     };
     Alert::from_reclassification("a1".into(), "sig", &s, T0)
 }

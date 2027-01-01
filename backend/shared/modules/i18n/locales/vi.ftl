@@ -87,3 +87,11 @@ playbook-step-review-spend = Mở chi tiêu ước tính và xem phần phân t�
 playbook-step-raise-budget = Tăng ngân sách hằng ngày, hoặc giảm tốc độ gửi trong phần còn lại của ngày.
 playbook-link-spend = Mở chi tiêu ước tính
 playbook-link-budget = Mở cài đặt ngân sách
+
+## Frequency-Cap Failure spike (ticket 33): per-WABA window count, cooldown.
+alert-frequency-cap-title = Lỗi do giới hạn tần suất tăng vọt: WABA { $waba }
+alert-frequency-cap-summary = { $count } tin nhắn đã thất bại vì giới hạn Marketing theo từng người dùng của Meta đã chặn chúng trên WABA { $waba } trong cửa sổ { $window } phút.
+playbook-frequency-cap-what = Nhiều tin nhắn trên WABA { $waba } đã thất bại vì giới hạn Marketing theo từng người dùng của Meta đã chặn chúng (lỗi do giới hạn tần suất).
+playbook-frequency-cap-why = Meta giới hạn số tin nhắn Marketing mà mỗi người nhận được trong một khoảng thời gian ngắn. Khi lượt gửi chạm giới hạn đó, Meta không giao tin nhắn cho người đó, nên họ không bao giờ thấy tin. Điều này thường xảy ra sau khi một Template bị phân loại lại thành Marketing hoặc khi một chiến dịch gửi cho nhiều người cùng lúc. Cửa sổ này tính theo thời điểm trạng thái được gửi, nên một trạng thái đến chậm có thể hiển thị cửa sổ cũ hơn.
+playbook-step-pause-marketing = Tạm dừng hoặc giảm tốc độ gửi Marketing cho đến khi đợt tăng vọt dừng lại. Lỗi do giới hạn tần suất nghĩa là Meta đã chặn các tin này như tin Marketing.
+playbook-step-wait-for-cap-reset = Chờ cửa sổ giới hạn Marketing đặt lại trước khi gửi lại cho cùng những người đó. Giới hạn của Meta tính theo từng người trong một khoảng thời gian ngắn.

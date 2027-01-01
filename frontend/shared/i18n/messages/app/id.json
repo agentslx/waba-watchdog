@@ -73,7 +73,8 @@
       "reclassification_applied": "Reklasifikasi diterapkan",
       "quality_downgrade": "Rating kualitas turun",
       "budget_warning": "Anggaran harian hampir tercapai",
-      "budget_exceeded": "Anggaran harian tercapai"
+      "budget_exceeded": "Anggaran harian tercapai",
+      "frequency_cap": "Lonjakan kegagalan batas frekuensi"
     },
     "qualityTo": "menjadi"
   },
@@ -297,7 +298,8 @@
       },
       "versioning": "Kami dapat menambahkan field kapan saja, jadi abaikan field yang tidak Anda kenal. Perubahan yang tidak kompatibel mendapat schema_version baru.",
       "example": "Contoh payload",
-      "exampleQuality": "Contoh untuk rating kualitas yang turun (hanya kolom yang berbeda)"
+      "exampleQuality": "Contoh untuk rating kualitas yang turun (hanya kolom yang berbeda)",
+      "exampleFrequencyCap": "Contoh untuk lonjakan kegagalan batas frekuensi (hanya kolom yang berbeda)"
     },
     "verify": {
       "title": "Periksa tanda tangan",
@@ -391,6 +393,18 @@
       "budget_exceeded_percent": {
         "label": "Peringatan anggaran pada batas harian",
         "description": "Kirim peringatan anggaran saat Workspace atau WABA mencapai persentase anggaran harian ini. Bawaannya 100%."
+      },
+      "frequency_cap_failures": {
+        "label": "Kegagalan batas frekuensi yang membuka Alert",
+        "description": "Saat sebuah WABA mencapai sebanyak ini kegagalan batas frekuensi (pesan yang diblokir batas Marketing per pengguna dari Meta) dalam jendela 15 menit, sebuah Alert dibuka."
+      },
+      "frequency_cap_window_minutes": {
+        "label": "Jendela penghitungan kegagalan batas frekuensi",
+        "description": "Pada versi ini, jendela penghitungan tetap 15 menit."
+      },
+      "frequency_cap_cooldown_minutes": {
+        "label": "Jeda antar-Alert batas frekuensi",
+        "description": "Setelah Alert lonjakan kegagalan batas frekuensi dibuka untuk sebuah WABA, tidak ada Alert lonjakan baru untuk WABA itu selama waktu ini."
       }
     }
   },

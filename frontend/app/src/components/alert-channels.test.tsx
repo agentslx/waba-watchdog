@@ -108,6 +108,7 @@ describe("AlertChannels", { timeout: 30_000 }, () => {
     await user.click(within(owner).getByLabelText(APP_MESSAGES.en.alerts.types.quality_downgrade));
     await user.click(within(owner).getByLabelText(APP_MESSAGES.en.alerts.types.budget_warning));
     await user.click(within(owner).getByLabelText(APP_MESSAGES.en.alerts.types.budget_exceeded));
+    await user.click(within(owner).getByLabelText(APP_MESSAGES.en.alerts.types.frequency_cap));
     await user.click(within(owner).getByRole("button", { name: m.save }));
     await waitFor(() => expect(within(screen.getByRole("list", { name: m.listLabel })).getAllByRole("listitem")[0]).toHaveTextContent("Paused"));
 

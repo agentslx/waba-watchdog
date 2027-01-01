@@ -3,8 +3,10 @@
 // Alert thresholds of the Workspace (ticket 40), a card on the settings page. One row per
 // threshold the backend lists (`GET /alerts/settings`): label, description and choice
 // labels come from the catalog (`alertThresholds.items.<key>`), the control from the
-// threshold's kind (bool / choice / int). Each row saves its own Workspace override
-// (`PUT /alerts/settings/thresholds/{key}`) or clears it ("Use default"). A key without
+// threshold's kind (bool / choice / int). A threshold fixed to one value (min
+// equals max, e.g. the Frequency-Cap window) renders read-only. Each row saves its own
+// Workspace override (`PUT /alerts/settings/thresholds/{key}`) or clears it ("Use
+// default"). A key without
 // catalog strings (added by a later backend) is skipped, so a new entry needs only
 // catalog strings. Only the Workspace owner may change them (`can_edit`).
 import { formatNumber, formatPercent } from "@waba/i18n";
@@ -198,7 +200,11 @@ function ThresholdRow({
   const changed = draft !== draftOf(th.value);
   const hintId = `${id}-hint`;
   const readOnly = !canEdit || busy !== null;
-  const hint = th.kind === "int" && th.min !== undefined && th.max !== undefined
+  // A threshold whose range is a single value (the Frequency-Cap window is
+  // fixed at 15 minutes) is read-only: the API accepts no other value, so
+  // the control is disabled and there is nothing to save or clear.
+  const fixed = th.kind === "int" && th.min !== undefined && th.min === th.max;
+  const hint = !fixed && th.kind === "int" && th.min !== undefined && th.max !== undefined
     ? `${description} ${t("range", { min: show(th.min), max: show(th.max) })}`
     : description;
 
@@ -256,7 +262,7 @@ function ThresholdRow({
               min={th.min}
               max={th.max}
               value={String(draft)}
-              disabled={readOnly}
+              disabled={readOnly || fixed}
               aria-describedby={hintId}
               className="max-w-40"
               onChange={(e) => {
@@ -292,7 +298,7 @@ function ThresholdRow({
           {status === "saved" ? t("saved") : t("cleared")}
         </Callout>
       ) : null}
-      {canEdit ? (
+      {canEdit && !fixed ? (
         <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={busy !== null || !changed} className="w-full sm:w-auto">
             {busy === "save" ? t("saving") : t("save")}

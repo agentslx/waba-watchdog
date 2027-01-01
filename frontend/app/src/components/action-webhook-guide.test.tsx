@@ -5,7 +5,14 @@ import { APP_LOCALES, APP_MESSAGES } from "@waba/i18n";
 import { cleanup, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { renderIn } from "../../test/render";
-import { ActionWebhookGuide, EXAMPLE_PAYLOAD, EXAMPLE_QUALITY, HEADERS, NODE_EXAMPLE } from "./action-webhook-guide";
+import {
+  ActionWebhookGuide,
+  EXAMPLE_FREQUENCY_CAP,
+  EXAMPLE_PAYLOAD,
+  EXAMPLE_QUALITY,
+  HEADERS,
+  NODE_EXAMPLE,
+} from "./action-webhook-guide";
 
 afterEach(cleanup);
 
@@ -26,14 +33,24 @@ describe("ActionWebhookGuide", () => {
       expect(screen.getByText(g.n8n.step2)).toBeInTheDocument();
       expect(screen.getByText(g.make.step1)).toBeInTheDocument();
       expect(screen.getByLabelText(g.payload.exampleQuality)).toHaveTextContent("quality_dropped_to_red");
+      expect(screen.getByLabelText(g.payload.exampleFrequencyCap)).toHaveTextContent("frequency_cap_spike");
     });
   }
 
   it("the example payloads are valid JSON with the same scope fields", () => {
     const full = JSON.parse(EXAMPLE_PAYLOAD);
     const quality = JSON.parse(EXAMPLE_QUALITY);
+    const frequencyCap = JSON.parse(EXAMPLE_FREQUENCY_CAP);
     expect(Object.keys(quality.scope)).toEqual(Object.keys(full.scope));
+    expect(Object.keys(frequencyCap.scope)).toEqual(Object.keys(full.scope));
     expect(quality.suggested_action.target).toBe("phone_number");
+    // A Frequency-Cap spike suggests pausing the whole WABA.
+    expect(frequencyCap.suggested_action).toEqual({
+      action: "pause",
+      target: "waba",
+      reason: "frequency_cap_spike",
+    });
+    expect(frequencyCap.alert.type).toBe("frequency_cap");
   });
 
   it("the Node.js example verifies a real signature and refuses changes and old timestamps", () => {

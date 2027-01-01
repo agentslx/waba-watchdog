@@ -1,7 +1,8 @@
 // Action Webhook guide (ticket 26): `/alerts/channels/action-webhook`, linked from the
 // Channel form and every Action Webhook card. For customers wiring the webhook into their
 // own automation: advisory notice, request headers, payload schema v1 (fields and
-// `suggested_action` values), signature verification (steps + Node.js example), n8n and
+// `suggested_action` values; per-type examples for Reclassification, Quality Rating and
+// Frequency-Cap), signature verification (steps + Node.js example), n8n and
 // Make recipes. Texts from `actionWebhookGuide`; header names, field names and code are
 // not translated (they are the wire contract, defined in the backend
 // `domain/entities/action_webhook.rs`).
@@ -90,6 +91,25 @@ export const EXAMPLE_QUALITY = `{
     "to_quality": "RED",
     "detected_at": "2027-01-15T10:00:00Z",
     "first_seen": false
+  }
+}`;
+
+export const EXAMPLE_FREQUENCY_CAP = `{
+  "suggested_action": { "action": "pause", "target": "waba", "reason": "frequency_cap_spike" },
+  "scope": {
+    "waba_id": "102290129340398",
+    "template_id": null,
+    "template_name": null,
+    "template_language": null,
+    "phone_number_id": null,
+    "display_phone_number": null
+  },
+  "alert": { "type": "frequency_cap", "severity": "warning", "…": "…" },
+  "facts": {
+    "count": 20,
+    "window_start": "2027-01-15T10:00:00Z",
+    "window_minutes": 15,
+    "detected_at": "2027-01-15T10:14:59Z"
   }
 }`;
 
@@ -207,6 +227,8 @@ export function ActionWebhookGuide() {
         <Code code={EXAMPLE_PAYLOAD} label={t("payload.example")} />
         <p className="text-sm text-foreground">{t("payload.exampleQuality")}</p>
         <Code code={EXAMPLE_QUALITY} label={t("payload.exampleQuality")} />
+        <p className="text-sm text-foreground">{t("payload.exampleFrequencyCap")}</p>
+        <Code code={EXAMPLE_FREQUENCY_CAP} label={t("payload.exampleFrequencyCap")} />
       </Section>
 
       <Section id="verify" title={t("verify.title")}>

@@ -73,7 +73,8 @@
       "reclassification_applied": "已重新分类",
       "quality_downgrade": "质量评级下降",
       "budget_warning": "每日预算接近上限",
-      "budget_exceeded": "每日预算已达上限"
+      "budget_exceeded": "每日预算已达上限",
+      "frequency_cap": "频次上限失败激增"
     },
     "qualityTo": "降至"
   },
@@ -297,7 +298,8 @@
       },
       "versioning": "我们可能随时新增字段，请忽略您不认识的字段。不兼容的变更会使用新的 schema_version。",
       "example": "Payload 示例",
-      "exampleQuality": "质量评级下降示例（仅列出不同的字段）"
+      "exampleQuality": "质量评级下降示例（仅列出不同的字段）",
+      "exampleFrequencyCap": "频次上限失败激增示例（仅列出不同的字段）"
     },
     "verify": {
       "title": "校验签名",
@@ -391,6 +393,18 @@
       "budget_exceeded_percent": {
         "label": "每日上限触发预算提醒",
         "description": "当 Workspace 或 WABA 达到每日预算的这个百分比时发送预算提醒。默认是 100%。"
+      },
+      "frequency_cap_failures": {
+        "label": "触发 Alert 的频次上限失败次数",
+        "description": "当一个 WABA 在 15 分钟窗口内达到该数量的频次上限失败（消息被 Meta 的单用户 Marketing 上限拦截）时，会打开一个 Alert。"
+      },
+      "frequency_cap_window_minutes": {
+        "label": "频次上限失败统计窗口",
+        "description": "此版本中统计窗口固定为 15 分钟。"
+      },
+      "frequency_cap_cooldown_minutes": {
+        "label": "频次上限 Alert 冷却时间",
+        "description": "一个 WABA 的频次上限激增 Alert 打开后，在此时间内不会再为该 WABA 发送新的激增 Alert。"
       }
     }
   },

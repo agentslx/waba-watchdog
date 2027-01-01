@@ -73,7 +73,8 @@
       "reclassification_applied": "Reclassificação aplicada",
       "quality_downgrade": "Classificação de qualidade caiu",
       "budget_warning": "Orçamento diário quase atingido",
-      "budget_exceeded": "Orçamento diário atingido"
+      "budget_exceeded": "Orçamento diário atingido",
+      "frequency_cap": "Aumento de falhas por limite de frequência"
     },
     "qualityTo": "para"
   },
@@ -297,7 +298,8 @@
       },
       "versioning": "Podemos adicionar campos a qualquer momento, então ignore os que você não conhece. Uma mudança incompatível recebe um novo schema_version.",
       "example": "Exemplo de payload",
-      "exampleQuality": "Exemplo de queda na classificação de qualidade (apenas os campos que mudam)"
+      "exampleQuality": "Exemplo de queda na classificação de qualidade (apenas os campos que mudam)",
+      "exampleFrequencyCap": "Exemplo de um pico de falhas por limite de frequência (apenas os campos que mudam)"
     },
     "verify": {
       "title": "Conferir a assinatura",
@@ -391,6 +393,18 @@
       "budget_exceeded_percent": {
         "label": "Alerta de orçamento no limite diário",
         "description": "Envia um alerta de orçamento quando um Workspace ou WABA atinge esta porcentagem do orçamento diário. O padrão é 100%."
+      },
+      "frequency_cap_failures": {
+        "label": "Falhas por limite de frequência que abrem um Alerta",
+        "description": "Quando um WABA atinge essa quantidade de falhas por limite de frequência (mensagens bloqueadas pelo limite de Marketing por usuário da Meta) em uma janela de 15 minutos, um Alerta é aberto."
+      },
+      "frequency_cap_window_minutes": {
+        "label": "Janela de contagem de falhas por limite de frequência",
+        "description": "Nesta versão, a janela de contagem é fixa em 15 minutos."
+      },
+      "frequency_cap_cooldown_minutes": {
+        "label": "Espera entre Alertas de limite de frequência",
+        "description": "Depois que um Alerta de aumento de falhas por limite de frequência é aberto para um WABA, nenhum novo Alerta desse tipo é enviado para esse WABA durante esse período."
       }
     }
   },
