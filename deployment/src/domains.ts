@@ -398,7 +398,9 @@ export const domains: DomainSpec[] = [
     // (ticket 28); later Estimated Spend, FX, Budgets. Seeds the repo Rate
     // Card CSVs at cold start; operators upload new versions (audited).
     name: "spend",
-    secrets: ["auth_verification_keys"],
+    // `cipher_master_keys` opens the stored Meta tokens for `pricing_analytics`
+    // polling (ticket 31).
+    secrets: ["auth_verification_keys", "cipher_master_keys"],
     // Message statuses (ticket 29) -> per-message billing + Estimated Spend counters.
     subscribes: ["observation.message_status"],
     tables: {
@@ -406,12 +408,21 @@ export const domains: DomainSpec[] = [
       message_billing: "readwrite",
       service_month: "readwrite",
       spend_day: "readwrite",
+      // `pricing_analytics` polling and daily reconcile (ticket 31): connected
+      // WABAs and tokens (read), Coverage Watermark, Meta-Reported Spend.
+      meta_app_connection: "read",
+      connected_waba: "read",
+      coverage_watermark: "readwrite",
+      meta_reported_spend: "readwrite",
       // The caller's Workspace and its timezone/currency (`workspace::directory`).
       workspace: "read",
       user_profile: "read",
       member: "read",
       [AUDIT_ENTRY]: "readwrite",
     },
+    // `pricing_analytics` (ticket 31): every 30 min for Polling-only WABAs;
+    // push-mode WABAs reconcile completed UTC days once a day in the same run.
+    schedules: [{ name: "poll-pricing-analytics", expression: "rate(30 minutes)" }],
     env: authEnv,
     routes: [{ prefix: "/spend" }, { prefix: "/spend/admin/", access: true }],
     // No token: 401 from the Lambda (cold start read the verification keys).

@@ -406,10 +406,23 @@
       "amount": "Amount",
       "messages": "Messages",
       "free": "Free",
-      "unpriced": "Unpriced"
+      "unpriced": "Unpriced",
+      "estimated": "Estimate",
+      "meta": "Meta",
+      "metaVolume": "Meta messages",
+      "accuracy": "Accuracy"
     },
     "emptyTitle": "No Estimated Spend yet",
-    "emptyBody": "When messages arrive in Webhook mode, Estimated Spend appears here by day, WABA, Phone Number, Market and Category."
+    "emptyBody": "When messages arrive in Webhook mode, Estimated Spend appears here by day, WABA, Phone Number, Market and Category.",
+    "reconcileTitle": "Meta vs estimate",
+    "reconcileNote": "Accuracy is the estimate divided by Meta's reported cost. Meta may not return cost for BSP credit lines.",
+    "reconcileEmpty": "No daily comparison yet.",
+    "reconcileStates": {
+      "compared": "Compared",
+      "no_meta_data": "No Meta data yet",
+      "cost_not_returned": "Meta did not return cost"
+    },
+    "notAvailable": "—"
   },
   "templates": {
     "title": "Templates",

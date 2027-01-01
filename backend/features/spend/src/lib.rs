@@ -1,6 +1,7 @@
 //! `spend` Lambda (product-only, ADR-0008): Rate Card, the pricing engine
-//! (ticket 28) and Estimated Spend (ticket 29). Later: Meta-Reported Spend,
-//! FX, Budgets, BSP Reconciliation.
+//! (ticket 28), Estimated Spend (ticket 29) and Meta-Reported Spend /
+//! `pricing_analytics` polling with daily reconcile (ticket 31). Later: FX,
+//! Budgets, BSP Reconciliation.
 //!
 //! - Pricing engine: `domain::usecases::price_message::price_message`
 //!   (pure) over `RateCardBook`, loaded with [`load_rate_cards`].
@@ -10,7 +11,10 @@
 //! - Estimated Spend: `observation.message_status` events bill each message
 //!   once (`domain::usecases::record_message_status`, pure state machine in
 //!   `domain::usecases::bill_message`); user routes `/spend/today`,
-//!   `/spend/days`, `/spend/breakdown` read the counters.
+//!   `/spend/days`, `/spend/breakdown`, `/spend/reconcile` read the counters.
+//! - `pricing_analytics` poll (schedule `poll-pricing-analytics`, every 30
+//!   min): Polling-only WABAs get Meta-Reported Spend + Estimated Spend from
+//!   volume x Rate Card; push-mode WABAs reconcile daily.
 //!
 //! Layers: `presentation` (HTTP) -> `domain` (use cases, repository traits)
 //! <- `data` (repository impls). `domain` depends on no infra crate.
@@ -25,11 +29,16 @@ use std::time::{Duration, Instant};
 
 use axum::Router;
 use infra_auth::SharedVerifier;
+use infra_cipher::Cipher;
 use infra_clock::SharedClock;
 use infra_db::Db;
 use infra_event_bus::EventHandler;
+use infra_meta_graph::GraphClient;
 
 use crate::data::builtin_rate_cards::BUILTIN_RATE_CARDS;
+use crate::data::graph_pricing::GraphPricing;
+use crate::data::pricing_store::DbPricingStore;
+use crate::data::pricing_targets::DbPricingTargets;
 use crate::data::repository_impl::DbRateCards;
 use crate::data::spend_store::{DbSpendStore, DirectoryInfo};
 use crate::domain::entities::rate_card::RateCardBook;
@@ -37,6 +46,7 @@ use crate::domain::repositories::RepoError;
 use crate::domain::usecases::rate_cards::{SeedError, load_book, seed_rate_cards as seed};
 use crate::presentation::event_handlers::OnSpendEvent;
 use crate::presentation::lambda_handler::{self, AppState};
+use crate::presentation::schedule_handler::Jobs;
 
 /// Short-lived cache of the stored Rate Card versions, shared by the HTTP
 /// routes and the SNS handler. An operator upload or a seed clears it.
@@ -98,6 +108,10 @@ pub struct Infra {
     pub clock: SharedClock,
     /// Rate Card versions read by the event handler (invalidated on upload).
     pub book_cache: RateCardBookCache,
+    /// Opens stored Meta system user tokens (pricing polls).
+    pub cipher: Arc<dyn Cipher>,
+    /// Read-only Graph API client (`pricing_analytics`).
+    pub graph: GraphClient,
 }
 
 fn state(infra: &Infra) -> AppState {
@@ -105,6 +119,7 @@ fn state(infra: &Infra) -> AppState {
     AppState {
         rate_cards: Arc::new(DbRateCards::new(db.clone())),
         spend: Arc::new(DbSpendStore::new(db.clone())),
+        pricing: Arc::new(DbPricingStore::new(db.clone())),
         workspaces: Arc::new(DirectoryInfo::new(db)),
         clock: infra.clock.clone(),
         verifier: infra.verifier.clone(),
@@ -125,12 +140,29 @@ pub fn events(infra: &Infra) -> Arc<dyn EventHandler> {
     })
 }
 
-/// The Lambda app (HTTP + SNS), as `main.rs` runs it.
+/// Scheduled `pricing_analytics` poll. Used by `main.rs` and Seam-1 tests.
+pub fn jobs(infra: &Infra) -> Arc<dyn infra_runtime::ScheduleHandler> {
+    Arc::new(Jobs {
+        targets: Arc::new(DbPricingTargets::new(
+            infra.db.clone(),
+            infra.cipher.clone(),
+        )),
+        graph: Arc::new(GraphPricing::new(infra.graph.clone())),
+        store: Arc::new(DbPricingStore::new(infra.db.clone())),
+        workspaces: Arc::new(DirectoryInfo::new(infra.db.clone())),
+        rate_cards: Arc::new(DbRateCards::new(infra.db.clone())),
+        clock: infra.clock.clone(),
+    })
+}
+
+/// The Lambda app (HTTP + SNS + schedule), as `main.rs` runs it.
 pub fn runtime(infra: Infra) -> infra_runtime::App {
     let events = events(&infra);
+    let schedule = jobs(&infra);
     infra_runtime::App::new("spend", app(infra))
         .local_port(8086)
         .on_events(events)
+        .on_schedule(schedule)
 }
 
 /// Stores the repo Rate Card versions not stored yet ("loaded at deploy":

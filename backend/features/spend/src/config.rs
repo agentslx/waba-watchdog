@@ -6,32 +6,52 @@
 //! - `AUTH_MODE` (`jwt` default | `dev`), `AUTH_ISSUER`, `AUTH_AUDIENCE`,
 //!   secret `auth_verification_keys`, `APP_ENV`: see `infra_auth::from_env`.
 //! - `DYNAMODB_ENDPOINT` / `DYNAMODB_TABLE`: see `infra_db::DbConfig`.
+//! - `META_GRAPH_URL`: Graph API base URL with version (default
+//!   `infra_meta_graph::DEFAULT_BASE_URL`).
+//! - Secret `cipher_master_keys` (opens the stored Meta tokens for
+//!   `pricing_analytics` polling).
 
 use std::sync::Arc;
 
+use infra_cipher::Keyring;
 use infra_db::DbConfig;
+use infra_meta_graph::GraphClient;
 
 use crate::Infra;
 
 pub struct Config {
     pub db: DbConfig,
+    pub meta_graph_url: String,
 }
 
 impl Config {
     pub fn from_env() -> Result<Self, String> {
+        let meta_graph_url = std::env::var("META_GRAPH_URL")
+            .ok()
+            .map(|v| v.trim().trim_end_matches('/').to_owned())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| infra_meta_graph::DEFAULT_BASE_URL.to_owned());
         Ok(Config {
             db: DbConfig::from_env()?,
+            meta_graph_url,
         })
     }
 }
 
 impl Infra {
     pub async fn from_config(config: &Config) -> Result<Self, infra_runtime::Error> {
+        let secrets = infra_secrets::from_env().await;
+        let keys = secrets
+            .get(infra_secrets::names::CIPHER_MASTER_KEYS)
+            .await?;
+        let http = infra_http::client(infra_http::DEFAULT_TIMEOUT);
         Ok(Infra {
             db: config.db.connect().await?,
             verifier: infra_auth::from_env().await?,
             clock: Arc::new(infra_clock::SystemClock),
             book_cache: Default::default(),
+            cipher: Arc::new(Keyring::parse(&keys)?),
+            graph: GraphClient::new(http, &config.meta_graph_url),
         })
     }
 }

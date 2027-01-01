@@ -406,10 +406,23 @@
       "amount": "金额",
       "messages": "消息",
       "free": "免费",
-      "unpriced": "未定价"
+      "unpriced": "未定价",
+      "estimated": "预估",
+      "meta": "Meta",
+      "metaVolume": "Meta 消息数",
+      "accuracy": "准确度"
     },
     "emptyTitle": "暂无预估支出",
-    "emptyBody": "当 Webhook 模式开始接收消息后，预估支出会按日期、WABA、电话号码、市场和类别显示在这里。"
+    "emptyBody": "当 Webhook 模式开始接收消息后，预估支出会按日期、WABA、电话号码、市场和类别显示在这里。",
+    "reconcileTitle": "Meta 与预估对比",
+    "reconcileNote": "准确度为预估金额除以 Meta 报告的支出。对于 BSP 信用额度，Meta 可能不返回支出。",
+    "reconcileEmpty": "暂无每日对比。",
+    "reconcileStates": {
+      "compared": "已对比",
+      "no_meta_data": "暂无 Meta 数据",
+      "cost_not_returned": "Meta 未返回支出"
+    },
+    "notAvailable": "—"
   },
   "templates": {
     "title": "模板",

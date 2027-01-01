@@ -62,6 +62,8 @@
 // $62.50 with 12 free and 3 unpriced, EUR 200 messages €13.40; yesterday double, market
 // rows Brazil/India and category rows marketing/utility/authentication_international);
 // `setSpendEmpty()` clears them (the empty state); `failSpend` fails every spend call.
+// Daily reconcile (ticket 31): GET /spend/reconcile?from&to compares fixed estimated
+// totals with Meta cost (`compared`, `cost_not_returned`, `no_meta_data`).
 // Meta App Connections (the `ingest` API, /connections): fake system user tokens in
 // `META_TOKENS` (anything else is `token_invalid`); each connects WABA 1001 (EUR) unless
 // noted. Rotation accepts any known token that reads the connection's WABAs.
@@ -505,6 +507,8 @@ const APPEAL_DRAFT_API = /^https?:\/\/[^/]+\/templates\/catalog\/[^/?]+\/appeal-
 const SPEND_TODAY_API = /^https?:\/\/[^/]+\/spend\/today(\?.*)?$/;
 const SPEND_DAYS_API = /^https?:\/\/[^/]+\/spend\/days(\?.*)?$/;
 const SPEND_BREAKDOWN_API = /^https?:\/\/[^/]+\/spend\/breakdown(\?.*)?$/;
+// Spend (ticket 31): daily Meta vs estimate comparison.
+const SPEND_RECONCILE_API = /^https?:\/\/[^/]+\/spend\/reconcile(\?.*)?$/;
 const SPEND_DIMENSIONS = ["waba", "phone", "market", "category"] as const;
 type SpendDimension = (typeof SPEND_DIMENSIONS)[number];
 const SPEND_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -1543,6 +1547,57 @@ export class MockApi {
           dimension,
           rows: this.spendEmpty ? [] : MOCK_SPEND_ROWS[dimension as SpendDimension],
         });
+      }),
+      http.get(SPEND_RECONCILE_API, ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        const failed = this.spendFailureResponse();
+        if (failed) return failed;
+        const url = new URL(request.url);
+        const from = url.searchParams.get("from");
+        const to = url.searchParams.get("to");
+        if (!isSpendDate(from) || !isSpendDate(to) || from > to) return error(400, "invalid_query");
+        if (this.spendEmpty) return HttpResponse.json({ days: [] });
+        const yesterday = {
+          currency: "USD",
+          micros: 125_000_000,
+          messages: 2000,
+          free_messages: 0,
+          unpriced_messages: 0,
+        };
+        const days = [
+          {
+            date: utcDay(-2),
+            currency: "USD",
+            state: "no_meta_data",
+            estimated: SPEND_USD,
+            meta: null,
+            accuracy: null,
+            gap_micros: null,
+            volume_gap: null,
+          },
+          {
+            date: utcDay(-1),
+            currency: "USD",
+            state: "cost_not_returned",
+            estimated: yesterday,
+            meta: { volume: 2000, cost_micros: null },
+            accuracy: null,
+            gap_micros: null,
+            volume_gap: 0,
+          },
+          {
+            date: utcDay(0),
+            currency: "USD",
+            state: "compared",
+            estimated: SPEND_USD,
+            meta: { volume: 1000, cost_micros: 60_000_000 },
+            accuracy: 62_500_000 / 60_000_000,
+            gap_micros: 2_500_000,
+            volume_gap: 0,
+          },
+        ];
+        return HttpResponse.json({ days: days.filter((d) => d.date >= from && d.date <= to) });
       }),
       http.get(REVIEW_API, ({ request }) => {
         const profile = this.authed(request);

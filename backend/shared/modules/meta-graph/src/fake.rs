@@ -115,6 +115,8 @@ pub struct FakeWaba {
     pub timezone_id: String,
     pub phone_numbers: Vec<Value>,
     pub templates: Vec<Value>,
+    /// `pricing_analytics` data points returned for this WABA.
+    pub pricing_points: Vec<Value>,
 }
 
 impl FakeWaba {
@@ -126,7 +128,15 @@ impl FakeWaba {
             timezone_id: "1".to_owned(),
             phone_numbers: vec![],
             templates: vec![],
+            pricing_points: vec![],
         }
+    }
+
+    /// `pricing_analytics` data points (Meta's JSON shape: `start`, `country`,
+    /// `pricing_type`, `pricing_category`, `volume`, optional `cost`).
+    pub fn pricing_points(mut self, points: Vec<Value>) -> Self {
+        self.pricing_points = points;
+        self
     }
 
     pub fn phone(mut self, id: &str, display: &str, verified_name: &str, quality: &str) -> Self {
@@ -180,6 +190,15 @@ impl FakeWaba {
     }
 }
 
+/// One `pricing_analytics` call the fake answered.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PricingCall {
+    pub waba_id: String,
+    pub start: i64,
+    pub end: i64,
+    pub granularity: String,
+}
+
 #[derive(Debug, Clone)]
 enum Fault {
     Throttle {
@@ -204,6 +223,8 @@ struct State {
     page_size: Option<usize>,
     /// Paths (without version and query) of every request, in order.
     requests: Vec<String>,
+    /// `pricing_analytics` calls, in order.
+    pricing_calls: Vec<PricingCall>,
 }
 
 /// The fake server. Keep it alive for the whole test.
@@ -353,6 +374,11 @@ impl FakeMeta {
     pub fn requests(&self) -> Vec<String> {
         self.state().requests.clone()
     }
+
+    /// `pricing_analytics` calls answered, in order.
+    pub fn pricing_calls(&self) -> Vec<PricingCall> {
+        self.state().pricing_calls.clone()
+    }
 }
 
 struct Responder {
@@ -370,6 +396,14 @@ fn graph_error(status: u16, code: i64, subcode: Option<i64>, message: &str) -> R
         error["error_subcode"] = json!(sub);
     }
     ResponseTemplate::new(status).set_body_json(json!({ "error": error }))
+}
+
+fn dot_arg(fields: &str, name: &str) -> Option<String> {
+    let marker = format!(".{name}(");
+    let start = fields.find(&marker)? + marker.len();
+    let rest = &fields[start..];
+    let end = rest.find(')')?;
+    Some(rest[..end].to_owned())
 }
 
 fn query(request: &Request, name: &str) -> Option<String> {
@@ -540,6 +574,27 @@ impl Respond for Responder {
                 "Unsupported get request. Object does not exist or cannot be loaded due to missing permissions (fake)",
             );
         };
+        if edge.is_none() {
+            let fields = query(request, "fields").unwrap_or_default();
+            if fields.starts_with("pricing_analytics") {
+                state.pricing_calls.push(PricingCall {
+                    waba_id: waba.id.clone(),
+                    start: dot_arg(&fields, "start")
+                        .and_then(|s| s.parse().ok())
+                        .unwrap_or_default(),
+                    end: dot_arg(&fields, "end")
+                        .and_then(|s| s.parse().ok())
+                        .unwrap_or_default(),
+                    granularity: dot_arg(&fields, "granularity").unwrap_or_default(),
+                });
+                return ResponseTemplate::new(200).set_body_json(json!({
+                    "pricing_analytics": {
+                        "data": [{ "data_points": waba.pricing_points }]
+                    },
+                    "id": waba.id,
+                }));
+            }
+        }
         match edge {
             None => ResponseTemplate::new(200).set_body_json(json!({
                 "id": waba.id, "name": waba.name, "currency": waba.currency, "timezone_id": waba.timezone_id,

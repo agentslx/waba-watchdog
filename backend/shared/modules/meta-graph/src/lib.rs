@@ -187,6 +187,34 @@ pub struct MessageTemplate {
     pub components: Option<serde_json::Value>,
 }
 
+/// One `pricing_analytics` data point (HALF_HOUR granularity).
+/// `cost_micros` is `None` when Meta did not return cost (e.g. a Solution
+/// Partner credit line).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PricingDataPoint {
+    pub start: i64,
+    pub country: Option<String>,
+    pub pricing_type: Option<String>,
+    pub pricing_category: Option<String>,
+    pub volume: i64,
+    pub cost_micros: Option<i64>,
+}
+
+#[derive(Deserialize)]
+struct RawPricingPoint {
+    start: i64,
+    #[serde(default)]
+    country: Option<String>,
+    #[serde(default)]
+    pricing_type: Option<String>,
+    #[serde(default)]
+    pricing_category: Option<String>,
+    #[serde(default)]
+    volume: i64,
+    #[serde(default)]
+    cost: Option<serde_json::Value>,
+}
+
 #[derive(Deserialize)]
 struct Success {
     #[serde(default)]
@@ -286,6 +314,55 @@ impl GraphClient {
             TEMPLATE_FIELDS,
         )
         .await
+    }
+
+    /// Delivered-message pricing breakdown of the WABA over `[start, end]`
+    /// (Unix seconds), HALF_HOUR granularity, broken down by pricing
+    /// category, pricing type and country. Cost is `None` when Meta hides it.
+    pub async fn pricing_analytics(
+        &self,
+        token: &str,
+        waba_id: &str,
+        start: i64,
+        end: i64,
+    ) -> Result<Vec<PricingDataPoint>, Error> {
+        #[derive(Deserialize)]
+        struct Envelope {
+            #[serde(default)]
+            pricing_analytics: Option<Analytics>,
+        }
+        #[derive(Deserialize)]
+        struct Analytics {
+            #[serde(default)]
+            data: Vec<Group>,
+        }
+        #[derive(Deserialize)]
+        struct Group {
+            #[serde(default)]
+            data_points: Vec<RawPricingPoint>,
+        }
+        let fields = format!(
+            "pricing_analytics.start({start}).end({end}).granularity(HALF_HOUR).dimensions(PRICING_CATEGORY,PRICING_TYPE,COUNTRY)"
+        );
+        let envelope: Envelope = self
+            .get(token, waba_id, &[("fields", fields.as_str())])
+            .await?;
+        let groups = envelope
+            .pricing_analytics
+            .map(|a| a.data)
+            .unwrap_or_default();
+        Ok(groups
+            .into_iter()
+            .flat_map(|g| g.data_points)
+            .map(|p| PricingDataPoint {
+                start: p.start,
+                country: p.country,
+                pricing_type: p.pricing_type,
+                pricing_category: p.pricing_category,
+                volume: p.volume.max(0),
+                cost_micros: p.cost.as_ref().and_then(parse_cost_micros),
+            })
+            .collect())
     }
 
     /// Subscribes the Meta app that owns `token` to the WABA's webhooks
@@ -501,4 +578,39 @@ impl GraphClient {
             }
         }
     }
+}
+
+/// Meta's `cost` (number or decimal string, account currency) as micros.
+fn parse_cost_micros(value: &serde_json::Value) -> Option<i64> {
+    match value {
+        serde_json::Value::Number(n) => parse_decimal_micros(&n.to_string()),
+        serde_json::Value::String(s) => parse_decimal_micros(s),
+        _ => None,
+    }
+}
+
+fn parse_decimal_micros(raw: &str) -> Option<i64> {
+    let s = raw.trim();
+    if s.is_empty() {
+        return None;
+    }
+    let (sign, s) = match s.strip_prefix('-') {
+        Some(rest) => (-1i64, rest),
+        None => (1i64, s),
+    };
+    let (whole, frac) = s.split_once('.').unwrap_or((s, ""));
+    let digits = |p: &str| p.bytes().all(|b| b.is_ascii_digit());
+    if whole.is_empty() || whole.len() > 12 || !digits(whole) || !digits(frac) {
+        return None;
+    }
+    let whole: i64 = whole.parse().ok()?;
+    let mut micros_digits: Vec<u8> = frac.bytes().take(6).collect();
+    while micros_digits.len() < 6 {
+        micros_digits.push(b'0');
+    }
+    let mut frac_micros: i64 = std::str::from_utf8(&micros_digits).ok()?.parse().ok()?;
+    if frac.as_bytes().get(6).is_some_and(|b| *b >= b'5') {
+        frac_micros += 1;
+    }
+    Some(sign * (whole * 1_000_000 + frac_micros))
 }
