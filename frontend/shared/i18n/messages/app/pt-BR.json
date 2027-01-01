@@ -406,11 +406,24 @@
       "amount": "Valor",
       "messages": "Mensagens",
       "free": "Grátis",
-      "unpriced": "Sem preço"
+      "unpriced": "Sem preço",
+      "estimated": "Estimativa",
+      "meta": "Meta",
+      "metaVolume": "Mensagens da Meta",
+      "accuracy": "Precisão"
     },
     "emptyTitle": "Ainda não há gasto estimado",
     "emptyBody": "Quando chegarem mensagens no modo Webhook, o gasto estimado aparece aqui por dia, WABA, número de telefone, mercado e categoria.",
-    "convertedNote": "Os valores convertidos usam a taxa de câmbio diária do BCE e são exibidos na moeda do seu espaço de trabalho."
+    "convertedNote": "Os valores convertidos usam a taxa de câmbio diária do BCE e são exibidos na moeda do seu espaço de trabalho.",
+    "reconcileTitle": "Meta vs estimativa",
+    "reconcileNote": "A precisão é a estimativa dividida pelo custo informado pela Meta. A Meta pode não informar o custo em linhas de crédito de BSP.",
+    "reconcileEmpty": "Ainda não há comparação diária.",
+    "reconcileStates": {
+      "compared": "Comparado",
+      "no_meta_data": "Ainda sem dados da Meta",
+      "cost_not_returned": "A Meta não informou o custo"
+    },
+    "notAvailable": "—"
   },
   "templates": {
     "title": "Modelos",

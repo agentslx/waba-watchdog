@@ -3,5 +3,8 @@
 pub mod builtin_rate_cards;
 pub mod fx_source;
 pub mod fx_store;
+pub mod graph_pricing;
+pub mod pricing_store;
+pub mod pricing_targets;
 pub mod repository_impl;
 pub mod spend_store;

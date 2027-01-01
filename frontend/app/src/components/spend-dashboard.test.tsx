@@ -1,6 +1,7 @@
-// Spend dashboard (ticket 29) against the MSW-mocked `spend` API: today per currency,
-// the estimate note, the last 7 days, the breakdown dimensions and the empty state.
-import { APP_MESSAGES, formatCurrency, formatNumber, type AppLocale } from "@waba/i18n";
+// Spend dashboard (ticket 29/31) against the MSW-mocked `spend` API: today per
+// currency, the estimate note, the last 7 days, the Meta vs estimate check, the
+// breakdown dimensions and the empty state.
+import { APP_MESSAGES, formatCurrency, formatNumber, formatPercent, type AppLocale } from "@waba/i18n";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setupServer } from "msw/node";
@@ -123,6 +124,20 @@ describe("SpendDashboard", () => {
     api.failSpend(null);
     await userEvent.setup().click(within(breakdown).getByRole("button", { name: m.retry }));
     expect(await within(breakdown).findByText("Brazil")).toBeInTheDocument();
+  });
+
+  it("shows the daily Meta vs estimate comparison, accuracy and honest states", async () => {
+    const m = APP_MESSAGES.en.spend;
+    renderSignedIn("en", <SpendDashboard />);
+
+    const reconcile = await screen.findByRole("region", { name: m.reconcileTitle });
+    expect(within(reconcile).getByText(m.reconcileNote)).toBeInTheDocument();
+    expect(within(reconcile).getByText(formatCurrency("en", 60, "USD"))).toBeInTheDocument();
+    expect(within(reconcile).getByText(formatPercent("en", 62.5 / 60))).toBeInTheDocument();
+    expect(within(reconcile).getByText(formatNumber("en", 1000))).toBeInTheDocument();
+    expect(within(reconcile).getByText(m.reconcileStates.cost_not_returned)).toBeInTheDocument();
+    expect(within(reconcile).getByText(m.reconcileStates.no_meta_data)).toBeInTheDocument();
+    expect(within(reconcile).getAllByText(m.notAvailable).length).toBeGreaterThan(0);
   });
 
   it("shows the empty state when nothing is billed yet", async () => {

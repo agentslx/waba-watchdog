@@ -1,12 +1,13 @@
 // Client for Estimated Spend (ticket 29, `spend` Lambda, backend/features/spend):
 // GET /spend/today (Workspace-local today totals per currency),
 // GET /spend/days?from&to (day totals in a date range, local dates),
-// GET /spend/breakdown?date&dimension (one day by waba | phone | market | category).
+// GET /spend/breakdown?date&dimension (one day by waba | phone | market | category),
+// GET /spend/reconcile?from&to (daily estimated vs Meta-Reported Spend + accuracy).
 // Money is integer micros in the row currency (62_500_000 = 62.50 USD). Rows different
 // from the Workspace Currency are converted at read time when a daily FX rate exists;
 // `converted` and `rate_date` say whether that happened (no rate = original currency).
-// Template breakdown is deferred (issue 29, decision 5). Advisory: estimates at list
-// rate, without volume tiers.
+// Amounts stay per currency and are never summed across currencies. Template breakdown
+// is deferred (issue 29, decision 5). Advisory: estimates at list rate, without volume tiers.
 import { check, createJsonApi, decoder, JsonApiError } from "@waba/auth";
 import { API_ERROR_CODES } from "./api";
 import type { Auth } from "./auth/context";
@@ -53,6 +54,31 @@ export interface SpendBreakdown {
   rows: SpendBreakdownRow[];
 }
 
+export const SPEND_RECONCILE_STATES = ["compared", "no_meta_data", "cost_not_returned"] as const;
+export type SpendReconcileState = (typeof SPEND_RECONCILE_STATES)[number];
+
+export interface SpendMetaTotals {
+  volume: number;
+  cost_micros: number | null;
+}
+
+/** One day + currency: Estimated Spend vs Meta-Reported Spend. */
+export interface SpendReconcileDay {
+  date: string;
+  currency: string;
+  state: SpendReconcileState;
+  estimated: SpendTotals | null;
+  meta: SpendMetaTotals | null;
+  /** estimated.micros / meta.cost_micros (null without a Meta cost). */
+  accuracy: number | null;
+  gap_micros: number | null;
+  volume_gap: number | null;
+}
+
+export interface SpendReconcile {
+  days: SpendReconcileDay[];
+}
+
 export const SPEND_ERROR_CODES = [...API_ERROR_CODES, "workspace_not_found", "invalid_query"] as const;
 export type SpendErrorCode = (typeof SPEND_ERROR_CODES)[number];
 
@@ -80,6 +106,8 @@ const dayShape = check.shape({ date: check.string, ...totalsFields });
 const breakdownRowShape = check.shape({ value: check.string, ...totalsFields });
 const isSpendDimension = (value: unknown): value is SpendDimension =>
   typeof value === "string" && (SPEND_DIMENSIONS as readonly string[]).includes(value);
+const isSpendReconcileState = (value: unknown): value is SpendReconcileState =>
+  typeof value === "string" && (SPEND_RECONCILE_STATES as readonly string[]).includes(value);
 
 const decodeToday = decoder<SpendToday>(
   "SpendToday",
@@ -96,6 +124,24 @@ const decodeBreakdown = decoder<SpendBreakdown>(
     dimension: isSpendDimension,
     rows: check.arrayOf(breakdownRowShape),
   }),
+);
+const metaTotalsShape = check.shape({
+  volume: check.number,
+  cost_micros: check.nullable(check.number),
+});
+const reconcileDayShape = check.shape({
+  date: check.string,
+  currency: check.string,
+  state: isSpendReconcileState,
+  estimated: check.nullable(totalsShape),
+  meta: check.nullable(metaTotalsShape),
+  accuracy: check.nullable(check.number),
+  gap_micros: check.nullable(check.number),
+  volume_gap: check.nullable(check.number),
+});
+const decodeReconcile = decoder<SpendReconcile>(
+  "SpendReconcile",
+  check.shape({ days: check.arrayOf(reconcileDayShape) }),
 );
 
 export const getSpendToday = (token: string) =>
@@ -114,5 +160,16 @@ export const getSpendBreakdown = (token: string, date: string, dimension: SpendD
     token,
     undefined,
     decodeBreakdown,
+  );
+};
+
+export const getSpendReconcile = (token: string, from: string, to: string) => {
+  const query = new URLSearchParams({ from, to });
+  return api.request(
+    `${config.spendApiUrl}/spend/reconcile?${query.toString()}`,
+    "GET",
+    token,
+    undefined,
+    decodeReconcile,
   );
 };

@@ -406,11 +406,24 @@
       "amount": "Jumlah",
       "messages": "Pesan",
       "free": "Gratis",
-      "unpriced": "Tanpa harga"
+      "unpriced": "Tanpa harga",
+      "estimated": "Estimasi",
+      "meta": "Meta",
+      "metaVolume": "Pesan Meta",
+      "accuracy": "Akurasi"
     },
     "emptyTitle": "Belum ada estimasi pengeluaran",
     "emptyBody": "Saat pesan masuk dalam mode Webhook, estimasi pengeluaran muncul di sini per hari, WABA, nomor telepon, pasar, dan kategori.",
-    "convertedNote": "Nominal yang dikonversi menggunakan kurs harian ECB dan ditampilkan dalam mata uang ruang kerja Anda."
+    "convertedNote": "Nominal yang dikonversi menggunakan kurs harian ECB dan ditampilkan dalam mata uang ruang kerja Anda.",
+    "reconcileTitle": "Meta vs estimasi",
+    "reconcileNote": "Akurasi adalah estimasi dibagi biaya yang dilaporkan Meta. Meta dapat tidak mengembalikan biaya untuk jalur kredit BSP.",
+    "reconcileEmpty": "Belum ada perbandingan harian.",
+    "reconcileStates": {
+      "compared": "Dibandingkan",
+      "no_meta_data": "Belum ada data Meta",
+      "cost_not_returned": "Meta tidak mengembalikan biaya"
+    },
+    "notAvailable": "—"
   },
   "templates": {
     "title": "Template",

@@ -4,6 +4,7 @@ use async_trait::async_trait;
 
 use crate::domain::entities::fx::FxRate;
 use crate::domain::entities::message_billing::MessageBilling;
+use crate::domain::entities::meta_spend::{MetaReportedDay, MetaToken, SourceMode};
 use crate::domain::entities::rate_card::RateCard;
 
 #[derive(Debug, thiserror::Error)]
@@ -195,4 +196,107 @@ pub trait WorkspaceInfo: Send + Sync {
     ) -> Result<Option<WorkspaceSettingsInfo>, RepoError>;
 
     async fn workspace_of(&self, user_id: &str) -> Result<Option<String>, RepoError>;
+}
+
+// ---------------------------------------------------------------------------
+// Pricing analytics polling and reconciliation (ticket 31).
+// ---------------------------------------------------------------------------
+
+/// A connected WABA with a usable token, for `pricing_analytics` polling.
+pub struct PricingTarget {
+    pub workspace_id: String,
+    pub connection_id: String,
+    pub waba_id: String,
+    pub mode: SourceMode,
+    /// The WABA's Meta currency (cost currency of `pricing_analytics`).
+    pub currency: Option<String>,
+    pub token: MetaToken,
+}
+
+/// Every connected WABA with a usable token, page by page (declared index,
+/// no scans).
+#[async_trait]
+pub trait PricingTargets: Send + Sync {
+    async fn page(
+        &self,
+        cursor: Option<String>,
+    ) -> Result<(Vec<PricingTarget>, Option<String>), RepoError>;
+}
+
+/// Meta Graph failures of a `pricing_analytics` read.
+#[derive(Debug, thiserror::Error)]
+pub enum AnalyticsGraphError {
+    #[error("token rejected by Meta")]
+    InvalidToken,
+    #[error("no access to the WABA")]
+    NoAccess,
+    #[error("rate limited by Meta")]
+    RateLimited { retry_after_secs: Option<u64> },
+    #[error("Meta unavailable: {0}")]
+    Unavailable(String),
+}
+
+/// One `pricing_analytics` data point (HALF_HOUR bucket), in domain terms.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AnalyticsPoint {
+    /// Unix seconds of the bucket start (UTC).
+    pub start: i64,
+    pub country: Option<String>,
+    pub pricing_type: Option<String>,
+    pub pricing_category: Option<String>,
+    pub volume: i64,
+    /// Cost in micros of the WABA's Meta currency; `None` when Meta hid it.
+    pub cost_micros: Option<i64>,
+}
+
+/// Read-only `pricing_analytics` calls with the user's token.
+#[async_trait]
+pub trait PricingAnalyticsGraph: Send + Sync {
+    async fn pricing_analytics(
+        &self,
+        token: &MetaToken,
+        waba_id: &str,
+        start: i64,
+        end: i64,
+    ) -> Result<Vec<AnalyticsPoint>, AnalyticsGraphError>;
+}
+
+/// Increment of the stored Meta-Reported Spend of one WABA, local date and
+/// currency.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MetaDayAdd {
+    pub date: String,
+    pub currency: String,
+    pub volume: i64,
+    pub cost_micros: i64,
+    pub cost_returned: bool,
+}
+
+/// Coverage watermark and Meta-Reported Spend storage (ticket 31).
+#[async_trait]
+pub trait PricingStore: Send + Sync {
+    /// `covered_until` of the WABA for `kind` (`pricing_analytics`), if any.
+    async fn covered_until(&self, waba_id: &str, kind: &str) -> Result<Option<i64>, RepoError>;
+
+    /// Applies one poll result atomically: adds `meta_days` to the stored
+    /// Meta-Reported Spend, adds `day_adds` to the Estimated Spend counters
+    /// (Polling-only WABAs) and advances the watermark to `through`.
+    /// `Ok(false)`: the watermark already covered `through` (no writes).
+    async fn apply_poll(
+        &self,
+        workspace_id: &str,
+        waba_id: &str,
+        kind: &str,
+        through: i64,
+        meta_days: &[MetaDayAdd],
+        day_adds: &[DayAdd],
+    ) -> Result<bool, RepoError>;
+
+    /// Stored Meta-Reported Spend rows of a Workspace in `[from, to]`.
+    async fn meta_days(
+        &self,
+        workspace_id: &str,
+        from: &str,
+        to: &str,
+    ) -> Result<Vec<MetaReportedDay>, RepoError>;
 }

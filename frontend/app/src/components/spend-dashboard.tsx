@@ -2,10 +2,12 @@
 
 // Spend dashboard (ticket 29): Estimated Spend at list rate from webhook message
 // statuses. Loads today per currency, the last 7 days and one breakdown for today
-// (WABA, Phone Number, Market or Category). Rows are shown in the Workspace Currency
-// when a daily FX rate exists (converted rows are labelled); unpriced messages are
-// shown separately. No feature flag: this is core product.
-import { formatCurrency, formatDate, formatNumber } from "@waba/i18n";
+// (WABA, Phone Number, Market or Category), plus the daily Meta vs estimate check
+// (ticket 31). Rows are shown in the Workspace Currency when a daily FX rate exists
+// (converted rows are labelled). Amounts stay per currency and are never summed
+// across currencies; unpriced messages are shown separately. No feature flag: this
+// is core product.
+import { formatCurrency, formatDate, formatNumber, formatPercent } from "@waba/i18n";
 import { Button, Callout, Card, EmptyState, Field, Select, Spinner } from "@waba/ui";
 import { CircleAlert, Info, TriangleAlert, Wallet } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -15,6 +17,7 @@ import {
   authorizedSpend,
   getSpendBreakdown,
   getSpendDays,
+  getSpendReconcile,
   getSpendToday,
   microsToAmount,
   SPEND_DIMENSIONS,
@@ -23,6 +26,7 @@ import {
   type SpendDay,
   type SpendDimension,
   type SpendErrorCode,
+  type SpendReconcileDay,
   type SpendToday,
   type SpendTotals,
 } from "@/lib/spend-api";
@@ -72,6 +76,7 @@ export function SpendDashboard() {
   const [dimension, setDimension] = useState<SpendDimension>("waba");
   const [today, setToday] = useState<SpendToday | null>(null);
   const [days, setDays] = useState<SpendDay[] | null>(null);
+  const [reconcile, setReconcile] = useState<SpendReconcileDay[] | null>(null);
   const [breakdown, setBreakdown] = useState<SpendBreakdown | null>(null);
   const [error, setError] = useState<SpendErrorCode | null>(null);
   const [breakdownError, setBreakdownError] = useState<SpendErrorCode | null>(null);
@@ -87,9 +92,13 @@ export function SpendDashboard() {
         const current = await authorizedSpend(auth, (token) => getSpendToday(token));
         const from = shiftDay(current.date, -6);
         const dayResult = await authorizedSpend(auth, (token) => getSpendDays(token, from, current.date));
+        const reconcileResult = await authorizedSpend(auth, (token) =>
+          getSpendReconcile(token, from, current.date),
+        );
         if (cancelled) return;
         setToday(current);
         setDays(dayResult.days);
+        setReconcile(reconcileResult.days);
         setError(null);
       } catch (e) {
         if (!cancelled) setError(codeOf(e));
@@ -231,6 +240,71 @@ export function SpendDashboard() {
                     </td>
                   </tr>
                 ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      </section>
+
+      <section aria-labelledby="spend-reconcile-title">
+        <Card className="space-y-3">
+          <div className="space-y-1">
+            <h2 id="spend-reconcile-title" className="text-lg font-semibold text-foreground">
+              {t("reconcileTitle")}
+            </h2>
+            <p className="text-sm text-muted-foreground">{t("reconcileNote")}</p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border text-start text-muted-foreground">
+                  <th className="py-2 pe-3 text-start font-medium">{t("table.day")}</th>
+                  <th className="py-2 pe-3 text-start font-medium">{t("table.estimated")}</th>
+                  <th className="py-2 pe-3 text-start font-medium">{t("table.meta")}</th>
+                  <th className="py-2 pe-3 text-start font-medium">{t("table.metaVolume")}</th>
+                  <th className="py-2 text-start font-medium">{t("table.accuracy")}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {!reconcile || reconcile.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="py-3 text-sm text-muted-foreground">
+                      {t("reconcileEmpty")}
+                    </td>
+                  </tr>
+                ) : (
+                  reconcile.map((row) => (
+                    <tr key={`${row.date}-${row.currency}`}>
+                      <td className="py-2 pe-3 text-foreground">
+                        <bdi>{dateLabel(row.date)}</bdi>
+                      </td>
+                      <td className="py-2 pe-3 font-medium tabular-nums text-foreground">
+                        <bdi>{row.estimated ? amountLabel(row.estimated) : t("notAvailable")}</bdi>
+                      </td>
+                      <td className="py-2 pe-3 tabular-nums">
+                        {row.meta && row.meta.cost_micros !== null ? (
+                          <bdi>
+                            {formatCurrency(locale, microsToAmount(row.meta.cost_micros), row.currency)}
+                          </bdi>
+                        ) : (
+                          t(`reconcileStates.${row.state}`)
+                        )}
+                      </td>
+                      <td className="py-2 pe-3 tabular-nums">
+                        <bdi>
+                          {row.meta ? formatNumber(locale, row.meta.volume) : t("notAvailable")}
+                        </bdi>
+                      </td>
+                      <td className="py-2 tabular-nums">
+                        {row.accuracy !== null ? (
+                          <bdi>{formatPercent(locale, row.accuracy)}</bdi>
+                        ) : (
+                          t("notAvailable")
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>

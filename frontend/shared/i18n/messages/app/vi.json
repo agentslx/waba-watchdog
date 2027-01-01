@@ -406,11 +406,24 @@
       "amount": "Số tiền",
       "messages": "Tin nhắn",
       "free": "Miễn phí",
-      "unpriced": "Chưa có giá"
+      "unpriced": "Chưa có giá",
+      "estimated": "Ước tính",
+      "meta": "Meta",
+      "metaVolume": "Tin nhắn Meta",
+      "accuracy": "Độ chính xác"
     },
     "emptyTitle": "Chưa có chi tiêu ước tính",
     "emptyBody": "Khi tin nhắn đến ở chế độ Webhook, chi tiêu ước tính sẽ xuất hiện tại đây theo ngày, WABA, số điện thoại, thị trường và danh mục.",
-    "convertedNote": "Số tiền đã quy đổi dùng tỷ giá hằng ngày của ECB và được hiển thị theo đơn vị tiền tệ của không gian làm việc."
+    "convertedNote": "Số tiền đã quy đổi dùng tỷ giá hằng ngày của ECB và được hiển thị theo đơn vị tiền tệ của không gian làm việc.",
+    "reconcileTitle": "Meta so với ước tính",
+    "reconcileNote": "Độ chính xác là ước tính chia cho chi phí Meta báo cáo. Meta có thể không trả về chi phí đối với hạn mức tín dụng của BSP.",
+    "reconcileEmpty": "Chưa có so sánh theo ngày.",
+    "reconcileStates": {
+      "compared": "Đã so sánh",
+      "no_meta_data": "Chưa có dữ liệu Meta",
+      "cost_not_returned": "Meta không trả về chi phí"
+    },
+    "notAvailable": "—"
   },
   "templates": {
     "title": "Mẫu tin nhắn",

@@ -16,6 +16,7 @@ use infra_runtime::testing::send;
 use serde_json::{Value, json};
 use shared_entities::observation::{self, MessageStatus, MessageStatusKind, Pricing};
 use spend::data::fx_store::DbFxRates;
+use spend::data::pricing_store::DbPricingStore;
 use spend::data::repository_impl::DbRateCards;
 use spend::data::spend_store::{DbSpendStore, DirectoryInfo};
 use spend::domain::entities::rate_card::RateCard;
@@ -565,6 +566,7 @@ async fn an_upload_during_a_cache_fill_is_used_by_that_event() {
         rate_cards: racing.clone(),
         spend: Arc::new(DbSpendStore::new(t.db.clone())),
         fx: Arc::new(DbFxRates::new(t.db.clone())),
+        pricing: Arc::new(DbPricingStore::new(t.db.clone())),
         workspaces: Arc::new(DirectoryInfo::new(t.db.clone())),
         clock: t.infra.clock.clone(),
         verifier: t.infra.verifier.clone(),

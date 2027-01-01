@@ -195,11 +195,15 @@ pub async fn new_verify_token(
 }
 
 /// Back to Polling mode. Webhooks to the URL are refused from now on; the
-/// app stays subscribed on Meta's side (we do not unsubscribe it).
+/// app stays subscribed on Meta's side (we do not unsubscribe it). The
+/// `pricing_analytics` poll watermark of every WABA moves to
+/// floor_half_hour(`now`) in the same transaction, so the first spend poll
+/// does not re-price what webhooks already billed today.
 pub async fn disable_webhook(
     ports: &Ports<'_>,
     user_id: &str,
     connection_id: &str,
+    now: i64,
 ) -> Result<ConnectionView, ConnectionError> {
     let workspace_id = managed_workspace(ports, user_id).await?;
     let current = connection_of(ports, &workspace_id, connection_id).await?;
@@ -208,7 +212,7 @@ pub async fn disable_webhook(
     }
     ports
         .connections
-        .disable_webhook(&workspace_id, connection_id)
+        .disable_webhook(&workspace_id, connection_id, now)
         .await?;
     connection_of(ports, &workspace_id, connection_id).await
 }

@@ -409,13 +409,21 @@ describe("domain list", () => {
     const spend = by("spend");
     expect(spend.routes).toEqual([{ prefix: "/spend" }, { prefix: "/spend/admin/", access: true }]);
     expect(spend.subscribes).toEqual(["observation.message_status"]);
-    expect(spend.schedules).toEqual([{ name: "update-fx", expression: "cron(0 16 * * ? *)" }]);
+    expect(spend.secrets).toEqual(["auth_verification_keys", "cipher_master_keys"]);
+    expect(spend.schedules).toEqual([
+      { name: "update-fx", expression: "cron(0 16 * * ? *)" },
+      { name: "poll-pricing-analytics", expression: "rate(30 minutes)" },
+    ]);
     expect(spend.tables).toEqual({
       rate_card_version: "readwrite",
       message_billing: "readwrite",
       service_month: "readwrite",
       spend_day: "readwrite",
       fx_rate: "readwrite",
+      meta_app_connection: "read",
+      connected_waba: "read",
+      coverage_watermark: "readwrite",
+      meta_reported_spend: "readwrite",
       workspace: "read",
       user_profile: "read",
       member: "read",

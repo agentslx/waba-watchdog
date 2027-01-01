@@ -10,10 +10,12 @@ use axum::body::Body;
 use axum::http::Request;
 use infra_auth::testing::FakeTokenVerifier;
 use infra_auth::{User, UserId};
+use infra_cipher::Keyring;
 use infra_clock::FakeClock;
 use infra_db::Db;
 use infra_event_bus::EventHandler;
 use infra_fx::FakeFx;
+use infra_meta_graph::GraphClient;
 use infra_runtime::testing::{TestResponse, send};
 use serde_json::Value;
 use spend::Infra;
@@ -33,6 +35,8 @@ pub const CUSTOMER2_ID: &str = "8f14e45f-ceea-4e7a-9d0b-1a2b3c4d0f04";
 
 /// 2026-12-27T00:00:00Z
 pub const T0: i64 = 1_798_329_600;
+/// Local-only fake cipher keyring (test only).
+pub const TEST_KEYRING: &str = "1:AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=";
 
 pub struct TestApp {
     pub db: Db,
@@ -88,6 +92,11 @@ pub fn app() -> TestApp {
         clock: Arc::new(clock.clone()),
         book_cache: Default::default(),
         fx_rates: Arc::new(fx.clone()),
+        cipher: Arc::new(Keyring::parse(TEST_KEYRING).unwrap()),
+        graph: GraphClient::new(
+            infra_http::client(infra_http::DEFAULT_TIMEOUT),
+            "http://127.0.0.1:9",
+        ),
     };
     let events = spend::events(&infra);
     let workspace_router = workspace::app(workspace::Infra {

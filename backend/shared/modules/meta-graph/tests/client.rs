@@ -7,6 +7,7 @@ use std::time::Duration;
 use infra_meta_graph::fake::{DEFAULT_APP_ID, FakeMeta, FakeToken, FakeWaba};
 use infra_meta_graph::throttle::{RetryPolicy, wait_hint};
 use infra_meta_graph::{Error, GraphClient, SCOPE_MANAGEMENT, SCOPE_MESSAGING};
+use serde_json::json;
 
 const TOKEN: &str = "fake-system-user-token-1234";
 
@@ -342,4 +343,50 @@ async fn exchange_code_refuses_a_wrong_secret_app_or_code() {
         .exchange_code("4001", "fake-product-app-secret", "fake-code-2")
         .await
         .unwrap();
+}
+
+#[tokio::test]
+async fn pricing_analytics_requests_half_hour_and_keeps_cost_when_returned() {
+    let meta = FakeMeta::start().await;
+    meta.add_waba(
+        FakeWaba::new("1001", "Acme Support", "EUR").pricing_points(vec![
+            json!({
+                "start": 1749193200, "country": "BR", "pricing_type": "REGULAR",
+                "pricing_category": "MARKETING", "volume": 10, "cost": 5.25
+            }),
+            json!({
+                "start": 1749193200, "country": "BR", "pricing_type": "REGULAR",
+                "pricing_category": "UTILITY", "volume": 4
+            }),
+            // Outside the requested [start, end) window: Meta does not return it.
+            json!({
+                "start": 1749200400, "country": "BR", "pricing_type": "REGULAR",
+                "pricing_category": "MARKETING", "volume": 99, "cost": 9.99
+            }),
+        ]),
+    );
+    meta.add_token(TOKEN, FakeToken::read_only(&["1001"]));
+    let graph = GraphClient::new(
+        infra_http::client(infra_http::DEFAULT_TIMEOUT),
+        meta.base_url(),
+    )
+    .with_retry(RetryPolicy::fast());
+
+    let points = graph
+        .pricing_analytics(TOKEN, "1001", 1749193200, 1749200400)
+        .await
+        .unwrap();
+    assert_eq!(points.len(), 2);
+    assert_eq!(points[0].volume, 10);
+    assert_eq!(points[0].cost_micros, Some(5_250_000));
+    assert_eq!(points[0].country.as_deref(), Some("BR"));
+    assert_eq!(points[1].volume, 4);
+    assert_eq!(points[1].cost_micros, None);
+
+    let calls = meta.pricing_calls();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].waba_id, "1001");
+    assert_eq!(calls[0].start, 1749193200);
+    assert_eq!(calls[0].end, 1749200400);
+    assert_eq!(calls[0].granularity, "HALF_HOUR");
 }

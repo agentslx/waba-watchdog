@@ -169,6 +169,19 @@ impl TotalsJson {
             rate_date: c.rate_date,
         }
     }
+
+    /// A stored row in its original currency (no read-time conversion).
+    pub fn unconverted(t: DayTotal) -> Self {
+        Self {
+            currency: t.currency,
+            micros: t.micros,
+            messages: t.messages,
+            free_messages: t.free_messages,
+            unpriced_messages: t.unpriced_messages,
+            converted: false,
+            rate_date: None,
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -241,4 +254,50 @@ pub struct BreakdownJson {
     pub date: String,
     pub dimension: &'static str,
     pub rows: Vec<BreakdownRowJson>,
+}
+
+// ---------------------------------------------------------------------------
+// Daily reconcile API (ticket 31).
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize)]
+pub struct ReconcileDayJson {
+    pub date: String,
+    pub currency: String,
+    /// `compared` | `no_meta_data` | `cost_not_returned`.
+    pub state: &'static str,
+    pub estimated: Option<TotalsJson>,
+    pub meta: Option<MetaTotalsJson>,
+    pub accuracy: Option<f64>,
+    pub gap_micros: Option<i64>,
+    pub volume_gap: Option<i64>,
+}
+
+#[derive(Serialize)]
+pub struct MetaTotalsJson {
+    pub volume: i64,
+    pub cost_micros: Option<i64>,
+}
+
+#[derive(Serialize)]
+pub struct ReconcileJson {
+    pub days: Vec<ReconcileDayJson>,
+}
+
+impl From<crate::domain::usecases::reconcile::ReconcileDay> for ReconcileDayJson {
+    fn from(d: crate::domain::usecases::reconcile::ReconcileDay) -> Self {
+        Self {
+            date: d.date,
+            currency: d.currency,
+            state: d.state.as_str(),
+            estimated: d.estimated.map(TotalsJson::unconverted),
+            meta: d.meta.map(|m| MetaTotalsJson {
+                volume: m.volume,
+                cost_micros: m.cost_micros,
+            }),
+            accuracy: d.accuracy,
+            gap_micros: d.gap_micros,
+            volume_gap: d.volume_gap,
+        }
+    }
 }

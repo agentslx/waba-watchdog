@@ -8,6 +8,7 @@
 //! | `GET /spend/today`                      | Workspace-local today totals per currency    |
 //! | `GET /spend/days?from&to`               | day totals in a date range (local dates)     |
 //! | `GET /spend/breakdown?date&dimension`   | one day broken down by waba/phone/market/category |
+//! | `GET /spend/reconcile?from&to`          | daily estimated vs Meta-Reported Spend      |
 //! | `GET /spend/admin/rate-cards`           | version history, newest date first + status  |
 //! | `POST /spend/admin/rate-cards`          | `{effective_from, csv, reason?}`: new version (201), audited |
 //! | `GET /spend/admin/rate-cards/{id}`      | one version with every Market and rate       |
@@ -34,17 +35,19 @@ use infra_runtime::http::{error_response as error, json_body};
 use crate::RateCardBookCache;
 use crate::domain::entities::rate_card::{MAX_CSV_BYTES, Operator, RateCardBook};
 use crate::domain::repositories::{
-    Dimension, FxRateRepository, MAX_DAYS_RANGE, RateCardRepository, RepoError, SpendStore,
-    WorkspaceInfo, WorkspaceSettingsInfo,
+    Dimension, FxRateRepository, MAX_DAYS_RANGE, PricingStore, RateCardRepository, RepoError,
+    SpendStore, WorkspaceInfo, WorkspaceSettingsInfo,
 };
 use crate::domain::usecases::bill_message::local_date;
 use crate::domain::usecases::fx::{FxRateCache, convert_amount};
 use crate::domain::usecases::rate_cards::{
     UploadError, UploadRateCard, load_book, rate_card_detail, rate_card_history, upload_rate_card,
 };
+use crate::domain::usecases::reconcile::reconcile_days;
 use crate::presentation::schemas::{
     BreakdownJson, BreakdownQuery, BreakdownRowJson, CsvErrorJson, DayJson, DaysJson, DaysQuery,
-    TodayJson, TotalsJson, UploadBody, VersionDetail, VersionJson, VersionList,
+    ReconcileDayJson, ReconcileJson, TodayJson, TotalsJson, UploadBody, VersionDetail, VersionJson,
+    VersionList,
 };
 
 /// How long the SNS handler reuses a loaded Rate Card book.
@@ -55,6 +58,7 @@ pub struct AppState {
     pub rate_cards: Arc<dyn RateCardRepository>,
     pub spend: Arc<dyn SpendStore>,
     pub fx: Arc<dyn FxRateRepository>,
+    pub pricing: Arc<dyn PricingStore>,
     pub workspaces: Arc<dyn WorkspaceInfo>,
     pub clock: SharedClock,
     pub verifier: SharedVerifier,
@@ -95,6 +99,7 @@ pub fn router(state: AppState) -> Router {
         .route("/spend/today", get(today))
         .route("/spend/days", get(days))
         .route("/spend/breakdown", get(breakdown))
+        .route("/spend/reconcile", get(reconcile))
         .route("/spend/admin/rate-cards", get(list).post(upload))
         .route("/spend/admin/rate-cards/{id}", get(detail))
         // The CSV plus JSON escaping; larger files fail as `invalid_body`.
@@ -275,6 +280,44 @@ async fn breakdown(
         rows: out,
     })
     .into_response()
+}
+
+async fn reconcile(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+    query: Result<Query<DaysQuery>, QueryRejection>,
+) -> Response {
+    let Ok(Query(q)) = query else {
+        return error(StatusCode::BAD_REQUEST, "invalid_query");
+    };
+    let (Some(from), Some(to)) = (q.from, q.to) else {
+        return error(StatusCode::BAD_REQUEST, "invalid_query");
+    };
+    if !valid_date(&from) || !valid_date(&to) || from > to {
+        return error(StatusCode::BAD_REQUEST, "invalid_query");
+    }
+    let from_date = NaiveDate::parse_from_str(&from, "%Y-%m-%d").expect("validated date");
+    let to_date = NaiveDate::parse_from_str(&to, "%Y-%m-%d").expect("validated date");
+    if (to_date - from_date).num_days() + 1 > MAX_DAYS_RANGE {
+        return error(StatusCode::BAD_REQUEST, "invalid_query");
+    }
+    let (ws, _) = match caller_workspace(&state, user.id.as_str()).await {
+        Ok(v) => v,
+        Err(r) => return r,
+    };
+    let estimated = match state.spend.day_totals(&ws, &from, &to).await {
+        Ok(rows) => rows,
+        Err(e) => return internal(e),
+    };
+    let meta = match state.pricing.meta_days(&ws, &from, &to).await {
+        Ok(rows) => rows,
+        Err(e) => return internal(e),
+    };
+    let days = reconcile_days(&estimated, &meta)
+        .into_iter()
+        .map(ReconcileDayJson::from)
+        .collect();
+    Json(ReconcileJson { days }).into_response()
 }
 
 fn repo_error(e: RepoError) -> Response {

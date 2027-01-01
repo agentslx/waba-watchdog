@@ -8,17 +8,24 @@
 //! - `DYNAMODB_ENDPOINT` / `DYNAMODB_TABLE`: see `infra_db::DbConfig`.
 //! - `FX_BASE_URL`: Frankfurter base URL (default `infra_fx::DEFAULT_BASE_URL`);
 //!   must be https when deployed.
+//! - `META_GRAPH_URL`: Graph API base URL with version (default
+//!   `infra_meta_graph::DEFAULT_BASE_URL`).
+//! - Secret `cipher_master_keys` (opens the stored Meta tokens for
+//!   `pricing_analytics` polling).
 
 use std::sync::Arc;
 
+use infra_cipher::Keyring;
 use infra_db::DbConfig;
 use infra_fx::FxRates;
+use infra_meta_graph::GraphClient;
 
 use crate::Infra;
 
 pub struct Config {
     pub db: DbConfig,
     pub fx_base_url: String,
+    pub meta_graph_url: String,
 }
 
 /// `FX_BASE_URL` from any variable source (tests): https, or http only for
@@ -39,24 +46,38 @@ fn fx_base_url_in(var: impl Fn(&str) -> Option<String>, deployed: bool) -> Resul
 
 impl Config {
     pub fn from_env() -> Result<Self, String> {
+        let meta_graph_url = std::env::var("META_GRAPH_URL")
+            .ok()
+            .map(|v| v.trim().trim_end_matches('/').to_owned())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| infra_meta_graph::DEFAULT_BASE_URL.to_owned());
         Ok(Config {
             db: DbConfig::from_env()?,
             fx_base_url: fx_base_url_in(|k| std::env::var(k).ok(), infra_env::deployed())?,
+            meta_graph_url,
         })
     }
 }
 
 impl Infra {
     pub async fn from_config(config: &Config) -> Result<Self, infra_runtime::Error> {
+        let secrets = infra_secrets::from_env().await;
+        let keys = secrets
+            .get(infra_secrets::names::CIPHER_MASTER_KEYS)
+            .await?;
         let http = infra_http::client(infra_http::DEFAULT_TIMEOUT);
-        let fx_rates: Arc<dyn FxRates> =
-            Arc::new(infra_fx::Frankfurter::new(http, &config.fx_base_url));
+        let fx_rates: Arc<dyn FxRates> = Arc::new(infra_fx::Frankfurter::new(
+            http.clone(),
+            &config.fx_base_url,
+        ));
         Ok(Infra {
             db: config.db.connect().await?,
             verifier: infra_auth::from_env().await?,
             clock: Arc::new(infra_clock::SystemClock),
             book_cache: Default::default(),
             fx_rates,
+            cipher: Arc::new(Keyring::parse(&keys)?),
+            graph: GraphClient::new(http, &config.meta_graph_url),
         })
     }
 }

@@ -406,11 +406,24 @@
       "amount": "Importe",
       "messages": "Mensajes",
       "free": "Gratis",
-      "unpriced": "Sin precio"
+      "unpriced": "Sin precio",
+      "estimated": "Estimación",
+      "meta": "Meta",
+      "metaVolume": "Mensajes de Meta",
+      "accuracy": "Precisión"
     },
     "emptyTitle": "Aún no hay gasto estimado",
     "emptyBody": "Cuando lleguen mensajes en modo Webhook, el gasto estimado aparecerá aquí por día, WABA, número de teléfono, mercado y categoría.",
-    "convertedNote": "Los importes convertidos usan el tipo de cambio diario del BCE y se muestran en la moneda de tu espacio de trabajo."
+    "convertedNote": "Los importes convertidos usan el tipo de cambio diario del BCE y se muestran en la moneda de tu espacio de trabajo.",
+    "reconcileTitle": "Meta vs estimación",
+    "reconcileNote": "La precisión es la estimación dividida entre el costo informado por Meta. Meta puede no informar el costo en líneas de crédito de BSP.",
+    "reconcileEmpty": "Aún no hay comparación diaria.",
+    "reconcileStates": {
+      "compared": "Comparado",
+      "no_meta_data": "Aún no hay datos de Meta",
+      "cost_not_returned": "Meta no informó el costo"
+    },
+    "notAvailable": "—"
   },
   "templates": {
     "title": "Plantillas",

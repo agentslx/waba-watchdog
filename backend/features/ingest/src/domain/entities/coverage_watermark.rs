@@ -34,15 +34,24 @@ pub enum DataKind {
     /// Phone Number Quality Rating (`phone_number_quality_update`, quality
     /// poll; ticket 27).
     PhoneQuality,
+    /// Spend's `pricing_analytics` poll watermark. Written on the Webhook ->
+    /// Polling switch so the first spend poll does not re-price the day's
+    /// webhook counters; the spend poller updates the same mark.
+    PricingAnalytics,
 }
 
 impl DataKind {
-    pub const ALL: &'static [DataKind] = &[DataKind::TemplateCategory, DataKind::PhoneQuality];
+    pub const ALL: &'static [DataKind] = &[
+        DataKind::TemplateCategory,
+        DataKind::PhoneQuality,
+        DataKind::PricingAnalytics,
+    ];
 
     pub fn as_str(self) -> &'static str {
         match self {
             DataKind::TemplateCategory => "template_category",
             DataKind::PhoneQuality => "phone_quality",
+            DataKind::PricingAnalytics => "pricing_analytics",
         }
     }
 
