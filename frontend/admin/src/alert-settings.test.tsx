@@ -85,23 +85,27 @@ describe("Alert thresholds", () => {
   });
 
   it("checks a number threshold's range, shows a backend error, and shows unknown keys raw", async () => {
-    const api = start("/alert-settings?threshold=frequency_cap_window_minutes");
-    api.thresholdCatalog.push({ key: "frequency_cap_window_minutes", rule: "frequency_cap", kind: "int", min: 5, max: 1440, unit: "minutes", code_default: 60 });
+    const api = start("/alert-settings?threshold=budget_warning_percent");
+    api.thresholdCatalog.push({ key: "budget_warning_percent", rule: "budget", kind: "int", min: 1, max: 100, unit: "percent", code_default: 80 });
+    api.thresholdCatalog.push({ key: "later_number_threshold", rule: "budget", kind: "int", min: 1, max: 10, unit: "count", code_default: 5 });
     render(<App />);
     const user = userEvent.setup();
 
+    const table = await screen.findByRole("table", { name: th.tableLabel });
+    expect(within(table).getByText("later_number_threshold")).toBeInTheDocument();
     const drawer = await screen.findByRole("dialog", { name: th.drawerTitle });
-    expect(within(drawer).getAllByText("frequency_cap_window_minutes").length).toBeGreaterThan(0);
-    expect(within(drawer).getByText("60 minutes")).toBeInTheDocument();
+    expect(within(drawer).getByText(th.catalog.budget_warning_percent.label)).toBeInTheDocument();
+    expect(within(drawer).getByText("80%")).toBeInTheDocument();
+    expect(within(drawer).getByText(th.range.replace("{min}", "1%").replace("{max}", "100%"))).toBeInTheDocument();
     const input = within(drawer).getByLabelText(th.valueLabel);
     await user.clear(input);
-    await user.type(input, "2");
-    await user.type(within(drawer).getByLabelText(th.reasonLabel), "Shorter window");
+    await user.type(input, "0");
+    await user.type(within(drawer).getByLabelText(th.reasonLabel), "Lower threshold");
     await user.click(within(drawer).getByRole("button", { name: th.save }));
-    expect(within(drawer).getByText("Enter a whole number from 5 minutes to 1,440 minutes.")).toBeInTheDocument();
+    expect(within(drawer).getByText(th.invalidNumber.replace("{min}", "1%").replace("{max}", "100%"))).toBeInTheDocument();
 
     // The backend refuses the value (e.g. a limit changed since the page loaded).
-    api.thresholdCatalog[2]!.max = 30;
+    api.thresholdCatalog.find((d) => d.key === "budget_warning_percent")!.max = 50;
     await user.clear(input);
     await user.type(input, "90");
     await user.click(within(drawer).getByRole("button", { name: th.save }));

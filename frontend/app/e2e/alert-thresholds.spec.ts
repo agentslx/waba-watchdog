@@ -44,11 +44,30 @@ test("Alert thresholds fit a 390 px screen and are read-only for non-owners", as
   const m = APP_MESSAGES.en.alertThresholds;
   await page.setViewportSize({ width: 390, height: 844 });
   api.setThresholdsEditable(false);
+  api.addThreshold({
+    key: "frequency_cap_window_minutes",
+    rule: "frequency_cap",
+    kind: "int",
+    min: 15,
+    max: 15,
+    unit: "minutes",
+    code_default: 15,
+    default: 15,
+    override: null,
+    value: 15,
+    source: "code",
+  });
   await signIn("thresholds-narrow@acme.example");
   await page.goto("/en/settings/");
-  await expect(page.getByText(m.readOnly)).toBeVisible();
-  await expect(page.getByRole("combobox", { name: m.items[SEVERITY].label })).toBeDisabled();
-  await expect(page.getByRole("button", { name: m.save, exact: true })).toHaveCount(0);
+  const thresholds = page.getByRole("region", { name: m.title });
+  await expect(thresholds.getByText(m.readOnly)).toBeVisible();
+  await expect(thresholds.getByRole("combobox", { name: m.items[SEVERITY].label })).toBeDisabled();
+  // The fixed-range Frequency-Cap window is a disabled value, and no row has Save or Use default.
+  const fixed = thresholds.getByRole("form", { name: m.items.frequency_cap_window_minutes.label });
+  await expect(fixed.getByRole("spinbutton", { name: m.items.frequency_cap_window_minutes.label })).toBeDisabled();
+  await expect(fixed.getByRole("spinbutton", { name: m.items.frequency_cap_window_minutes.label })).toHaveValue("15");
+  await expect(thresholds.getByRole("button", { name: m.save, exact: true })).toHaveCount(0);
+  await expect(thresholds.getByRole("button", { name: m.useDefault, exact: true })).toHaveCount(0);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
