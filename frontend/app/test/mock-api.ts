@@ -60,8 +60,8 @@
 // Estimated Spend (ticket 29, `spend` API): GET /spend/today, /spend/days?from&to and
 // /spend/breakdown?date&dimension over fixed numbers (two currencies: USD 1000 messages
 // $62.50 with 12 free and 3 unpriced, EUR 200 messages €13.40; yesterday double, market
-// rows Brazil/India and category rows marketing/utility); `setSpendEmpty()` clears them
-// (the empty state).
+// rows Brazil/India and category rows marketing/utility/authentication_international);
+// `setSpendEmpty()` clears them (the empty state); `failSpend` fails every spend call.
 // Meta App Connections (the `ingest` API, /connections): fake system user tokens in
 // `META_TOKENS` (anything else is `token_invalid`); each connects WABA 1001 (EUR) unless
 // noted. Rotation accepts any known token that reads the connection's WABAs.
@@ -499,12 +499,20 @@ const APPEAL_DRAFT_API = /^https?:\/\/[^/]+\/templates\/catalog\/[^/?]+\/appeal-
 // Spend (ticket 29, `spend` API): GET /spend/today, GET /spend/days?from&to and
 // GET /spend/breakdown?date&dimension over fixed numbers (`MOCK_SPEND_ROWS`);
 // `setSpendEmpty()` clears everything for the empty state. Dates are UTC days
-// relative to now so the page's computed range always matches.
+// relative to now so the page's computed range always matches. Dates must be real
+// `YYYY-MM-DD` days and `from <= to` (400 `invalid_query` otherwise). The breakdown
+// returns today's rows for any valid date (no history).
 const SPEND_TODAY_API = /^https?:\/\/[^/]+\/spend\/today(\?.*)?$/;
 const SPEND_DAYS_API = /^https?:\/\/[^/]+\/spend\/days(\?.*)?$/;
 const SPEND_BREAKDOWN_API = /^https?:\/\/[^/]+\/spend\/breakdown(\?.*)?$/;
 const SPEND_DIMENSIONS = ["waba", "phone", "market", "category"] as const;
 type SpendDimension = (typeof SPEND_DIMENSIONS)[number];
+const SPEND_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const isSpendDate = (value: string | null): value is string => {
+  if (!value || !SPEND_DATE_PATTERN.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+};
 
 /** `YYYY-MM-DD` of `offset` days around now (UTC). */
 const utcDay = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
@@ -529,6 +537,7 @@ const MOCK_SPEND_ROWS: Record<
   category: [
     { value: "marketing", ...SPEND_USD },
     { value: "utility", ...SPEND_EUR },
+    { value: "authentication_international", ...SPEND_USD },
   ],
 };
 const MOCK_NOW = 1_798_500_000 + 7 * 86_400;
@@ -682,6 +691,7 @@ export class MockApi {
   private appealInPlan = true;
   /** Estimated Spend (ticket 29): on until a test calls `setSpendEmpty`. */
   private spendEmpty = false;
+  private spendFailure: { status: number; code: string } | null = null;
   /** AI appeal texts per `<workspace>:<template>:<revision>`. */
   readonly appealDrafts = new Map<string, AppealDraft & { polls: number }>();
 
@@ -1073,6 +1083,17 @@ export class MockApi {
   /** Makes every GET /billing fail (e.g. 500 `generic`, 0 = network error); `null` heals it. */
   failBilling(status: number | null = 500, code = "generic"): void {
     this.billingFailure = status === null ? null : { status, code };
+  }
+
+  /** Makes every GET /spend call fail (e.g. 500 `generic`, 0 = network error); `null` heals it. */
+  failSpend(status: number | null = 500, code = "generic"): void {
+    this.spendFailure = status === null ? null : { status, code };
+  }
+
+  private spendFailureResponse() {
+    if (!this.spendFailure) return null;
+    if (this.spendFailure.status === 0) return HttpResponse.error();
+    return error(this.spendFailure.status, this.spendFailure.code);
   }
 
   /** Pre-creates an profile (e.g. an already onboarded user) with its login user. */
@@ -1476,6 +1497,8 @@ export class MockApi {
       http.get(SPEND_TODAY_API, ({ request }) => {
         const profile = this.authed(request);
         if (profile instanceof Response) return profile;
+        const failed = this.spendFailureResponse();
+        if (failed) return failed;
         if (this.spendEmpty)
           return HttpResponse.json({
             date: utcDay(0),
@@ -1486,10 +1509,12 @@ export class MockApi {
       http.get(SPEND_DAYS_API, ({ request }) => {
         const profile = this.authed(request);
         if (profile instanceof Response) return profile;
+        const failed = this.spendFailureResponse();
+        if (failed) return failed;
         const url = new URL(request.url);
         const from = url.searchParams.get("from");
         const to = url.searchParams.get("to");
-        if (!from || !to || from > to) return error(400, "invalid_query");
+        if (!isSpendDate(from) || !isSpendDate(to) || from > to) return error(400, "invalid_query");
         if (this.spendEmpty) return HttpResponse.json({ days: [] });
         // The seeded three days: today (USD + EUR), yesterday (USD only) and the
         // day before (USD + EUR again).
@@ -1505,8 +1530,14 @@ export class MockApi {
       http.get(SPEND_BREAKDOWN_API, ({ request }) => {
         const profile = this.authed(request);
         if (profile instanceof Response) return profile;
-        const dimension = new URL(request.url).searchParams.get("dimension");
-        if (!SPEND_DIMENSIONS.includes(dimension as SpendDimension)) return error(400, "invalid_query");
+        const failed = this.spendFailureResponse();
+        if (failed) return failed;
+        const query = new URL(request.url).searchParams;
+        const date = query.get("date");
+        const dimension = query.get("dimension");
+        if (!isSpendDate(date) || !SPEND_DIMENSIONS.includes(dimension as SpendDimension))
+          return error(400, "invalid_query");
+        // The mock has no history: any valid date returns today's rows.
         return HttpResponse.json({
           date: utcDay(0),
           dimension,

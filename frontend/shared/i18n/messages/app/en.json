@@ -394,9 +394,15 @@
       "market": "Market",
       "category": "Category"
     },
+    "categories": {
+      "marketing": "Marketing",
+      "utility": "Utility",
+      "authentication": "Authentication",
+      "authentication_international": "Authentication International",
+      "service": "Service"
+    },
     "table": {
       "day": "Day",
-      "value": "Value",
       "amount": "Amount",
       "messages": "Messages",
       "free": "Free",

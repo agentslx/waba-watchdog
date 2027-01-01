@@ -70,6 +70,8 @@ const totalsFields = {
 const totalsShape = check.shape(totalsFields);
 const dayShape = check.shape({ date: check.string, ...totalsFields });
 const breakdownRowShape = check.shape({ value: check.string, ...totalsFields });
+const isSpendDimension = (value: unknown): value is SpendDimension =>
+  typeof value === "string" && (SPEND_DIMENSIONS as readonly string[]).includes(value);
 
 const decodeToday = decoder<SpendToday>(
   "SpendToday",
@@ -83,7 +85,7 @@ const decodeBreakdown = decoder<SpendBreakdown>(
   "SpendBreakdown",
   check.shape({
     date: check.string,
-    dimension: check.string,
+    dimension: isSpendDimension,
     rows: check.arrayOf(breakdownRowShape),
   }),
 );

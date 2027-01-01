@@ -12,15 +12,13 @@ use crate::domain::entities::message_billing::{
     BILLING_STATE_TTL_DAYS, MessageBilling, Outcome, PricingInfo,
 };
 use crate::domain::repositories::{
-    BreakdownRow, DayAdd, DayTotal, Dimension, RepoError, ServiceAdd, SpendStore, WorkspaceInfo,
-    WorkspaceSettingsInfo,
+    BreakdownRow, DayAdd, DayTotal, Dimension, MAX_DAYS_RANGE, RepoError, ServiceAdd, SpendStore,
+    WorkspaceInfo, WorkspaceSettingsInfo,
 };
 
 const SECONDS_PER_DAY: i64 = 86_400;
 /// Retries when another delivery moved a day counter or the state meanwhile.
 const WRITE_RETRIES: usize = 8;
-/// Largest day range one `day_totals` call walks.
-const MAX_DAYS_RANGE: i64 = 400;
 
 fn storage(e: impl std::fmt::Display) -> RepoError {
     RepoError::Storage(e.to_string())
@@ -65,11 +63,17 @@ pub struct MessageBillingRow {
     pub outcome: Option<OutcomeRow>,
 }
 
+impl MessageBillingRow {
+    pub fn key_of(workspace_id: &str, wamid: &str) -> Key {
+        Key::new(workspace_id, wamid)
+    }
+}
+
 impl Entity for MessageBillingRow {
     const TABLE: &'static str = "message_billing";
 
     fn key(&self) -> Key {
-        Key::new(&self.workspace_id, &self.wamid)
+        Self::key_of(&self.workspace_id, &self.wamid)
     }
 
     fn expires_at(&self) -> Option<i64> {
@@ -115,6 +119,23 @@ fn billing_to_row(workspace_id: &str, billing: &MessageBilling) -> MessageBillin
     }
 }
 
+/// Keeps what a concurrent writer stored and adds the incoming fields.
+fn merge_billing(current: &MessageBilling, incoming: &MessageBilling) -> MessageBilling {
+    let mut merged = current.clone();
+    merged.first_seen_at = merged.first_seen_at.min(incoming.first_seen_at);
+    if merged.waba_id.is_empty() {
+        merged.waba_id = incoming.waba_id.clone();
+    }
+    if merged.phone_number_id.is_none() {
+        merged.phone_number_id = incoming.phone_number_id.clone();
+    }
+    if merged.recipient_country.is_none() {
+        merged.recipient_country = incoming.recipient_country.clone();
+    }
+    merged.pricing = PricingInfo::merge(merged.pricing.as_ref(), incoming.pricing.as_ref());
+    merged
+}
+
 fn row_to_billing(row: MessageBillingRow) -> MessageBilling {
     MessageBilling {
         wamid: row.wamid,
@@ -158,7 +179,7 @@ pub struct ServiceMonthRow {
 }
 
 impl ServiceMonthRow {
-    fn key_of(workspace_id: &str, phone_number_id: &str, month: &str) -> Key {
+    pub fn key_of(workspace_id: &str, phone_number_id: &str, month: &str) -> Key {
         Key::new(workspace_id, format!("{phone_number_id}#{month}"))
     }
 }
@@ -187,7 +208,7 @@ pub struct SpendDayRow {
 }
 
 impl SpendDayRow {
-    fn key_of(
+    pub fn key_of(
         workspace_id: &str,
         local_date: &str,
         dimension: &str,
@@ -246,16 +267,12 @@ impl DbSpendStore {
         Self { db }
     }
 
-    async fn query_all_days(
-        &self,
-        partition: &str,
-        prefix: &str,
-    ) -> Result<Vec<SpendDayRow>, RepoError> {
+    async fn query_days(&self, query: &Query) -> Result<Vec<SpendDayRow>, RepoError> {
         let table = self.db.table::<SpendDayRow>();
         let mut out = Vec::new();
         let mut after: Option<Cursor> = None;
         loop {
-            let mut q = Query::partition(partition).prefix(prefix).limit(100);
+            let mut q = query.clone().limit(100);
             if let Some(cursor) = after.take() {
                 q = q.after(cursor);
             }
@@ -279,7 +296,7 @@ impl SpendStore for DbSpendStore {
         let row = self
             .db
             .table::<MessageBillingRow>()
-            .get(&Key::new(workspace_id, wamid))
+            .get(&MessageBillingRow::key_of(workspace_id, wamid))
             .await
             .map_err(storage)?;
         Ok(row.map(row_to_billing))
@@ -291,19 +308,31 @@ impl SpendStore for DbSpendStore {
         billing: &MessageBilling,
     ) -> Result<bool, RepoError> {
         let table = self.db.table::<MessageBillingRow>();
-        let row = billing_to_row(workspace_id, billing);
-        let key = row.key();
-        let current = table.get_versioned(&key).await.map_err(storage)?;
-        let written = match current {
-            Some(versioned) if versioned.item.outcome.is_some() => return Ok(false),
-            Some(versioned) => table.put_if_version(&row, &versioned.version).await,
-            None => table.put_if_absent(&row).await,
-        };
-        match written {
-            Ok(_) => Ok(true),
-            Err(DbError::ConditionFailed) => Ok(false),
-            Err(e) => Err(storage(e)),
+        let key = MessageBillingRow::key_of(workspace_id, &billing.wamid);
+        for _ in 0..WRITE_RETRIES {
+            let current = table.get_versioned(&key).await.map_err(storage)?;
+            let written = match current {
+                Some(versioned) if versioned.item.outcome.is_some() => return Ok(false),
+                Some(versioned) => {
+                    let merged = merge_billing(&row_to_billing(versioned.item), billing);
+                    table
+                        .put_if_version(&billing_to_row(workspace_id, &merged), &versioned.version)
+                        .await
+                }
+                None => {
+                    let row = billing_to_row(workspace_id, billing);
+                    table.put_if_absent(&row).await
+                }
+            };
+            match written {
+                Ok(_) => return Ok(true),
+                Err(DbError::ConditionFailed) => continue,
+                Err(e) => return Err(storage(e)),
+            }
         }
+        Err(RepoError::Storage(
+            "billing state kept changing concurrently".into(),
+        ))
     }
 
     async fn apply_billing(
@@ -405,30 +434,32 @@ impl SpendStore for DbSpendStore {
             NaiveDate::parse_from_str(s, "%Y-%m-%d")
                 .map_err(|_| RepoError::Storage(format!("invalid day {s}")))
         };
-        let mut date = parse(from)?;
+        let start = parse(from)?;
         let end = parse(to)?;
-        let mut out = Vec::new();
-        let mut walked = 0;
-        while date <= end && walked < MAX_DAYS_RANGE {
-            let day = date.format("%Y-%m-%d").to_string();
-            let prefix = format!("{day}#total#");
-            for row in self.query_all_days(workspace_id, &prefix).await? {
-                out.push(DayTotal {
-                    date: row.local_date,
-                    currency: row.currency,
-                    micros: row.micros,
-                    messages: row.messages,
-                    free_messages: row.free_messages,
-                    unpriced_messages: row.unpriced_messages,
-                });
-            }
-            date = date.succ_opt().unwrap_or(end + chrono::Days::new(1));
-            walked += 1;
-        }
-        if walked >= MAX_DAYS_RANGE && date <= end {
+        if end < start || (end - start).num_days() + 1 > MAX_DAYS_RANGE {
             return Err(RepoError::Storage("day range too large".into()));
         }
-        Ok(out)
+        // One sort-range query over the date range; keep only `total` rows
+        // (other dimensions on dates inside the range sort between too).
+        let total = Dimension::Total.as_str();
+        let rows = self
+            .query_days(
+                &Query::partition(workspace_id)
+                    .between(format!("{from}#{total}#"), format!("{to}#{total}#~")),
+            )
+            .await?;
+        Ok(rows
+            .into_iter()
+            .filter(|row| row.dimension == Dimension::Total.as_str())
+            .map(|row| DayTotal {
+                date: row.local_date,
+                currency: row.currency,
+                micros: row.micros,
+                messages: row.messages,
+                free_messages: row.free_messages,
+                unpriced_messages: row.unpriced_messages,
+            })
+            .collect())
     }
 
     async fn breakdown(
@@ -438,7 +469,9 @@ impl SpendStore for DbSpendStore {
         dimension: Dimension,
     ) -> Result<Vec<BreakdownRow>, RepoError> {
         let prefix = format!("{date}#{}#", dimension.as_str());
-        let rows = self.query_all_days(workspace_id, &prefix).await?;
+        let rows = self
+            .query_days(&Query::partition(workspace_id).prefix(prefix))
+            .await?;
         Ok(rows
             .into_iter()
             .map(|row| BreakdownRow {

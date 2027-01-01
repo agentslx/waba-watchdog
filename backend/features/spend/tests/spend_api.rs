@@ -4,10 +4,24 @@
 
 mod common;
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use async_trait::async_trait;
+use axum::body::Body;
+use axum::http::Request;
 use common::{ADMIN, CUSTOMER, CUSTOMER2, T0, TestApp, app, json};
-use infra_event_bus::Envelope;
+use infra_event_bus::{Envelope, EventHandler};
+use infra_runtime::testing::send;
 use serde_json::{Value, json};
 use shared_entities::observation::{self, MessageStatus, MessageStatusKind, Pricing};
+use spend::data::repository_impl::DbRateCards;
+use spend::data::spend_store::{DbSpendStore, DirectoryInfo};
+use spend::domain::entities::rate_card::RateCard;
+use spend::domain::repositories::{RateCardRepository, RepoError};
+use spend::presentation::event_handlers::OnSpendEvent;
+use spend::presentation::lambda_handler::{AppState, router};
+use tokio::sync::Notify;
 
 const HOUR: i64 = 3_600;
 
@@ -403,6 +417,206 @@ async fn today_uses_the_workspace_local_date() {
 }
 
 #[tokio::test]
+async fn days_over_a_range_returns_only_day_totals() {
+    let (t, ws) = setup().await;
+    deliver(
+        &t,
+        &ws,
+        "e1",
+        &status(
+            "1001",
+            Some("2001"),
+            "w1",
+            T0,
+            Some("BR"),
+            Some("marketing"),
+            Some("regular"),
+            None,
+        ),
+    )
+    .await;
+    deliver(
+        &t,
+        &ws,
+        "e2",
+        &status(
+            "1001",
+            Some("2001"),
+            "w2",
+            T0 + 86_400,
+            Some("BR"),
+            Some("marketing"),
+            Some("regular"),
+            None,
+        ),
+    )
+    .await;
+
+    let days = json(
+        &t.get(Some(CUSTOMER), "/spend/days?from=2026-12-27&to=2026-12-29")
+            .await,
+    );
+    let rows = days["days"].as_array().unwrap();
+    assert_eq!(rows.len(), 2, "{days}");
+    assert_eq!(rows[0]["date"], "2026-12-27");
+    assert_eq!(rows[0]["micros"], 62_500);
+    assert_eq!(rows[1]["date"], "2026-12-28");
+    assert_eq!(rows[1]["micros"], 62_500);
+}
+
+#[tokio::test]
+async fn an_upload_is_used_by_the_next_event() {
+    let (t, ws) = setup().await;
+    let csv = "market,countries,currency,marketing,utility,authentication,authentication_international\n\
+Brazil,BR,USD,0.07,0.008,0.008,\n";
+    deliver(
+        &t,
+        &ws,
+        "e1",
+        &status(
+            "1001",
+            Some("2001"),
+            "w1",
+            T0,
+            Some("BR"),
+            Some("marketing"),
+            Some("regular"),
+            None,
+        ),
+    )
+    .await;
+    let before = json(&t.get(Some(CUSTOMER), "/spend/today").await);
+    assert_eq!(before["totals"][0]["micros"], 62_500);
+
+    let r = t
+        .post(
+            Some(ADMIN),
+            "/spend/admin/rate-cards",
+            &json!({ "effective_from": "2026-10-01", "csv": csv }),
+        )
+        .await;
+    assert_eq!(r.status.as_u16(), 201, "{}", r.body);
+
+    deliver(
+        &t,
+        &ws,
+        "e2",
+        &status(
+            "1001",
+            Some("2001"),
+            "w2",
+            T0,
+            Some("BR"),
+            Some("marketing"),
+            Some("regular"),
+            None,
+        ),
+    )
+    .await;
+    let after = json(&t.get(Some(CUSTOMER), "/spend/today").await);
+    assert_eq!(after["totals"][0]["micros"], 132_500);
+}
+
+/// Wraps the real repository and pauses the first `all()` call after it has
+/// taken its snapshot. This makes the upload-during-cache-fill race
+/// deterministic without sleeps.
+struct RacingRepo {
+    inner: DbRateCards,
+    block_first_all: AtomicBool,
+    started: Notify,
+    release: Notify,
+}
+
+#[async_trait]
+impl RateCardRepository for RacingRepo {
+    async fn all(&self) -> Result<Vec<RateCard>, RepoError> {
+        let snapshot = self.inner.all().await?;
+        if self.block_first_all.swap(false, Ordering::SeqCst) {
+            self.started.notify_one();
+            self.release.notified().await;
+        }
+        Ok(snapshot)
+    }
+
+    async fn add(&self, card: &RateCard) -> Result<(), RepoError> {
+        self.inner.add(card).await
+    }
+}
+
+#[tokio::test]
+async fn an_upload_during_a_cache_fill_is_used_by_that_event() {
+    let t = app();
+    spend::seed_rate_cards(&t.infra).await.unwrap();
+    let ws = t.sign_up().await;
+    let racing = Arc::new(RacingRepo {
+        inner: DbRateCards::new(t.db.clone()),
+        block_first_all: AtomicBool::new(true),
+        started: Notify::new(),
+        release: Notify::new(),
+    });
+    let state = AppState {
+        rate_cards: racing.clone(),
+        spend: Arc::new(DbSpendStore::new(t.db.clone())),
+        workspaces: Arc::new(DirectoryInfo::new(t.db.clone())),
+        clock: t.infra.clock.clone(),
+        verifier: t.infra.verifier.clone(),
+        book_cache: Default::default(),
+    };
+    let router = router(state.clone());
+    let events = OnSpendEvent {
+        state: state.clone(),
+    };
+
+    let event_status = status(
+        "1001",
+        Some("2001"),
+        "w1",
+        T0,
+        Some("BR"),
+        Some("marketing"),
+        Some("regular"),
+        None,
+    );
+    let envelope = Envelope::new(
+        observation::event_types::MESSAGE_STATUS,
+        observation::VERSION,
+        event_status.timestamp,
+        &event_status,
+    )
+    .unwrap()
+    .with_id("race-1")
+    .workspace(&ws);
+    let handle = tokio::spawn(async move { events.handle(envelope).await });
+
+    // The event misses the cache and pauses inside `load_book` with the
+    // pre-upload snapshot.
+    racing.started.notified().await;
+    let csv = "market,countries,currency,marketing,utility,authentication,authentication_international\n\
+Brazil,BR,USD,0.07,0.008,0.008,\n";
+    let body = json!({ "effective_from": "2026-10-01", "csv": csv }).to_string();
+    let upload = Request::post("/spend/admin/rate-cards")
+        .header("authorization", format!("Bearer {ADMIN}"))
+        .header("content-type", "application/json")
+        .body(Body::from(body))
+        .unwrap();
+    let upload = send(router.clone(), upload).await;
+    assert_eq!(upload.status.as_u16(), 201, "{}", upload.body);
+
+    // Let the paused cache fill return its old snapshot. The generation check
+    // must discard it and reload the uploaded rate card before billing.
+    racing.release.notify_one();
+    handle.await.unwrap().unwrap();
+
+    let today = Request::get("/spend/today")
+        .header("authorization", format!("Bearer {CUSTOMER}"))
+        .body(Body::empty())
+        .unwrap();
+    let today = send(router, today).await;
+    assert_eq!(today.status.as_u16(), 200, "{}", today.body);
+    assert_eq!(json(&today)["totals"][0]["micros"], 70_000);
+}
+
+#[tokio::test]
 async fn spend_routes_need_a_token() {
     let t = app();
     for uri in [
@@ -484,6 +698,7 @@ async fn invalid_queries_are_rejected() {
         "/spend/days?from=2026-12-27",
         "/spend/days?from=bad-date&to=2026-12-27",
         "/spend/days?from=2026-12-28&to=2026-12-27",
+        "/spend/days?from=2025-01-01&to=2027-01-01",
         "/spend/breakdown",
         "/spend/breakdown?date=2026-12-27",
         "/spend/breakdown?date=2026-12-27&dimension=nope",

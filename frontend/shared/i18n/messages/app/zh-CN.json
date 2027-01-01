@@ -394,9 +394,15 @@
       "market": "市场",
       "category": "类别"
     },
+    "categories": {
+      "marketing": "Marketing",
+      "utility": "Utility",
+      "authentication": "Authentication",
+      "authentication_international": "Authentication International",
+      "service": "Service"
+    },
     "table": {
       "day": "日期",
-      "value": "值",
       "amount": "金额",
       "messages": "消息",
       "free": "免费",

@@ -86,6 +86,9 @@ pub struct DayAdd {
     pub unpriced_messages: i64,
 }
 
+/// Largest day range one `day_totals` call answers.
+pub const MAX_DAYS_RANGE: i64 = 400;
+
 /// One day's total for one currency.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DayTotal {

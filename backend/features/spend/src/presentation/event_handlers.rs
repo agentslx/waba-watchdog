@@ -7,7 +7,6 @@ use async_trait::async_trait;
 use infra_event_bus::{Envelope, EventHandler, HandlerError};
 use shared_entities::observation::{self, MessageStatus};
 
-use crate::domain::usecases::rate_cards::load_book;
 use crate::domain::usecases::record_message_status::record_message_status;
 use crate::presentation::lambda_handler::AppState;
 
@@ -26,7 +25,7 @@ impl EventHandler for OnSpendEvent {
                 return Ok(());
             };
             let status: MessageStatus = e.decode()?;
-            let book = load_book(self.state.rate_cards.as_ref()).await?;
+            let book = self.state.rate_card_book().await?;
             record_message_status(
                 self.state.spend.as_ref(),
                 self.state.workspaces.as_ref(),

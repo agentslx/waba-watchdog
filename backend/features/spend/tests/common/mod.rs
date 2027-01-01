@@ -83,6 +83,7 @@ pub fn app() -> TestApp {
         db: db.clone(),
         verifier: verifier.clone(),
         clock: Arc::new(clock.clone()),
+        book_cache: Default::default(),
     };
     let events = spend::events(&infra);
     let workspace_router = workspace::app(workspace::Infra {

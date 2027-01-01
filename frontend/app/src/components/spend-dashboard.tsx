@@ -32,11 +32,36 @@ const codeOf = (e: unknown): SpendErrorCode => (e instanceof SpendApiError ? e.c
 const isZero = (row: SpendTotals) =>
   row.micros === 0 && row.messages === 0 && row.free_messages === 0 && row.unpriced_messages === 0;
 
+const SPEND_CATEGORIES = [
+  "marketing",
+  "utility",
+  "authentication",
+  "authentication_international",
+  "service",
+] as const;
+type SpendCategory = (typeof SPEND_CATEGORIES)[number];
+const spendCategoryKey = (value: string): SpendCategory | null =>
+  SPEND_CATEGORIES.find((category) => category === value) ?? null;
+
+const DAY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
 /** `YYYY-MM-DD` shifted by whole days in UTC calendar arithmetic (no local time zone). */
 function shiftDay(date: string, days: number): string {
-  const [year, month, day] = date.split("-").map(Number);
-  const shift = new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, (day ?? 1) + days));
-  return shift.toISOString().slice(0, 10);
+  const match = DAY_PATTERN.exec(date);
+  if (!match) return date;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const base = new Date(Date.UTC(year, month - 1, day));
+  if (
+    Number.isNaN(base.getTime()) ||
+    base.getUTCFullYear() !== year ||
+    base.getUTCMonth() !== month - 1 ||
+    base.getUTCDate() !== day
+  )
+    return date;
+  const shifted = new Date(Date.UTC(year, month - 1, day + days));
+  return Number.isNaN(shifted.getTime()) ? date : shifted.toISOString().slice(0, 10);
 }
 
 export function SpendDashboard() {
@@ -49,7 +74,10 @@ export function SpendDashboard() {
   const [days, setDays] = useState<SpendDay[] | null>(null);
   const [breakdown, setBreakdown] = useState<SpendBreakdown | null>(null);
   const [error, setError] = useState<SpendErrorCode | null>(null);
+  const [breakdownError, setBreakdownError] = useState<SpendErrorCode | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [breakdownAttempt, setBreakdownAttempt] = useState(0);
+  const date = today?.date;
 
   useEffect(() => {
     if (auth.status !== "signedIn") return;
@@ -58,14 +86,10 @@ export function SpendDashboard() {
       try {
         const current = await authorizedSpend(auth, (token) => getSpendToday(token));
         const from = shiftDay(current.date, -6);
-        const [dayResult, breakdownResult] = await Promise.all([
-          authorizedSpend(auth, (token) => getSpendDays(token, from, current.date)),
-          authorizedSpend(auth, (token) => getSpendBreakdown(token, current.date, dimension)),
-        ]);
+        const dayResult = await authorizedSpend(auth, (token) => getSpendDays(token, from, current.date));
         if (cancelled) return;
         setToday(current);
         setDays(dayResult.days);
-        setBreakdown(breakdownResult);
         setError(null);
       } catch (e) {
         if (!cancelled) setError(codeOf(e));
@@ -74,7 +98,28 @@ export function SpendDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [auth, dimension, attempt]);
+  }, [auth, attempt]);
+
+  useEffect(() => {
+    if (auth.status !== "signedIn" || !date) return;
+    let cancelled = false;
+    setBreakdownError(null);
+    setBreakdown(null);
+    void (async () => {
+      try {
+        const result = await authorizedSpend(auth, (token) => getSpendBreakdown(token, date, dimension));
+        if (!cancelled) {
+          setBreakdown(result);
+          setBreakdownError(null);
+        }
+      } catch (e) {
+        if (!cancelled) setBreakdownError(codeOf(e));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [auth, date, dimension, breakdownAttempt]);
 
   if (error)
     return (
@@ -87,15 +132,20 @@ export function SpendDashboard() {
         </Button>
       </div>
     );
-  if (!today || !days || !breakdown) return <Spinner label={t("loading")} />;
+  if (!today || !days) return <Spinner label={t("loading")} />;
 
   const noTotals = today.totals.length === 0 || today.totals.every(isZero);
-  if (noTotals && days.length === 0 && breakdown.rows.length === 0)
+  if (noTotals && days.length === 0 && breakdown !== null && breakdown.rows.length === 0)
     return <EmptyState title={t("emptyTitle")} body={t("emptyBody")} icon={<Wallet className="size-6" />} />;
 
   const dateLabel = (date: string) => formatDate(locale, `${date}T00:00:00Z`, "UTC");
   const amountLabel = (row: SpendTotals) =>
     formatCurrency(locale, microsToAmount(row.micros), row.currency);
+  const breakdownLabel = (value: string) => {
+    if (dimension !== "category") return value;
+    const key = spendCategoryKey(value);
+    return key ? t(`categories.${key}`) : value;
+  };
 
   return (
     <div className="space-y-6">
@@ -206,48 +256,61 @@ export function SpendDashboard() {
               </Select>
             </Field>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-start text-muted-foreground">
-                  <th className="py-2 pe-3 text-start font-medium">{t(`dimensions.${dimension}`)}</th>
-                  <th className="py-2 pe-3 text-start font-medium">{t("table.amount")}</th>
-                  <th className="py-2 pe-3 text-start font-medium">{t("table.messages")}</th>
-                  <th className="py-2 pe-3 text-start font-medium">{t("table.free")}</th>
-                  <th className="py-2 text-start font-medium">{t("table.unpriced")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {breakdown.rows.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="py-3 text-sm text-muted-foreground">
-                      {t("breakdownEmpty")}
-                    </td>
+          {breakdownError ? (
+            <div className="space-y-3">
+              <Callout tone="danger" role="alert" icon={<CircleAlert className="size-5" />}>
+                {te(breakdownError)}
+              </Callout>
+              <Button variant="secondary" onClick={() => setBreakdownAttempt((n) => n + 1)}>
+                {t("retry")}
+              </Button>
+            </div>
+          ) : !breakdown ? (
+            <Spinner label={t("loading")} />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border text-start text-muted-foreground">
+                    <th className="py-2 pe-3 text-start font-medium">{t(`dimensions.${dimension}`)}</th>
+                    <th className="py-2 pe-3 text-start font-medium">{t("table.amount")}</th>
+                    <th className="py-2 pe-3 text-start font-medium">{t("table.messages")}</th>
+                    <th className="py-2 pe-3 text-start font-medium">{t("table.free")}</th>
+                    <th className="py-2 text-start font-medium">{t("table.unpriced")}</th>
                   </tr>
-                ) : (
-                  breakdown.rows.map((row) => (
-                    <tr key={`${row.value}-${row.currency}`}>
-                      <td className="py-2 pe-3 font-medium text-foreground">
-                        <bdi>{row.value}</bdi>
-                      </td>
-                      <td className="py-2 pe-3 tabular-nums">
-                        <bdi>{amountLabel(row)}</bdi>
-                      </td>
-                      <td className="py-2 pe-3 tabular-nums">
-                        <bdi>{formatNumber(locale, row.messages)}</bdi>
-                      </td>
-                      <td className="py-2 pe-3 tabular-nums">
-                        <bdi>{formatNumber(locale, row.free_messages)}</bdi>
-                      </td>
-                      <td className="py-2 tabular-nums">
-                        <bdi>{formatNumber(locale, row.unpriced_messages)}</bdi>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {breakdown.rows.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-3 text-sm text-muted-foreground">
+                        {t("breakdownEmpty")}
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  ) : (
+                    breakdown.rows.map((row) => (
+                      <tr key={`${row.value}-${row.currency}`}>
+                        <td className="py-2 pe-3 font-medium text-foreground">
+                          <bdi>{breakdownLabel(row.value)}</bdi>
+                        </td>
+                        <td className="py-2 pe-3 tabular-nums">
+                          <bdi>{amountLabel(row)}</bdi>
+                        </td>
+                        <td className="py-2 pe-3 tabular-nums">
+                          <bdi>{formatNumber(locale, row.messages)}</bdi>
+                        </td>
+                        <td className="py-2 pe-3 tabular-nums">
+                          <bdi>{formatNumber(locale, row.free_messages)}</bdi>
+                        </td>
+                        <td className="py-2 tabular-nums">
+                          <bdi>{formatNumber(locale, row.unpriced_messages)}</bdi>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
         </Card>
       </section>
     </div>

@@ -20,7 +20,8 @@ pub mod data;
 pub mod domain;
 pub mod presentation;
 
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
+use std::time::{Duration, Instant};
 
 use axum::Router;
 use infra_auth::SharedVerifier;
@@ -37,6 +38,56 @@ use crate::domain::usecases::rate_cards::{SeedError, load_book, seed_rate_cards 
 use crate::presentation::event_handlers::OnSpendEvent;
 use crate::presentation::lambda_handler::{self, AppState};
 
+/// Short-lived cache of the stored Rate Card versions, shared by the HTTP
+/// routes and the SNS handler. An operator upload or a seed clears it.
+#[derive(Clone, Default)]
+pub struct RateCardBookCache {
+    inner: Arc<RwLock<CacheInner>>,
+}
+
+#[derive(Default)]
+struct CacheInner {
+    generation: u64,
+    entry: Option<(Instant, RateCardBook)>,
+}
+
+impl RateCardBookCache {
+    /// The cached book when it is still fresh.
+    pub fn get(&self, ttl: Duration) -> Option<RateCardBook> {
+        let guard = self.inner.read().unwrap_or_else(|e| e.into_inner());
+        guard
+            .entry
+            .as_ref()
+            .filter(|(at, _)| at.elapsed() < ttl)
+            .map(|(_, book)| book.clone())
+    }
+
+    /// Current invalidation generation, read before a cache fill.
+    pub fn generation(&self) -> u64 {
+        let guard = self.inner.read().unwrap_or_else(|e| e.into_inner());
+        guard.generation
+    }
+
+    /// Stores `book` only if nothing invalidated the cache since
+    /// `generation` was read. Returns `false` when the result is stale.
+    pub fn store(&self, book: RateCardBook, generation: u64) -> bool {
+        let mut guard = self.inner.write().unwrap_or_else(|e| e.into_inner());
+        if guard.generation != generation {
+            return false;
+        }
+        guard.entry = Some((Instant::now(), book));
+        true
+    }
+
+    /// Clears the cached book and bumps the generation so in-flight loads
+    /// cannot store an older book.
+    pub fn invalidate(&self) {
+        let mut guard = self.inner.write().unwrap_or_else(|e| e.into_inner());
+        guard.generation = guard.generation.wrapping_add(1);
+        guard.entry = None;
+    }
+}
+
 /// Live handles the feature runs on. `main.rs` builds it with
 /// [`Infra::from_config`]; tests build it directly with in-memory impls.
 #[derive(Clone)]
@@ -45,6 +96,8 @@ pub struct Infra {
     pub verifier: SharedVerifier,
     /// Version status and upload times (tests: `FakeClock`).
     pub clock: SharedClock,
+    /// Rate Card versions read by the event handler (invalidated on upload).
+    pub book_cache: RateCardBookCache,
 }
 
 fn state(infra: &Infra) -> AppState {
@@ -55,6 +108,7 @@ fn state(infra: &Infra) -> AppState {
         workspaces: Arc::new(DirectoryInfo::new(db)),
         clock: infra.clock.clone(),
         verifier: infra.verifier.clone(),
+        book_cache: infra.book_cache.clone(),
     }
 }
 
@@ -83,7 +137,11 @@ pub fn runtime(infra: Infra) -> infra_runtime::App {
 /// `main.rs` runs it at cold start). Idempotent; returns how many it added.
 pub async fn seed_rate_cards(infra: &Infra) -> Result<usize, SeedError> {
     let repo = DbRateCards::new(infra.db.clone());
-    seed(&repo, BUILTIN_RATE_CARDS, infra.clock.now()).await
+    let added = seed(&repo, BUILTIN_RATE_CARDS, infra.clock.now()).await?;
+    if added > 0 {
+        infra.book_cache.invalidate();
+    }
+    Ok(added)
 }
 
 /// Every stored Rate Card version, for the pricing engine.

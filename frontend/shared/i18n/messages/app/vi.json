@@ -394,9 +394,15 @@
       "market": "Thị trường",
       "category": "Danh mục"
     },
+    "categories": {
+      "marketing": "Marketing",
+      "utility": "Utility",
+      "authentication": "Authentication",
+      "authentication_international": "Authentication International",
+      "service": "Service"
+    },
     "table": {
       "day": "Ngày",
-      "value": "Giá trị",
       "amount": "Số tiền",
       "messages": "Tin nhắn",
       "free": "Miễn phí",

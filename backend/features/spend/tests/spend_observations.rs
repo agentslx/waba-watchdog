@@ -5,13 +5,14 @@
 mod common;
 
 use common::{CUSTOMER, CUSTOMER2, T0, TestApp, app, json};
-use infra_db::Key;
 use infra_event_bus::Envelope;
 use shared_entities::observation::{self, MessageStatus, MessageStatusKind, Pricing};
-use spend::data::spend_store::{MessageBillingRow, OutcomeRow, ServiceMonthRow, SpendDayRow};
+use spend::data::spend_store::{
+    DbSpendStore, MessageBillingRow, OutcomeRow, ServiceMonthRow, SpendDayRow,
+};
+use spend::domain::repositories::SpendStore;
 
 const HOUR: i64 = 3_600;
-const DAY: i64 = 86_400;
 const JAN_1_2027: i64 = 1_798_761_600;
 
 #[allow(clippy::too_many_arguments)] // test builder: every field of the status under test
@@ -83,7 +84,7 @@ async fn setup() -> (TestApp, String) {
 
 async fn billing(t: &TestApp, ws: &str, wamid: &str) -> Option<MessageBillingRow> {
     t.db.table::<MessageBillingRow>()
-        .get(&Key::new(ws, wamid))
+        .get(&MessageBillingRow::key_of(ws, wamid))
         .await
         .unwrap()
 }
@@ -97,17 +98,14 @@ async fn day(
     currency: &str,
 ) -> Option<SpendDayRow> {
     t.db.table::<SpendDayRow>()
-        .get(&Key::new(
-            ws,
-            format!("{date}#{dimension}#{value}#{currency}"),
-        ))
+        .get(&SpendDayRow::key_of(ws, date, dimension, value, currency))
         .await
         .unwrap()
 }
 
 async fn service_month(t: &TestApp, ws: &str, phone: &str, month: &str) -> Option<ServiceMonthRow> {
     t.db.table::<ServiceMonthRow>()
-        .get(&Key::new(ws, format!("{phone}#{month}")))
+        .get(&ServiceMonthRow::key_of(ws, phone, month))
         .await
         .unwrap()
 }
@@ -231,6 +229,42 @@ async fn free_entry_point_is_not_billed_but_counted_free() {
         ),
         (0, 1, 1, 0)
     );
+}
+
+#[tokio::test]
+async fn a_not_billable_message_lands_in_its_market_from_the_rate_card() {
+    let (t, ws) = setup().await;
+    let free_br = status(
+        "w1",
+        MessageStatusKind::Delivered,
+        T0,
+        Some("BR"),
+        Some("marketing"),
+        Some("free_entry_point"),
+        None,
+        Some("2001"),
+    );
+    t.deliver(envelope(&ws, &free_br, "e1")).await.unwrap();
+    let free_unknown = status(
+        "w2",
+        MessageStatusKind::Delivered,
+        T0,
+        None,
+        Some("marketing"),
+        Some("free_entry_point"),
+        None,
+        Some("2001"),
+    );
+    t.deliver(envelope(&ws, &free_unknown, "e2")).await.unwrap();
+
+    let brazil = day(&t, &ws, "2026-12-27", "market", "Brazil", "USD")
+        .await
+        .unwrap();
+    assert_eq!((brazil.messages, brazil.free_messages), (1, 1));
+    let unknown = day(&t, &ws, "2026-12-27", "market", "unknown", "USD")
+        .await
+        .unwrap();
+    assert_eq!((unknown.messages, unknown.free_messages), (1, 1));
 }
 
 #[tokio::test]
@@ -417,7 +451,7 @@ async fn workspaces_are_isolated() {
 
 #[tokio::test]
 async fn a_status_without_a_workspace_is_ignored() {
-    let (t, _ws) = setup().await;
+    let (t, ws) = setup().await;
     let delivered = marketing("w1", MessageStatusKind::Delivered, T0, Some("BR"));
     let e = Envelope::new(
         observation::event_types::MESSAGE_STATUS,
@@ -428,6 +462,10 @@ async fn a_status_without_a_workspace_is_ignored() {
     .unwrap()
     .with_id("no-ws");
     t.deliver(e).await.unwrap();
-    // No workspace: no rows anywhere (just no error, no retry).
-    let _ = T0 + DAY;
+
+    // No workspace: no state row and no spend for this Workspace (no error, no retry).
+    let store = DbSpendStore::new(t.db.clone());
+    assert!(store.message(&ws, "w1").await.unwrap().is_none());
+    let today = json(&t.get(Some(CUSTOMER), "/spend/today").await);
+    assert_eq!(today["totals"][0]["messages"], 0);
 }

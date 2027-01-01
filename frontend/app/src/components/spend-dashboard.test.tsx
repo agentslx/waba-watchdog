@@ -60,6 +60,7 @@ describe("SpendDashboard", () => {
 
     const days = screen.getByRole("region", { name: m.daysTitle });
     expect(within(days).getByText(formatCurrency("en", 125, "USD"))).toBeInTheDocument();
+    expect(within(days).getAllByText(formatCurrency("en", 13.4, "EUR")).length).toBeGreaterThan(0);
   });
 
   it("shows the WABA breakdown by default and switches to Market", async () => {
@@ -69,12 +70,56 @@ describe("SpendDashboard", () => {
     const breakdown = await screen.findByRole("region", { name: m.breakdownTitle });
     const select = screen.getByLabelText(m.breakdownBy);
     expect(select).toHaveValue("waba");
-    expect(within(breakdown).getByText("1001")).toBeInTheDocument();
+    expect(await within(breakdown).findByText("1001")).toBeInTheDocument();
     expect(within(breakdown).getByText("1002")).toBeInTheDocument();
 
-    await userEvent.setup().selectOptions(select, "market");
+    const user = userEvent.setup();
+    await user.selectOptions(select, "market");
     expect(await within(breakdown).findByText("Brazil")).toBeInTheDocument();
     expect(within(breakdown).getByText("India")).toBeInTheDocument();
+
+    await user.selectOptions(select, "category");
+    expect(await within(breakdown).findByText(m.categories.authentication_international)).toBeInTheDocument();
+    expect(within(breakdown).queryByText("authentication_international")).not.toBeInTheDocument();
+  });
+
+  it("shows an error callout when loading fails and recovers on retry", async () => {
+    const m = APP_MESSAGES.en.spend;
+    api.failSpend(500, "generic");
+    renderSignedIn("en", <SpendDashboard />);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(APP_MESSAGES.en.errors.generic);
+
+    api.failSpend(null);
+    await userEvent.setup().click(screen.getByRole("button", { name: m.retry }));
+
+    const today = await screen.findByRole("region", { name: m.todayTitle });
+    expect(within(today).getByText(formatCurrency("en", 62.5, "USD"))).toBeInTheDocument();
+    expect(
+      await within(await screen.findByRole("region", { name: m.breakdownTitle })).findByText("1001"),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps today and days loaded when the breakdown fails, then retries the breakdown", async () => {
+    const m = APP_MESSAGES.en.spend;
+    renderSignedIn("en", <SpendDashboard />);
+
+    const today = await screen.findByRole("region", { name: m.todayTitle });
+    const breakdown = screen.getByRole("region", { name: m.breakdownTitle });
+    expect(await within(breakdown).findByText("1001")).toBeInTheDocument();
+
+    api.failSpend(500, "generic");
+    await userEvent.setup().selectOptions(screen.getByLabelText(m.breakdownBy), "market");
+
+    const alert = await within(breakdown).findByRole("alert");
+    expect(alert).toHaveTextContent(APP_MESSAGES.en.errors.generic);
+    expect(within(today).getByText(formatCurrency("en", 62.5, "USD"))).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: m.daysTitle })).toBeInTheDocument();
+
+    api.failSpend(null);
+    await userEvent.setup().click(within(breakdown).getByRole("button", { name: m.retry }));
+    expect(await within(breakdown).findByText("Brazil")).toBeInTheDocument();
   });
 
   it("shows the empty state when nothing is billed yet", async () => {

@@ -380,7 +380,7 @@
     "title": "Gasto estimado",
     "description": "Gasto estimado em tempo real a partir dos status das mensagens, com a tabela de tarifas da Meta. Os valores ficam separados por moeda e nunca são somados entre moedas.",
     "estimateNote": "Estimativa pela tarifa de tabela: descontos por volume e impostos não são aplicados.",
-    "unpricedNote": "Mensagens sem tarifa na tabela de tarifas da Meta para o mercado ou categoria aparecem como sem preço e não entram no valor.",
+    "unpricedNote": "Mensagens sem tarifa na tabela de tarifas da Meta para o mercado ou categoria aparecem como sem tarifa e não entram no valor.",
     "todayTitle": "Hoje",
     "daysTitle": "Últimos 7 dias",
     "breakdownTitle": "Detalhamento",
@@ -394,9 +394,15 @@
       "market": "Mercado",
       "category": "Categoria"
     },
+    "categories": {
+      "marketing": "Marketing",
+      "utility": "Utility",
+      "authentication": "Authentication",
+      "authentication_international": "Authentication International",
+      "service": "Service"
+    },
     "table": {
       "day": "Dia",
-      "value": "Valor",
       "amount": "Valor",
       "messages": "Mensagens",
       "free": "Grátis",

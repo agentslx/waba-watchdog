@@ -26,3 +26,4 @@ Decisions (2026-12-27):
 6. **Service month stays UTC** (ticket 28's open point, unchanged). Counter scope: per Workspace + `phone_number_id`. A Service message with no `phone_number_id` is treated as past the free tier (Utility rate), never silently free.
 7. **Money**: counters store original-currency micros (rate-card currency, per Market). No FX in this ticket (ticket 30). Counter items are keyed per currency so adds never mix currencies.
 8. **No feature flag** for spend: it is core product, like the Rate Card routes; nothing is added to `flag_catalog`.
+9. **Currency of rows without a rate-card currency**: `Free`, `NotBillable` and `Unpriced` day rows use the Workspace currency. A mid-month Workspace currency change splits those rows across two currencies; priced rows keep the rate-card currency.

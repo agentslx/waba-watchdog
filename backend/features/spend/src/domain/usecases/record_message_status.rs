@@ -11,7 +11,7 @@ use crate::domain::repositories::{
 };
 use crate::domain::usecases::bill_message::{Action, Billability, decide, local_date};
 use crate::domain::usecases::price_message::{
-    MessageToPrice, Price, SERVICE_FREE_PER_MONTH, price_message, service_month,
+    MessageToPrice, Price, SERVICE_FREE_PER_MONTH, market_name, price_message, service_month,
 };
 
 const UNKNOWN: &str = "unknown";
@@ -52,11 +52,22 @@ pub async fn record_message_status(
                 Billability::NotBillable => (Outcome::NotBillable, None),
                 Billability::Billable => bill_outcome(store, book, workspace_id, &billing).await?,
             };
+            let not_billable_market = match &outcome {
+                Outcome::NotBillable => market_name(
+                    book,
+                    billing.first_seen_at,
+                    billing.recipient_country.as_deref(),
+                ),
+                _ => None,
+            };
 
             let date = local_date(event.timestamp, &settings.timezone)
                 .or_else(|_| local_date(event.timestamp, DEFAULT_TIMEZONE))
                 .expect("UTC is a valid time zone");
 
+            // Free, NotBillable and Unpriced rows have no rate-card currency,
+            // so they use the Workspace currency. A mid-month Workspace
+            // currency change splits those rows across two currencies.
             let currency;
             let market: Option<&str>;
             let category: Option<&str>;
@@ -88,7 +99,7 @@ pub async fn record_message_status(
                 }
                 Outcome::NotBillable => {
                     currency = settings.currency.clone();
-                    market = None;
+                    market = not_billable_market.as_deref();
                     category = known_category(&billing);
                     micros = 0;
                     free = 1;

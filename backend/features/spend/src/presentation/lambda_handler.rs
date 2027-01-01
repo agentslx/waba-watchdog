@@ -17,6 +17,7 @@
 //! 404 `not_found` | `workspace_not_found`, 409 `version_exists`.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::extract::rejection::{JsonRejection, QueryRejection};
 use axum::extract::{DefaultBodyLimit, FromRef, Path, Query, State};
@@ -29,18 +30,23 @@ use infra_auth::{AdminUser, AuthUser, SharedVerifier};
 use infra_clock::SharedClock;
 use infra_runtime::http::{error_response as error, json_body};
 
-use crate::domain::entities::rate_card::{MAX_CSV_BYTES, Operator};
+use crate::RateCardBookCache;
+use crate::domain::entities::rate_card::{MAX_CSV_BYTES, Operator, RateCardBook};
 use crate::domain::repositories::{
-    Dimension, RateCardRepository, RepoError, SpendStore, WorkspaceInfo, WorkspaceSettingsInfo,
+    Dimension, MAX_DAYS_RANGE, RateCardRepository, RepoError, SpendStore, WorkspaceInfo,
+    WorkspaceSettingsInfo,
 };
 use crate::domain::usecases::bill_message::local_date;
 use crate::domain::usecases::rate_cards::{
-    UploadError, UploadRateCard, rate_card_detail, rate_card_history, upload_rate_card,
+    UploadError, UploadRateCard, load_book, rate_card_detail, rate_card_history, upload_rate_card,
 };
 use crate::presentation::schemas::{
     BreakdownJson, BreakdownQuery, BreakdownRowJson, CsvErrorJson, DayJson, DaysJson, DaysQuery,
     TodayJson, TotalsJson, UploadBody, VersionDetail, VersionJson, VersionList,
 };
+
+/// How long the SNS handler reuses a loaded Rate Card book.
+const BOOK_CACHE_TTL: Duration = Duration::from_secs(60);
 
 #[derive(Clone)]
 pub struct AppState {
@@ -49,6 +55,30 @@ pub struct AppState {
     pub workspaces: Arc<dyn WorkspaceInfo>,
     pub clock: SharedClock,
     pub verifier: SharedVerifier,
+    pub book_cache: RateCardBookCache,
+}
+
+impl AppState {
+    /// Stored Rate Card versions, cached briefly (they change only on an
+    /// operator upload).
+    pub async fn rate_card_book(&self) -> Result<RateCardBook, RepoError> {
+        loop {
+            if let Some(book) = self.book_cache.get(BOOK_CACHE_TTL) {
+                return Ok(book);
+            }
+            let generation = self.book_cache.generation();
+            let book = load_book(self.rate_cards.as_ref()).await?;
+            if self.book_cache.store(book.clone(), generation) {
+                return Ok(book);
+            }
+            // An upload or seed invalidated the cache while loading; retry
+            // instead of caching the pre-upload book.
+        }
+    }
+
+    pub fn invalidate_rate_card_book(&self) {
+        self.book_cache.invalidate();
+    }
 }
 
 impl FromRef<AppState> for SharedVerifier {
@@ -137,6 +167,11 @@ async fn days(
         return error(StatusCode::BAD_REQUEST, "invalid_query");
     };
     if !valid_date(&from) || !valid_date(&to) || from > to {
+        return error(StatusCode::BAD_REQUEST, "invalid_query");
+    }
+    let from_date = NaiveDate::parse_from_str(&from, "%Y-%m-%d").expect("validated date");
+    let to_date = NaiveDate::parse_from_str(&to, "%Y-%m-%d").expect("validated date");
+    if (to_date - from_date).num_days() + 1 > MAX_DAYS_RANGE {
         return error(StatusCode::BAD_REQUEST, "invalid_query");
     }
     let (ws, _) = match caller_workspace(&state, user.id.as_str()).await {
@@ -239,6 +274,7 @@ async fn upload(
     };
     match upload_rate_card(state.rate_cards.as_ref(), input, state.clock.now()).await {
         Ok((card, status)) => {
+            state.invalidate_rate_card_book();
             (StatusCode::CREATED, Json(VersionJson::new(&card, status))).into_response()
         }
         Err(UploadError::EffectiveDate) => error(StatusCode::BAD_REQUEST, "invalid_effective_date"),
