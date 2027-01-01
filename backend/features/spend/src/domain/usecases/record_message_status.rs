@@ -155,7 +155,21 @@ pub async fn record_message_status(
                 .apply_billing(workspace_id, &final_state, service.as_ref(), &day_adds)
                 .await?;
             if applied {
-                evaluate_after_spend(budgets, workspace_id, &final_state.waba_id, now).await?;
+                // Best-effort after the billing transaction commits
+                // (matching the poller path in `poll_pricing`): a failure
+                // here must not fail the SNS delivery, because a redelivery
+                // makes `apply_billing` a no-op and evaluation would never
+                // be retried - the day's threshold check would be lost.
+                // Accepted trade-off: the next spend write re-evaluates.
+                if let Err(e) =
+                    evaluate_after_spend(budgets, workspace_id, &final_state.waba_id, now).await
+                {
+                    tracing::warn!(
+                        waba_id = %final_state.waba_id,
+                        error = %e,
+                        "Budget evaluation after webhook spend write failed"
+                    );
+                }
             }
             Ok(())
         }

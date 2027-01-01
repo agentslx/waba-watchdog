@@ -1,8 +1,9 @@
 //! Daily Budget of a Workspace or one WABA (ticket 32).
 //!
 //! A Workspace has at most one Business-wide daily Budget and one optional
-//! daily Budget per WABA; a WABA Budget replaces the Workspace one for that
-//! WABA. Amounts are micros of the Workspace Currency.
+//! daily Budget per WABA. The Workspace Budget caps the total Workspace
+//! spend; a WABA Budget additionally caps that WABA's own spend. Amounts
+//! are micros of the Workspace Currency.
 
 use shared_entities::budget::BudgetScope;
 

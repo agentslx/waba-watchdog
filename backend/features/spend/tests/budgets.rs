@@ -1,7 +1,8 @@
 //! Seam 1: Budgets (ticket 32): the Budget settings API, evaluation after
 //! webhook spend counter writes, 80%/100% Alert signals once per local day,
-//! time zones (+5:30 included), WABA Budget override and isolation, and FX
-//! conversion (with the honest missing-rate context).
+//! time zones (+5:30 included), the Workspace cap and the WABA Budget both
+//! evaluated per write (with isolation), and FX conversion (with the
+//! honest missing-rate context).
 
 mod common;
 
@@ -295,7 +296,7 @@ async fn the_budget_day_follows_the_workspace_time_zone_including_plus_5_30() {
 }
 
 #[tokio::test]
-async fn a_waba_budget_overrides_the_workspace_budget_and_wabas_are_isolated() {
+async fn both_budgets_are_evaluated_on_every_write_and_scopes_are_isolated() {
     let t = app();
     spend::seed_rate_cards(&t.infra).await.unwrap();
     let ws = t.sign_up().await;
@@ -306,30 +307,34 @@ async fn a_waba_budget_overrides_the_workspace_budget_and_wabas_are_isolated() {
     )
     .await;
 
-    // WABA 1001: 13 messages = 812,500 = 81% of the Workspace Budget but
-    // only 41% of its own 2.00 Budget: no Alert (its Budget overrides).
+    // WABA 1001 writes: its own 2.00 Budget is far away (41%), but the
+    // Workspace total (812,500) crosses 80% of the Workspace Budget, so the
+    // Workspace warning fires even though 1001 has its own Budget.
     deliver(&t, &ws, "1001", 13).await;
-    assert!(budget_events(&t).is_empty());
+    let events = budget_events(&t);
+    assert_eq!(events.len(), 1, "{events:?}");
+    assert_eq!(events[0].scope, BudgetScope::Workspace);
+    assert_eq!(events[0].waba_id, None);
+    assert_eq!(events[0].threshold, BudgetThresholdLevel::Warning);
+    assert_eq!(events[0].spent_micros, 13 * MESSAGE_MICROS);
 
-    // WABA 1002 has no Budget: the Workspace Budget applies to its spend and
-    // the Workspace total (1,625,000) crosses both thresholds.
-    deliver(&t, &ws, "1002", 13).await;
+    // WABA 1002 has no Budget of its own; its writes still count against
+    // the Workspace total, which reaches 1.00: exceeded fires once.
+    deliver(&t, &ws, "1002", 3).await;
     let events = budget_events(&t);
     assert_eq!(events.len(), 2, "{events:?}");
-    assert!(
-        events
-            .iter()
-            .all(|e| e.scope == BudgetScope::Workspace && e.waba_id.is_none())
-    );
-    // The first WABA 1002 message moves the Workspace total to 875,000
-    // (crossing 80%); the exceeded threshold fires when it reaches 1.00.
-    assert_eq!(events[0].threshold, BudgetThresholdLevel::Warning);
-    assert_eq!(events[0].spent_micros, 14 * MESSAGE_MICROS);
-    assert_eq!(events[1].threshold, BudgetThresholdLevel::Exceeded);
-    assert_eq!(events[1].spent_micros, ONE_USD);
+    let exceeded = &events[1];
+    assert_eq!(exceeded.scope, BudgetScope::Workspace);
+    assert_eq!(exceeded.threshold, BudgetThresholdLevel::Exceeded);
+    assert_eq!(exceeded.spent_micros, ONE_USD);
+
+    // More 1002 writes: both Workspace markers exist, nothing else fires.
+    deliver(&t, &ws, "1002", 10).await;
+    assert_eq!(budget_events(&t).len(), 2);
 
     // WABA 1001 reaches 80% of its own 2.00 Budget (1,600,000) at 26
-    // messages: only its WABA Alert fires (per-WABA isolation).
+    // messages: only its WABA Alert fires (per-WABA isolation), the
+    // Workspace markers are untouched.
     deliver(&t, &ws, "1001", 13).await;
     let events = budget_events(&t);
     assert_eq!(events.len(), 3, "{events:?}");
@@ -339,6 +344,46 @@ async fn a_waba_budget_overrides_the_workspace_budget_and_wabas_are_isolated() {
     assert_eq!(waba_event.threshold, BudgetThresholdLevel::Warning);
     assert_eq!(waba_event.budget_micros, 2 * ONE_USD);
     assert_eq!(waba_event.spent_micros, 26 * MESSAGE_MICROS);
+}
+
+#[tokio::test]
+async fn the_workspace_budget_still_fires_when_every_waba_has_its_own_budget() {
+    let t = app();
+    spend::seed_rate_cards(&t.infra).await.unwrap();
+    let ws = t.sign_up().await;
+    // Every WABA has its own generous Budget; the Workspace Budget is a cap
+    // on the total and must not become dead.
+    set_budget(&t, json!({"scope": "workspace", "amount_micros": ONE_USD})).await;
+    for waba in ["1001", "1002"] {
+        set_budget(
+            &t,
+            json!({"scope": "waba", "waba_id": waba, "amount_micros": 5 * ONE_USD}),
+        )
+        .await;
+    }
+
+    // 13 messages on 1001 (16% of its own Budget): the Workspace total
+    // (812,500) crosses 80% of 1.00, so the Workspace warning fires.
+    deliver(&t, &ws, "1001", 13).await;
+    let events = budget_events(&t);
+    assert_eq!(events.len(), 1, "{events:?}");
+    assert_eq!(events[0].scope, BudgetScope::Workspace);
+    assert_eq!(events[0].waba_id, None);
+    assert_eq!(events[0].threshold, BudgetThresholdLevel::Warning);
+    assert_eq!(events[0].spent_micros, 13 * MESSAGE_MICROS);
+
+    // 3 more on 1002: the Workspace total reaches 1.00 and exceeded fires;
+    // no WABA Alert ever fired.
+    deliver(&t, &ws, "1002", 3).await;
+    let events = budget_events(&t);
+    assert_eq!(events.len(), 2, "{events:?}");
+    assert_eq!(events[1].threshold, BudgetThresholdLevel::Exceeded);
+    assert_eq!(events[1].spent_micros, ONE_USD);
+    assert!(
+        events
+            .iter()
+            .all(|e| e.scope == BudgetScope::Workspace && e.waba_id.is_none())
+    );
 }
 
 #[tokio::test]

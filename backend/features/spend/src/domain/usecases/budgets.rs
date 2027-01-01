@@ -1,7 +1,9 @@
 //! Daily Budgets (ticket 32): CRUD values, evaluation after each spend
 //! counter write, once-per-day threshold markers and signal publication.
 //!
-//! - A WABA Budget replaces the Workspace Budget for that WABA.
+//! - The Workspace Budget caps the total Workspace spend of the local day
+//!   and is evaluated on every spend write. A WABA Budget set for the
+//!   writing WABA is evaluated too, against that WABA's own spend.
 //! - The day is the Workspace's local date at write time.
 //! - Total spend for the day is converted into the Workspace Currency with
 //!   the daily FX rates; a row without a rate stays in its original
@@ -118,8 +120,7 @@ pub async fn set_budget(
 }
 
 /// The Budget settings view of a Workspace: its Workspace Budget, every
-/// connected WABA (with its overriding Budget, if any) and the Workspace
-/// Currency.
+/// connected WABA (with its own Budget, if any) and the Workspace Currency.
 pub async fn budgets_view(
     budgets: &dyn BudgetRepository,
     workspaces: &dyn WorkspaceInfo,
@@ -194,10 +195,22 @@ fn valid_percent(value: i64, fallback: i64) -> i64 {
     }
 }
 
-/// Evaluates the Workspace-local today's Budget after a spend counter write
-/// of `waba_id`. A WABA Budget wins over the Workspace Budget for that
-/// WABA. Publishes the threshold signals that newly fire and writes their
-/// once-per-day markers.
+/// One Budget scope to check after a spend counter write.
+struct ScopedBudget {
+    scope: BudgetScope,
+    /// `Some` for a WABA Budget.
+    waba_id: Option<String>,
+    budget_micros: i64,
+    /// The scope's spend of the day, per currency.
+    rows: Vec<(String, i64)>,
+}
+
+/// Evaluates the Workspace-local today's Budgets after a spend counter write
+/// of `waba_id`. The Workspace Budget is a cap on the total Workspace
+/// spend and is checked on every write; a WABA Budget set for the writing
+/// WABA is checked too, against that WABA's own spend. Publishes the
+/// threshold signals that newly fire and writes their once-per-day
+/// markers.
 pub async fn evaluate_after_spend(
     deps: &BudgetDeps<'_>,
     workspace_id: &str,
@@ -219,44 +232,92 @@ pub async fn evaluate_after_spend(
     let waba_budget = budgets
         .iter()
         .find(|b| b.scope == BudgetScope::Waba && b.waba_id.as_deref() == Some(waba_id));
-    let (scope, effective_waba, budget_micros) = if let Some(b) = waba_budget {
-        (BudgetScope::Waba, Some(waba_id.to_owned()), b.amount_micros)
-    } else if let Some(b) = budgets.iter().find(|b| b.scope == BudgetScope::Workspace) {
-        (BudgetScope::Workspace, None, b.amount_micros)
-    } else {
+    let workspace_budget = budgets.iter().find(|b| b.scope == BudgetScope::Workspace);
+    if waba_budget.is_none() && workspace_budget.is_none() {
         return Ok(());
-    };
+    }
+    let percentages = validate_percentages(deps.thresholds.percentages(workspace_id).await?);
+    let mut fx_cache: FxRateCache = HashMap::new();
 
-    let rows: Vec<(String, i64)> = match scope {
-        BudgetScope::Waba => deps
+    if let Some(b) = waba_budget {
+        let rows = deps
             .spend
             .breakdown(workspace_id, &date, Dimension::Waba)
             .await?
             .into_iter()
             .filter(|r| r.value == waba_id)
             .map(|r| (r.currency, r.micros))
-            .collect(),
-        BudgetScope::Workspace => deps
+            .collect();
+        fire_thresholds(
+            deps,
+            workspace_id,
+            &settings,
+            &date,
+            &percentages,
+            &mut fx_cache,
+            &ScopedBudget {
+                scope: BudgetScope::Waba,
+                waba_id: Some(waba_id.to_owned()),
+                budget_micros: b.amount_micros,
+                rows,
+            },
+            now,
+        )
+        .await?;
+    }
+    if let Some(b) = workspace_budget {
+        // `day_totals(from, to)` only returns rows dated inside the range,
+        // so a `(date, date)` query is exactly that day (no extra filter).
+        let rows = deps
             .spend
             .day_totals(workspace_id, &date, &date)
             .await?
             .into_iter()
-            .filter(|r| r.date == date)
             .map(|r| (r.currency, r.micros))
-            .collect(),
-    };
+            .collect();
+        fire_thresholds(
+            deps,
+            workspace_id,
+            &settings,
+            &date,
+            &percentages,
+            &mut fx_cache,
+            &ScopedBudget {
+                scope: BudgetScope::Workspace,
+                waba_id: None,
+                budget_micros: b.amount_micros,
+                rows,
+            },
+            now,
+        )
+        .await?;
+    }
+    Ok(())
+}
 
-    let mut fx_cache: FxRateCache = HashMap::new();
+/// Converts one scope's day rows into the Workspace Currency and fires
+/// every threshold that is newly reached, once per local day and scope.
+#[allow(clippy::too_many_arguments)] // the evaluation seam passes every input explicitly
+async fn fire_thresholds(
+    deps: &BudgetDeps<'_>,
+    workspace_id: &str,
+    settings: &WorkspaceSettingsInfo,
+    date: &str,
+    percentages: &BudgetThresholdPercentages,
+    fx_cache: &mut FxRateCache,
+    budget: &ScopedBudget,
+    now: i64,
+) -> Result<(), RepoError> {
     let mut spent: i128 = 0;
     let mut conversion_missing = false;
-    for (currency, micros) in rows {
+    for (currency, micros) in &budget.rows {
         let converted = convert_amount(
             deps.fx,
-            &mut fx_cache,
+            fx_cache,
             &settings.currency,
-            &date,
-            &currency,
-            micros,
+            date,
+            currency,
+            *micros,
         )
         .await?;
         if !converted.converted && !currency.eq_ignore_ascii_case(&settings.currency) {
@@ -266,32 +327,37 @@ pub async fn evaluate_after_spend(
     }
     let spent_micros = i64::try_from(spent).unwrap_or(i64::MAX);
 
-    let percentages = validate_percentages(deps.thresholds.percentages(workspace_id).await?);
     for (level, percent) in [
         (BudgetThresholdLevel::Warning, percentages.warning),
         (BudgetThresholdLevel::Exceeded, percentages.exceeded),
     ] {
-        let reached =
-            i128::from(spent_micros) * 100 >= i128::from(budget_micros) * i128::from(percent);
+        let reached = i128::from(spent_micros) * 100
+            >= i128::from(budget.budget_micros) * i128::from(percent);
         if !reached {
             continue;
         }
         if deps
             .budgets
-            .fired(workspace_id, &date, scope, effective_waba.as_deref(), level)
+            .fired(
+                workspace_id,
+                date,
+                budget.scope,
+                budget.waba_id.as_deref(),
+                level,
+            )
             .await?
         {
             continue;
         }
         let signal = BudgetThresholdReached {
             workspace_id: workspace_id.to_owned(),
-            local_date: date.clone(),
-            scope,
-            waba_id: effective_waba.clone(),
+            local_date: date.to_owned(),
+            scope: budget.scope,
+            waba_id: budget.waba_id.clone(),
             threshold: level,
             threshold_percent: percent,
             budget_currency: settings.currency.clone(),
-            budget_micros,
+            budget_micros: budget.budget_micros,
             spent_micros,
             conversion_missing,
             detected_at: now,
@@ -300,9 +366,9 @@ pub async fn evaluate_after_spend(
         deps.budgets
             .mark_fired(
                 workspace_id,
-                &date,
-                scope,
-                effective_waba.as_deref(),
+                date,
+                budget.scope,
+                budget.waba_id.as_deref(),
                 level,
                 percent,
                 now,

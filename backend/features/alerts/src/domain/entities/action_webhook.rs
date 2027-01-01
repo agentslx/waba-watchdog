@@ -10,8 +10,10 @@
 //! Schema (version [`SCHEMA_VERSION`]; a breaking change bumps it, new
 //! fields may be added any time): see [`ActionPayload`]. `facts` and the
 //! filled `scope` fields depend on `alert.type` (Reclassification: Template;
-//! `quality_downgrade`: Phone Number). v1 was not published before ticket
-//! 27, so the quality fields joined v1 without a bump.
+//! `quality_downgrade`: Phone Number; `budget_warning`/`budget_exceeded`:
+//! the Budget's WABA, `waba_id: null` for the Workspace scope). v1 was not
+//! published before ticket 27, so the quality fields joined v1 without a
+//! bump.
 //!
 //! Signature: `X-Watchdog-Signature: v1=<hex HMAC-SHA256(secret,
 //! "<timestamp>.<raw body>")>` with `X-Watchdog-Timestamp: <unix seconds>`
@@ -122,10 +124,11 @@ pub fn suggest(alert: &Alert) -> SuggestedAction {
 
 /// Where the suggestion applies. Ids are Meta's strings. Template fields
 /// are set for Reclassification Alerts, Phone Number fields for quality
-/// Alerts; the others are `null`.
+/// Alerts; `waba_id` is set for every Alert except a Workspace-scope
+/// Budget Alert. Non-applicable fields are `null` (never `""`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Scope {
-    pub waba_id: String,
+    pub waba_id: Option<String>,
     pub template_id: Option<String>,
     pub template_name: Option<String>,
     pub template_language: Option<String>,
@@ -136,7 +139,7 @@ pub struct Scope {
 fn scope(alert: &Alert) -> Scope {
     match &alert.facts {
         AlertFacts::Reclassification(r) => Scope {
-            waba_id: r.template.waba_id.clone(),
+            waba_id: Some(r.template.waba_id.clone()),
             template_id: Some(r.template.template_id.clone()),
             template_name: Some(r.template.name.clone()),
             template_language: r.template.language.clone(),
@@ -144,7 +147,7 @@ fn scope(alert: &Alert) -> Scope {
             display_phone_number: None,
         },
         AlertFacts::Quality(q) => Scope {
-            waba_id: q.phone.waba_id.clone(),
+            waba_id: Some(q.phone.waba_id.clone()),
             template_id: None,
             template_name: None,
             template_language: None,
@@ -152,7 +155,7 @@ fn scope(alert: &Alert) -> Scope {
             display_phone_number: q.phone.display_phone_number.clone(),
         },
         AlertFacts::Budget(b) => Scope {
-            waba_id: b.waba_id.clone().unwrap_or_default(),
+            waba_id: b.waba_id.clone(),
             template_id: None,
             template_name: None,
             template_language: None,

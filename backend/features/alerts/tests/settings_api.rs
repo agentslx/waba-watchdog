@@ -182,6 +182,79 @@ async fn workspace_threshold_errors() {
 }
 
 #[tokio::test]
+async fn budget_warning_percent_stays_at_or_below_the_exceeded_percent() {
+    let (app, _) = setup().await;
+    let warning = "/alerts/settings/thresholds/budget_warning_percent";
+    let exceeded = "/alerts/settings/thresholds/budget_exceeded_percent";
+
+    // Workspace route: lowering exceeded below the effective warning is
+    // refused; the admin default (100 here) counts as the other side.
+    let r = app
+        .send_json("PUT", warning, Some(OWNER), json!({"value": 90}))
+        .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let r = app
+        .send_json("PUT", exceeded, Some(OWNER), json!({"value": 89}))
+        .await;
+    assert_eq!(
+        (r.status, r.body["code"].clone()),
+        (422, json!("threshold_invalid_value"))
+    );
+    // Equal percentages are allowed.
+    let r = app
+        .send_json("PUT", exceeded, Some(OWNER), json!({"value": 90}))
+        .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+
+    // Admin route: the same rule on the admin defaults.
+    let r = app
+        .send_json(
+            "PUT",
+            "/alerts/admin/thresholds/budget_exceeded_percent",
+            Some(ADMIN),
+            json!({"value": 85, "reason": "tighter cap"}),
+        )
+        .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let r = app
+        .send_json(
+            "PUT",
+            "/alerts/admin/thresholds/budget_warning_percent",
+            Some(ADMIN),
+            json!({"value": 90, "reason": "warn earlier"}),
+        )
+        .await;
+    assert_eq!(
+        (r.status, r.body["code"].clone()),
+        (422, json!("threshold_invalid_value"))
+    );
+    let r = app
+        .send_json(
+            "PUT",
+            "/alerts/admin/thresholds/budget_warning_percent",
+            Some(ADMIN),
+            json!({"value": 85, "reason": "match the cap"}),
+        )
+        .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+
+    // Clearing the Workspace exceeded override would fall back to the
+    // admin default (85) while its warning stays 90: refused at set time.
+    let r = app
+        .send_json("PUT", exceeded, Some(OWNER), json!({"value": null}))
+        .await;
+    assert_eq!(
+        (r.status, r.body["code"].clone()),
+        (422, json!("threshold_invalid_value"))
+    );
+    // Other keys are unaffected.
+    let r = app
+        .send_json("PUT", warning, Some(OWNER), json!({"value": null}))
+        .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+}
+
+#[tokio::test]
 async fn the_admin_default_applies_unless_the_workspace_overrides_it_and_is_audited() {
     let (app, ws) = setup().await;
     let res = app.get("/alerts/admin/thresholds", Some(ADMIN)).await;

@@ -25,8 +25,8 @@ pub mod event_types {
     pub const BUDGET_THRESHOLD_REACHED: &str = "budget.threshold_reached";
 }
 
-/// Which Budget was evaluated: the Workspace's daily Budget, or one WABA's
-/// overriding Budget.
+/// Which Budget was evaluated: the Workspace's daily Budget (a cap on the
+/// total Workspace spend), or one WABA's own daily Budget.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BudgetScope {

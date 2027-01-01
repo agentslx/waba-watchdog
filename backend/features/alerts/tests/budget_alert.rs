@@ -114,7 +114,9 @@ async fn a_budget_threshold_signal_opens_an_alert_and_emails_the_owner() {
         "{urls:?}"
     );
 
-    // The exceeded threshold is its own Alert (critical), same day.
+    // The exceeded threshold is its own Alert (critical), same day. A later
+    // second, so it sorts first: Alert ids of one second sort by hash.
+    app.clock.advance(1);
     let exceeded = signal(&ws, BudgetThresholdLevel::Exceeded, 100);
     app.deliver_sns(&envelope(&exceeded)).await;
     let sent = app.notifier.sent();

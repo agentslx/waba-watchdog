@@ -30,6 +30,7 @@ use infra_cipher::Keyring;
 use infra_db::Db;
 use infra_i18n::Catalog;
 use serde_json::{Value, json};
+use shared_entities::budget::{BudgetScope, BudgetThresholdLevel, BudgetThresholdReached};
 use shared_entities::phone_quality::{PhoneQualityChanged, QualityChangeKind, QualityRating};
 use shared_entities::reclassification::ReclassificationKind;
 
@@ -213,6 +214,44 @@ fn quality_downgrade_suggests_reviewing_the_phone_number() {
     recovered.state = AlertState::Resolved;
     let s = suggest(&recovered);
     assert_eq!((s.action, s.target), (ActionKind::None, "phone_number"));
+}
+
+#[test]
+fn a_workspace_budget_alert_has_a_null_waba_id_in_its_scope() {
+    let mut s = BudgetThresholdReached {
+        workspace_id: WS.into(),
+        local_date: "2027-01-15".into(),
+        scope: BudgetScope::Workspace,
+        waba_id: None,
+        threshold: BudgetThresholdLevel::Warning,
+        threshold_percent: 80,
+        budget_currency: "USD".into(),
+        budget_micros: 100_000_000,
+        spent_micros: 82_400_000,
+        conversion_missing: false,
+        detected_at: T0,
+    };
+    let alert = Alert::from_budget("a1".into(), "sig", &s, T0);
+    let p = json_of(&message_for(&alert), T0 + 5);
+
+    assert_eq!(p["alert"]["type"], "budget_warning");
+    assert_eq!(p["suggested_action"]["target"], "budget");
+    // Wire doc: non-applicable scope fields are `null`, never `""`.
+    assert_eq!(
+        p["scope"],
+        json!({
+            "waba_id": null, "template_id": null, "template_name": null,
+            "template_language": null, "phone_number_id": null,
+            "display_phone_number": null
+        })
+    );
+
+    // A WABA-scope Budget Alert still carries its WABA id.
+    s.scope = BudgetScope::Waba;
+    s.waba_id = Some("1001".into());
+    let alert = Alert::from_budget("a2".into(), "sig2", &s, T0);
+    let p = json_of(&message_for(&alert), T0 + 5);
+    assert_eq!(p["scope"]["waba_id"], "1001");
 }
 
 #[test]
