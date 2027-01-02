@@ -7,8 +7,10 @@ mod common;
 
 use std::collections::BTreeMap;
 
-use common::{ADMIN_ID, CUSTOMER, CUSTOMER_ID, CUSTOMER2, T0, TestApp, app, json};
+use common::{ADMIN_ID, CUSTOMER, CUSTOMER_ID, CUSTOMER2, CUSTOMER2_ID, T0, TestApp, app, json};
+use infra_db::{Entity, Key};
 use infra_flags::{FlagStore, Scope};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use shared_entities::flag_catalog::BSP_RECONCILIATION;
 use spend::data::fx_store::DbFxRates;
@@ -16,6 +18,7 @@ use spend::data::pricing_store::{MetaBreakdownRow, MetaReportedDayRow};
 use spend::domain::entities::bsp_invoice::{InvoiceCategory, MAX_INVOICE_CSV_BYTES};
 use spend::domain::entities::fx::FxRate;
 use spend::domain::repositories::FxRateRepository;
+use workspace::data::datasources::db_datasource::MemberRow;
 
 const PATH: &str = "/spend/bsp-reconciliation";
 
@@ -52,6 +55,32 @@ async fn seed_meta(
             .collect(),
     };
     t.db.table::<MetaReportedDayRow>().put(&row).await.unwrap();
+}
+
+/// Pre-ticket-39 `meta_reported_spend` row: no `breakdown` field at all.
+#[derive(Serialize, Deserialize)]
+struct LegacyMetaReportedDayRow {
+    workspace_id: String,
+    date: String,
+    waba_id: String,
+    currency: String,
+    volume: i64,
+    cost_micros: i64,
+    cost_returned: bool,
+    updated_at: i64,
+}
+
+impl Entity for LegacyMetaReportedDayRow {
+    const TABLE: &'static str = "meta_reported_spend";
+
+    fn key(&self) -> Key {
+        MetaReportedDayRow::key_of(
+            &self.workspace_id,
+            &self.date,
+            &self.waba_id,
+            &self.currency,
+        )
+    }
 }
 
 async fn seed_fx(t: &TestApp, date: &str, rates: &[(&str, &str)]) {
@@ -171,6 +200,107 @@ async fn an_agreeable_invoice_matches_meta_and_the_rate_card() {
 }
 
 #[tokio::test]
+async fn authentication_international_is_folded_into_authentication() {
+    let (t, ws) = setup().await;
+    seed_meta(
+        &t,
+        &ws,
+        "1001",
+        "2026-12-10",
+        "USD",
+        &[
+            ("Brazil", "authentication", 100, Some(680_000)),
+            ("Brazil", "authentication_international", 50, Some(750_000)),
+        ],
+    )
+    .await;
+
+    let body = json!({
+        "period": "2026-12",
+        "currency": "USD",
+        "rows": [
+            { "category": "Authentication", "market": "Brazil", "volume": 150, "amount_micros": 1_500_000 },
+        ],
+    });
+    let r = t.post(Some(CUSTOMER), PATH, &body).await;
+    assert_eq!(r.status.as_u16(), 201, "{}", r.body);
+    let created = json(&r);
+    let auth = row(&created, "authentication", Some("Brazil"));
+    assert_eq!(auth["meta"]["state"], "compared");
+    assert_eq!(auth["meta"]["volume"], 150);
+    assert_eq!(auth["meta"]["volume_gap"], 0);
+    assert_eq!(auth["meta"]["cost_micros"], 1_430_000);
+    assert_eq!(auth["meta"]["gap_micros"], 70_000);
+    assert!((auth["meta"]["gap_percent"].as_f64().unwrap() - 70_000.0 / 1_430_000.0).abs() < 1e-12);
+    assert_eq!(auth["rate_card"]["state"], "estimated");
+}
+
+#[tokio::test]
+async fn zero_reference_meta_cost_still_exposes_the_gap_amount() {
+    let (t, ws) = setup().await;
+    seed_meta(
+        &t,
+        &ws,
+        "1001",
+        "2026-12-10",
+        "USD",
+        &[("Brazil", "marketing", 0, Some(0))],
+    )
+    .await;
+
+    let body = json!({
+        "period": "2026-12",
+        "currency": "USD",
+        "rows": [
+            { "category": "marketing", "market": "Brazil", "volume": 0, "amount_micros": 12_500_000 },
+        ],
+    });
+    let r = t.post(Some(CUSTOMER), PATH, &body).await;
+    assert_eq!(r.status.as_u16(), 201, "{}", r.body);
+    let created = json(&r);
+    let marketing = row(&created, "marketing", Some("Brazil"));
+    assert_eq!(marketing["meta"]["state"], "compared");
+    assert_eq!(marketing["meta"]["cost_micros"], 0);
+    assert_eq!(marketing["meta"]["gap_micros"], 12_500_000);
+    assert!(marketing["meta"]["gap_percent"].is_null());
+}
+
+#[tokio::test]
+async fn a_meta_row_without_breakdown_still_parses_and_compares_as_no_data() {
+    let (t, ws) = setup().await;
+    let old = LegacyMetaReportedDayRow {
+        workspace_id: ws.clone(),
+        date: "2026-12-10".to_owned(),
+        waba_id: "1001".to_owned(),
+        currency: "USD".to_owned(),
+        volume: 1000,
+        cost_micros: 62_500_000,
+        cost_returned: true,
+        updated_at: T0,
+    };
+    t.db.table::<LegacyMetaReportedDayRow>()
+        .put(&old)
+        .await
+        .unwrap();
+
+    let body = json!({
+        "period": "2026-12",
+        "currency": "USD",
+        "rows": [
+            { "category": "marketing", "market": "Brazil", "volume": 1000, "amount_micros": 62_500_000 },
+        ],
+    });
+    let r = t.post(Some(CUSTOMER), PATH, &body).await;
+    assert_eq!(r.status.as_u16(), 201, "{}", r.body);
+    let created = json(&r);
+    let marketing = row(&created, "marketing", Some("Brazil"));
+    assert_eq!(marketing["meta"]["state"], "no_data");
+    assert!(marketing["meta"]["volume"].is_null());
+    assert!(marketing["meta"]["gap_micros"].is_null());
+    assert!(marketing["meta"]["gap_percent"].is_null());
+}
+
+#[tokio::test]
 async fn divergent_markup_and_honest_unpriced_states_are_exposed() {
     let (t, ws) = setup().await;
     seed_meta(
@@ -257,6 +387,37 @@ async fn divergent_markup_and_honest_unpriced_states_are_exposed() {
     assert_eq!(service["rate_card"]["state"], "no_rate");
     assert!(service["rate_card"]["estimate_micros"].is_null());
     assert_eq!(service["rate_card"]["rate_currency"], "USD");
+}
+
+#[tokio::test]
+async fn rate_card_multiplication_overflow_is_unpriced_not_clamped() {
+    let (t, _ws) = setup().await;
+    let body = json!({
+        "period": "2026-12",
+        "currency": "USD",
+        "rows": [
+            { "category": "marketing", "market": "Brazil", "volume": 1_000_000_000_000_000_i64,
+              "amount_micros": 1_000_000 },
+        ],
+    });
+    let r = t.post(Some(CUSTOMER), PATH, &body).await;
+    assert_eq!(r.status.as_u16(), 201, "{}", r.body);
+    let created = json(&r);
+    let marketing = row(&created, "marketing", Some("Brazil"));
+    assert_eq!(
+        marketing["rate_card"],
+        json!({
+            "state": "overflow",
+            "rate_micros": 62_500,
+            "rate_currency": "USD",
+            "estimate_micros": null,
+            "currency": null,
+            "converted": false,
+            "rate_date": null,
+            "gap_micros": null,
+            "gap_percent": null,
+        })
+    );
 }
 
 #[tokio::test]
@@ -511,6 +672,27 @@ async fn csv_upload_parses_the_documented_format_and_refuses_bad_lines() {
 }
 
 #[tokio::test]
+async fn a_near_cap_csv_with_heavy_json_escaping_reaches_the_invoice_parser() {
+    let (t, _ws) = setup().await;
+    // A comment line of control characters stays under the 128 KiB CSV cap,
+    // but JSON escaping expands each one to six bytes (well past 2 * cap).
+    let pad = "\u{1}".repeat(MAX_INVOICE_CSV_BYTES - 64);
+    let csv = format!("category,market,volume,amount\nmarketing,Brazil,1,1\n#{pad}");
+    assert!(csv.len() <= MAX_INVOICE_CSV_BYTES);
+    assert!(serde_json::to_string(&csv).unwrap().len() > 2 * MAX_INVOICE_CSV_BYTES + 4096);
+    let r = t
+        .post(
+            Some(CUSTOMER),
+            PATH,
+            &json!({ "period": "2026-12", "currency": "USD", "csv": csv }),
+        )
+        .await;
+    assert_eq!(r.status.as_u16(), 201, "{}", r.body);
+    let created = json(&r);
+    assert_eq!(row(&created, "marketing", Some("Brazil"))["volume"], 1);
+}
+
+#[tokio::test]
 async fn typed_rows_and_period_currency_are_validated() {
     let (t, _ws) = setup().await;
     for (body, expected) in [
@@ -571,6 +753,55 @@ async fn typed_rows_and_period_currency_are_validated() {
     let (status, body) = invoice_error(&t, neither).await;
     assert_eq!(status, 400);
     assert_eq!(body, json!({ "code": "invalid_body" }));
+
+    // Exclusivity is refused before field validation.
+    let both_and_bad_period = json!({
+        "period": "2026-13", "currency": "XX",
+        "csv": "category,volume,amount\nmarketing,1,1\n",
+        "rows": [{ "category": "marketing", "volume": 1, "amount_micros": 1 }],
+    });
+    let (status, body) = invoice_error(&t, both_and_bad_period).await;
+    assert_eq!(status, 400);
+    assert_eq!(body, json!({ "code": "invalid_body" }));
+    let neither_and_bad_currency = json!({ "period": "2026-12", "currency": "XX" });
+    let (status, body) = invoice_error(&t, neither_and_bad_currency).await;
+    assert_eq!(status, 400);
+    assert_eq!(body, json!({ "code": "invalid_body" }));
+}
+
+#[tokio::test]
+async fn posting_requires_the_workspace_owner_while_reading_is_open_to_members() {
+    let (t, ws) = setup().await;
+    let body = json!({
+        "period": "2026-12",
+        "currency": "USD",
+        "rows": [{ "category": "marketing", "market": "Brazil", "volume": 10, "amount_micros": 625_000 }],
+    });
+    let created = t.post(Some(CUSTOMER), PATH, &body).await;
+    assert_eq!(created.status.as_u16(), 201, "{}", created.body);
+    let id = json(&created)["submission"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    t.db.table::<MemberRow>()
+        .put(&MemberRow {
+            workspace_id: ws,
+            user_id: CUSTOMER2_ID.to_owned(),
+            role: "member".to_owned(),
+            joined_at: T0,
+        })
+        .await
+        .unwrap();
+
+    // Any member can read, but only the owner can submit an invoice.
+    let latest = t.get(Some(CUSTOMER2), PATH).await;
+    assert_eq!(latest.status.as_u16(), 200, "{}", latest.body);
+    let by_id = t.get(Some(CUSTOMER2), &format!("{PATH}/{id}")).await;
+    assert_eq!(by_id.status.as_u16(), 200, "{}", by_id.body);
+    let denied = t.post(Some(CUSTOMER2), PATH, &body).await;
+    assert_eq!(denied.status.as_u16(), 403, "{}", denied.body);
+    assert_eq!(json(&denied), json!({ "code": "forbidden" }));
 }
 
 #[tokio::test]

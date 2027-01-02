@@ -240,7 +240,13 @@ export type BspCategory = (typeof BSP_CATEGORIES)[number];
 export const BSP_META_STATES = ["compared", "cost_not_returned", "no_data", "fx_unavailable"] as const;
 export type BspMetaState = (typeof BSP_META_STATES)[number];
 
-export const BSP_RATE_CARD_STATES = ["estimated", "unknown_market", "no_rate", "no_rate_card"] as const;
+export const BSP_RATE_CARD_STATES = [
+  "estimated",
+  "unknown_market",
+  "no_rate",
+  "no_rate_card",
+  "overflow",
+] as const;
 export type BspRateCardState = (typeof BSP_RATE_CARD_STATES)[number];
 
 export const INVOICE_PROBLEMS = [

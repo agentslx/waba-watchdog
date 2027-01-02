@@ -1485,7 +1485,7 @@
       "bsp": "Hóa đơn BSP: số tiền BSP của bạn đã tính trên hóa đơn cho danh mục và thị trường đó.",
       "meta": "Chi tiêu Meta báo cáo: số liệu phân tích của Meta cho cùng kỳ, theo danh mục và thị trường. Đôi khi Meta không trả về chi phí; khi đó so sánh sẽ nói rõ thay vì tự ước đoán.",
       "rateCard": "Ước tính bảng giá: số lượng trên hóa đơn × giá niêm yết của Meta cho thị trường và danh mục đó, dùng bảng giá có hiệu lực vào đầu kỳ. Chỉ dùng giá niêm yết: không áp dụng chiết khấu theo khối lượng hay thuế.",
-      "limits": "Các thị trường không có giá trong bảng giá được hiển thị là chưa có giá. Service không có một mức giá niêm yết duy nhất: 1.000 tin nhắn đầu tiên mỗi số điện thoại mỗi tháng được miễn phí, sau đó tính theo mức giá Utility. Khi tiền tệ khác nhau, số tiền dùng tỷ giá ECB hằng ngày vào cuối kỳ; nếu không có tỷ giá, mỗi số tiền giữ nguyên tiền tệ và không tính chênh lệch.",
+      "limits": "Các thị trường không có giá trong bảng giá được hiển thị là chưa có giá. Service không có một mức giá niêm yết duy nhất: 1.000 tin nhắn đầu tiên mỗi số điện thoại mỗi tháng được miễn phí, sau đó tính theo mức giá Utility. Khi tiền tệ khác nhau, số tiền dùng tỷ giá ECB hằng ngày vào cuối kỳ; nếu không có tỷ giá, mỗi số tiền giữ nguyên tiền tệ và không tính chênh lệch. Chi tiêu Meta báo cáo được nhóm theo ngày dương lịch địa phương của không gian làm việc, trong khi kỳ hóa đơn là tháng UTC: các ngày gần đầu hoặc cuối tháng có thể rơi vào tháng bên cạnh.",
       "advisory": "WABA Watchdog chỉ so sánh các con số bạn nhập với dữ liệu Meta báo cáo và giá niêm yết. Sản phẩm không yêu cầu hoàn tiền và không thực hiện hành động nào; hãy dùng các khoản chênh lệch để hỏi BSP của bạn về mức markup."
     },
     "table": {
@@ -1504,6 +1504,7 @@
     "notAvailable": "—",
     "notComparable": "Khác tiền tệ — không tính chênh lệch",
     "metaVolume": "Số lượng Meta: {volume}",
+    "metaVolumeGap": "Chênh lệch số lượng Meta: {gap}",
     "converted": "Quy đổi theo tỷ giá ECB ngày {date}",
     "metaStates": {
       "compared": "Đã so sánh",
@@ -1515,7 +1516,8 @@
       "estimated": "Đã ước tính",
       "unknown_market": "Thị trường chưa biết — chưa có giá",
       "no_rate": "Không có giá niêm yết — chưa có giá",
-      "no_rate_card": "Không có bảng giá cho kỳ này"
+      "no_rate_card": "Không có bảng giá cho kỳ này",
+      "overflow": "Số lượng quá lớn — chưa có giá"
     }
   }
 }

@@ -12,7 +12,7 @@
 //! | `GET /spend/admin/rate-cards`           | version history, newest date first + status  |
 //! | `POST /spend/admin/rate-cards`          | `{effective_from, csv, reason?}`: new version (201), audited |
 //! | `GET /spend/admin/rate-cards/{id}`      | one version with every Market and rate       |
-//! | `POST /spend/bsp-reconciliation`        | submit a BSP invoice (CSV or typed rows), compare it |
+//! | `POST /spend/bsp-reconciliation`        | submit a BSP invoice (Workspace owner only), compare it |
 //! | `GET /spend/bsp-reconciliation`         | latest saved submission and its comparison   |
 //! | `GET /spend/bsp-reconciliation/{id}`    | one saved submission and its comparison      |
 //!
@@ -43,8 +43,8 @@ use shared_entities::flag_catalog::{BSP_RECONCILIATION, BUDGETS};
 
 use crate::RateCardBookCache;
 use crate::domain::entities::bsp_invoice::{
-    InvoiceError, InvoiceRowInput, normalize_currency, parse_invoice_csv, parse_period,
-    validate_typed_rows,
+    InvoiceError, InvoiceRowInput, MAX_INVOICE_CSV_BYTES, normalize_currency, parse_invoice_csv,
+    parse_period, validate_typed_rows,
 };
 use crate::domain::entities::rate_card::{MAX_CSV_BYTES, Operator, RateCardBook};
 use crate::domain::frequency_cap::FrequencyCapStore;
@@ -146,8 +146,15 @@ pub fn router(state: AppState) -> Router {
         .route("/spend/bsp-reconciliation/{id}", get(get_bsp))
         .route("/spend/admin/rate-cards", get(list).post(upload))
         .route("/spend/admin/rate-cards/{id}", get(detail))
-        // The CSV plus JSON escaping; larger files fail as `invalid_body`.
-        .layer(DefaultBodyLimit::max(2 * MAX_CSV_BYTES + 4096))
+        // The CSV travels inside a JSON string. JSON escaping can expand one
+        // input byte to six (`\u00XX` for control characters), plus envelope
+        // overhead for typed rows. Keep the layer above both parsers' byte
+        // caps so the parsers answer `invalid_invoice` / `too_large` (or
+        // `invalid_body` for malformed JSON) instead of Axum rejecting a
+        // near-cap invoice before validation.
+        .layer(DefaultBodyLimit::max(
+            6 * MAX_CSV_BYTES.max(MAX_INVOICE_CSV_BYTES) + 4096,
+        ))
         .with_state(state)
 }
 
@@ -581,18 +588,38 @@ async fn get_bsp(
     }
 }
 
+async fn bsp_workspace_owner(state: &AppState, user_id: &str) -> Result<String, Response> {
+    let (ws, owner) = match state.workspaces.membership(user_id).await {
+        Ok(Some(m)) => m,
+        Ok(None) => return Err(error(StatusCode::NOT_FOUND, "workspace_not_found")),
+        Err(e) => return Err(internal(e)),
+    };
+    if !state.flags.enabled(BSP_RECONCILIATION, Some(&ws)).await {
+        return Err(error(StatusCode::FORBIDDEN, "feature_disabled"));
+    }
+    if !owner {
+        return Err(error(StatusCode::FORBIDDEN, "forbidden"));
+    }
+    Ok(ws)
+}
+
 async fn create_bsp(
     State(state): State<AppState>,
     AuthUser(user): AuthUser,
     body: Result<Json<BspInvoiceBody>, JsonRejection>,
 ) -> Response {
-    let ws = match bsp_workspace(&state, user.id.as_str()).await {
+    let ws = match bsp_workspace_owner(&state, user.id.as_str()).await {
         Ok(ws) => ws,
         Err(r) => return r,
     };
     let body = match json_body(body) {
         Ok(b) => b,
         Err(r) => return r,
+    };
+    let (csv, typed_rows) = match (body.csv, body.rows) {
+        (Some(csv), None) => (Some(csv), None),
+        (None, Some(rows)) => (None, Some(rows)),
+        _ => return error(StatusCode::BAD_REQUEST, "invalid_body"),
     };
     let period = match parse_period(&body.period) {
         Some(p) => p,
@@ -612,7 +639,7 @@ async fn create_bsp(
             });
         }
     };
-    let rows = match (body.csv, body.rows) {
+    let rows = match (csv, typed_rows) {
         (Some(csv), None) => match parse_invoice_csv(&csv) {
             Ok(rows) => rows,
             Err(e) => return invoice_error(e),
@@ -624,7 +651,7 @@ async fn create_bsp(
                 Err(e) => return invoice_error(e),
             }
         }
-        _ => return error(StatusCode::BAD_REQUEST, "invalid_body"),
+        _ => unreachable!("exclusivity checked above"),
     };
     let invoice = match submit_invoice(
         state.bsp.as_ref(),

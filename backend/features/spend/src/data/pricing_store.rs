@@ -70,6 +70,8 @@ impl MetaBreakdownRow {
     }
 }
 
+/// Merges new slices by exact market and category strings. A Market renamed
+/// between polls keeps one slice under each spelling (no rename merge).
 fn merge_breakdown(target: &mut Vec<MetaBreakdownRow>, adds: &[MetaBreakdownAdd]) {
     for add in adds {
         if let Some(existing) = target

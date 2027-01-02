@@ -3,8 +3,9 @@
 //!
 //! - Meta-Reported Spend: volume always; cost when Meta returned it. Meta
 //!   slices stored per Category and Market are matched to the invoice row.
-//!   Missing cost is an honest `cost_not_returned`; no matching slice is
-//!   `no_data`.
+//!   Meta's `authentication_international` Category is folded into the
+//!   invoice's Authentication slice (volume and cost together). Missing cost
+//!   is an honest `cost_not_returned`; no matching slice is `no_data`.
 //! - Rate Card: volume x list rate of the Market and Category in the version
 //!   effective at the start of the invoice period (UTC month). Unknown
 //!   Market, missing rate (including Service, which has no Rate Card column)
@@ -100,6 +101,8 @@ pub enum RateCardComparisonState {
     UnknownMarket,
     NoRate,
     NoRateCard,
+    /// The list rate exists, but rate x volume overflows and cannot be priced.
+    Overflow,
 }
 
 impl RateCardComparisonState {
@@ -109,6 +112,7 @@ impl RateCardComparisonState {
             Self::UnknownMarket => "unknown_market",
             Self::NoRate => "no_rate",
             Self::NoRateCard => "no_rate_card",
+            Self::Overflow => "overflow",
         }
     }
 }
@@ -240,7 +244,12 @@ fn compare_meta(
     let mut by_currency: BTreeMap<String, CurrencyAcc> = BTreeMap::new();
     for day in meta_rows {
         for slice in &day.breakdown {
-            if !slice.category.eq_ignore_ascii_case(row.category.as_str()) {
+            let category_matches = slice.category.eq_ignore_ascii_case(row.category.as_str())
+                || (row.category == InvoiceCategory::Authentication
+                    && slice
+                        .category
+                        .eq_ignore_ascii_case("authentication_international"));
+            if !category_matches {
                 continue;
             }
             if let Some(market) = &row.market
@@ -383,7 +392,19 @@ fn compare_rate_card(
             gap_percent: None,
         };
     };
-    let estimate = rate_micros.saturating_mul(row.volume);
+    let Some(estimate) = rate_micros.checked_mul(row.volume) else {
+        return RateCardComparison {
+            state: RateCardComparisonState::Overflow,
+            rate_micros: Some(rate_micros),
+            rate_currency: Some(market.currency.clone()),
+            estimate_micros: None,
+            currency: None,
+            converted: false,
+            rate_date: None,
+            gap_micros: None,
+            gap_percent: None,
+        };
+    };
     let conv = convert(fx_rate, invoice_currency, &market.currency, estimate);
     let comparable = conv.currency.eq_ignore_ascii_case(invoice_currency);
     RateCardComparison {

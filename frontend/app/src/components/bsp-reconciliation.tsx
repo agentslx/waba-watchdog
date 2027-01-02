@@ -108,6 +108,10 @@ function MetaCell({ row }: { row: BspComparisonRow }) {
     meta.volume !== null
       ? t("metaVolume", { volume: formatNumber(locale, meta.volume) })
       : null;
+  const volumeGap =
+    meta.volume_gap !== null
+      ? t("metaVolumeGap", { gap: formatNumber(locale, meta.volume_gap) })
+      : null;
   if (meta.state === "compared" && meta.cost_micros !== null && meta.currency) {
     return (
       <div className="space-y-1">
@@ -115,6 +119,9 @@ function MetaCell({ row }: { row: BspComparisonRow }) {
           <bdi>{money(locale, meta.cost_micros, meta.currency)}</bdi>
         </span>
         {volume ? <span className="block text-xs text-muted-foreground">{volume}</span> : null}
+        {volumeGap ? (
+          <span className="block text-xs text-muted-foreground">{volumeGap}</span>
+        ) : null}
         {meta.converted && meta.rate_date ? (
           <span className="block text-xs text-muted-foreground">
             {t("converted", { date: meta.rate_date })}
@@ -127,6 +134,9 @@ function MetaCell({ row }: { row: BspComparisonRow }) {
     <div className="space-y-1">
       <span className="text-foreground">{t(`metaStates.${meta.state}`)}</span>
       {volume ? <span className="block text-xs text-muted-foreground">{volume}</span> : null}
+      {volumeGap ? (
+        <span className="block text-xs text-muted-foreground">{volumeGap}</span>
+      ) : null}
     </div>
   );
 }
@@ -168,13 +178,15 @@ function GapCell({
 }) {
   const t = useTranslations("bspReconciliation");
   const locale = useLocale();
-  if (gapMicros !== null && gapPercent !== null) {
+  if (gapMicros !== null) {
     const tone: "warning" | "success" | "neutral" =
       gapMicros > 0 ? "warning" : gapMicros < 0 ? "success" : "neutral";
     return (
       <Badge tone={tone} className="flex-col items-start gap-0 whitespace-normal">
         <bdi className="tabular-nums">{money(locale, gapMicros, invoiceCurrency)}</bdi>
-        <bdi className="tabular-nums">{formatPercent(locale, gapPercent)}</bdi>
+        <bdi className="tabular-nums">
+          {gapPercent !== null ? formatPercent(locale, gapPercent) : t("notAvailable")}
+        </bdi>
       </Badge>
     );
   }

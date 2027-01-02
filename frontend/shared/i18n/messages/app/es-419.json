@@ -1485,7 +1485,7 @@
       "bsp": "Factura del BSP: el monto que cobró tu BSP en la factura para esa categoría y mercado.",
       "meta": "Gasto informado por Meta: lo que informan las estadísticas de Meta para el mismo período, por categoría y mercado. A veces Meta no devuelve el costo; en ese caso la comparación lo indica en lugar de suponerlo.",
       "rateCard": "Estimación con la tabla de tarifas: volumen de la factura × tarifa de lista de Meta para ese mercado y categoría, con la tabla de tarifas vigente al inicio del período. Solo tarifas de lista: no se aplican descuentos por volumen ni impuestos.",
-      "limits": "Los mercados sin precio en la tabla de tarifas aparecen como sin tarifa. Service no tiene una tarifa de lista única: los primeros 1.000 mensajes por número de teléfono al mes son gratuitos y luego se cobran a la tarifa de Utility. Cuando las monedas difieren, los montos usan la tasa diaria del BCE al cierre del período; sin tasa, cada monto queda en su moneda y no se calcula la diferencia.",
+      "limits": "Los mercados sin precio en la tabla de tarifas aparecen como sin tarifa. Service no tiene una tarifa de lista única: los primeros 1.000 mensajes por número de teléfono al mes son gratuitos y luego se cobran a la tarifa de Utility. Cuando las monedas difieren, los montos usan la tasa diaria del BCE al cierre del período; sin tasa, cada monto queda en su moneda y no se calcula la diferencia. El gasto informado por Meta se agrupa por el día calendario local de tu espacio de trabajo, mientras que el período de la factura es un mes UTC: los días cercanos al inicio o al final del mes pueden caer en el mes vecino.",
       "advisory": "WABA Watchdog solo compara los números que ingresaste con los datos informados por Meta y los precios de lista. No exige reembolsos ni realiza ninguna acción; usa las diferencias para consultar a tu BSP sobre el margen."
     },
     "table": {
@@ -1504,6 +1504,7 @@
     "notAvailable": "—",
     "notComparable": "Moneda distinta — sin diferencia",
     "metaVolume": "Volumen de Meta: {volume}",
+    "metaVolumeGap": "Diferencia de volumen de Meta: {gap}",
     "converted": "Convertido con la tasa del BCE del {date}",
     "metaStates": {
       "compared": "Comparado",
@@ -1515,7 +1516,8 @@
       "estimated": "Estimado",
       "unknown_market": "Mercado desconocido — sin tarifa",
       "no_rate": "Sin tarifa de lista — sin tarifa",
-      "no_rate_card": "Sin tabla de tarifas para este período"
+      "no_rate_card": "Sin tabla de tarifas para este período",
+      "overflow": "Volumen demasiado grande — sin tarifa"
     }
   }
 }

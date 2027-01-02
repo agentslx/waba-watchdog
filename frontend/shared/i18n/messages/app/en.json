@@ -1485,7 +1485,7 @@
       "bsp": "BSP invoice: the amount your BSP charged on the invoice for that Category and Market.",
       "meta": "Meta-Reported Spend: what Meta's analytics report for the same period, by Category and Market. Meta sometimes does not return cost; then the comparison says so instead of guessing.",
       "rateCard": "Rate Card estimate: invoice volume × Meta's list rate for that Market and Category, using the Rate Card effective at the start of the period. List rates only: volume tiers and taxes are not applied.",
-      "limits": "Markets without a Rate Card price show as unpriced. Service has no single list rate: the first 1,000 messages per Phone Number each month are free, then billed at the Utility rate. When currencies differ, amounts use the daily ECB rate at the end of the period; without a rate, amounts stay in their own currency and no gap is calculated.",
+      "limits": "Markets without a Rate Card price show as unpriced. Service has no single list rate: the first 1,000 messages per Phone Number each month are free, then billed at the Utility rate. When currencies differ, amounts use the daily ECB rate at the end of the period; without a rate, amounts stay in their own currency and no gap is calculated. Meta-Reported Spend is grouped by the local calendar day of your Workspace, while the invoice period is a UTC month: days near the start or end of the month can fall on the neighbouring month.",
       "advisory": "WABA Watchdog only compares the numbers you enter with Meta's reported data and list prices. It does not demand refunds or take any action; use the gaps to ask your BSP about the markup."
     },
     "table": {
@@ -1504,6 +1504,7 @@
     "notAvailable": "—",
     "notComparable": "Different currency — no gap",
     "metaVolume": "Meta volume: {volume}",
+    "metaVolumeGap": "Meta volume gap: {gap}",
     "converted": "Converted at the {date} ECB rate",
     "metaStates": {
       "compared": "Compared",
@@ -1515,7 +1516,8 @@
       "estimated": "Estimated",
       "unknown_market": "Unknown Market — unpriced",
       "no_rate": "No list rate — unpriced",
-      "no_rate_card": "No Rate Card for this period"
+      "no_rate_card": "No Rate Card for this period",
+      "overflow": "Volume too large — unpriced"
     }
   }
 }

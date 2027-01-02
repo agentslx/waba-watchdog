@@ -1485,7 +1485,7 @@
       "bsp": "Faktur BSP: jumlah yang ditagihkan BSP Anda di faktur untuk kategori dan pasar tersebut.",
       "meta": "Pengeluaran yang dilaporkan Meta: yang dilaporkan analitik Meta untuk periode yang sama, per kategori dan pasar. Terkadang Meta tidak mengembalikan biaya; dalam hal itu perbandingan menyebutkannya alih-alih menebak.",
       "rateCard": "Estimasi tabel tarif: volume faktur × tarif daftar Meta untuk pasar dan kategori tersebut, memakai tabel tarif yang berlaku di awal periode. Hanya tarif daftar: diskon volume dan pajak tidak diterapkan.",
-      "limits": "Pasar tanpa harga di tabel tarif ditampilkan sebagai tanpa harga. Service tidak memiliki satu tarif daftar: 1.000 pesan pertama per nomor telepon setiap bulan gratis, lalu ditagihkan dengan tarif Utility. Jika mata uang berbeda, jumlah memakai kurs harian ECB pada akhir periode; tanpa kurs, setiap jumlah tetap dalam mata uangnya dan selisih tidak dihitung.",
+      "limits": "Pasar tanpa harga di tabel tarif ditampilkan sebagai tanpa harga. Service tidak memiliki satu tarif daftar: 1.000 pesan pertama per nomor telepon setiap bulan gratis, lalu ditagihkan dengan tarif Utility. Jika mata uang berbeda, jumlah memakai kurs harian ECB pada akhir periode; tanpa kurs, setiap jumlah tetap dalam mata uangnya dan selisih tidak dihitung. Pengeluaran yang dilaporkan Meta dikelompokkan menurut hari kalender lokal ruang kerja Anda, sedangkan periode faktur adalah bulan UTC: hari di dekat awal atau akhir bulan dapat jatuh ke bulan sebelahnya.",
       "advisory": "WABA Watchdog hanya membandingkan angka yang Anda masukkan dengan data yang dilaporkan Meta dan harga daftar. Produk ini tidak menuntut pengembalian dana atau mengambil tindakan apa pun; gunakan selisihnya untuk menanyakan markup kepada BSP Anda."
     },
     "table": {
@@ -1504,6 +1504,7 @@
     "notAvailable": "—",
     "notComparable": "Mata uang berbeda — tanpa selisih",
     "metaVolume": "Volume Meta: {volume}",
+    "metaVolumeGap": "Selisih volume Meta: {gap}",
     "converted": "Dikonversi dengan kurs ECB {date}",
     "metaStates": {
       "compared": "Dibandingkan",
@@ -1515,7 +1516,8 @@
       "estimated": "Diperkirakan",
       "unknown_market": "Pasar tidak dikenal — tanpa harga",
       "no_rate": "Tidak ada tarif daftar — tanpa harga",
-      "no_rate_card": "Tidak ada tabel tarif untuk periode ini"
+      "no_rate_card": "Tidak ada tabel tarif untuk periode ini",
+      "overflow": "Volume terlalu besar — tanpa harga"
     }
   }
 }

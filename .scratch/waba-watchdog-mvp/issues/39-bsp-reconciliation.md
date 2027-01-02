@@ -58,6 +58,22 @@ Spec: `.scratch/waba-watchdog-mvp/spec.md`
    honest states, FX notes and advisory-only copy), all 6 locales. A 403
    `feature_disabled` shows the not-available state. Added to smoke `PAGES`.
 
+**Review fixes (agent):**
+
+- **POST is owner-only (F2).** `POST /spend/bsp-reconciliation` now requires the Workspace
+  owner (other members get 403 `forbidden`); both `GET` routes stay open to any member. The
+  frontend mock mirrors the owner check.
+- **International Authentication folds into Authentication (F3).** Meta-Reported Spend slices
+  with `authentication_international` are folded into the invoice's Authentication row during
+  comparison (volume and cost aggregate together), because BSP invoices have one Authentication
+  Category and no matching international row.
+- **Other review fixes.** Gap amount renders when the percent is undefined (zero reference),
+  boundary-day disclosure added to `explain.limits` in all 6 locales, `volume_gap` rendered
+  beside Meta volume, legacy meta rows without breakdown tested, body limit widened for JSON
+  escaping (6x cap + 4096), exclusivity checked before field validation, Rate Card
+  multiplication overflow reports `overflow` (unpriced) instead of clamping, and the
+  merge-by-market-name comment added.
+
 **Files:**
 
 - `backend/features/spend/src/domain/entities/meta_spend.rs`

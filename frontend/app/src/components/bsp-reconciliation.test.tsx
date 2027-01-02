@@ -111,6 +111,8 @@ describe("BspReconciliation", { timeout: 30_000 }, () => {
     expect(within(marketing).getByText(formatCurrency("en", 62.5, "USD"))).toBeVisible();
     expect(within(marketing).getByText(formatCurrency("en", 7.5, "USD"))).toBeVisible();
     expect(within(marketing).getByText(formatPercent("en", 0.12))).toBeVisible();
+    expect(within(marketing).getByText(m.metaVolume.replace("{volume}", "1,000"))).toBeVisible();
+    expect(within(marketing).getByText(m.metaVolumeGap.replace("{gap}", "0"))).toBeVisible();
 
     const utility = rows[2]!;
     expect(within(utility).getByText(m.metaStates.cost_not_returned)).toBeVisible();
@@ -125,6 +127,31 @@ describe("BspReconciliation", { timeout: 30_000 }, () => {
 
     // The stored submission is loaded again on a new visit.
     expect(api.profile(EMAIL)?.workspace.currency).toBe("USD");
+  });
+
+  it("shows the gap amount with a dash percent when the Meta reference cost is zero", async () => {
+    renderSignedIn();
+    const user = userEvent.setup();
+    await screen.findByRole("heading", { name: m.step1.title, level: 2 });
+    await user.type(screen.getByLabelText(m.fields.period), "2026-12");
+    await user.click(screen.getByLabelText(m.mode.typed));
+    await user.click(screen.getByRole("button", { name: m.next }));
+    expect(await screen.findByRole("heading", { name: m.step2.typedTitle, level: 2 })).toBeVisible();
+
+    // Default row: marketing, no Market, 0 messages, $10.00 charged.
+    await user.type(screen.getByLabelText(label(m.typed.volume, 1)), "0");
+    await user.type(screen.getByLabelText(label(m.typed.amount, 1)), "10.00");
+    await user.click(screen.getByRole("button", { name: m.submit }));
+
+    const table = await screen.findByRole("table", { name: m.table.label });
+    const rows = within(table).getAllByRole("row");
+    expect(rows).toHaveLength(2);
+    const cells = within(rows[1]!).getAllByRole("cell");
+    // Meta cost is 0 (compared), so the gap amount must show even though the
+    // percentage is undefined.
+    expect(within(cells[3]!).getByText(money(0))).toBeVisible();
+    expect(within(cells[4]!).getByText(money(10))).toBeVisible();
+    expect(within(cells[4]!).getByText(m.notAvailable)).toBeVisible();
   });
 
   it("validates the CSV and shows the line of a refused file, then compares a valid upload", async () => {

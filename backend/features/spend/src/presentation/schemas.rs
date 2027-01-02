@@ -453,7 +453,7 @@ impl From<crate::domain::usecases::bsp_reconciliation::MetaComparison> for BspMe
 
 #[derive(Serialize)]
 pub struct BspRateCardJson {
-    /// `estimated` | `unknown_market` | `no_rate` | `no_rate_card`.
+    /// `estimated` | `unknown_market` | `no_rate` | `no_rate_card` | `overflow`.
     pub state: &'static str,
     pub rate_micros: Option<i64>,
     pub rate_currency: Option<String>,

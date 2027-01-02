@@ -1010,14 +1010,14 @@ function validateMockInvoice(
   body: Partial<BspInvoiceRequest> | null,
 ): { rows: MockBspInvoiceRow[]; period: string; currency: string } | { status: 400; body: Record<string, unknown> } {
   if (!body) return { status: 400, body: { code: "invalid_body" } };
+  const hasCsv = body.csv !== undefined && body.csv !== null;
+  const hasRows = body.rows !== undefined && body.rows !== null;
+  if (hasCsv === hasRows) return { status: 400, body: { code: "invalid_body" } };
   const period = typeof body.period === "string" ? body.period.trim() : "";
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period) || Number(period.slice(0, 4)) < 2020)
     return bspProblem(0, "period");
   const currency = typeof body.currency === "string" ? body.currency.trim().toUpperCase() : "";
   if (!/^[A-Z]{3}$/.test(currency)) return bspProblem(0, "currency");
-  const hasCsv = body.csv !== undefined && body.csv !== null;
-  const hasRows = body.rows !== undefined && body.rows !== null;
-  if (hasCsv === hasRows) return { status: 400, body: { code: "invalid_body" } };
   const rows: MockBspInvoiceRow[] = [];
   const seen = new Set<string>();
   const pushRow = (
@@ -2038,6 +2038,7 @@ export class MockApi {
         const profile = this.authed(request);
         if (profile instanceof Response) return profile;
         if (!this.features.bsp_reconciliation) return error(403, "feature_disabled");
+        if (profile.member.role !== "owner") return error(403, "forbidden");
         const failed = this.spendFailureResponse();
         if (failed) return failed;
         const sent = (await request.json().catch(() => null)) as Partial<BspInvoiceRequest> | null;
