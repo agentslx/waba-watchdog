@@ -837,7 +837,9 @@
     "threshold_invalid_value": "Este valor no está permitido para este umbral.",
     "invalid_budget_amount": "Introduce un presupuesto diario mayor que cero.",
     "invalid_waba": "Elige un WABA válido.",
-    "invalid_budget_scope": "Elige Workspace o WABA para el presupuesto."
+    "invalid_budget_scope": "Elige Workspace o WABA para el presupuesto.",
+    "invalid_invoice": "Revisa las filas de la factura e inténtalo de nuevo.",
+    "not_found": "No encontramos eso."
   },
   "onboarding": {
     "title": "Configura tu espacio de trabajo",
@@ -1394,5 +1396,126 @@
     "costUnknownVolume": "Impacto de costo desconocido: aún no se conoce el volumen de la plantilla.",
     "costUnknownGap": "Impacto de costo desconocido: no hay una diferencia de precio de la Rate Card para estas categorías.",
     "costConverted": "Convertido a {currency} con la tasa FX del {date}."
+  },
+  "bspReconciliation": {
+    "title": "Conciliación con el BSP",
+    "description": "Compara la factura de tu BSP con el gasto informado por Meta y la tabla de tarifas de Meta, por categoría y mercado.",
+    "open": "Abrir Conciliación con el BSP",
+    "back": "Volver a Gasto estimado",
+    "loading": "Cargando Conciliación con el BSP…",
+    "retry": "Intentar de nuevo",
+    "loadFailed": "No se pudo cargar la Conciliación con el BSP",
+    "disabledTitle": "La Conciliación con el BSP no está disponible",
+    "disabledBody": "Esta función no está disponible para tu espacio de trabajo en este momento.",
+    "stepOf": "Paso {current} de {total}",
+    "step1": {
+      "title": "Período, moneda y forma de ingreso",
+      "description": "Elige el mes de la factura y la moneda en que se facturó; luego sube un archivo CSV o escribe los totales."
+    },
+    "fields": {
+      "period": "Período de la factura (mes UTC)",
+      "periodHint": "El mes UTC que cubre la factura, por ejemplo 2027-01.",
+      "currency": "Moneda de la factura",
+      "currencyHint": "La moneda en que facturó tu BSP.",
+      "periodRequired": "Ingresa un mes válido con el formato AAAA-MM.",
+      "currencyRequired": "Elige una moneda."
+    },
+    "mode": {
+      "label": "¿Cómo quieres ingresar la factura?",
+      "upload": "Subir un archivo CSV",
+      "typed": "Escribir los totales"
+    },
+    "next": "Continuar",
+    "step2": {
+      "uploadTitle": "Sube el CSV de la factura",
+      "uploadDescription": "Usa una fila de encabezado con category,market,volume,amount. La columna Market es opcional: también funciona category,volume,amount.",
+      "typedTitle": "Escribe los totales de la factura",
+      "typedDescription": "Agrega una fila por cada categoría y mercado de la factura. Incluye el mercado cuando lo tengas; sin mercado, la estimación de la tabla de tarifas aparece como sin tarifa.",
+      "back": "Atrás"
+    },
+    "submit": "Comparar factura",
+    "submitting": "Comparando…",
+    "csv": {
+      "label": "Archivo CSV de la factura",
+      "hint": "Máximo 128 KB. La categoría es Marketing, Utility, Authentication o Service. Deja Market vacío (o usa *) para un total combinado. El monto es un decimal en la moneda de la factura.",
+      "format": "Encabezado de ejemplo: category,market,volume,amount",
+      "fileRequired": "Elige un archivo CSV.",
+      "line": "Línea {line}: {problem}",
+      "problems": {
+        "too_large": "El archivo es demasiado grande (máximo 128 KB).",
+        "header": "El encabezado debe ser category,market,volume,amount o category,volume,amount.",
+        "columns": "Esta línea no tiene la cantidad de columnas esperada.",
+        "category": "Usa Marketing, Utility, Authentication o Service.",
+        "market": "Escribe un nombre de mercado de hasta 80 caracteres o déjalo vacío.",
+        "volume": "El volumen debe ser un número entero de 0 o más.",
+        "amount": "El monto debe ser un decimal de 0 o más con hasta 6 decimales.",
+        "duplicate_row": "Esta categoría y mercado ya aparece en otra línea.",
+        "no_rows": "Agrega al menos una fila de factura.",
+        "too_many_rows": "Demasiadas filas (máximo 500).",
+        "period": "Ingresa un mes válido con el formato AAAA-MM.",
+        "currency": "Ingresa un código de moneda de 3 letras."
+      }
+    },
+    "typed": {
+      "rowsLabel": "Filas de la factura",
+      "rowLabel": "Fila de la factura {number}",
+      "category": "Categoría, fila {number}",
+      "market": "Mercado, fila {number}",
+      "marketPlaceholder": "Opcional, por ejemplo Brasil",
+      "volume": "Volumen, fila {number}",
+      "amount": "Monto cobrado, fila {number}",
+      "amountPlaceholder": "0.00",
+      "remove": "Eliminar fila {number}",
+      "add": "Agregar fila",
+      "invalidRow": "Revisa la fila {number}: el volumen debe ser un número entero y el monto un decimal con hasta 6 decimales."
+    },
+    "step3": {
+      "title": "Resultado de la comparación",
+      "description": "Cada fila compara lo que cobró tu BSP con el gasto informado por Meta y la estimación de la tabla de tarifas para la misma categoría y mercado."
+    },
+    "again": "Nueva comparación",
+    "submission": {
+      "period": "Período",
+      "currency": "Moneda de la factura",
+      "submittedAt": "Enviado",
+      "rows": "Filas"
+    },
+    "explain": {
+      "title": "Cómo leer esta comparación",
+      "bsp": "Factura del BSP: el monto que cobró tu BSP en la factura para esa categoría y mercado.",
+      "meta": "Gasto informado por Meta: lo que informan las estadísticas de Meta para el mismo período, por categoría y mercado. A veces Meta no devuelve el costo; en ese caso la comparación lo indica en lugar de suponerlo.",
+      "rateCard": "Estimación con la tabla de tarifas: volumen de la factura × tarifa de lista de Meta para ese mercado y categoría, con la tabla de tarifas vigente al inicio del período. Solo tarifas de lista: no se aplican descuentos por volumen ni impuestos.",
+      "limits": "Los mercados sin precio en la tabla de tarifas aparecen como sin tarifa. Service no tiene una tarifa de lista única: los primeros 1.000 mensajes por número de teléfono al mes son gratuitos y luego se cobran a la tarifa de Utility. Cuando las monedas difieren, los montos usan la tasa diaria del BCE al cierre del período; sin tasa, cada monto queda en su moneda y no se calcula la diferencia.",
+      "advisory": "WABA Watchdog solo compara los números que ingresaste con los datos informados por Meta y los precios de lista. No exige reembolsos ni realiza ninguna acción; usa las diferencias para consultar a tu BSP sobre el margen."
+    },
+    "table": {
+      "title": "Comparación de facturas",
+      "label": "Comparación de la factura del BSP",
+      "category": "Categoría",
+      "market": "Mercado",
+      "volume": "Volumen",
+      "bsp": "Factura del BSP",
+      "meta": "Gasto informado por Meta",
+      "metaGap": "Diferencia vs Meta",
+      "rateCard": "Estimación con la tabla de tarifas",
+      "rateCardGap": "Diferencia vs tabla de tarifas"
+    },
+    "allMarkets": "Todos los mercados",
+    "notAvailable": "—",
+    "notComparable": "Moneda distinta — sin diferencia",
+    "metaVolume": "Volumen de Meta: {volume}",
+    "converted": "Convertido con la tasa del BCE del {date}",
+    "metaStates": {
+      "compared": "Comparado",
+      "cost_not_returned": "Meta no devolvió el costo",
+      "no_data": "Sin datos de Meta",
+      "fx_unavailable": "No se pudieron combinar las monedas"
+    },
+    "rateCardStates": {
+      "estimated": "Estimado",
+      "unknown_market": "Mercado desconocido — sin tarifa",
+      "no_rate": "Sin tarifa de lista — sin tarifa",
+      "no_rate_card": "Sin tabla de tarifas para este período"
+    }
   }
 }

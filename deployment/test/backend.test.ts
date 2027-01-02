@@ -427,6 +427,7 @@ describe("domain list", () => {
       connected_waba: "read",
       coverage_watermark: "readwrite",
       meta_reported_spend: "readwrite",
+      bsp_invoice: "readwrite",
       budget: "readwrite",
       budget_fired: "readwrite",
       alert_threshold_default: "read",

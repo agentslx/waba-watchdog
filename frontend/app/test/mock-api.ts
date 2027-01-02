@@ -105,6 +105,14 @@ import type { Finding, LintRequest, LintResult, LintReview, LintUsage, ReviewFai
 import type { AppealDraft, AppealPack } from "../src/lib/appeal-api";
 import type { AnalyticsConsent, TemplateDetail } from "../src/lib/templates-api";
 import type { AlertDetail, AlertThreshold, AlertType, Channel, ChannelTest, ThresholdValue } from "../src/lib/alerts-api";
+import type {
+  BspComparison,
+  BspComparisonRow,
+  BspInvoiceRequest,
+  BspInvoiceRowInput,
+  BspRateCardComparison,
+  InvoiceProblem,
+} from "../src/lib/spend-api";
 
 const body = (text: string, extra: object[] = []) => [{ type: "BODY", text }, ...extra];
 
@@ -415,6 +423,7 @@ export const MOCK_FEATURES = {
   tech_provider: false,
   appeal_pack: true,
   appeal_pack_ai_text: true,
+  bsp_reconciliation: true,
   alerts: true,
   quality_monitoring: true,
   budgets: true,
@@ -577,6 +586,8 @@ const SPEND_BREAKDOWN_API = /^https?:\/\/[^/]+\/spend\/breakdown(\?.*)?$/;
 // Spend (ticket 31): daily Meta vs estimate comparison.
 const SPEND_RECONCILE_API = /^https?:\/\/[^/]+\/spend\/reconcile(\?.*)?$/;
 const SPEND_BUDGETS_API = /^https?:\/\/[^/]+\/spend\/budgets$/;
+const SPEND_BSP_API = /^https?:\/\/[^/]+\/spend\/bsp-reconciliation(\?.*)?$/;
+const SPEND_BSP_ID_API = /^https?:\/\/[^/]+\/spend\/bsp-reconciliation\/[^/?]+$/;
 const SPEND_DIMENSIONS = ["waba", "phone", "market", "category"] as const;
 type SpendDimension = (typeof SPEND_DIMENSIONS)[number];
 const SPEND_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -761,6 +772,327 @@ function decodeDevToken(header: string | null): TokenClaims | null {
   }
 }
 
+/** Fixed time of mock BSP invoice submissions. */
+const MOCK_BSP_TIME = 1_798_600_000;
+const BSP_CATEGORY_VALUES = ["marketing", "utility", "authentication", "service"] as const;
+const BSP_MARKET_RATES: Record<string, Partial<Record<(typeof BSP_CATEGORY_VALUES)[number], number>>> = {
+  brazil: { marketing: 62_500, utility: 6_800, authentication: 6_800 },
+  india: { marketing: 11_800, utility: 1_400 },
+};
+const BSP_MAX_CSV_BYTES = 128 * 1024;
+
+interface MockBspInvoiceRow {
+  category: (typeof BSP_CATEGORY_VALUES)[number];
+  market: string | null;
+  volume: number;
+  amount_micros: number;
+}
+
+function bspGapPercent(amount: number, reference: number): number | null {
+  const gap = amount - reference;
+  if (reference === 0) return gap === 0 ? 0 : null;
+  return gap / reference;
+}
+
+function bspComparisonRow(row: MockBspInvoiceRow, currency: string): BspComparisonRow {
+  const inInvoiceCurrency = currency === "USD";
+  const comparable = (amount: number, reference: number) => ({
+    currency: "USD",
+    converted: false,
+    rate_date: null,
+    gap_micros: inInvoiceCurrency ? amount - reference : null,
+    gap_percent: inInvoiceCurrency ? bspGapPercent(amount, reference) : null,
+  });
+  const market = row.market ? BSP_MARKET_RATES[row.market.trim().toLowerCase()] : undefined;
+  const rate = market?.[row.category];
+  const metaVolume = row.volume;
+  let meta: BspComparisonRow["meta"];
+  let rateCard: BspRateCardComparison;
+  if (row.category === "service") {
+    meta = {
+      state: "no_data",
+      volume: null,
+      volume_gap: null,
+      cost_micros: null,
+      currency: null,
+      converted: false,
+      rate_date: null,
+      gap_micros: null,
+      gap_percent: null,
+    };
+    rateCard = {
+      state: "no_rate",
+      rate_micros: null,
+      rate_currency: "USD",
+      estimate_micros: null,
+      currency: null,
+      converted: false,
+      rate_date: null,
+      gap_micros: null,
+      gap_percent: null,
+    };
+  } else if (row.market === null) {
+    const perMessage = row.category === "marketing" ? 60_000 : 3_400;
+    const cost = perMessage * row.volume;
+    meta = {
+      state: "compared",
+      volume: metaVolume,
+      volume_gap: 0,
+      cost_micros: cost,
+      currency: "USD",
+      ...(() => {
+        const c = comparable(row.amount_micros, cost);
+        return {
+          converted: c.converted,
+          rate_date: c.rate_date,
+          gap_micros: c.gap_micros,
+          gap_percent: c.gap_percent,
+        };
+      })(),
+    };
+    rateCard = {
+      state: "unknown_market",
+      rate_micros: null,
+      rate_currency: null,
+      estimate_micros: null,
+      currency: null,
+      converted: false,
+      rate_date: null,
+      gap_micros: null,
+      gap_percent: null,
+    };
+  } else if (!market || rate === undefined) {
+    meta = {
+      state: "no_data",
+      volume: null,
+      volume_gap: null,
+      cost_micros: null,
+      currency: null,
+      converted: false,
+      rate_date: null,
+      gap_micros: null,
+      gap_percent: null,
+    };
+    rateCard = market
+      ? {
+          state: "no_rate",
+          rate_micros: null,
+          rate_currency: "USD",
+          estimate_micros: null,
+          currency: null,
+          converted: false,
+          rate_date: null,
+          gap_micros: null,
+          gap_percent: null,
+        }
+      : {
+          state: "unknown_market",
+          rate_micros: null,
+          rate_currency: null,
+          estimate_micros: null,
+          currency: null,
+          converted: false,
+          rate_date: null,
+          gap_micros: null,
+          gap_percent: null,
+        };
+  } else if (row.category === "utility" && row.market.trim().toLowerCase() === "brazil") {
+    meta = {
+      state: "cost_not_returned",
+      volume: metaVolume,
+      volume_gap: 0,
+      cost_micros: null,
+      currency: null,
+      converted: false,
+      rate_date: null,
+      gap_micros: null,
+      gap_percent: null,
+    };
+    const estimate = rate * row.volume;
+    const c = comparable(row.amount_micros, estimate);
+    rateCard = {
+      state: "estimated",
+      rate_micros: rate,
+      rate_currency: "USD",
+      estimate_micros: estimate,
+      currency: c.currency,
+      converted: c.converted,
+      rate_date: c.rate_date,
+      gap_micros: c.gap_micros,
+      gap_percent: c.gap_percent,
+    };
+  } else {
+    const cost = Math.round(rate * 0.96) * row.volume;
+    const c = comparable(row.amount_micros, cost);
+    meta = {
+      state: "compared",
+      volume: metaVolume,
+      volume_gap: 0,
+      cost_micros: cost,
+      currency: "USD",
+      converted: c.converted,
+      rate_date: c.rate_date,
+      gap_micros: c.gap_micros,
+      gap_percent: c.gap_percent,
+    };
+    const estimate = rate * row.volume;
+    const r = comparable(row.amount_micros, estimate);
+    rateCard = {
+      state: "estimated",
+      rate_micros: rate,
+      rate_currency: "USD",
+      estimate_micros: estimate,
+      currency: r.currency,
+      converted: r.converted,
+      rate_date: r.rate_date,
+      gap_micros: r.gap_micros,
+      gap_percent: r.gap_percent,
+    };
+  }
+  return {
+    category: row.category,
+    market: row.market,
+    volume: row.volume,
+    bsp_amount_micros: row.amount_micros,
+    meta,
+    rate_card: rateCard,
+  };
+}
+
+function splitMockCsv(line: string): string[] | null {
+  const out: string[] = [];
+  let cur = "";
+  let quoted = false;
+  let atStart = true;
+  for (let i = 0; i < line.length; i += 1) {
+    const c = line[i]!;
+    if (quoted) {
+      if (c === '"' && line[i + 1] === '"') {
+        cur += '"';
+        i += 1;
+      } else if (c === '"') {
+        quoted = false;
+        if (i + 1 < line.length && line[i + 1] !== ",") return null;
+      } else cur += c;
+      continue;
+    }
+    if (c === '"' && atStart) {
+      quoted = true;
+      atStart = false;
+    } else if (c === '"') return null;
+    else if (c === ",") {
+      out.push(cur);
+      cur = "";
+      atStart = true;
+    } else {
+      cur += c;
+      atStart = false;
+    }
+  }
+  if (quoted) return null;
+  out.push(cur);
+  return out;
+}
+
+function parseMockAmount(text: string): number | null {
+  const s = text.trim();
+  if (!/^\d+(\.\d{1,6})?$/.test(s)) return null;
+  const [whole, frac = ""] = s.split(".");
+  const micros = Number(whole) * 1_000_000 + Number((frac + "000000").slice(0, 6));
+  return Number.isSafeInteger(micros) ? micros : null;
+}
+
+function bspProblem(line: number, problem: InvoiceProblem) {
+  return { status: 400 as const, body: { code: "invalid_invoice", line, problem } };
+}
+
+function validateMockInvoice(
+  body: Partial<BspInvoiceRequest> | null,
+): { rows: MockBspInvoiceRow[]; period: string; currency: string } | { status: 400; body: Record<string, unknown> } {
+  if (!body) return { status: 400, body: { code: "invalid_body" } };
+  const period = typeof body.period === "string" ? body.period.trim() : "";
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period) || Number(period.slice(0, 4)) < 2020)
+    return bspProblem(0, "period");
+  const currency = typeof body.currency === "string" ? body.currency.trim().toUpperCase() : "";
+  if (!/^[A-Z]{3}$/.test(currency)) return bspProblem(0, "currency");
+  const hasCsv = body.csv !== undefined && body.csv !== null;
+  const hasRows = body.rows !== undefined && body.rows !== null;
+  if (hasCsv === hasRows) return { status: 400, body: { code: "invalid_body" } };
+  const rows: MockBspInvoiceRow[] = [];
+  const seen = new Set<string>();
+  const pushRow = (
+    rawCategory: string,
+    rawMarket: string | null,
+    volume: number,
+    amount: number,
+    line: number,
+  ): { status: 400; body: Record<string, unknown> } | null => {
+    const category = rawCategory.trim().toLowerCase() as MockBspInvoiceRow["category"];
+    if (!(BSP_CATEGORY_VALUES as readonly string[]).includes(category)) return bspProblem(line, "category");
+    const marketText = (rawMarket ?? "").trim();
+    if (marketText.length > 80 || Array.from(marketText).some((ch) => ch.charCodeAt(0) < 32))
+      return bspProblem(line, "market");
+    const market = !marketText || marketText === "*" ? null : marketText;
+    if (!Number.isInteger(volume) || volume < 0) return bspProblem(line, "volume");
+    if (!Number.isInteger(amount) || amount < 0) return bspProblem(line, "amount");
+    const key = `${category}:${market?.toLowerCase() ?? ""}`;
+    if (seen.has(key)) return bspProblem(line, "duplicate_row");
+    seen.add(key);
+    if (rows.length >= 500) return bspProblem(line, "too_many_rows");
+    rows.push({ category, market, volume, amount_micros: amount });
+    return null;
+  };
+  if (hasCsv) {
+    const text = String(body.csv);
+    if (text.length > BSP_MAX_CSV_BYTES) return bspProblem(0, "too_large");
+    const lines = text
+      .replace(/^\uFEFF/, "")
+      .split("\n")
+      .map((l, i) => ({ line: i + 1, text: l.replace(/\r$/, "") }))
+      .filter(({ text: l }) => l.trim() !== "" && !l.trimStart().startsWith("#"));
+    const header = lines.shift();
+    if (!header) return bspProblem(1, "header");
+    const fields = splitMockCsv(header.text);
+    const names = fields?.map((f) => f.trim().toLowerCase());
+    const four =
+      names?.length === 4 &&
+      names[0] === "category" &&
+      names[1] === "market" &&
+      names[2] === "volume" &&
+      names[3] === "amount";
+    const three =
+      names?.length === 3 && names[0] === "category" && names[1] === "volume" && names[2] === "amount";
+    if (!four && !three) return bspProblem(header.line, "header");
+    for (const { line, text: raw } of lines) {
+      const f = splitMockCsv(raw);
+      if (!f || f.length !== (four ? 4 : 3)) return bspProblem(line, "columns");
+      const category = f[0]!;
+      const market = four ? f[1]! : null;
+      const volumeText = (four ? f[2]! : f[1]!).trim();
+      const amountText = (four ? f[3]! : f[2]!).trim();
+      const volume = /^\d{1,18}$/.test(volumeText) ? Number(volumeText) : NaN;
+      const amount = parseMockAmount(amountText);
+      const problem =
+        pushRow(category, market, volume, amount ?? NaN, line);
+      if (problem) return problem;
+    }
+    if (rows.length === 0) return bspProblem(header.line, "no_rows");
+    return { rows, period, currency };
+  }
+  for (const raw of body.rows as BspInvoiceRowInput[]) {
+    const problem = pushRow(
+      typeof raw?.category === "string" ? raw.category : "",
+      typeof raw?.market === "string" ? raw.market : null,
+      typeof raw?.volume === "number" ? raw.volume : NaN,
+      typeof raw?.amount_micros === "number" ? raw.amount_micros : NaN,
+      0,
+    );
+    if (problem) return problem;
+  }
+  if (rows.length === 0) return bspProblem(0, "no_rows");
+  return { rows, period, currency };
+}
+
 export class MockApi {
   /** The `auth` API: codes, users, the refresh-cookie session. */
   readonly auth = new MockAuthApi();
@@ -789,6 +1121,10 @@ export class MockApi {
   /** Estimated Spend (ticket 29): on until a test calls `setSpendEmpty`. */
   private spendEmpty = false;
   private spendFailure: { status: number; code: string } | null = null;
+  /** Latest BSP Reconciliation comparison per Workspace id. */
+  private readonly bsp = new Map<string, BspComparison>();
+  private readonly bspById = new Map<string, BspComparison>();
+  private bspSeq = 0;
   /** Daily Budgets (ticket 32) per Workspace id. */
   private readonly budgets = new Map<string, { workspace: number | null; wabas: Map<string, number> }>();
   /** AI appeal texts per `<workspace>:<template>:<revision>`. */
@@ -1677,6 +2013,53 @@ export class MockApi {
       }),
       // Spend (ticket 29): no feature flag (core product, like the backend);
       // `today` falls back to the Workspace Currency when nothing is billed yet.
+      // BSP Reconciliation (ticket 39): the backend's flag, validation and
+      // comparison states over a small fixed rate table.
+      http.get(SPEND_BSP_API, ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        if (!this.features.bsp_reconciliation) return error(403, "feature_disabled");
+        const failed = this.spendFailureResponse();
+        if (failed) return failed;
+        const latest = this.bsp.get(profile.workspace.id);
+        return latest ? HttpResponse.json(latest) : error(404, "not_found");
+      }),
+      http.get(SPEND_BSP_ID_API, ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        if (!this.features.bsp_reconciliation) return error(403, "feature_disabled");
+        const failed = this.spendFailureResponse();
+        if (failed) return failed;
+        const id = decodeURIComponent(new URL(request.url).pathname.split("/").pop() ?? "");
+        const found = this.bspById.get(`${profile.workspace.id}:${id}`);
+        return found ? HttpResponse.json(found) : error(404, "not_found");
+      }),
+      http.post(SPEND_BSP_API, async ({ request }) => {
+        const profile = this.authed(request);
+        if (profile instanceof Response) return profile;
+        if (!this.features.bsp_reconciliation) return error(403, "feature_disabled");
+        const failed = this.spendFailureResponse();
+        if (failed) return failed;
+        const sent = (await request.json().catch(() => null)) as Partial<BspInvoiceRequest> | null;
+        const parsed = validateMockInvoice(sent);
+        if ("status" in parsed) return HttpResponse.json(parsed.body, { status: parsed.status });
+        this.bspSeq += 1;
+        const id = `bsp-${String(this.bspSeq).padStart(4, "0")}`;
+        const comparison: BspComparison = {
+          submission: {
+            id,
+            period: parsed.period,
+            currency: parsed.currency,
+            submitted_at: MOCK_BSP_TIME,
+            submitted_by: profile.user.id,
+            row_count: parsed.rows.length,
+          },
+          rows: parsed.rows.map((row) => bspComparisonRow(row, parsed.currency)),
+        };
+        this.bsp.set(profile.workspace.id, comparison);
+        this.bspById.set(`${profile.workspace.id}:${id}`, comparison);
+        return HttpResponse.json(comparison, { status: 201 });
+      }),
       http.get(SPEND_TODAY_API, ({ request }) => {
         const profile = this.authed(request);
         if (profile instanceof Response) return profile;

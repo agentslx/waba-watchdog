@@ -1,7 +1,7 @@
 //! `spend` Lambda (product-only, ADR-0008): Rate Card, the pricing engine
 //! (ticket 28), Estimated Spend (ticket 29) and Meta-Reported Spend /
-//! `pricing_analytics` polling with daily reconcile (ticket 31). Later: FX,
-//! Budgets, BSP Reconciliation.
+//! `pricing_analytics` polling with daily reconcile (ticket 31), FX (ticket
+//! 30), Budgets (ticket 32) and BSP Reconciliation (ticket 39).
 //!
 //! - Pricing engine: `domain::usecases::price_message::price_message`
 //!   (pure) over `RateCardBook`, loaded with [`load_rate_cards`].
@@ -35,6 +35,7 @@ use infra_db::Db;
 use infra_event_bus::{EventBus, EventHandler};
 use infra_meta_graph::GraphClient;
 
+use crate::data::bsp_store::DbBspInvoices;
 use crate::data::budget_store::{BusBudgetSignals, DbBudgetThresholds, DbBudgets};
 use crate::data::builtin_rate_cards::BUILTIN_RATE_CARDS;
 use crate::data::frequency_cap_store::DbFrequencyCapStore;
@@ -133,6 +134,7 @@ fn state(infra: &Infra) -> AppState {
     AppState {
         rate_cards: Arc::new(DbRateCards::new(db.clone())),
         spend: Arc::new(DbSpendStore::new(db.clone())),
+        bsp: Arc::new(DbBspInvoices::new(db.clone())),
         fx: Arc::new(DbFxRates::new(db.clone())),
         pricing: Arc::new(DbPricingStore::new(db.clone())),
         workspaces: Arc::new(DirectoryInfo::new(db.clone())),

@@ -259,6 +259,31 @@ async fn polling_waba_prices_meta_volume_and_both_modes_store_meta_spend() {
         .unwrap();
     assert_eq!(polling.volume, 167);
     assert_eq!(polling.cost_micros, Some(5_310_000));
+    // Ticket 39: the same day also keeps the Market and Category split.
+    let slice = |market: &str, category: &str| {
+        polling
+            .breakdown
+            .iter()
+            .find(|b| b.market == market && b.category == category)
+            .unwrap_or_else(|| panic!("no breakdown {market}/{category}: {:?}", polling.breakdown))
+    };
+    let marketing = slice("Brazil", "marketing");
+    assert_eq!(marketing.volume, 100);
+    assert_eq!(marketing.cost_micros, Some(5_000_000));
+    let utility = slice("Brazil", "utility");
+    assert_eq!((utility.volume, utility.cost_micros), (50, Some(250_000)));
+    let unknown_category = slice("Brazil", "unknown");
+    assert_eq!(
+        (unknown_category.volume, unknown_category.cost_micros),
+        (5, Some(50_000))
+    );
+    let unknown_market = slice("unknown", "marketing");
+    assert_eq!(
+        (unknown_market.volume, unknown_market.cost_micros),
+        (2, Some(10_000))
+    );
+    let service = slice("Brazil", "service");
+    assert_eq!((service.volume, service.cost_micros), (10, Some(0)));
     let webhook = meta_days
         .iter()
         .find(|d| d.waba_id == WEBHOOK_WABA)

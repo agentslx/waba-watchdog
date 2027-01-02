@@ -362,3 +362,169 @@ impl BudgetsJson {
         }
     }
 }
+
+// ---------------------------------------------------------------------------
+// BSP Reconciliation API (ticket 39).
+// ---------------------------------------------------------------------------
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BspInvoiceBody {
+    /// UTC month `YYYY-MM`.
+    pub period: String,
+    /// ISO 4217 invoice currency.
+    pub currency: String,
+    /// CSV text, or typed `rows` (exactly one of the two).
+    #[serde(default)]
+    pub csv: Option<String>,
+    #[serde(default)]
+    pub rows: Option<Vec<BspInvoiceRowBody>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BspInvoiceRowBody {
+    pub category: String,
+    #[serde(default)]
+    pub market: Option<String>,
+    pub volume: i64,
+    pub amount_micros: i64,
+}
+
+impl From<BspInvoiceRowBody> for crate::domain::entities::bsp_invoice::InvoiceRowInput {
+    fn from(r: BspInvoiceRowBody) -> Self {
+        Self {
+            category: r.category,
+            market: r.market,
+            volume: r.volume,
+            amount_micros: r.amount_micros,
+        }
+    }
+}
+
+/// 400 body of a refused invoice (`invalid_invoice`).
+#[derive(Serialize)]
+pub struct InvoiceErrorJson {
+    pub code: &'static str,
+    /// 1-based CSV line; 0 = whole submission or a typed row.
+    pub line: usize,
+    pub problem: &'static str,
+}
+
+#[derive(Serialize)]
+pub struct BspSubmissionJson {
+    pub id: String,
+    pub period: String,
+    pub currency: String,
+    pub submitted_at: i64,
+    pub submitted_by: String,
+    pub row_count: usize,
+}
+
+#[derive(Serialize)]
+pub struct BspMetaJson {
+    /// `compared` | `cost_not_returned` | `no_data` | `fx_unavailable`.
+    pub state: &'static str,
+    pub volume: Option<i64>,
+    pub volume_gap: Option<i64>,
+    pub cost_micros: Option<i64>,
+    pub currency: Option<String>,
+    pub converted: bool,
+    pub rate_date: Option<String>,
+    pub gap_micros: Option<i64>,
+    pub gap_percent: Option<f64>,
+}
+
+impl From<crate::domain::usecases::bsp_reconciliation::MetaComparison> for BspMetaJson {
+    fn from(m: crate::domain::usecases::bsp_reconciliation::MetaComparison) -> Self {
+        Self {
+            state: m.state.as_str(),
+            volume: m.volume,
+            volume_gap: m.volume_gap,
+            cost_micros: m.cost_micros,
+            currency: m.currency,
+            converted: m.converted,
+            rate_date: m.rate_date,
+            gap_micros: m.gap_micros,
+            gap_percent: m.gap_percent,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct BspRateCardJson {
+    /// `estimated` | `unknown_market` | `no_rate` | `no_rate_card`.
+    pub state: &'static str,
+    pub rate_micros: Option<i64>,
+    pub rate_currency: Option<String>,
+    pub estimate_micros: Option<i64>,
+    pub currency: Option<String>,
+    pub converted: bool,
+    pub rate_date: Option<String>,
+    pub gap_micros: Option<i64>,
+    pub gap_percent: Option<f64>,
+}
+
+impl From<crate::domain::usecases::bsp_reconciliation::RateCardComparison> for BspRateCardJson {
+    fn from(r: crate::domain::usecases::bsp_reconciliation::RateCardComparison) -> Self {
+        Self {
+            state: r.state.as_str(),
+            rate_micros: r.rate_micros,
+            rate_currency: r.rate_currency,
+            estimate_micros: r.estimate_micros,
+            currency: r.currency,
+            converted: r.converted,
+            rate_date: r.rate_date,
+            gap_micros: r.gap_micros,
+            gap_percent: r.gap_percent,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct BspComparisonRowJson {
+    pub category: &'static str,
+    pub market: Option<String>,
+    pub volume: i64,
+    pub bsp_amount_micros: i64,
+    pub meta: BspMetaJson,
+    pub rate_card: BspRateCardJson,
+}
+
+impl From<crate::domain::usecases::bsp_reconciliation::ComparisonRow> for BspComparisonRowJson {
+    fn from(r: crate::domain::usecases::bsp_reconciliation::ComparisonRow) -> Self {
+        Self {
+            category: r.category.as_str(),
+            market: r.market,
+            volume: r.volume,
+            bsp_amount_micros: r.bsp_amount_micros,
+            meta: r.meta.into(),
+            rate_card: r.rate_card.into(),
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct BspComparisonJson {
+    pub submission: BspSubmissionJson,
+    pub rows: Vec<BspComparisonRowJson>,
+}
+
+impl BspComparisonJson {
+    pub fn new(
+        invoice: crate::domain::entities::bsp_invoice::BspInvoice,
+        rows: Vec<crate::domain::usecases::bsp_reconciliation::ComparisonRow>,
+    ) -> Self {
+        Self {
+            submission: BspSubmissionJson {
+                id: invoice.id,
+                period: invoice.period,
+                currency: invoice.currency,
+                submitted_at: invoice.created_at,
+                submitted_by: invoice.created_by,
+                row_count: invoice.rows.len(),
+            },
+            rows: rows.into_iter().map(BspComparisonRowJson::from).collect(),
+        }
+    }
+}

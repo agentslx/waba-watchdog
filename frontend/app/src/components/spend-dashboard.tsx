@@ -30,6 +30,7 @@ import {
   type SpendToday,
   type SpendTotals,
 } from "@/lib/spend-api";
+import { BspReconciliationCard } from "./bsp-reconciliation";
 
 const codeOf = (e: unknown): SpendErrorCode => (e instanceof SpendApiError ? e.code : "generic");
 
@@ -158,6 +159,7 @@ export function SpendDashboard() {
 
   return (
     <div className="space-y-6">
+      <BspReconciliationCard />
       <Callout tone="info" icon={<Info className="size-5" />} role="status">
         {t("estimateNote")}
       </Callout>

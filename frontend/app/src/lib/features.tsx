@@ -20,6 +20,7 @@ export type FeatureName =
   | "tech_provider"
   | "appeal_pack"
   | "appeal_pack_ai_text"
+  | "bsp_reconciliation"
   | "alerts"
   | "quality_monitoring"
   | "budgets"
