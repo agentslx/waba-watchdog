@@ -423,6 +423,8 @@ export const domains: DomainSpec[] = [
       connected_waba: "read",
       coverage_watermark: "readwrite",
       meta_reported_spend: "readwrite",
+      // BSP invoice submissions (ticket 39).
+      bsp_invoice: "readwrite",
       // Daily Budgets and once-per-day threshold markers (ticket 32).
       budget: "readwrite",
       budget_fired: "readwrite",

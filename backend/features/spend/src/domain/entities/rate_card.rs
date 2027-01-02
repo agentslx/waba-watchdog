@@ -443,7 +443,7 @@ pub fn parse_rate_card_csv(text: &str) -> Result<Vec<MarketRates>, CsvError> {
 }
 
 /// Splits one CSV line; `None` on a broken quote.
-fn fields(line: &str) -> Option<Vec<String>> {
+pub(crate) fn fields(line: &str) -> Option<Vec<String>> {
     let mut out = Vec::new();
     let mut cur = String::new();
     let mut chars = line.chars().peekable();

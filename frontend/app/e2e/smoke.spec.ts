@@ -14,6 +14,7 @@ const PAGES = [
   { path: "templates/view/", section: "templateDetail", nav: "templates" },
   { path: "templates/appeal/", section: "appealPack", nav: "templates" },
   { path: "spend/", section: "spend", nav: "spend" },
+  { path: "spend/reconciliation/", section: "bspReconciliation", nav: "spend" },
   { path: "plan/", section: "plan", nav: "plan" },
   { path: "plan/pricing/", section: "pricing", nav: "plan" },
   { path: "settings/", section: "settings", nav: "settings" },

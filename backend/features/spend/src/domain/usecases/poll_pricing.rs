@@ -20,8 +20,8 @@ use crate::domain::entities::meta_spend::{
 };
 use crate::domain::entities::rate_card::{Category, RateCardBook};
 use crate::domain::repositories::{
-    AnalyticsPoint, DayAdd, Dimension, MetaDayAdd, PricingAnalyticsGraph, PricingStore,
-    PricingTargets, RepoError, WorkspaceInfo, WorkspaceSettingsInfo,
+    AnalyticsPoint, DayAdd, Dimension, MetaBreakdownAdd, MetaDayAdd, PricingAnalyticsGraph,
+    PricingStore, PricingTargets, RepoError, WorkspaceInfo, WorkspaceSettingsInfo,
 };
 use crate::domain::usecases::bill_message::{local_date, normalize_pricing_value};
 use crate::domain::usecases::budgets::{BudgetDeps, evaluate_after_spend};
@@ -214,6 +214,7 @@ pub fn aggregate_points(
     let store_cost = meta_currency.is_some();
     let currency = meta_currency.unwrap_or(&settings.currency).to_owned();
     let mut meta: BTreeMap<(String, String), MetaBucket> = BTreeMap::new();
+    let mut breakdown: BTreeMap<(String, String, String, String), MetaBucket> = BTreeMap::new();
     let mut day_adds: Vec<DayAdd> = Vec::new();
 
     for point in points {
@@ -236,6 +237,31 @@ pub fn aggregate_points(
         if store_cost && let Some(cost) = point.cost_micros {
             meta_bucket.cost_micros += cost;
             meta_bucket.cost_returned = true;
+        }
+        let meta_category = point
+            .pricing_category
+            .as_deref()
+            .and_then(Category::from_meta)
+            .map(Category::as_str)
+            .unwrap_or(UNKNOWN);
+        let meta_market = market_name(book, point.start, point.country.as_deref())
+            .unwrap_or_else(|| UNKNOWN.into());
+        let b = breakdown
+            .entry((
+                date.clone(),
+                currency.clone(),
+                meta_market,
+                meta_category.to_owned(),
+            ))
+            .or_insert(MetaBucket {
+                volume: 0,
+                cost_micros: 0,
+                cost_returned: false,
+            });
+        b.volume += point.volume;
+        if store_cost && let Some(cost) = point.cost_micros {
+            b.cost_micros += cost;
+            b.cost_returned = true;
         }
         if !mode.polling_only() {
             continue;
@@ -267,12 +293,26 @@ pub fn aggregate_points(
 
     let meta_adds = meta
         .into_iter()
-        .map(|((date, currency), bucket)| MetaDayAdd {
-            date,
-            currency,
-            volume: bucket.volume,
-            cost_micros: bucket.cost_micros,
-            cost_returned: bucket.cost_returned,
+        .map(|((date, currency), bucket)| {
+            let slices = breakdown
+                .iter()
+                .filter(|((d, c, _, _), _)| *d == date && *c == currency)
+                .map(|((_, _, market, category), b)| MetaBreakdownAdd {
+                    market: market.clone(),
+                    category: category.clone(),
+                    volume: b.volume,
+                    cost_micros: b.cost_micros,
+                    cost_returned: b.cost_returned,
+                })
+                .collect();
+            MetaDayAdd {
+                date,
+                currency,
+                volume: bucket.volume,
+                cost_micros: bucket.cost_micros,
+                cost_returned: bucket.cost_returned,
+                breakdown: slices,
+            }
         })
         .collect();
     (meta_adds, day_adds)

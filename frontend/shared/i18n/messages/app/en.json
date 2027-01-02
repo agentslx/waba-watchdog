@@ -837,7 +837,9 @@
     "threshold_invalid_value": "This value is not allowed for this threshold.",
     "invalid_budget_amount": "Enter a daily Budget greater than zero.",
     "invalid_waba": "Choose a valid WABA.",
-    "invalid_budget_scope": "Choose Workspace or WABA for the Budget."
+    "invalid_budget_scope": "Choose Workspace or WABA for the Budget.",
+    "invalid_invoice": "Check the invoice rows and try again.",
+    "not_found": "We couldn't find that."
   },
   "onboarding": {
     "title": "Set up your Workspace",
@@ -1394,5 +1396,128 @@
     "costUnknownVolume": "Cost impact unknown: Template volume is not known yet.",
     "costUnknownGap": "Cost impact unknown: no Rate Card price gap is available for these Categories.",
     "costConverted": "Converted to {currency} with the FX rate of {date}."
+  },
+  "bspReconciliation": {
+    "title": "BSP Reconciliation",
+    "description": "Compare your BSP invoice with Meta-Reported Spend and Meta's Rate Card, by Category and Market.",
+    "open": "Open BSP Reconciliation",
+    "back": "Back to Estimated Spend",
+    "loading": "Loading BSP Reconciliation…",
+    "retry": "Try again",
+    "loadFailed": "Your BSP Reconciliation couldn't be loaded",
+    "disabledTitle": "BSP Reconciliation is not available",
+    "disabledBody": "This feature is not available for your Workspace right now.",
+    "stepOf": "Step {current} of {total}",
+    "step1": {
+      "title": "Period, currency and entry mode",
+      "description": "Choose the month the invoice covers and the currency it is billed in, then upload a CSV file or type the totals."
+    },
+    "fields": {
+      "period": "Invoice period (UTC month)",
+      "periodHint": "The UTC month the invoice covers, for example 2027-01.",
+      "currency": "Invoice currency",
+      "currencyHint": "The currency your BSP billed in.",
+      "periodRequired": "Enter a valid month in the format YYYY-MM.",
+      "currencyRequired": "Choose a currency."
+    },
+    "mode": {
+      "label": "How do you want to enter the invoice?",
+      "upload": "Upload a CSV file",
+      "typed": "Type the totals"
+    },
+    "next": "Continue",
+    "step2": {
+      "uploadTitle": "Upload the invoice CSV",
+      "uploadDescription": "Use a header row with category,market,volume,amount. The Market column is optional: category,volume,amount also works.",
+      "typedTitle": "Type the invoice totals",
+      "typedDescription": "Add one row per Category and Market on the invoice. Add the Market when you have it; without a Market, the Rate Card estimate is shown as unpriced.",
+      "back": "Back"
+    },
+    "submit": "Compare invoice",
+    "submitting": "Comparing…",
+    "csv": {
+      "label": "Invoice CSV file",
+      "hint": "Max 128 KB. Category is Marketing, Utility, Authentication or Service. Leave Market empty (or use *) for a combined total. Amount is a decimal in the invoice currency.",
+      "format": "Example header: category,market,volume,amount",
+      "fileRequired": "Choose a CSV file.",
+      "line": "Line {line}: {problem}",
+      "problems": {
+        "too_large": "The file is too large (max 128 KB).",
+        "header": "The header must be category,market,volume,amount or category,volume,amount.",
+        "columns": "This line does not have the expected number of columns.",
+        "category": "Use Marketing, Utility, Authentication or Service.",
+        "market": "Enter a Market name of up to 80 characters, or leave it empty.",
+        "volume": "Volume must be a whole number of 0 or more.",
+        "amount": "Amount must be a decimal of 0 or more with up to 6 decimals.",
+        "duplicate_row": "This Category and Market is already on another line.",
+        "no_rows": "Add at least one invoice row.",
+        "too_many_rows": "Too many rows (max 500).",
+        "period": "Enter a valid month in the format YYYY-MM.",
+        "currency": "Enter a 3-letter currency code."
+      }
+    },
+    "typed": {
+      "rowsLabel": "Invoice rows",
+      "rowLabel": "Invoice row {number}",
+      "category": "Category, row {number}",
+      "market": "Market, row {number}",
+      "marketPlaceholder": "Optional, for example Brazil",
+      "volume": "Volume, row {number}",
+      "amount": "Charged amount, row {number}",
+      "amountPlaceholder": "0.00",
+      "remove": "Remove row {number}",
+      "add": "Add row",
+      "invalidRow": "Check row {number}: volume must be a whole number and amount a decimal with up to 6 decimals."
+    },
+    "step3": {
+      "title": "Comparison result",
+      "description": "Each row compares what your BSP charged with Meta-Reported Spend and the Rate Card estimate for the same Category and Market."
+    },
+    "again": "New comparison",
+    "submission": {
+      "period": "Period",
+      "currency": "Invoice currency",
+      "submittedAt": "Submitted",
+      "rows": "Rows"
+    },
+    "explain": {
+      "title": "How to read this comparison",
+      "bsp": "BSP invoice: the amount your BSP charged on the invoice for that Category and Market.",
+      "meta": "Meta-Reported Spend: what Meta's analytics report for the same period, by Category and Market. Meta sometimes does not return cost; then the comparison says so instead of guessing.",
+      "rateCard": "Rate Card estimate: invoice volume × Meta's list rate for that Market and Category, using the Rate Card effective at the start of the period. List rates only: volume tiers and taxes are not applied.",
+      "limits": "Markets without a Rate Card price show as unpriced. Service has no single list rate: the first 1,000 messages per Phone Number each month are free, then billed at the Utility rate. When currencies differ, amounts use the daily ECB rate at the end of the period; without a rate, amounts stay in their own currency and no gap is calculated. Meta-Reported Spend is grouped by the local calendar day of your Workspace, while the invoice period is a UTC month: days near the start or end of the month can fall on the neighbouring month.",
+      "advisory": "WABA Watchdog only compares the numbers you enter with Meta's reported data and list prices. It does not demand refunds or take any action; use the gaps to ask your BSP about the markup."
+    },
+    "table": {
+      "title": "Invoice comparison",
+      "label": "BSP invoice comparison",
+      "category": "Category",
+      "market": "Market",
+      "volume": "Volume",
+      "bsp": "BSP invoice",
+      "meta": "Meta-Reported Spend",
+      "metaGap": "Gap vs Meta",
+      "rateCard": "Rate Card estimate",
+      "rateCardGap": "Gap vs Rate Card"
+    },
+    "allMarkets": "All Markets",
+    "notAvailable": "—",
+    "notComparable": "Different currency — no gap",
+    "metaVolume": "Meta volume: {volume}",
+    "metaVolumeGap": "Meta volume gap: {gap}",
+    "converted": "Converted at the {date} ECB rate",
+    "metaStates": {
+      "compared": "Compared",
+      "cost_not_returned": "Meta did not return cost",
+      "no_data": "No Meta data",
+      "fx_unavailable": "Currencies could not be combined"
+    },
+    "rateCardStates": {
+      "estimated": "Estimated",
+      "unknown_market": "Unknown Market — unpriced",
+      "no_rate": "No list rate — unpriced",
+      "no_rate_card": "No Rate Card for this period",
+      "overflow": "Volume too large — unpriced"
+    }
   }
 }

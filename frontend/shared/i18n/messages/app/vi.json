@@ -837,7 +837,9 @@
     "threshold_invalid_value": "Giá trị này không được phép cho ngưỡng này.",
     "invalid_budget_amount": "Nhập ngân sách hằng ngày lớn hơn không.",
     "invalid_waba": "Chọn một WABA hợp lệ.",
-    "invalid_budget_scope": "Chọn Workspace hoặc WABA cho ngân sách."
+    "invalid_budget_scope": "Chọn Workspace hoặc WABA cho ngân sách.",
+    "invalid_invoice": "Kiểm tra các dòng hóa đơn và thử lại.",
+    "not_found": "Không tìm thấy nội dung đó."
   },
   "onboarding": {
     "title": "Thiết lập không gian làm việc",
@@ -1394,5 +1396,128 @@
     "costUnknownVolume": "Chưa biết tác động chi phí: chưa có số lượng tin nhắn của Template.",
     "costUnknownGap": "Chưa biết tác động chi phí: không có chênh lệch giá Rate Card cho các danh mục này.",
     "costConverted": "Đã quy đổi sang {currency} theo tỷ giá FX ngày {date}."
+  },
+  "bspReconciliation": {
+    "title": "Đối soát BSP",
+    "description": "So sánh hóa đơn BSP của bạn với chi tiêu Meta báo cáo và bảng giá của Meta, theo danh mục và thị trường.",
+    "open": "Mở Đối soát BSP",
+    "back": "Quay lại Chi tiêu ước tính",
+    "loading": "Đang tải Đối soát BSP…",
+    "retry": "Thử lại",
+    "loadFailed": "Không thể tải Đối soát BSP",
+    "disabledTitle": "Đối soát BSP không khả dụng",
+    "disabledBody": "Tính năng này hiện chưa khả dụng cho không gian làm việc của bạn.",
+    "stepOf": "Bước {current}/{total}",
+    "step1": {
+      "title": "Kỳ, tiền tệ và cách nhập",
+      "description": "Chọn tháng hóa đơn bao gồm và loại tiền được lập hóa đơn, sau đó tải tệp CSV lên hoặc nhập tổng số."
+    },
+    "fields": {
+      "period": "Kỳ hóa đơn (tháng UTC)",
+      "periodHint": "Tháng UTC mà hóa đơn bao gồm, ví dụ 2027-01.",
+      "currency": "Tiền tệ hóa đơn",
+      "currencyHint": "Loại tiền mà BSP của bạn đã lập hóa đơn.",
+      "periodRequired": "Nhập tháng hợp lệ theo định dạng YYYY-MM.",
+      "currencyRequired": "Chọn một loại tiền."
+    },
+    "mode": {
+      "label": "Bạn muốn nhập hóa đơn theo cách nào?",
+      "upload": "Tải lên tệp CSV",
+      "typed": "Nhập tổng số"
+    },
+    "next": "Tiếp tục",
+    "step2": {
+      "uploadTitle": "Tải lên CSV hóa đơn",
+      "uploadDescription": "Dùng hàng tiêu đề category,market,volume,amount. Cột Market là tùy chọn: category,volume,amount cũng được.",
+      "typedTitle": "Nhập tổng số hóa đơn",
+      "typedDescription": "Thêm một dòng cho mỗi danh mục và thị trường trên hóa đơn. Điền thị trường khi có; nếu không có thị trường, ước tính bảng giá sẽ hiển thị là chưa có giá.",
+      "back": "Quay lại"
+    },
+    "submit": "So sánh hóa đơn",
+    "submitting": "Đang so sánh…",
+    "csv": {
+      "label": "Tệp CSV hóa đơn",
+      "hint": "Tối đa 128 KB. Danh mục là Marketing, Utility, Authentication hoặc Service. Để trống Market (hoặc dùng *) cho tổng gộp. Số tiền là số thập phân theo tiền tệ hóa đơn.",
+      "format": "Tiêu đề ví dụ: category,market,volume,amount",
+      "fileRequired": "Chọn một tệp CSV.",
+      "line": "Dòng {line}: {problem}",
+      "problems": {
+        "too_large": "Tệp quá lớn (tối đa 128 KB).",
+        "header": "Tiêu đề phải là category,market,volume,amount hoặc category,volume,amount.",
+        "columns": "Dòng này không có đủ số cột như yêu cầu.",
+        "category": "Dùng Marketing, Utility, Authentication hoặc Service.",
+        "market": "Nhập tên thị trường tối đa 80 ký tự, hoặc để trống.",
+        "volume": "Số lượng phải là số nguyên từ 0 trở lên.",
+        "amount": "Số tiền phải là số thập phân từ 0 trở lên, tối đa 6 chữ số thập phân.",
+        "duplicate_row": "Danh mục và thị trường này đã có ở một dòng khác.",
+        "no_rows": "Thêm ít nhất một dòng hóa đơn.",
+        "too_many_rows": "Quá nhiều dòng (tối đa 500).",
+        "period": "Nhập tháng hợp lệ theo định dạng YYYY-MM.",
+        "currency": "Nhập mã tiền tệ gồm 3 chữ cái."
+      }
+    },
+    "typed": {
+      "rowsLabel": "Các dòng hóa đơn",
+      "rowLabel": "Dòng hóa đơn {number}",
+      "category": "Danh mục, dòng {number}",
+      "market": "Thị trường, dòng {number}",
+      "marketPlaceholder": "Tùy chọn, ví dụ Brazil",
+      "volume": "Số lượng, dòng {number}",
+      "amount": "Số tiền đã tính, dòng {number}",
+      "amountPlaceholder": "0.00",
+      "remove": "Xóa dòng {number}",
+      "add": "Thêm dòng",
+      "invalidRow": "Kiểm tra dòng {number}: số lượng phải là số nguyên và số tiền là số thập phân tối đa 6 chữ số."
+    },
+    "step3": {
+      "title": "Kết quả so sánh",
+      "description": "Mỗi dòng so sánh số tiền BSP của bạn đã tính với chi tiêu Meta báo cáo và ước tính bảng giá cho cùng danh mục và thị trường."
+    },
+    "again": "So sánh mới",
+    "submission": {
+      "period": "Kỳ",
+      "currency": "Tiền tệ hóa đơn",
+      "submittedAt": "Thời gian gửi",
+      "rows": "Số dòng"
+    },
+    "explain": {
+      "title": "Cách đọc so sánh này",
+      "bsp": "Hóa đơn BSP: số tiền BSP của bạn đã tính trên hóa đơn cho danh mục và thị trường đó.",
+      "meta": "Chi tiêu Meta báo cáo: số liệu phân tích của Meta cho cùng kỳ, theo danh mục và thị trường. Đôi khi Meta không trả về chi phí; khi đó so sánh sẽ nói rõ thay vì tự ước đoán.",
+      "rateCard": "Ước tính bảng giá: số lượng trên hóa đơn × giá niêm yết của Meta cho thị trường và danh mục đó, dùng bảng giá có hiệu lực vào đầu kỳ. Chỉ dùng giá niêm yết: không áp dụng chiết khấu theo khối lượng hay thuế.",
+      "limits": "Các thị trường không có giá trong bảng giá được hiển thị là chưa có giá. Service không có một mức giá niêm yết duy nhất: 1.000 tin nhắn đầu tiên mỗi số điện thoại mỗi tháng được miễn phí, sau đó tính theo mức giá Utility. Khi tiền tệ khác nhau, số tiền dùng tỷ giá ECB hằng ngày vào cuối kỳ; nếu không có tỷ giá, mỗi số tiền giữ nguyên tiền tệ và không tính chênh lệch. Chi tiêu Meta báo cáo được nhóm theo ngày dương lịch địa phương của không gian làm việc, trong khi kỳ hóa đơn là tháng UTC: các ngày gần đầu hoặc cuối tháng có thể rơi vào tháng bên cạnh.",
+      "advisory": "WABA Watchdog chỉ so sánh các con số bạn nhập với dữ liệu Meta báo cáo và giá niêm yết. Sản phẩm không yêu cầu hoàn tiền và không thực hiện hành động nào; hãy dùng các khoản chênh lệch để hỏi BSP của bạn về mức markup."
+    },
+    "table": {
+      "title": "So sánh hóa đơn",
+      "label": "So sánh hóa đơn BSP",
+      "category": "Danh mục",
+      "market": "Thị trường",
+      "volume": "Số lượng",
+      "bsp": "Hóa đơn BSP",
+      "meta": "Chi tiêu Meta báo cáo",
+      "metaGap": "Chênh lệch với Meta",
+      "rateCard": "Ước tính bảng giá",
+      "rateCardGap": "Chênh lệch với bảng giá"
+    },
+    "allMarkets": "Tất cả thị trường",
+    "notAvailable": "—",
+    "notComparable": "Khác tiền tệ — không tính chênh lệch",
+    "metaVolume": "Số lượng Meta: {volume}",
+    "metaVolumeGap": "Chênh lệch số lượng Meta: {gap}",
+    "converted": "Quy đổi theo tỷ giá ECB ngày {date}",
+    "metaStates": {
+      "compared": "Đã so sánh",
+      "cost_not_returned": "Meta không trả về chi phí",
+      "no_data": "Không có dữ liệu Meta",
+      "fx_unavailable": "Không thể gộp các loại tiền tệ"
+    },
+    "rateCardStates": {
+      "estimated": "Đã ước tính",
+      "unknown_market": "Thị trường chưa biết — chưa có giá",
+      "no_rate": "Không có giá niêm yết — chưa có giá",
+      "no_rate_card": "Không có bảng giá cho kỳ này",
+      "overflow": "Số lượng quá lớn — chưa có giá"
+    }
   }
 }

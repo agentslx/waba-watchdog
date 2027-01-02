@@ -8,8 +8,8 @@ use infra_db::{Cursor, Db, Entity, Error as DbError, Key, Query, Transaction};
 use serde::{Deserialize, Serialize};
 
 use crate::data::spend_store::SpendDayRow;
-use crate::domain::entities::meta_spend::MetaReportedDay;
-use crate::domain::repositories::{DayAdd, MetaDayAdd, PricingStore, RepoError};
+use crate::domain::entities::meta_spend::{MetaBreakdown, MetaReportedDay};
+use crate::domain::repositories::{DayAdd, MetaBreakdownAdd, MetaDayAdd, PricingStore, RepoError};
 
 const POLL_WRITER: &str = "poll";
 const WRITE_RETRIES: usize = 8;
@@ -46,6 +46,49 @@ impl Entity for PricingWatermarkRow {
     }
 }
 
+/// One Market and Category slice of a Meta-Reported Spend day (ticket 39).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MetaBreakdownRow {
+    pub market: String,
+    pub category: String,
+    pub volume: i64,
+    #[serde(default)]
+    pub cost_micros: i64,
+    #[serde(default)]
+    pub cost_returned: bool,
+}
+
+impl MetaBreakdownRow {
+    fn from_add(add: &MetaBreakdownAdd) -> Self {
+        Self {
+            market: add.market.clone(),
+            category: add.category.clone(),
+            volume: add.volume,
+            cost_micros: add.cost_micros,
+            cost_returned: add.cost_returned,
+        }
+    }
+}
+
+/// Merges new slices by exact market and category strings. A Market renamed
+/// between polls keeps one slice under each spelling (no rename merge).
+fn merge_breakdown(target: &mut Vec<MetaBreakdownRow>, adds: &[MetaBreakdownAdd]) {
+    for add in adds {
+        if let Some(existing) = target
+            .iter_mut()
+            .find(|r| r.market == add.market && r.category == add.category)
+        {
+            existing.volume += add.volume;
+            if add.cost_returned {
+                existing.cost_micros += add.cost_micros;
+                existing.cost_returned = true;
+            }
+        } else {
+            target.push(MetaBreakdownRow::from_add(add));
+        }
+    }
+}
+
 /// Meta-Reported Spend of one WABA for one Workspace local date and
 /// currency. Kept forever (no TTL).
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -58,6 +101,10 @@ pub struct MetaReportedDayRow {
     pub cost_micros: i64,
     pub cost_returned: bool,
     pub updated_at: i64,
+    /// Market and Category split of the day. Empty for rows written before
+    /// the split existed.
+    #[serde(default)]
+    pub breakdown: Vec<MetaBreakdownRow>,
 }
 
 impl MetaReportedDayRow {
@@ -207,18 +254,26 @@ impl PricingStore for DbPricingStore {
                             next.cost_returned = true;
                         }
                         next.updated_at = next.updated_at.max(through);
+                        merge_breakdown(&mut next.breakdown, &add.breakdown);
                         Some(tx.put_if_version(&next, &versioned.version))
                     }
-                    (None, Some(tx)) => Some(tx.put_if_absent(&MetaReportedDayRow {
-                        workspace_id: workspace_id.to_owned(),
-                        date: add.date.clone(),
-                        waba_id: waba_id.to_owned(),
-                        currency: add.currency.clone(),
-                        volume: add.volume,
-                        cost_micros: add.cost_micros,
-                        cost_returned: add.cost_returned,
-                        updated_at: through,
-                    })),
+                    (None, Some(tx)) => Some(
+                        tx.put_if_absent(&MetaReportedDayRow {
+                            workspace_id: workspace_id.to_owned(),
+                            date: add.date.clone(),
+                            waba_id: waba_id.to_owned(),
+                            currency: add.currency.clone(),
+                            volume: add.volume,
+                            cost_micros: add.cost_micros,
+                            cost_returned: add.cost_returned,
+                            updated_at: through,
+                            breakdown: add
+                                .breakdown
+                                .iter()
+                                .map(MetaBreakdownRow::from_add)
+                                .collect(),
+                        }),
+                    ),
                     (_, None) => None,
                 };
             }
@@ -266,6 +321,16 @@ impl PricingStore for DbPricingStore {
                 currency: row.currency,
                 volume: row.volume,
                 cost_micros: row.cost_returned.then_some(row.cost_micros),
+                breakdown: row
+                    .breakdown
+                    .into_iter()
+                    .map(|b| MetaBreakdown {
+                        market: b.market,
+                        category: b.category,
+                        volume: b.volume,
+                        cost_micros: b.cost_returned.then_some(b.cost_micros),
+                    })
+                    .collect(),
             })
             .collect())
     }

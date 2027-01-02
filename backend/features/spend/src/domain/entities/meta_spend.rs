@@ -62,8 +62,20 @@ impl MetaToken {
     }
 }
 
+/// Meta's reported spend for one Category and Market of a day (ticket 39).
+/// `cost_micros` is `None` when Meta did not return cost for this slice.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MetaBreakdown {
+    pub market: String,
+    pub category: String,
+    pub volume: i64,
+    pub cost_micros: Option<i64>,
+}
+
 /// Meta's reported spend for one WABA and day. `cost_micros` is `None`
 /// when Meta did not return cost (e.g. a Solution Partner credit line).
+/// `breakdown` splits the day by Market and Category (empty for rows stored
+/// before the split existed).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MetaReportedDay {
     pub date: String,
@@ -71,4 +83,5 @@ pub struct MetaReportedDay {
     pub currency: String,
     pub volume: i64,
     pub cost_micros: Option<i64>,
+    pub breakdown: Vec<MetaBreakdown>,
 }

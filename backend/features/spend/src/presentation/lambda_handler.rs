@@ -12,10 +12,16 @@
 //! | `GET /spend/admin/rate-cards`           | version history, newest date first + status  |
 //! | `POST /spend/admin/rate-cards`          | `{effective_from, csv, reason?}`: new version (201), audited |
 //! | `GET /spend/admin/rate-cards/{id}`      | one version with every Market and rate       |
+//! | `POST /spend/bsp-reconciliation`        | submit a BSP invoice (Workspace owner only), compare it |
+//! | `GET /spend/bsp-reconciliation`         | latest saved submission and its comparison   |
+//! | `GET /spend/bsp-reconciliation/{id}`    | one saved submission and its comparison      |
 //!
 //! Errors: 400 `invalid_body` | `invalid_query` | `invalid_effective_date` |
-//! `reason_too_long` | `{"code":"invalid_rate_card","line":n,"problem":"<csv problem>"}`,
+//! `reason_too_long` | `{"code":"invalid_rate_card","line":n,"problem":"<csv problem>"}` |
+//! `{"code":"invalid_invoice","line":n,"problem":"<invoice problem>"}`,
 //! 404 `not_found` | `workspace_not_found`, 409 `version_exists`.
+//! BSP Reconciliation routes (ticket 39) need the `bsp_reconciliation` flag
+//! and answer 403 `feature_disabled` when it is off for the Workspace.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -33,17 +39,24 @@ use infra_clock::SharedClock;
 use infra_event_bus::EventBus;
 use infra_runtime::http::{error_response as error, json_body};
 
-use shared_entities::flag_catalog::BUDGETS;
+use shared_entities::flag_catalog::{BSP_RECONCILIATION, BUDGETS};
 
 use crate::RateCardBookCache;
+use crate::domain::entities::bsp_invoice::{
+    InvoiceError, InvoiceRowInput, MAX_INVOICE_CSV_BYTES, normalize_currency, parse_invoice_csv,
+    parse_period, validate_typed_rows,
+};
 use crate::domain::entities::rate_card::{MAX_CSV_BYTES, Operator, RateCardBook};
 use crate::domain::frequency_cap::FrequencyCapStore;
 use crate::domain::repositories::{
-    BudgetRepository, BudgetSignalPublisher, BudgetThresholds, Dimension, FxRateRepository,
-    MAX_DAYS_RANGE, PricingStore, RateCardRepository, RepoError, SpendStore, WorkspaceInfo,
-    WorkspaceSettingsInfo,
+    BspInvoiceRepository, BudgetRepository, BudgetSignalPublisher, BudgetThresholds, Dimension,
+    FxRateRepository, MAX_DAYS_RANGE, PricingStore, RateCardRepository, RepoError, SpendStore,
+    WorkspaceInfo, WorkspaceSettingsInfo,
 };
 use crate::domain::usecases::bill_message::local_date;
+use crate::domain::usecases::bsp_reconciliation::{
+    CompareDeps, NewInvoice, compare_invoice, submit_invoice,
+};
 use crate::domain::usecases::budgets::{BudgetDeps, BudgetError, budgets_view, set_budget};
 use crate::domain::usecases::fx::{FxRateCache, convert_amount};
 use crate::domain::usecases::rate_cards::{
@@ -51,9 +64,10 @@ use crate::domain::usecases::rate_cards::{
 };
 use crate::domain::usecases::reconcile::reconcile_days;
 use crate::presentation::schemas::{
-    BreakdownJson, BreakdownQuery, BreakdownRowJson, BudgetsJson, CsvErrorJson, DayJson, DaysJson,
-    DaysQuery, ReconcileDayJson, ReconcileJson, SetBudgetBody, TodayJson, TotalsJson, UploadBody,
-    VersionDetail, VersionJson, VersionList,
+    BreakdownJson, BreakdownQuery, BreakdownRowJson, BspComparisonJson, BspInvoiceBody,
+    BudgetsJson, CsvErrorJson, DayJson, DaysJson, DaysQuery, InvoiceErrorJson, ReconcileDayJson,
+    ReconcileJson, SetBudgetBody, TodayJson, TotalsJson, UploadBody, VersionDetail, VersionJson,
+    VersionList,
 };
 
 /// How long the SNS handler reuses a loaded Rate Card book.
@@ -63,6 +77,7 @@ const BOOK_CACHE_TTL: Duration = Duration::from_secs(60);
 pub struct AppState {
     pub rate_cards: Arc<dyn RateCardRepository>,
     pub spend: Arc<dyn SpendStore>,
+    pub bsp: Arc<dyn BspInvoiceRepository>,
     pub fx: Arc<dyn FxRateRepository>,
     pub pricing: Arc<dyn PricingStore>,
     pub workspaces: Arc<dyn WorkspaceInfo>,
@@ -124,10 +139,22 @@ pub fn router(state: AppState) -> Router {
         .route("/spend/breakdown", get(breakdown))
         .route("/spend/reconcile", get(reconcile))
         .route("/spend/budgets", get(get_budgets).put(put_budget))
+        .route(
+            "/spend/bsp-reconciliation",
+            get(latest_bsp).post(create_bsp),
+        )
+        .route("/spend/bsp-reconciliation/{id}", get(get_bsp))
         .route("/spend/admin/rate-cards", get(list).post(upload))
         .route("/spend/admin/rate-cards/{id}", get(detail))
-        // The CSV plus JSON escaping; larger files fail as `invalid_body`.
-        .layer(DefaultBodyLimit::max(2 * MAX_CSV_BYTES + 4096))
+        // The CSV travels inside a JSON string. JSON escaping can expand one
+        // input byte to six (`\u00XX` for control characters), plus envelope
+        // overhead for typed rows. Keep the layer above both parsers' byte
+        // caps so the parsers answer `invalid_invoice` / `too_large` (or
+        // `invalid_body` for malformed JSON) instead of Axum rejecting a
+        // near-cap invoice before validation.
+        .layer(DefaultBodyLimit::max(
+            6 * MAX_CSV_BYTES.max(MAX_INVOICE_CSV_BYTES) + 4096,
+        ))
         .with_state(state)
 }
 
@@ -483,5 +510,167 @@ async fn upload(
         )
             .into_response(),
         Err(UploadError::Repo(e)) => repo_error(e),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// BSP Reconciliation (ticket 39).
+// ---------------------------------------------------------------------------
+
+fn invoice_error(e: InvoiceError) -> Response {
+    (
+        StatusCode::BAD_REQUEST,
+        Json(InvoiceErrorJson {
+            code: "invalid_invoice",
+            line: e.line,
+            problem: e.problem.as_str(),
+        }),
+    )
+        .into_response()
+}
+
+async fn bsp_comparison_json(
+    state: &AppState,
+    invoice: crate::domain::entities::bsp_invoice::BspInvoice,
+) -> Result<BspComparisonJson, Response> {
+    let book = state.rate_card_book().await.map_err(internal)?;
+    let deps = CompareDeps {
+        pricing: state.pricing.as_ref(),
+        fx: state.fx.as_ref(),
+    };
+    let rows = compare_invoice(&deps, &book, &invoice)
+        .await
+        .map_err(internal)?;
+    Ok(BspComparisonJson::new(invoice, rows))
+}
+
+async fn bsp_workspace(state: &AppState, user_id: &str) -> Result<String, Response> {
+    let (ws, _) = caller_workspace(state, user_id).await?;
+    if !state.flags.enabled(BSP_RECONCILIATION, Some(&ws)).await {
+        return Err(error(StatusCode::FORBIDDEN, "feature_disabled"));
+    }
+    Ok(ws)
+}
+
+async fn latest_bsp(State(state): State<AppState>, AuthUser(user): AuthUser) -> Response {
+    let ws = match bsp_workspace(&state, user.id.as_str()).await {
+        Ok(ws) => ws,
+        Err(r) => return r,
+    };
+    let invoice = match state.bsp.latest(&ws).await {
+        Ok(Some(invoice)) => invoice,
+        Ok(None) => return error(StatusCode::NOT_FOUND, "not_found"),
+        Err(e) => return internal(e),
+    };
+    match bsp_comparison_json(&state, invoice).await {
+        Ok(body) => Json(body).into_response(),
+        Err(r) => r,
+    }
+}
+
+async fn get_bsp(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+    Path(id): Path<String>,
+) -> Response {
+    let ws = match bsp_workspace(&state, user.id.as_str()).await {
+        Ok(ws) => ws,
+        Err(r) => return r,
+    };
+    let invoice = match state.bsp.get(&ws, &id).await {
+        Ok(Some(invoice)) => invoice,
+        Ok(None) => return error(StatusCode::NOT_FOUND, "not_found"),
+        Err(e) => return internal(e),
+    };
+    match bsp_comparison_json(&state, invoice).await {
+        Ok(body) => Json(body).into_response(),
+        Err(r) => r,
+    }
+}
+
+async fn bsp_workspace_owner(state: &AppState, user_id: &str) -> Result<String, Response> {
+    let (ws, owner) = match state.workspaces.membership(user_id).await {
+        Ok(Some(m)) => m,
+        Ok(None) => return Err(error(StatusCode::NOT_FOUND, "workspace_not_found")),
+        Err(e) => return Err(internal(e)),
+    };
+    if !state.flags.enabled(BSP_RECONCILIATION, Some(&ws)).await {
+        return Err(error(StatusCode::FORBIDDEN, "feature_disabled"));
+    }
+    if !owner {
+        return Err(error(StatusCode::FORBIDDEN, "forbidden"));
+    }
+    Ok(ws)
+}
+
+async fn create_bsp(
+    State(state): State<AppState>,
+    AuthUser(user): AuthUser,
+    body: Result<Json<BspInvoiceBody>, JsonRejection>,
+) -> Response {
+    let ws = match bsp_workspace_owner(&state, user.id.as_str()).await {
+        Ok(ws) => ws,
+        Err(r) => return r,
+    };
+    let body = match json_body(body) {
+        Ok(b) => b,
+        Err(r) => return r,
+    };
+    let (csv, typed_rows) = match (body.csv, body.rows) {
+        (Some(csv), None) => (Some(csv), None),
+        (None, Some(rows)) => (None, Some(rows)),
+        _ => return error(StatusCode::BAD_REQUEST, "invalid_body"),
+    };
+    let period = match parse_period(&body.period) {
+        Some(p) => p,
+        None => {
+            return invoice_error(InvoiceError {
+                line: 0,
+                problem: crate::domain::entities::bsp_invoice::InvoiceProblem::Period,
+            });
+        }
+    };
+    let currency = match normalize_currency(&body.currency) {
+        Some(c) => c,
+        None => {
+            return invoice_error(InvoiceError {
+                line: 0,
+                problem: crate::domain::entities::bsp_invoice::InvoiceProblem::Currency,
+            });
+        }
+    };
+    let rows = match (csv, typed_rows) {
+        (Some(csv), None) => match parse_invoice_csv(&csv) {
+            Ok(rows) => rows,
+            Err(e) => return invoice_error(e),
+        },
+        (None, Some(raw)) => {
+            let input: Vec<InvoiceRowInput> = raw.into_iter().map(Into::into).collect();
+            match validate_typed_rows(&input) {
+                Ok(rows) => rows,
+                Err(e) => return invoice_error(e),
+            }
+        }
+        _ => unreachable!("exclusivity checked above"),
+    };
+    let invoice = match submit_invoice(
+        state.bsp.as_ref(),
+        NewInvoice {
+            workspace_id: ws,
+            period: period.value,
+            currency,
+            rows,
+            created_by: user.id.as_str().to_owned(),
+        },
+        state.clock.now(),
+    )
+    .await
+    {
+        Ok(invoice) => invoice,
+        Err(e) => return internal(e),
+    };
+    match bsp_comparison_json(&state, invoice).await {
+        Ok(body) => (StatusCode::CREATED, Json(body)).into_response(),
+        Err(r) => r,
     }
 }

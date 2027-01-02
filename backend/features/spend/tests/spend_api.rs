@@ -15,6 +15,7 @@ use infra_event_bus::{Envelope, EventHandler};
 use infra_runtime::testing::send;
 use serde_json::{Value, json};
 use shared_entities::observation::{self, MessageStatus, MessageStatusKind, Pricing};
+use spend::data::bsp_store::DbBspInvoices;
 use spend::data::budget_store::{BusBudgetSignals, DbBudgetThresholds, DbBudgets};
 use spend::data::frequency_cap_store::DbFrequencyCapStore;
 use spend::data::fx_store::DbFxRates;
@@ -568,6 +569,7 @@ async fn an_upload_during_a_cache_fill_is_used_by_that_event() {
     let state = AppState {
         rate_cards: racing.clone(),
         spend: Arc::new(DbSpendStore::new(t.db.clone())),
+        bsp: Arc::new(DbBspInvoices::new(t.db.clone())),
         fx: Arc::new(DbFxRates::new(t.db.clone())),
         pricing: Arc::new(DbPricingStore::new(t.db.clone())),
         workspaces: Arc::new(DirectoryInfo::new(t.db.clone())),

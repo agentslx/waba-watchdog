@@ -837,7 +837,9 @@
     "threshold_invalid_value": "此阈值不允许使用该值。",
     "invalid_budget_amount": "请输入大于零的每日预算。",
     "invalid_waba": "请选择有效的 WABA。",
-    "invalid_budget_scope": "请选择 Workspace 或 WABA 作为预算范围。"
+    "invalid_budget_scope": "请选择 Workspace 或 WABA 作为预算范围。",
+    "invalid_invoice": "请检查发票行后重试。",
+    "not_found": "找不到该内容。"
   },
   "onboarding": {
     "title": "设置您的工作区",
@@ -1394,5 +1396,128 @@
     "costUnknownVolume": "成本影响未知：尚不知道 Template 的发送量。",
     "costUnknownGap": "成本影响未知：这些类别没有可用的 Rate Card 价差。",
     "costConverted": "已按 {date} 的 FX 汇率换算为 {currency}。"
+  },
+  "bspReconciliation": {
+    "title": "BSP 对账",
+    "description": "按类别和市场，将 BSP 发票与 Meta 报告的支出和 Meta 价目表进行对比。",
+    "open": "打开 BSP 对账",
+    "back": "返回预估支出",
+    "loading": "正在加载 BSP 对账…",
+    "retry": "重试",
+    "loadFailed": "无法加载 BSP 对账",
+    "disabledTitle": "BSP 对账不可用",
+    "disabledBody": "您的工作区目前无法使用此功能。",
+    "stepOf": "第 {current} 步，共 {total} 步",
+    "step1": {
+      "title": "期间、货币和录入方式",
+      "description": "选择发票覆盖的月份和开票货币，然后上传 CSV 文件或输入总额。"
+    },
+    "fields": {
+      "period": "发票期间（UTC 月份）",
+      "periodHint": "发票覆盖的 UTC 月份，例如 2027-01。",
+      "currency": "发票货币",
+      "currencyHint": "您的 BSP 开票时使用的货币。",
+      "periodRequired": "请输入 YYYY-MM 格式的有效月份。",
+      "currencyRequired": "请选择一种货币。"
+    },
+    "mode": {
+      "label": "您想如何录入发票？",
+      "upload": "上传 CSV 文件",
+      "typed": "输入总额"
+    },
+    "next": "继续",
+    "step2": {
+      "uploadTitle": "上传发票 CSV",
+      "uploadDescription": "使用表头 category,market,volume,amount。Market 列可选：category,volume,amount 也可以。",
+      "typedTitle": "输入发票总额",
+      "typedDescription": "为发票上的每个类别和市场添加一行。有市场信息时请填写；没有市场时，价目表估算会显示为未定价。",
+      "back": "返回"
+    },
+    "submit": "对比发票",
+    "submitting": "正在对比…",
+    "csv": {
+      "label": "发票 CSV 文件",
+      "hint": "最大 128 KB。类别为 Marketing、Utility、Authentication 或 Service。Market 留空（或填 *）表示合并总额。金额为发票货币的小数。",
+      "format": "表头示例：category,market,volume,amount",
+      "fileRequired": "请选择 CSV 文件。",
+      "line": "第 {line} 行：{problem}",
+      "problems": {
+        "too_large": "文件过大（最大 128 KB）。",
+        "header": "表头必须为 category,market,volume,amount 或 category,volume,amount。",
+        "columns": "该行的列数不符合要求。",
+        "category": "请使用 Marketing、Utility、Authentication 或 Service。",
+        "market": "请输入不超过 80 个字符的市场名称，或留空。",
+        "volume": "数量必须为 0 或更大的整数。",
+        "amount": "金额必须为 0 或更大的小数，最多 6 位小数。",
+        "duplicate_row": "该类别和市场已出现在另一行。",
+        "no_rows": "请至少添加一行发票数据。",
+        "too_many_rows": "行数过多（最多 500 行）。",
+        "period": "请输入 YYYY-MM 格式的有效月份。",
+        "currency": "请输入 3 个字母的货币代码。"
+      }
+    },
+    "typed": {
+      "rowsLabel": "发票行",
+      "rowLabel": "发票第 {number} 行",
+      "category": "类别，第 {number} 行",
+      "market": "市场，第 {number} 行",
+      "marketPlaceholder": "可选，例如 Brazil",
+      "volume": "数量，第 {number} 行",
+      "amount": "收费金额，第 {number} 行",
+      "amountPlaceholder": "0.00",
+      "remove": "删除第 {number} 行",
+      "add": "添加行",
+      "invalidRow": "请检查第 {number} 行：数量必须为整数，金额必须为最多 6 位的小数。"
+    },
+    "step3": {
+      "title": "对比结果",
+      "description": "每一行将 BSP 收取的费用，与同一类别和市场的 Meta 报告支出及价目表估算进行对比。"
+    },
+    "again": "新的对比",
+    "submission": {
+      "period": "期间",
+      "currency": "发票货币",
+      "submittedAt": "提交时间",
+      "rows": "行数"
+    },
+    "explain": {
+      "title": "如何阅读此对比",
+      "bsp": "BSP 发票：您的 BSP 针对该类别和市场在发票上收取的金额。",
+      "meta": "Meta 报告的支出：Meta 分析数据对同一期间按类别和市场报告的数据。Meta 有时不返回成本；此时对比会如实说明，而不是猜测。",
+      "rateCard": "价目表估算：发票数量 × Meta 对该市场和类别公布的标价，采用期间开始时生效的价目表。仅使用标价：不应用阶梯折扣和税费。",
+      "limits": "价目表中没有价格的市场显示为未定价。Service 没有单一的标价：每个电话号码每月前 1,000 条消息免费，之后按 Utility 费率计费。货币不同时，金额使用期末的欧洲央行每日汇率换算；没有汇率时，金额保留原币种，不计算差额。 Meta 报告的支出按您工作区的本地日历日汇总，而发票期间是 UTC 月份：月初或月末附近的日期可能落入相邻月份。",
+      "advisory": "WABA Watchdog 只会将您输入的数字与 Meta 报告的数据和标价进行对比。它不会要求退款，也不会采取任何行动；请根据差额向您的 BSP 询问加价情况。"
+    },
+    "table": {
+      "title": "发票对比",
+      "label": "BSP 发票对比",
+      "category": "类别",
+      "market": "市场",
+      "volume": "数量",
+      "bsp": "BSP 发票",
+      "meta": "Meta 报告的支出",
+      "metaGap": "与 Meta 的差额",
+      "rateCard": "价目表估算",
+      "rateCardGap": "与价目表的差额"
+    },
+    "allMarkets": "所有市场",
+    "notAvailable": "—",
+    "notComparable": "货币不同 — 不计算差额",
+    "metaVolume": "Meta 数量：{volume}",
+    "metaVolumeGap": "Meta 数量差额：{gap}",
+    "converted": "按 {date} 的欧洲央行汇率换算",
+    "metaStates": {
+      "compared": "已对比",
+      "cost_not_returned": "Meta 未返回成本",
+      "no_data": "没有 Meta 数据",
+      "fx_unavailable": "无法合并不同货币"
+    },
+    "rateCardStates": {
+      "estimated": "已估算",
+      "unknown_market": "未知市场 — 未定价",
+      "no_rate": "没有标价 — 未定价",
+      "no_rate_card": "该期间没有价目表",
+      "overflow": "数量过大 — 未定价"
+    }
   }
 }

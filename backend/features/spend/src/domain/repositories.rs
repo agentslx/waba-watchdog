@@ -4,6 +4,7 @@ use async_trait::async_trait;
 
 use shared_entities::budget::{BudgetScope, BudgetThresholdLevel, BudgetThresholdReached};
 
+use crate::domain::entities::bsp_invoice::BspInvoice;
 use crate::domain::entities::budget::Budget;
 use crate::domain::entities::fx::FxRate;
 use crate::domain::entities::message_billing::MessageBilling;
@@ -355,6 +356,16 @@ pub trait PricingAnalyticsGraph: Send + Sync {
     ) -> Result<Vec<AnalyticsPoint>, AnalyticsGraphError>;
 }
 
+/// One Category and Market slice added to a Meta-Reported Spend day.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MetaBreakdownAdd {
+    pub market: String,
+    pub category: String,
+    pub volume: i64,
+    pub cost_micros: i64,
+    pub cost_returned: bool,
+}
+
 /// Increment of the stored Meta-Reported Spend of one WABA, local date and
 /// currency.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -364,6 +375,7 @@ pub struct MetaDayAdd {
     pub volume: i64,
     pub cost_micros: i64,
     pub cost_returned: bool,
+    pub breakdown: Vec<MetaBreakdownAdd>,
 }
 
 /// Coverage watermark and Meta-Reported Spend storage (ticket 31).
@@ -393,4 +405,20 @@ pub trait PricingStore: Send + Sync {
         from: &str,
         to: &str,
     ) -> Result<Vec<MetaReportedDay>, RepoError>;
+}
+
+// ---------------------------------------------------------------------------
+// BSP Reconciliation (ticket 39).
+// ---------------------------------------------------------------------------
+
+/// Stored BSP invoice submissions of a Workspace, children under the
+/// Workspace (ADR-0002).
+#[async_trait]
+pub trait BspInvoiceRepository: Send + Sync {
+    async fn add(&self, invoice: &BspInvoice) -> Result<(), RepoError>;
+
+    async fn get(&self, workspace_id: &str, id: &str) -> Result<Option<BspInvoice>, RepoError>;
+
+    /// The newest submission of the Workspace, if any.
+    async fn latest(&self, workspace_id: &str) -> Result<Option<BspInvoice>, RepoError>;
 }

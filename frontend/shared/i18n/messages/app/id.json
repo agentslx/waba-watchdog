@@ -837,7 +837,9 @@
     "threshold_invalid_value": "Nilai ini tidak diizinkan untuk ambang ini.",
     "invalid_budget_amount": "Masukkan anggaran harian lebih dari nol.",
     "invalid_waba": "Pilih WABA yang valid.",
-    "invalid_budget_scope": "Pilih Workspace atau WABA untuk anggaran."
+    "invalid_budget_scope": "Pilih Workspace atau WABA untuk anggaran.",
+    "invalid_invoice": "Periksa baris faktur lalu coba lagi.",
+    "not_found": "Kami tidak dapat menemukannya."
   },
   "onboarding": {
     "title": "Siapkan ruang kerja Anda",
@@ -1394,5 +1396,128 @@
     "costUnknownVolume": "Dampak biaya belum diketahui: volume template belum diketahui.",
     "costUnknownGap": "Dampak biaya belum diketahui: tidak ada selisih harga Rate Card untuk kategori ini.",
     "costConverted": "Dikonversi ke {currency} dengan kurs FX tanggal {date}."
+  },
+  "bspReconciliation": {
+    "title": "Rekonsiliasi BSP",
+    "description": "Bandingkan faktur BSP Anda dengan pengeluaran yang dilaporkan Meta dan tabel tarif Meta, menurut kategori dan pasar.",
+    "open": "Buka Rekonsiliasi BSP",
+    "back": "Kembali ke Estimasi pengeluaran",
+    "loading": "Memuat Rekonsiliasi BSP…",
+    "retry": "Coba lagi",
+    "loadFailed": "Rekonsiliasi BSP Anda tidak dapat dimuat",
+    "disabledTitle": "Rekonsiliasi BSP tidak tersedia",
+    "disabledBody": "Fitur ini sedang tidak tersedia untuk ruang kerja Anda.",
+    "stepOf": "Langkah {current} dari {total}",
+    "step1": {
+      "title": "Periode, mata uang, dan cara input",
+      "description": "Pilih bulan yang dicakup faktur dan mata uang penagihannya, lalu unggah file CSV atau ketik totalnya."
+    },
+    "fields": {
+      "period": "Periode faktur (bulan UTC)",
+      "periodHint": "Bulan UTC yang dicakup faktur, misalnya 2027-01.",
+      "currency": "Mata uang faktur",
+      "currencyHint": "Mata uang yang ditagihkan BSP Anda.",
+      "periodRequired": "Masukkan bulan yang valid dalam format YYYY-MM.",
+      "currencyRequired": "Pilih mata uang."
+    },
+    "mode": {
+      "label": "Bagaimana Anda ingin memasukkan faktur?",
+      "upload": "Unggah file CSV",
+      "typed": "Ketik totalnya"
+    },
+    "next": "Lanjut",
+    "step2": {
+      "uploadTitle": "Unggah CSV faktur",
+      "uploadDescription": "Gunakan baris header category,market,volume,amount. Kolom Market opsional: category,volume,amount juga bisa.",
+      "typedTitle": "Ketik total faktur",
+      "typedDescription": "Tambahkan satu baris untuk setiap kategori dan pasar di faktur. Sertakan pasar jika ada; tanpa pasar, estimasi tabel tarif ditampilkan sebagai tanpa harga.",
+      "back": "Kembali"
+    },
+    "submit": "Bandingkan faktur",
+    "submitting": "Membandingkan…",
+    "csv": {
+      "label": "File CSV faktur",
+      "hint": "Maksimal 128 KB. Kategori adalah Marketing, Utility, Authentication, atau Service. Biarkan Market kosong (atau gunakan *) untuk total gabungan. Jumlah adalah desimal dalam mata uang faktur.",
+      "format": "Contoh header: category,market,volume,amount",
+      "fileRequired": "Pilih file CSV.",
+      "line": "Baris {line}: {problem}",
+      "problems": {
+        "too_large": "File terlalu besar (maksimal 128 KB).",
+        "header": "Header harus category,market,volume,amount atau category,volume,amount.",
+        "columns": "Baris ini tidak memiliki jumlah kolom yang diharapkan.",
+        "category": "Gunakan Marketing, Utility, Authentication, atau Service.",
+        "market": "Masukkan nama pasar hingga 80 karakter, atau biarkan kosong.",
+        "volume": "Volume harus bilangan bulat 0 atau lebih.",
+        "amount": "Jumlah harus desimal 0 atau lebih dengan maksimal 6 angka desimal.",
+        "duplicate_row": "Kategori dan pasar ini sudah ada di baris lain.",
+        "no_rows": "Tambahkan setidaknya satu baris faktur.",
+        "too_many_rows": "Terlalu banyak baris (maksimal 500).",
+        "period": "Masukkan bulan yang valid dalam format YYYY-MM.",
+        "currency": "Masukkan kode mata uang 3 huruf."
+      }
+    },
+    "typed": {
+      "rowsLabel": "Baris faktur",
+      "rowLabel": "Baris faktur {number}",
+      "category": "Kategori, baris {number}",
+      "market": "Pasar, baris {number}",
+      "marketPlaceholder": "Opsional, misalnya Brazil",
+      "volume": "Volume, baris {number}",
+      "amount": "Jumlah yang ditagihkan, baris {number}",
+      "amountPlaceholder": "0.00",
+      "remove": "Hapus baris {number}",
+      "add": "Tambah baris",
+      "invalidRow": "Periksa baris {number}: volume harus bilangan bulat dan jumlah harus desimal dengan maksimal 6 angka desimal."
+    },
+    "step3": {
+      "title": "Hasil perbandingan",
+      "description": "Setiap baris membandingkan yang ditagihkan BSP Anda dengan pengeluaran yang dilaporkan Meta dan estimasi tabel tarif untuk kategori dan pasar yang sama."
+    },
+    "again": "Perbandingan baru",
+    "submission": {
+      "period": "Periode",
+      "currency": "Mata uang faktur",
+      "submittedAt": "Dikirim",
+      "rows": "Baris"
+    },
+    "explain": {
+      "title": "Cara membaca perbandingan ini",
+      "bsp": "Faktur BSP: jumlah yang ditagihkan BSP Anda di faktur untuk kategori dan pasar tersebut.",
+      "meta": "Pengeluaran yang dilaporkan Meta: yang dilaporkan analitik Meta untuk periode yang sama, per kategori dan pasar. Terkadang Meta tidak mengembalikan biaya; dalam hal itu perbandingan menyebutkannya alih-alih menebak.",
+      "rateCard": "Estimasi tabel tarif: volume faktur × tarif daftar Meta untuk pasar dan kategori tersebut, memakai tabel tarif yang berlaku di awal periode. Hanya tarif daftar: diskon volume dan pajak tidak diterapkan.",
+      "limits": "Pasar tanpa harga di tabel tarif ditampilkan sebagai tanpa harga. Service tidak memiliki satu tarif daftar: 1.000 pesan pertama per nomor telepon setiap bulan gratis, lalu ditagihkan dengan tarif Utility. Jika mata uang berbeda, jumlah memakai kurs harian ECB pada akhir periode; tanpa kurs, setiap jumlah tetap dalam mata uangnya dan selisih tidak dihitung. Pengeluaran yang dilaporkan Meta dikelompokkan menurut hari kalender lokal ruang kerja Anda, sedangkan periode faktur adalah bulan UTC: hari di dekat awal atau akhir bulan dapat jatuh ke bulan sebelahnya.",
+      "advisory": "WABA Watchdog hanya membandingkan angka yang Anda masukkan dengan data yang dilaporkan Meta dan harga daftar. Produk ini tidak menuntut pengembalian dana atau mengambil tindakan apa pun; gunakan selisihnya untuk menanyakan markup kepada BSP Anda."
+    },
+    "table": {
+      "title": "Perbandingan faktur",
+      "label": "Perbandingan faktur BSP",
+      "category": "Kategori",
+      "market": "Pasar",
+      "volume": "Volume",
+      "bsp": "Faktur BSP",
+      "meta": "Pengeluaran yang dilaporkan Meta",
+      "metaGap": "Selisih vs Meta",
+      "rateCard": "Estimasi tabel tarif",
+      "rateCardGap": "Selisih vs tabel tarif"
+    },
+    "allMarkets": "Semua pasar",
+    "notAvailable": "—",
+    "notComparable": "Mata uang berbeda — tanpa selisih",
+    "metaVolume": "Volume Meta: {volume}",
+    "metaVolumeGap": "Selisih volume Meta: {gap}",
+    "converted": "Dikonversi dengan kurs ECB {date}",
+    "metaStates": {
+      "compared": "Dibandingkan",
+      "cost_not_returned": "Meta tidak mengembalikan biaya",
+      "no_data": "Tidak ada data Meta",
+      "fx_unavailable": "Mata uang tidak dapat digabungkan"
+    },
+    "rateCardStates": {
+      "estimated": "Diperkirakan",
+      "unknown_market": "Pasar tidak dikenal — tanpa harga",
+      "no_rate": "Tidak ada tarif daftar — tanpa harga",
+      "no_rate_card": "Tidak ada tabel tarif untuk periode ini",
+      "overflow": "Volume terlalu besar — tanpa harga"
+    }
   }
 }

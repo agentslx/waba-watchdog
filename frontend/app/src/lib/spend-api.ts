@@ -104,10 +104,12 @@ export interface SpendBudgetChange {
 export const SPEND_ERROR_CODES = [
   ...API_ERROR_CODES,
   "workspace_not_found",
+  "not_found",
   "invalid_query",
   "invalid_budget_amount",
   "invalid_waba",
   "invalid_budget_scope",
+  "invalid_invoice",
 ] as const;
 export type SpendErrorCode = (typeof SPEND_ERROR_CODES)[number];
 
@@ -223,3 +225,187 @@ export const getSpendReconcile = (token: string, from: string, to: string) => {
     decodeReconcile,
   );
 };
+
+
+// ---------------------------------------------------------------------------
+// BSP Reconciliation (ticket 39): submit a BSP invoice (CSV or typed rows) and
+// compare each Category/Market row against Meta-Reported Spend and the Rate Card.
+// Amounts are micros of the stated currency. Gaps are `invoice - reference`:
+// positive means the BSP charged more than the reference.
+// ---------------------------------------------------------------------------
+
+export const BSP_CATEGORIES = ["marketing", "utility", "authentication", "service"] as const;
+export type BspCategory = (typeof BSP_CATEGORIES)[number];
+
+export const BSP_META_STATES = ["compared", "cost_not_returned", "no_data", "fx_unavailable"] as const;
+export type BspMetaState = (typeof BSP_META_STATES)[number];
+
+export const BSP_RATE_CARD_STATES = [
+  "estimated",
+  "unknown_market",
+  "no_rate",
+  "no_rate_card",
+  "overflow",
+] as const;
+export type BspRateCardState = (typeof BSP_RATE_CARD_STATES)[number];
+
+export const INVOICE_PROBLEMS = [
+  "too_large",
+  "header",
+  "columns",
+  "category",
+  "market",
+  "volume",
+  "amount",
+  "duplicate_row",
+  "no_rows",
+  "too_many_rows",
+  "period",
+  "currency",
+] as const;
+export type InvoiceProblem = (typeof INVOICE_PROBLEMS)[number];
+
+/** Same cap as the backend (`MAX_INVOICE_CSV_BYTES`). */
+export const MAX_INVOICE_CSV_BYTES = 128 * 1024;
+
+export interface BspInvoiceRowInput {
+  category: string;
+  market?: string | null;
+  volume: number;
+  amount_micros: number;
+}
+
+export interface BspInvoiceRequest {
+  /** UTC month, `YYYY-MM`. */
+  period: string;
+  /** ISO 4217 invoice currency. */
+  currency: string;
+  /** CSV text or typed rows (exactly one). */
+  csv?: string;
+  rows?: BspInvoiceRowInput[];
+}
+
+export interface BspSubmission {
+  id: string;
+  period: string;
+  currency: string;
+  submitted_at: number;
+  submitted_by: string;
+  row_count: number;
+}
+
+export interface BspMetaComparison {
+  state: BspMetaState;
+  volume: number | null;
+  volume_gap: number | null;
+  cost_micros: number | null;
+  currency: string | null;
+  converted: boolean;
+  rate_date: string | null;
+  gap_micros: number | null;
+  gap_percent: number | null;
+}
+
+export interface BspRateCardComparison {
+  state: BspRateCardState;
+  rate_micros: number | null;
+  rate_currency: string | null;
+  estimate_micros: number | null;
+  currency: string | null;
+  converted: boolean;
+  rate_date: string | null;
+  gap_micros: number | null;
+  gap_percent: number | null;
+}
+
+export interface BspComparisonRow {
+  category: BspCategory;
+  market: string | null;
+  volume: number;
+  bsp_amount_micros: number;
+  meta: BspMetaComparison;
+  rate_card: BspRateCardComparison;
+}
+
+export interface BspComparison {
+  submission: BspSubmission;
+  rows: BspComparisonRow[];
+}
+
+const isBspCategory = (value: unknown): value is BspCategory =>
+  typeof value === "string" && (BSP_CATEGORIES as readonly string[]).includes(value);
+const isBspMetaState = (value: unknown): value is BspMetaState =>
+  typeof value === "string" && (BSP_META_STATES as readonly string[]).includes(value);
+const isBspRateCardState = (value: unknown): value is BspRateCardState =>
+  typeof value === "string" && (BSP_RATE_CARD_STATES as readonly string[]).includes(value);
+
+const bspMetaShape = check.shape({
+  state: isBspMetaState,
+  volume: check.nullable(check.number),
+  volume_gap: check.nullable(check.number),
+  cost_micros: check.nullable(check.number),
+  currency: check.nullable(check.string),
+  converted: check.boolean,
+  rate_date: check.nullable(check.string),
+  gap_micros: check.nullable(check.number),
+  gap_percent: check.nullable(check.number),
+});
+const bspRateCardShape = check.shape({
+  state: isBspRateCardState,
+  rate_micros: check.nullable(check.number),
+  rate_currency: check.nullable(check.string),
+  estimate_micros: check.nullable(check.number),
+  currency: check.nullable(check.string),
+  converted: check.boolean,
+  rate_date: check.nullable(check.string),
+  gap_micros: check.nullable(check.number),
+  gap_percent: check.nullable(check.number),
+});
+const decodeBspComparison = decoder<BspComparison>(
+  "BspComparison",
+  check.shape({
+    submission: check.shape({
+      id: check.string,
+      period: check.string,
+      currency: check.string,
+      submitted_at: check.number,
+      submitted_by: check.string,
+      row_count: check.number,
+    }),
+    rows: check.arrayOf(
+      check.shape({
+        category: isBspCategory,
+        market: check.nullable(check.string),
+        volume: check.number,
+        bsp_amount_micros: check.number,
+        meta: bspMetaShape,
+        rate_card: bspRateCardShape,
+      }),
+    ),
+  }),
+);
+
+/** Line (1-based; 0 = whole submission or a typed row) and problem of a refused invoice. */
+export function invoiceError(e: unknown): { line: number; problem: InvoiceProblem } | null {
+  if (!(e instanceof SpendApiError) || e.code !== "invalid_invoice") return null;
+  const body = e.body as { line?: unknown; problem?: unknown } | null | undefined;
+  const problem = (INVOICE_PROBLEMS as readonly string[]).includes(String(body?.problem))
+    ? (body!.problem as InvoiceProblem)
+    : null;
+  return typeof body?.line === "number" && problem ? { line: body.line, problem } : null;
+}
+
+export const getBspReconciliation = (token: string) =>
+  api.request(`${config.spendApiUrl}/spend/bsp-reconciliation`, "GET", token, undefined, decodeBspComparison);
+
+export const getBspReconciliationById = (token: string, id: string) =>
+  api.request(
+    `${config.spendApiUrl}/spend/bsp-reconciliation/${encodeURIComponent(id)}`,
+    "GET",
+    token,
+    undefined,
+    decodeBspComparison,
+  );
+
+export const submitBspInvoice = (token: string, invoice: BspInvoiceRequest) =>
+  api.request(`${config.spendApiUrl}/spend/bsp-reconciliation`, "POST", token, invoice, decodeBspComparison);
